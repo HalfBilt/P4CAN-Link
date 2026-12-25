@@ -1,0 +1,19 @@
+{
+  "version": "v2.5.6",
+  "fwVersion": "v2.5.6-Link",
+  "notes": "P4CAN Link v2.5.6：恢复自有网页 UI 并保留全部基线状态面板；蓝牙快路径 ui/set；OTA 修复。",
+  "assets": [
+    {
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.6.bin",
+      "size": 1780176,
+      "sha256": "dce99dc0e14f9554b676a406ecd6b6817bb9795e7e4df37b6bc26b503d52dbba",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.6.bin"
+    },
+    {
+      "name": "P4CAN-Link.C6.en.OTA.v2.5.6.bin",
+      "size": 1774288,
+      "sha256": "5736d2ad744ed5fefd37d0c488fbfc73823a473b5ae12377cebcae72240f6ad0",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.6.bin"
+    }
+  ]
+}
