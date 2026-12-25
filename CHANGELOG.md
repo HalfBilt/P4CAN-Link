@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## v2.5.5-Link（内部测试：蓝牙快路径 ui/set + 网页端恢复 VictorHall6055 基线）
+
+- **蓝牙快路径（参考 baicyber）**：新增 BLE `ui` 命令，单包（约 400 字节，MTU 517 时一个通知）返回 App 首页/快捷开关所需的全部状态；`set k=v` 直接进程内执行。App 原生层新增 `P4BLE.state()` / `P4BLE.cmd()`，`/api/state`（非 full）与 `/api/cmd` 不再经过 HTTP 隧道，高频轮询不再占用 WebServer。
+- **App 侧可靠性**：原生桥所有请求加 try/catch 兜底，JS 侧加 7 秒超时，避免原生回调丢失时轮询卡死；`ui` 失败时自动回退 HTTP `/api/state`。
+- **网页仪表盘恢复基线**：v2.5 的网页改写隐藏了设置页除两张卡片外的全部基线面板（诊断、CAN GPIO、灯光、座椅等状态入口），导致系统状态显示异常。中英文 `dashboard_source` 已恢复为 `VictorHall6055` 基线版本，功能与状态显示重新与基线一致。
+- **版本**：固件 `v2.5.5-Link`，Android/iOS `2.5.4`（versionCode/build 11），Shell 10，界面包 v10（`minShell=10`）。仅内部测试，不发布公开 Release。
+
 ## v2.5.4-Link（内部测试：修复 BLE 通知丢包 / MTU 过小 / 过期响应串包）
 
 - **BLE 通知按连接间隔发送**：`p4BleNotifyRaw()` 原先每片只 `vTaskDelay(1)`（1 ms 连发），控制器 TX 队列很快溢出丢包，手机端收不齐 body 只能等满 9 秒超时；改为仅在还有后续分片时按 20 ms（小 MTU 时 8 ms）节流，单包响应（如 `ok set`）不再额外等待。
