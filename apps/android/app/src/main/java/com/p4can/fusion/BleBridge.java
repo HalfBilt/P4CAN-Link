@@ -173,8 +173,15 @@ public class BleBridge {
                 }
                 boolean match = false;
                 if (result.getScanRecord() != null) {
-                    List<UUID> uuids = result.getScanRecord().getServiceUuids();
-                    if (uuids != null && uuids.contains(SVC)) match = true;
+                    List<android.os.ParcelUuid> uuids = result.getScanRecord().getServiceUuids();
+                    if (uuids != null) {
+                        for (android.os.ParcelUuid pu : uuids) {
+                            if (SVC.equals(pu.getUuid())) {
+                                match = true;
+                                break;
+                            }
+                        }
+                    }
                     if (name == null) name = result.getScanRecord().getDeviceName();
                 }
                 if (name != null && (name.contains("P4CAN") || name.contains("P4-CAN"))) match = true;

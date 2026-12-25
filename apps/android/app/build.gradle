@@ -2,6 +2,8 @@ plugins {
     id 'com.android.application'
 }
 
+def releaseKeystore = new File(rootDir, '../../keystore/fusion.p12').canonicalFile
+
 android {
     namespace 'com.p4can.fusion'
     compileSdk 34
@@ -19,9 +21,20 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        release {
+            storeFile releaseKeystore
+            storePassword 'p4canfusion'
+            keyAlias 'fusion'
+            keyPassword 'p4canfusion'
+            storeType 'PKCS12'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
         }
     }
 }
