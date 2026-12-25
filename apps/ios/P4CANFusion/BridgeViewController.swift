@@ -570,6 +570,29 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             }
             return
         }
+        if let id = body["id"] as? Int, body["state"] != nil {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self = self else { return }
+                let s = self.bridge.fastState()
+                let status = (s == nil) ? 504 : 200
+                let b64 = Data((s ?? "").utf8).base64EncodedString()
+                let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),\(status),'\(b64)','application/json');"
+                DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
+            }
+            return
+        }
+        if let id = body["id"] as? Int, let line = body["cmd"] as? String {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self = self else { return }
+                let ok = self.bridge.fastSet(line)
+                let status = ok ? 200 : 400
+                let payload = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}"
+                let b64 = Data(payload.utf8).base64EncodedString()
+                let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),\(status),'\(b64)','application/json');"
+                DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
+            }
+            return
+        }
         guard let id = body["id"] as? Int,
               let method = body["method"] as? String,
               let path = body["path"] as? String else { return }

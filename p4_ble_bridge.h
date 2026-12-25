@@ -524,6 +524,12 @@ static void p4BleHandleLine(String line) {
     p4BleNotifyLine("ok pong\n");
     return;
   }
+  if (line == "ui") {
+    // 单包紧凑状态：不经过 HTTP/WebServer，供 App 高频轮询直接使用。
+    String ui = String("ui ") + p4BleUiJson() + "\n";
+    p4BleNotifyRaw((const uint8_t *)ui.c_str(), ui.length());
+    return;
+  }
   if (line == "who") {
     p4BleNotifyFmt("ok who name=%s ver=%s proto=%d mtu=%u chunk=%u api=1 ota=1\n",
                    P4BLE_DEVICE_NAME, FW_VERSION, P4BLE_PROTO_VER,

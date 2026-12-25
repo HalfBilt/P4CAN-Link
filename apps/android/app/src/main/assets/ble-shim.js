@@ -26,12 +26,31 @@
     p.resolve(new Response(body, { status, headers: { 'Content-Type': ct } }));
   };
 
-  const call = (method, path, body, contentType) => new Promise((resolve, reject) => {
+  const call = (method, path, body, contentType, timeoutMs) => new Promise((resolve, reject) => {
     const id = seq++;
-    pending.set(id, { resolve, reject, contentType });
+    let timer = 0;
+    const wrap = (fn) => (v) => { clearTimeout(timer); fn(v); };
+    pending.set(id, { resolve: wrap(resolve), reject: wrap(reject), contentType });
+    timer = setTimeout(() => {
+      if (pending.delete(id)) reject(new Error('ble-tunnel-timeout'));
+    }, timeoutMs || 7000);
     try {
-      window.P4BLE.request(id, method, path, body == null ? '' : String(body), contentType || '');
+      const isState = path === '/api/state' || (path.indexOf('/api/state?') === 0 && path.indexOf('full=1') < 0);
+      const isCmd = path.indexOf('/api/cmd?') === 0 || path === '/api/cmd';
+      if (isState && typeof window.P4BLE.state === 'function') {
+        window.P4BLE.state(id);
+      } else if (isCmd && typeof window.P4BLE.cmd === 'function') {
+        let line = '';
+        const qi = path.indexOf('?');
+        if (qi >= 0) {
+          try { line = new URLSearchParams(path.slice(qi + 1)).get('line') || ''; } catch (e) { line = ''; }
+        }
+        window.P4BLE.cmd(id, line);
+      } else {
+        window.P4BLE.request(id, method, path, body == null ? '' : String(body), contentType || '');
+      }
     } catch (e) {
+      clearTimeout(timer);
       pending.delete(id);
       reject(e);
     }
@@ -79,7 +98,8 @@
         }
       }
       const ct = (init && init.headers && (init.headers['Content-Type'] || init.headers['content-type'])) || '';
-      return call(method, abs.pathname + abs.search, body, ct || guessType(abs.pathname));
+      const slow = abs.search.indexOf('full=1') >= 0;
+      return call(method, abs.pathname + abs.search, body, ct || guessType(abs.pathname), slow ? 9000 : 7000);
     } catch (e) {
       return Promise.reject(e);
     }

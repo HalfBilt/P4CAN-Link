@@ -529,12 +529,58 @@ public class BleBridge {
 
     // ── 同步命令 ────────────────────────────────────────────────────────────
     public String exec(String cmd, long timeoutMs) {
-        lines.clear();
-        sendCmd(cmd);
-        try {
-            return lines.poll(timeoutMs, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            return null;
+        synchronized (httpTxnLock) {
+            lines.clear();
+            sendCmd(cmd);
+            try {
+                return lines.poll(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                return null;
+            }
+        }
+    }
+
+    /** 蓝牙快路径：单条 `ui` 命令取回单包紧凑状态（不经过 HTTP 隧道）。 */
+    public String fastState() {
+        if (!ready) return null;
+        synchronized (httpTxnLock) {
+            lines.clear();
+            sendCmd("ui");
+            try {
+                long deadline = System.currentTimeMillis() + 4000;
+                while (true) {
+                    long left = deadline - System.currentTimeMillis();
+                    if (left <= 0) return null;
+                    String line = lines.poll(left, TimeUnit.MILLISECONDS);
+                    if (line == null) return null;
+                    if (line.startsWith("ui ")) return line.substring(3);
+                    if (line.startsWith("err ")) return null;
+                }
+            } catch (InterruptedException e) {
+                return null;
+            }
+        }
+    }
+
+    /** 蓝牙快路径：直接发送 `set k=v`，返回是否成功。 */
+    public boolean fastSet(String line) {
+        if (!ready || line == null) return false;
+        synchronized (httpTxnLock) {
+            lines.clear();
+            sendCmd(line);
+            try {
+                long deadline = System.currentTimeMillis() + 4000;
+                while (true) {
+                    long left = deadline - System.currentTimeMillis();
+                    if (left <= 0) return false;
+                    String r = lines.poll(left, TimeUnit.MILLISECONDS);
+                    if (r == null) return false;
+                    if (r.startsWith("ok set")) return true;
+                    if (r.startsWith("err set")) return false;
+                }
+            } catch (InterruptedException e) {
+                return false;
+            }
         }
     }
 

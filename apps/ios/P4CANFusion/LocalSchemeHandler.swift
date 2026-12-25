@@ -42,7 +42,7 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
     private func injectGlue(_ html: String) -> String {
         guard let shimUrl = Bundle.main.url(forResource: "ble-shim", withExtension: "js"),
               let shim = try? String(contentsOf: shimUrl, encoding: .utf8) else { return html }
-        let glue = "<script>window.P4BLE={request:function(id,m,p,b,c){window.webkit.messageHandlers.p4ble.postMessage({id:id,method:m,path:p,body:b||'',ct:c||''});},otaBlocked:function(){window.webkit.messageHandlers.p4ble.postMessage({otaBlocked:true});}};</script><script>\(shim)</script>"
+        let glue = "<script>window.P4BLE={request:function(id,m,p,b,c){window.webkit.messageHandlers.p4ble.postMessage({id:id,method:m,path:p,body:b||'',ct:c||''});},state:function(id){window.webkit.messageHandlers.p4ble.postMessage({id:id,state:true});},cmd:function(id,line){window.webkit.messageHandlers.p4ble.postMessage({id:id,cmd:line||''});},otaBlocked:function(){window.webkit.messageHandlers.p4ble.postMessage({otaBlocked:true});}};</script><script>\(shim)</script>"
         if let range = html.range(of: "<head>") {
             var copy = html
             copy.insert(contentsOf: glue, at: range.upperBound)

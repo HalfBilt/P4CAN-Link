@@ -299,11 +299,15 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 byte[] bytes = new byte[0];
                 String replyCt = (path != null && path.endsWith(".csv")) ? "text/csv" : (ct != null && !ct.isEmpty() && ct.startsWith("application/json") ? ct : guessReplyType(path));
                 if (bleReady && path != null && path.startsWith("/")) {
-                    BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, 9000);
-                    if (r != null) {
-                        code = r.code;
-                        bytes = r.body;
-                    } else {
+                    try {
+                        BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, 9000);
+                        if (r != null) {
+                            code = r.code;
+                            bytes = r.body;
+                        } else {
+                            code = 504;
+                        }
+                    } catch (Throwable t) {
                         code = 504;
                     }
                 } else {
@@ -312,6 +316,50 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 }
                 final String js = "window.__p4bleResolve && window.__p4bleResolve(" + id + "," + code + ",'" +
                         Base64.encodeToString(bytes, Base64.NO_WRAP) + "','" + replyCt + "');";
+                mainHandler.post(() -> webView.evaluateJavascript(js, null));
+            });
+        }
+
+        /** 蓝牙快路径：单条 ui 命令取回紧凑状态（不经过 HTTP 隧道）。 */
+        @JavascriptInterface
+        public void state(int id) {
+            bleIo.execute(() -> {
+                int code = 504;
+                String json = "";
+                try {
+                    if (bleReady) {
+                        String s = ble.fastState();
+                        if (s == null) {
+                            BleBridge.HttpResult r = ble.http("GET", "/api/state", null, 6000);
+                            if (r != null && r.code == 200) s = new String(r.body, StandardCharsets.UTF_8);
+                        }
+                        if (s != null && !s.isEmpty()) { code = 200; json = s; }
+                    } else {
+                        code = 503;
+                        json = "{\"ok\":false,\"error\":\"ble-not-connected\"}";
+                    }
+                } catch (Throwable t) {
+                    code = 504;
+                }
+                final String js = "window.__p4bleResolve && window.__p4bleResolve(" + id + "," + code + ",'" +
+                        Base64.encodeToString(json.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP) + "','application/json');";
+                mainHandler.post(() -> webView.evaluateJavascript(js, null));
+            });
+        }
+
+        /** 蓝牙快路径：直接发送 set k=v。 */
+        @JavascriptInterface
+        public void cmd(int id, String line) {
+            bleIo.execute(() -> {
+                boolean ok = false;
+                try {
+                    ok = bleReady && line != null && ble.fastSet(line);
+                } catch (Throwable ignored) {
+                }
+                String json = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}";
+                int code = ok ? 200 : (bleReady ? 400 : 503);
+                final String js = "window.__p4bleResolve && window.__p4bleResolve(" + id + "," + code + ",'" +
+                        Base64.encodeToString(json.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP) + "','application/json');";
                 mainHandler.post(() -> webView.evaluateJavascript(js, null));
             });
         }

@@ -430,6 +430,23 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         return box.value
     }
 
+    /// 蓝牙快路径：单条 `ui` 命令取回单包紧凑状态。
+    func fastState() -> String? {
+        httpSerialLock.lock()
+        defer { httpSerialLock.unlock() }
+        guard let r = try? exec("ui", timeout: 4.0), let s = r else { return nil }
+        if s.hasPrefix("ui ") { return String(s.dropFirst(3)) }
+        return nil
+    }
+
+    /// 蓝牙快路径：直接发送 `set k=v`。
+    func fastSet(_ line: String) -> Bool {
+        httpSerialLock.lock()
+        defer { httpSerialLock.unlock() }
+        guard let r = try? exec(line, timeout: 4.0), let s = r else { return false }
+        return s.hasPrefix("ok set")
+    }
+
     /// HTTP-over-BLE 隧道。path 必须以 "/" 开头。
     func http(_ method: String, _ path: String, body: String?, timeout: TimeInterval = 9.0) -> HttpResult? {
         httpSerialLock.lock()

@@ -7414,6 +7414,69 @@ static void httpResetRuntimeStats() {
 // ── 精简控制通道：一次请求拿全量常用状态，一条短命令完成开关 ────────────────
 // 参考 baicyber/P4can-No-Reboot 的做法：避免手机端每 1~2 秒发 8~10 个独立
 // HTTP 事务（Wi-Fi 单线程 WebServer 与 BLE loopback 隧道都会因此排队）。
+// 蓝牙单包紧凑状态：目标 < 500 字节，MTU 517 时一个通知包发完。
+// 高频轮询与快捷开关完全不经过 HTTP/WebServer，和 baicyber 的网关做法一致。
+static String p4BleUiJson() {
+  const uint32_t now = (uint32_t)millis();
+  auto fresh = [now](uint32_t ms, uint32_t win) -> bool {
+    return ms != 0u && (uint32_t)(now - ms) <= win;
+  };
+  portENTER_CRITICAL(&vtMux);
+  const uint8_t gear = vt.gearCode;
+  const uint32_t gearMs = vt.gearMs;
+  const bool socOk = fresh(vt.socMs, 15000UL);
+  const uint16_t socX10 = vt.socX10;
+  const bool rngOk = fresh(vt.rangeMs, 15000UL);
+  const uint16_t rngX10 = vt.rangeKmX10;
+  const bool ambOk = fresh(vt.ambMs, 30000UL);
+  const int16_t amb = vt.ambCx10;
+  const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
+  const int16_t tAvg = (int16_t)(((int32_t)vt.packMaxCx10 + vt.packMinCx10) / 2);
+  portEXIT_CRITICAL(&vtMux);
+  portENTER_CRITICAL(&bdMux);
+  const bool tv = bdTempValid;
+  const int16_t tNow = bdTempX10;
+  const int16_t tPeak = bdPeakTempX10;
+  portEXIT_CRITICAL(&bdMux);
+  portENTER_CRITICAL(&nagCfgMux);
+  const bool nagOn = nagCfg.enabled;
+  portEXIT_CRITICAL(&nagCfgMux);
+  bool gearAuto = false;
+  {
+    albert_gear::Config next{};
+    albert_gear::StatusSnapshot st{};
+    bool err = false;
+    uint32_t rev = 0;
+    gearShiftSnapshot(next, st, err, rev);
+    gearAuto = next.enabled;
+  }
+  const char *gStr = "-";
+  if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
+  char buf[768];
+  snprintf(buf, sizeof(buf),
+    "{\"c\":1,\"fw\":\"%s\",\"pn\":\"%s\",\"tp\":\"%s\","
+    "\"soc\":%.1f,\"socOk\":%d,\"rng\":%.1f,\"rngOk\":%d,\"gr\":\"%s\",\"grOk\":%d,"
+    "\"amb\":%.1f,\"ambOk\":%d,\"pt\":%.1f,\"ptOk\":%d,"
+    "\"chip\":%.1f,\"chipOk\":%d,\"peak\":%.1f,\"warn\":%d,\"hot\":%d,\"heap\":%u,\"up\":%lu,"
+    "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%d,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,"
+    "\"perm\":%d,\"sg\":%d,\"sa\":%d,\"pil\":%d,"
+    "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"ch\":%u,\"bm\":\"%s\"}",
+    FW_VERSION, vehicleProfileName(activeVehicleProfile), vehicleProfileTopologyName(activeVehicleTopology),
+    socX10 / 10.0, socOk ? 1 : 0, rngX10 / 10.0, rngOk ? 1 : 0, gStr, fresh(gearMs, 5000UL) ? 1 : 0,
+    amb / 10.0, ambOk ? 1 : 0, tAvg / 10.0, tpOk ? 1 : 0,
+    tNow / 10.0, tv ? 1 : 0, tPeak / 10.0, (tv && tNow >= 650) ? 1 : 0, (tv && tNow >= 780) ? 1 : 0,
+    (unsigned)(ESP.getFreeHeap() / 1024u), (unsigned long)(now / 1000u),
+    tlssNrEnabled ? 1 : 0, blinkAEnabled ? 1 : 0, preheatEnabled ? 1 : 0, lightingBrakeMode ? 1 : 0,
+    lightingHornFlash ? 1 : 0, lightingReverseRearFog ? 1 : 0, gearAuto ? 1 : 0, nagOn ? 1 : 0,
+    doorHzCfg.enabled ? 1 : 0, moduleControlEnabled ? 1 : 0,
+    lightingPermission ? 1 : 0, lightingStrobeGesture ? 1 : 0, lightingState.hs2.armed ? 1 : 0,
+    (unsigned)lightingPilotMode,
+    p4UpEnabled ? 1 : 0, p4UpConnected ? 1 : 0, p4UpGwOk ? 1 : 0, p4UpNetOk ? 1 : 0,
+    p4UpJsonEscape(p4UpSsid).c_str(), wifiApJsonEscape(wifiApActiveSsid).c_str(),
+    WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName());
+  return String(buf);
+}
+
 static void httpFastState() {
   server.sendHeader("Cache-Control", "no-store");
   if (server.hasArg("full")) {
