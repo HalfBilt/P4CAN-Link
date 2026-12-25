@@ -434,7 +434,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func fastState() -> String? {
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
-        guard let r = try? exec("ui", timeout: 4.0), let s = r else { return nil }
+        guard let s = try? exec("ui", timeout: 4.0) else { return nil }
         if s.hasPrefix("ui ") { return String(s.dropFirst(3)) }
         return nil
     }
@@ -443,7 +443,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func fastSet(_ line: String) -> Bool {
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
-        guard let r = try? exec(line, timeout: 4.0), let s = r else { return false }
+        guard let s = try? exec(line, timeout: 4.0) else { return false }
         return s.hasPrefix("ok set")
     }
 
