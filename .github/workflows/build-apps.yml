@@ -1,0 +1,70 @@
+name: Build Android APK & iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/build-apps.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null
+      - name: Build release APK
+        run: |
+          cd apps/android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Rename APK
+        run: |
+          cp apps/android/app/build/outputs/apk/release/app-release.apk P4CAN-Fusion-Android-v2.0.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: P4CAN-Fusion-Android-APK
+          path: P4CAN-Fusion-Android-v2.0.0.apk
+          retention-days: 30
+
+  ios:
+    name: Build iOS IPA (unsigned, for sideloading)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project apps/ios/P4CANFusion.xcodeproj \
+            -scheme P4CANFusion \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-dd \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios-dd/Build/Products/Release-iphoneos/P4CANFusion.app build/ipa/Payload/
+          cd build/ipa
+          zip -qr ../P4CAN-Fusion-iOS-v2.0.0-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: P4CAN-Fusion-iOS-IPA
+          path: build/P4CAN-Fusion-iOS-v2.0.0-unsigned.ipa
+          retention-days: 30
