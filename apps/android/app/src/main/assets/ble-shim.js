@@ -1,13 +1,17 @@
 // P4CAN Link App 传输层脚本（原生壳注入）。
 // 路由优先级：
 //   1. 蓝牙已连接：/api/state 与 /api/cmd 走原生单包快路径（ui / set，约 0.1s）
-//   2. Wi-Fi 可达：其余 /api/* 直接 HTTP 到板子（192.168.4.1 或自定义 host，毫秒级），
+//   2. Wi-Fi 可达：其余 /api/* 直接 HTTP 到板子（自动发现 IP 或手动 host，毫秒级），
 //      失败才回退蓝牙 HTTP 隧道
 //   3. 蓝牙隧道兜底（apib / apie / apic）
+// 板子 IP 自动发现：
+//   - 蓝牙连接时，ui 紧凑包带 sip（板子 STA IP），界面脚本调用 P4NET_JS.autoHost(ip)
+//   - 没有 BLE 时，原生层扫描当前局域网 /24 段找到板子 HTTP 服务
 // 原生侧回调：
 //   window.__p4bleResolve(id, status, bodyBase64, contentType)   蓝牙结果
 //   window.__p4netResolve(id, status, bodyBase64, contentType)   Wi-Fi 结果（status<=0 表示网络失败）
-//   window.__p4netProbeCb(id, reachable)                         Wi-Fi 探测结果
+//   window.__p4netProbeCb(id, reachable)                         指定 host 探测结果
+//   window.__p4netScanCb(id, ip)                                 局域网扫描结果（空串表示未找到）
 (() => {
   if (window.__p4bleInstalled) return;
   window.__p4bleInstalled = true;
@@ -41,17 +45,52 @@
 
   // ── Wi-Fi 数据通道 ──────────────────────────────────────────────────────
   const hasNet = () => !!(window.P4NET && typeof window.P4NET.http === 'function');
+  const initialHost = (window.P4NET && window.P4NET.initialHost) || '192.168.4.1';
   const wifi = {
     reachable: false,
     probing: false,
+    scanning: false,
     lastProbe: 0,
     lastOkAt: 0,
-    host: (window.P4NET && window.P4NET.initialHost) || '192.168.4.1',
+    lastScanAt: 0,
+    lastSipAt: 0,
+    manualHost: '',
+    host: initialHost,
+    autoIps: [],           // 最近发现的板子 STA IP，最近使用的在前
   };
   const netPending = new Map();
   let netSeq = 1;
   const probePending = new Map();
   let probeSeq = 1;
+  const scanPending = new Map();
+  let scanSeq = 1;
+
+  function validIp(ip) {
+    if (typeof ip !== 'string') return false;
+    const m = ip.trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (!m) return false;
+    for (let i = 1; i <= 4; i++) { const n = Number(m[i]); if (n < 0 || n > 255) return false; }
+    const first = Number(m[1]);
+    return first !== 0 && first !== 127 && first !== 255;
+  }
+
+  function candidates() {
+    const out = [];
+    const push = (h) => { if (h && out.indexOf(h) < 0) out.push(h); };
+    if (wifi.manualHost) push(wifi.manualHost);
+    for (let i = 0; i < wifi.autoIps.length; i++) push(wifi.autoIps[i]);
+    push(initialHost);
+    push('192.168.4.1');
+    return out;
+  }
+
+  // 原生层 HTTP 使用其保存的 host，这里在切换地址时同步过去
+  let nativeHost = initialHost;
+  function syncNativeHost(h) {
+    if (!h || h === nativeHost) return;
+    nativeHost = h;
+    try { if (window.P4NET && window.P4NET.setHost) window.P4NET.setHost(h); } catch (e) { /* ignore */ }
+  }
 
   function setReachable(ok) {
     const changed = wifi.reachable !== ok;
@@ -68,7 +107,6 @@
     netPending.delete(id);
     clearTimeout(p.timer);
     if (!status || status <= 0) {
-      setReachable(false);
       p.reject(new Error('wifi-unreachable'));
       return;
     }
@@ -83,8 +121,29 @@
       clearTimeout(p.timer);
       p.resolve(!!ok);
     }
-    setReachable(!!ok);
   };
+
+  window.__p4netScanCb = (id, ip) => {
+    const p = scanPending.get(id);
+    if (p) {
+      scanPending.delete(id);
+      clearTimeout(p.timer);
+      p.resolve(typeof ip === 'string' ? ip : '');
+    }
+  };
+
+  function probeHost(host) {
+    return new Promise((resolve) => {
+      if (!hasNet() || !host) { resolve(false); return; }
+      const id = probeSeq++;
+      const timer = setTimeout(() => {
+        if (probePending.delete(id)) resolve(false);
+      }, 1800);
+      probePending.set(id, { timer, resolve });
+      try { window.P4NET.probe(id, host); }
+      catch (e) { clearTimeout(timer); probePending.delete(id); resolve(false); }
+    });
+  }
 
   function probeWifi(force) {
     if (!hasNet()) return Promise.resolve(false);
@@ -93,36 +152,69 @@
     if (!force && now - wifi.lastProbe < 3500) return Promise.resolve(wifi.reachable);
     wifi.probing = true;
     wifi.lastProbe = now;
-    return new Promise((resolve) => {
-      const id = probeSeq++;
-      const timer = setTimeout(() => {
-        if (probePending.delete(id)) {
-          wifi.probing = false;
-          setReachable(false);
-          resolve(false);
-        }
-      }, 2600);
-      probePending.set(id, {
-        timer,
-        resolve: (v) => { wifi.probing = false; resolve(v); },
-      });
-      try { window.P4NET.probe(id); }
-      catch (e) {
-        clearTimeout(timer);
-        probePending.delete(id);
+    const list = candidates();
+    const step = (i) => {
+      if (i >= list.length) {
         wifi.probing = false;
-        resolve(false);
+        setReachable(false);
+        maybeScan(now);
+        return Promise.resolve(false);
       }
+      return probeHost(list[i]).then((ok) => {
+        if (ok) {
+          wifi.probing = false;
+          wifi.host = list[i];
+          syncNativeHost(list[i]);
+          setReachable(true);
+          return true;
+        }
+        return step(i + 1);
+      });
+    };
+    return step(0);
+  }
+
+  // 没有 BLE 提供 IP 且所有候选都不可达时，扫描当前局域网 /24 段
+  function maybeScan(now) {
+    if (!hasNet() || wifi.scanning) return;
+    if (now - wifi.lastScanAt < 12000) return;
+    // BLE 已连接时界面会通过 ui 包快速给出 sip，不需要频繁扫描
+    if (window.__p4bleConnected && now - wifi.lastSipAt < 8000) return;
+    wifi.lastScanAt = now;
+    scanLan();
+  }
+
+  function scanLan() {
+    if (!hasNet() || wifi.scanning) return Promise.resolve('');
+    wifi.scanning = true;
+    return new Promise((resolve) => {
+      const id = scanSeq++;
+      const timer = setTimeout(() => {
+        if (scanPending.delete(id)) { wifi.scanning = false; resolve(''); }
+      }, 12000);
+      scanPending.set(id, {
+        timer,
+        resolve: (ip) => {
+          wifi.scanning = false;
+          if (ip && validIp(ip)) {
+            if (wifi.autoIps.indexOf(ip) < 0) wifi.autoIps.unshift(ip);
+            if (wifi.autoIps.length > 4) wifi.autoIps.length = 4;
+            wifi.lastSipAt = Date.now();
+            wifi.lastProbe = 0;
+            probeWifi(true);
+          }
+          resolve(ip);
+        },
+      });
+      try { window.P4NET.scan(id); }
+      catch (e) { clearTimeout(timer); scanPending.delete(id); wifi.scanning = false; resolve(''); }
     });
   }
 
   const wifiCall = (method, path, body, contentType, timeoutMs) => new Promise((resolve, reject) => {
     const id = netSeq++;
     const timer = setTimeout(() => {
-      if (netPending.delete(id)) {
-        setReachable(false);
-        reject(new Error('wifi-timeout'));
-      }
+      if (netPending.delete(id)) reject(new Error('wifi-timeout'));
     }, timeoutMs || 6000);
     netPending.set(id, {
       contentType,
@@ -250,7 +342,7 @@
   XMLHttpRequest.prototype.send = function () {
     try {
       const abs = new URL(this.__p4bleUrl, location.href);
-      if (abs.pathname === '/update') {
+      if (abs.pathname === '/update' || /\/update$/.test(abs.pathname || '')) {
         if (window.P4BLE && window.P4BLE.otaBlocked) window.P4BLE.otaBlocked();
         const xhr = this;
         setTimeout(() => {
@@ -269,16 +361,57 @@
   window.P4NET_JS = {
     reachable: () => wifi.reachable,
     host: () => wifi.host,
+    // 手动设置板卡地址（设备页输入）
     setHost: (h) => {
       const v = String(h || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
       if (!v) return;
+      wifi.manualHost = v;
       wifi.host = v;
+      nativeHost = v;
       try { if (window.P4NET && window.P4NET.setHost) window.P4NET.setHost(v); } catch (e) { /* ignore */ }
       wifi.lastProbe = 0;
       setReachable(false);
       probeWifi(true);
     },
+    // 清除手动地址，恢复自动发现（自动 IP / 默认 192.168.4.1 / 局域网扫描）
+    resetHost: () => {
+      wifi.manualHost = '';
+      wifi.host = wifi.autoIps[0] || initialHost;
+      wifi.lastProbe = 0;
+      wifi.lastScanAt = 0;
+      setReachable(false);
+      syncNativeHost(wifi.host);
+      probeWifi(true);
+    },
+    // 自动发现：界面从状态包拿到板子 STA IP 后调用
+    autoHost: (ip) => {
+      const v = String(ip || '').trim();
+      if (!validIp(v)) return;
+      wifi.lastSipAt = Date.now();
+      const isNew = wifi.autoIps.indexOf(v) < 0;
+      if (isNew) {
+        wifi.autoIps.unshift(v);
+        if (wifi.autoIps.length > 4) wifi.autoIps.length = 4;
+      }
+      // 已可达且就是当前 host 时无需动作
+      if (wifi.reachable && wifi.host === v) return;
+      if (!wifi.manualHost || wifi.host !== wifi.manualHost) {
+        // 没有手动指定时自动跟随板子新 IP
+        if (isNew || wifi.host !== v) {
+          wifi.host = v;
+          syncNativeHost(v);
+          wifi.lastProbe = 0;
+          probeWifi(true);
+        }
+      } else {
+        // 手动 host 优先，但也探测新发现的 IP 作为候选
+        if (isNew) { wifi.lastProbe = 0; probeWifi(true); }
+      }
+    },
     probe: () => probeWifi(true),
+    scan: () => scanLan(),
+    scanning: () => wifi.scanning,
+    candidates: () => candidates(),
     lastOkAt: () => wifi.lastOkAt,
   };
 

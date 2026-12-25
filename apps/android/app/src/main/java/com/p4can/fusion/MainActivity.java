@@ -79,6 +79,9 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private final ExecutorService appIo = Executors.newSingleThreadExecutor();
     // Wi-Fi 数据通道：可并行直连板子 HTTP，不占用蓝牙隧道
     private final ExecutorService netIo = Executors.newFixedThreadPool(4);
+    // 局域网 IP 扫描：单线程排队触发 + 24 线程并发探测
+    private final ExecutorService scanIo = Executors.newSingleThreadExecutor();
+    private final ExecutorService scanPool = Executors.newFixedThreadPool(24);
     private static final String REPO = "HalfBilt/P4CAN-Link";
     private final Map<String, String> jsDevices = new LinkedHashMap<>();
     private volatile String lastStateText = "未连接";
@@ -258,7 +261,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private String injectGlue(String html) {
         String glue = "<script>" +
                 "window.P4NET={initialHost:" + JSONObject.quote(wifiHost()) + "," +
-                "probe:function(cb){window.P4NETNative.probe(cb);}," +
+                "probe:function(cb,h){window.P4NETNative.probe(cb,h||'');}," +
+                "scan:function(cb){window.P4NETNative.scan(cb);}," +
                 "http:function(id,m,p,b,c){window.P4NETNative.http(id,m,p,b||'',c||'');}," +
                 "setHost:function(h){window.P4NETNative.setHost(h);}};" +
                 "window.P4BLE={" +
@@ -400,8 +404,14 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
     private java.net.HttpURLConnection wifiConnection(String path, String method, String body, String ct,
                                                      int connectMs, int readMs) throws Exception {
+        return wifiConnectionTo(wifiHost(), path, method, body, ct, connectMs, readMs);
+    }
+
+    private java.net.HttpURLConnection wifiConnectionTo(String host, String path, String method, String body, String ct,
+                                                       int connectMs, int readMs) throws Exception {
         if (path == null || !path.startsWith("/")) return null;
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + wifiHost() + path).openConnection();
+        String h = sanitizeHost(host);
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + h + path).openConnection();
         c.setConnectTimeout(connectMs);
         c.setReadTimeout(readMs);
         c.setUseCaches(false);
@@ -421,10 +431,10 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         return c;
     }
 
-    private boolean wifiProbe() {
+    private boolean wifiProbe(String host) {
         java.net.HttpURLConnection c = null;
         try {
-            c = wifiConnection("/api/profile/status?probe=1", "GET", null, null, 700, 1400);
+            c = wifiConnectionTo((host == null || host.isEmpty()) ? wifiHost() : host, "/api/profile/status?probe=1", "GET", null, null, 600, 900);
             if (c == null) return false;
             int code = c.getResponseCode();
             return code > 0;
@@ -435,12 +445,106 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         }
     }
 
+    /** 手机当前 Wi-Fi 的 /24 网段前缀，例如 "192.168.43"。 */
+    private String localWifiPrefix() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                for (android.net.Network n : cm.getAllNetworks()) {
+                    android.net.LinkProperties lp = cm.getLinkProperties(n);
+                    if (lp == null) continue;
+                    String iface = lp.getInterfaceName();
+                    if (iface == null || !iface.startsWith("wlan")) continue;
+                    for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                        java.net.InetAddress a = la.getAddress();
+                        if (a instanceof java.net.Inet4Address) {
+                            String ip = a.getHostAddress();
+                            int idx = ip.lastIndexOf('.');
+                            if (idx > 0) return ip.substring(0, idx);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                int ipInt = wm.getConnectionInfo().getIpAddress();
+                if (ipInt != 0) {
+                    String ip = String.format(java.util.Locale.US, "%d.%d.%d.%d",
+                            ipInt & 0xff, (ipInt >> 8) & 0xff, (ipInt >> 16) & 0xff, (ipInt >> 24) & 0xff);
+                    int idx = ip.lastIndexOf('.');
+                    if (idx > 0) return ip.substring(0, idx);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** 并发探测当前网段 1-254，返回第一个响应 P4CAN 接口的 IP（找不到返回空串）。 */
+    private String scanLanForBoard() {
+        final String prefix = localWifiPrefix();
+        if (prefix == null) return "";
+        final java.util.concurrent.atomic.AtomicReference<String> found = new java.util.concurrent.atomic.AtomicReference<>();
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(254);
+        for (int i = 1; i <= 254; i++) {
+            final String host = prefix + "." + i;
+            scanPool.execute(() -> {
+                try {
+                    if (found.get() != null) return;
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + host + "/api/profile/status?probe=1").openConnection();
+                    c.setConnectTimeout(450);
+                    c.setReadTimeout(700);
+                    c.setUseCaches(false);
+                    c.setRequestMethod("GET");
+                    int code = c.getResponseCode();
+                    if (code > 0 && found.get() == null) {
+                        java.io.InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                        if (is != null) {
+                            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                            byte[] buf = new byte[1024];
+                            int n, total = 0;
+                            while ((n = is.read(buf)) > 0 && total < 4096) { bo.write(buf, 0, n); total += n; }
+                            is.close();
+                            String body = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+                            if (body.contains("profileName") || body.contains("fwVersion") || body.contains("setupMode")) {
+                                found.compareAndSet(null, host);
+                            }
+                        }
+                    }
+                    c.disconnect();
+                } catch (Throwable ignored) {
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        try {
+            latch.await(9, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+        String r = found.get();
+        return r == null ? "" : r;
+    }
+
     public class NetJsApi {
         @JavascriptInterface
-        public void probe(int cbId) {
+        public void probe(int cbId, String host) {
             netIo.execute(() -> {
-                boolean ok = wifiProbe();
+                boolean ok = wifiProbe(host);
                 final String js = "window.__p4netProbeCb && window.__p4netProbeCb(" + cbId + "," + (ok ? "true" : "false") + ");";
+                mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
+            });
+        }
+
+        /** 扫描手机当前 Wi-Fi 所在 /24 网段，找到板子 HTTP 服务所在 IP。 */
+        @JavascriptInterface
+        public void scan(int cbId) {
+            scanIo.execute(() -> {
+                String found = scanLanForBoard();
+                final String js = "window.__p4netScanCb && window.__p4netScanCb(" + cbId + "," + JSONObject.quote(found == null ? "" : found) + ");";
                 mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
             });
         }

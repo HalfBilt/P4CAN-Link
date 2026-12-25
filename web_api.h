@@ -7482,6 +7482,8 @@ static String p4BleUiJson() {
   portEXIT_CRITICAL(&r79LabMux);
   const R79RuntimeStatus r79rt = r79RuntimeStatusSnapshot(now);
   const char *r79StateName = r79RuntimeStateName(r79rt.state);
+  // 板子作为 STA 连上上游热点后的当前 IP，App 用它自动切换到 Wi-Fi 直连
+  const String staIpStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
   int busOnline[3] = {0, 0, 0};
   int busReadyMask = 0;
   uint32_t busAge[3] = {0, 0, 0};
@@ -7499,11 +7501,11 @@ static String p4BleUiJson() {
     "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%u,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,"
     "\"perm\":%d,\"sg\":%d,\"sa\":%d,\"pil\":%d,"
     "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upCg\":%d,\"upNapt\":%d,\"upCf\":%d,\"upRtt\":%lu,"
-    "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
+    "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
     "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"ho\":%u,"
     "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu,"
     "\"sx\":%d,\"sxa\":%d,\"sxp\":%u,\"sxc\":%u,\"alc\":%d,"
-    "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"br\":%d,\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
+    "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"brm\":%d,\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
     FW_VERSION, vehicleProfileName(activeVehicleProfile), vehicleProfileTopologyName(activeVehicleTopology),
     socX10 / 10.0, socOk ? 1 : 0, rngX10 / 10.0, rngOk ? 1 : 0, gStr, fresh(gearMs, 5000UL) ? 1 : 0,
     amb / 10.0, ambOk ? 1 : 0, tAvg / 10.0, tpOk ? 1 : 0,
@@ -7517,7 +7519,7 @@ static String p4BleUiJson() {
     p4UpEnabled ? 1 : 0, p4UpConnected ? 1 : 0, p4UpGwOk ? 1 : 0, p4UpNetOk ? 1 : 0,
     upCg ? 1 : 0, p4UpNapt ? 1 : 0, p4UpSubnetConflictFlag ? 1 : 0, (unsigned long)p4UpLastGwRttMs,
     p4UpJsonEscape(p4UpSsid).c_str(), wifiApJsonEscape(wifiApActiveSsid).c_str(),
-    WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
+    WiFi.softAPIP().toString().c_str(), staIpStr.c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
     (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, (unsigned)nagHomeCtx.handsOnState,
     r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age,
     s3xyBt ? 1 : 0, s3xyAuto ? 1 : 0, (unsigned)s3xyPaired, (unsigned)s3xyConn, (int)alcOn,

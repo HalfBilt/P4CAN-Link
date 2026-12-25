@@ -1,19 +1,19 @@
 {
-  "version": "v2.5.9",
-  "fwVersion": "v2.5.9-Link",
-  "notes": "P4CAN Link v2.5.9：BLE ui 状态扩展（AP/扭矩/NAG/R79/S3XY/ALC/CAN 总线）；App 首页状态卡与 4 个新详情页；在线演示页。",
+  "version": "v2.5.10",
+  "fwVersion": "v2.5.10-Link",
+  "notes": "P4CAN Link v2.5.10：BLE ui 紧凑包新增板子 STA IP（sip）供 App 自动发现 Wi-Fi 地址，拆分 br/brm 字段修复总线就绪显示；App 2.6.1 自动跟随热点 IP + 局域网扫描。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.9.bin",
-      "size": 1781168,
-      "sha256": "b4e8852ad98ae557171e8cccbded40fb84bd519909a5871ac0cda81063af7ad6",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.9.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.10.bin",
+      "size": 1781280,
+      "sha256": "16104dfac46d058612a318a3e1d2bd12056a518ef7cd689699e6db365d6a76e5",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.10.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.5.9.bin",
-      "size": 1775264,
-      "sha256": "09fa7be9634df9ed5055d5b3addf7f4221bd6121919f82aff5ed6eeecde4cb7c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.9.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.5.10.bin",
+      "size": 1775376,
+      "sha256": "2897c4fc43ea3954a51e485e92e9ed7fa6b5ad0b9d5fda537f57b78c05bcba9b",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.10.bin"
     }
   ]
 }

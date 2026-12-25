@@ -627,10 +627,19 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         return v.isEmpty ? "192.168.4.1" : v
     }
 
-    private func wifiProbe() -> Bool {
-        guard let url = URL(string: "http://\(wifiHost())/api/profile/status?probe=1") else { return false }
+    private func sanitizeHost(_ raw: String) -> String {
+        var v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.hasPrefix("http://") { v.removeFirst(7) }
+        else if v.hasPrefix("https://") { v.removeFirst(8) }
+        while v.hasSuffix("/") { v.removeLast() }
+        return v.isEmpty ? "192.168.4.1" : v
+    }
+
+    private func wifiProbe(_ host: String? = nil) -> Bool {
+        let h = sanitizeHost((host?.isEmpty == false) ? host! : wifiHost())
+        guard let url = URL(string: "http://\(h)/api/profile/status?probe=1") else { return false }
         var req = URLRequest(url: url)
-        req.timeoutInterval = 1.4
+        req.timeoutInterval = 1.2
         req.httpMethod = "GET"
         req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         let sem = DispatchSemaphore(value: 0)
@@ -670,11 +679,92 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         return (code, data, mime)
     }
 
+    /// 手机当前 Wi-Fi（en0）的 /24 网段前缀，例如 "192.168.43"。
+    private func localWifiPrefix() -> String? {
+        var addrs: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&addrs) == 0, let first = addrs else { return nil }
+        defer { freeifaddrs(addrs) }
+        var ptr = first
+        while true {
+            let ifa = ptr.pointee
+            if let sa = ifa.ifa_addr, sa.pointee.sa_family == UInt8(AF_INET) {
+                let name = String(cString: ifa.ifa_name)
+                if name == "en0" {
+                    var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                    if getnameinfo(sa, socklen_t(sa.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                        let ip = String(cString: host)
+                        if let idx = ip.lastIndex(of: ".") { return String(ip[..<idx]) }
+                    }
+                }
+            }
+            guard let next = ifa.ifa_next else { break }
+            ptr = next
+        }
+        return nil
+    }
+
+    /// 并发探测当前网段 1-254，返回第一个响应 P4CAN 接口的 IP（找不到返回空串）。
+    private func scanLanForBoard() -> String {
+        guard let prefix = localWifiPrefix() else { return "" }
+        let lock = NSLock()
+        var found: String?
+        let group = DispatchGroup()
+        let queue = DispatchQueue(label: "p4can.lan.scan", attributes: .concurrent)
+        let limiter = DispatchSemaphore(value: 32)
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 0.8
+        config.timeoutIntervalForResource = 1.8
+        config.waitsForConnectivity = false
+        let session = URLSession(configuration: config)
+        for i in 1...254 {
+            let host = "\(prefix).\(i)"
+            group.enter()
+            queue.async {
+                limiter.wait()
+                defer { limiter.signal(); group.leave() }
+                lock.lock()
+                let done = found != nil
+                lock.unlock()
+                if done { return }
+                guard let url = URL(string: "http://\(host)/api/profile/status?probe=1") else { return }
+                var req = URLRequest(url: url)
+                req.timeoutInterval = 0.8
+                let sem = DispatchSemaphore(value: 0)
+                var ok = false
+                session.dataTask(with: req) { data, resp, _ in
+                    if let h = resp as? HTTPURLResponse, h.statusCode > 0, let d = data {
+                        let t = String(data: d, encoding: .utf8) ?? ""
+                        if t.contains("profileName") || t.contains("fwVersion") || t.contains("setupMode") { ok = true }
+                    }
+                    sem.signal()
+                }.resume()
+                _ = sem.wait(timeout: .now() + 0.9)
+                if ok {
+                    lock.lock()
+                    if found == nil { found = host }
+                    lock.unlock()
+                }
+            }
+        }
+        _ = group.wait(timeout: .now() + 9.5)
+        session.invalidateAndCancel()
+        return found ?? ""
+    }
+
     private func handleNetMessage(_ body: [String: Any]) {
         if let cbId = body["probe"] as? Int {
+            let host = body["host"] as? String ?? ""
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let ok = self?.wifiProbe() ?? false
+                let ok = self?.wifiProbe(host) ?? false
                 let js = "window.__p4netProbeCb && window.__p4netProbeCb(\(cbId),\(ok ? "true" : "false"));"
+                DispatchQueue.main.async { self?.webView?.evaluateJavaScript(js, completionHandler: nil) }
+            }
+            return
+        }
+        if let cbId = body["scan"] as? Int {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let ip = self?.scanLanForBoard() ?? ""
+                let js = "window.__p4netScanCb && window.__p4netScanCb(\(cbId),'\(ip)');"
                 DispatchQueue.main.async { self?.webView?.evaluateJavaScript(js, completionHandler: nil) }
             }
             return

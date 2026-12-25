@@ -1114,6 +1114,19 @@ async function fastCmd(line) {
 }
 function wifiReachable() { try { return !!(window.P4NET_JS && window.P4NET_JS.reachable && window.P4NET_JS.reachable()); } catch (e) { return false; } }
 function wifiHostNow() { try { return (window.P4NET_JS && window.P4NET_JS.host && window.P4NET_JS.host()) || '192.168.4.1'; } catch (e) { return '192.168.4.1'; } }
+function wifiScanning() { try { return !!(window.P4NET_JS && window.P4NET_JS.scanning && window.P4NET_JS.scanning()); } catch (e) { return false; } }
+function wifiCandidates() { try { return (window.P4NET_JS && window.P4NET_JS.candidates && window.P4NET_JS.candidates()) || []; } catch (e) { return []; } }
+// 板子 STA IP 自动跟随：蓝牙 ui 紧凑包的 sip 或全量包 uplink.ip 变化时切换 Wi-Fi 直连地址
+let lastBoardIp = '';
+function notifyBoardIp(ip) {
+  const v = String(ip || '').trim();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v) || v === '0.0.0.0') return;
+  if (v === lastBoardIp) return;
+  lastBoardIp = v;
+  try { if (window.P4NET_JS && window.P4NET_JS.autoHost) window.P4NET_JS.autoHost(v); } catch (e) {}
+  if (S.sheet === 'net') renderNetSheet();
+  updateConnUI();
+}
 function setOffline(flag, reason) {
   S.offline = flag;
   const bar = $('offlineBar');
@@ -1145,9 +1158,9 @@ function updateConnUI() {
   }
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : 'Wi-Fi 直连 · 优先使用') : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '蓝牙未连接 · 当前使用 Wi-Fi 直连') : '未连接 · 点击扫描设备');
-  if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先使用 · ' + wifiHostNow()) : ('不可用 · 使用蓝牙 · ' + wifiHostNow()));
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.0') + ' · 界面 v' + (nat.uiVersion || 16) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.6.0');
+  if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 使用蓝牙 · ' + wifiHostNow())));
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.1') + ' · 界面 v' + (nat.uiVersion || 17) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.6.1');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1834,37 +1847,68 @@ function disconnectBle() { if (!Native.available) return; Native.invoke('disconn
 function renderBleDevices(devices) { S.bleDevices = Array.isArray(devices) ? devices : []; if (S.sheet === 'ble') renderBleSheet(); }
 
 /* ── Wi-Fi 中继 sheet ── */
+let netMsgHoldUntil = 0;
+function setNetMsg(text, holdMs) {
+  const m = $('netMsg');
+  if (m) m.textContent = text;
+  netMsgHoldUntil = Date.now() + (holdMs || 0);
+}
 function openNetSheet() {
   const host = wifiHostNow();
   const on = wifiReachable();
   const html = '<div class="ble-wrap">'
-    + '<div class="card-pad" style="font-size:13px;line-height:1.65;color:var(--muted)">手机连上板子热点（默认 192.168.4.1）或与板子处于同一局域网时，App 会自动改用 <b>Wi-Fi 直连</b> 读写状态与控制指令，速度比蓝牙隧道快一个数量级；Wi-Fi 不可用时自动回退蓝牙，两条链路可同时在线。</div>'
+    + '<div class="card-pad" style="font-size:13px;line-height:1.65;color:var(--muted)">手机连上板子热点（默认 192.168.4.1）或与板子处于同一局域网时，App 会自动改用 <b>Wi-Fi 直连</b> 读写状态与控制指令，速度比蓝牙隧道快一个数量级；Wi-Fi 不可用时自动回退蓝牙，两条链路可同时在线。<br><b>自动跟随板子 IP：</b>蓝牙连接时固件会把板子在热点里的新 IP 随状态上报，App 自动切换；没有蓝牙时也会自动扫描当前 Wi-Fi 的 /24 网段找到板子。</div>'
     + '<div class="kv"><b>当前状态</b><span id="netState">' + (on ? '可用（优先 Wi-Fi）' : '不可用（使用蓝牙）') + '</span></div>'
-    + '<div class="card-pad"><div class="lab-control-title">板卡地址（host 或 host:port）</div>'
+    + '<div class="kv"><b>当前地址</b><span id="netCur">' + esc(host) + '</span></div>'
+    + '<div class="card-pad"><div class="lab-control-title">板卡地址（host 或 host:port，留空恢复自动发现）</div>'
     + '<input class="field" id="netHost" value="' + esc(host) + '" placeholder="192.168.4.1" inputmode="url" autocomplete="off">'
-    + '<div class="ble-actions" style="margin-top:10px"><button class="btn primary" id="netSave">保存并检测</button><button class="btn" id="netProbe">重新检测</button></div>'
+    + '<div class="ble-actions" style="margin-top:10px"><button class="btn primary" id="netSave">保存并检测</button><button class="btn" id="netProbe">重新检测</button><button class="btn" id="netScan">扫描局域网</button></div>'
     + '<div class="ble-status" id="netMsg"></div></div></div>';
   openSheet('net', 'Wi-Fi 数据通道', html, () => {
     $('netSave').onclick = () => {
-      const v = ($('netHost').value || '').trim() || '192.168.4.1';
-      if (window.P4NET_JS && window.P4NET_JS.setHost) window.P4NET_JS.setHost(v);
-      $('netMsg').textContent = '正在检测 ' + v + ' …';
+      const v = ($('netHost').value || '').trim();
+      if (window.P4NET_JS && window.P4NET_JS.setHost) {
+        if (v) window.P4NET_JS.setHost(v);
+        else if (window.P4NET_JS.resetHost) window.P4NET_JS.resetHost();
+      }
+      setNetMsg(v ? ('正在检测 ' + v + ' …') : '已恢复自动发现，正在检测…', 2600);
       setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
     };
     $('netProbe').onclick = () => {
-      $('netMsg').textContent = '正在检测…';
+      setNetMsg('正在检测…', 2000);
       if (window.P4NET_JS && window.P4NET_JS.probe) window.P4NET_JS.probe();
       setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
+    };
+    $('netScan').onclick = async () => {
+      const btn = $('netScan');
+      if (!window.P4NET_JS || !window.P4NET_JS.scan) { setNetMsg('当前环境不支持局域网扫描', 3000); return; }
+      btn.disabled = true; setNetMsg('正在扫描当前局域网（约需数秒）…', 12000); updateConnUI();
+      let ip = '';
+      try { ip = await window.P4NET_JS.scan(); } catch (e) { ip = ''; }
+      btn.disabled = false;
+      if (ip) {
+        setNetMsg('已发现板卡：' + ip + '，正在切换…', 2500);
+        if ($('netHost')) $('netHost').value = ip;
+        updateConnUI();
+        setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1500);
+      } else {
+        setNetMsg('未在局域网中发现板卡：请确认手机与板子连在同一个 Wi-Fi，或板子已连上当前热点。', 4000);
+        updateConnUI();
+      }
     };
   });
 }
 function renderNetSheet() {
   if (S.sheet !== 'net') return;
   const on = wifiReachable();
+  const host = wifiHostNow();
   const st = $('netState');
   if (st) st.textContent = on ? '可用（优先 Wi-Fi）' : '不可用（使用蓝牙）';
+  if ($('netCur')) $('netCur').textContent = host;
+  const inp = $('netHost');
+  if (inp && document.activeElement !== inp && on) inp.value = host;
   const msg = $('netMsg');
-  if (msg) msg.textContent = on ? ('Wi-Fi 直连正常：' + wifiHostNow() + '，状态与控制已走 Wi-Fi。') : '未检测到板卡 HTTP 服务，继续使用蓝牙隧道。';
+  if (msg && Date.now() > netMsgHoldUntil) msg.textContent = on ? ('Wi-Fi 直连正常：' + host + '，状态与控制已走 Wi-Fi。') : (wifiScanning() ? '正在扫描局域网…' : '未检测到板卡 HTTP 服务，继续使用蓝牙隧道。');
 }
 function openWifiSheet() {
   const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">中继状态</div><div class="card-sub" id="wsState">读取中…</div></div>'
@@ -2080,8 +2124,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.6.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 14);
-    const uiCur = '界面 v' + (st.uiVersion || 16) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.6.1') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 16);
+    const uiCur = '界面 v' + (st.uiVersion || 17) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2799,15 +2843,16 @@ function compactToState(d) {
       ssid: d.upSsid || '', channel: d.ch || 0
     },
     wifi: { ssid: d.apSsid || '', ip: d.apIp || '', apIpTarget: d.apIp || '', actualChannel: d.ch || 0, effectiveChannel: d.ch || 0, bandModeActive: d.bm || '', fwVersion: d.fw },
+    sip: d.sip || '',
     autoStatus: {
       ap: !!d.ap, apv: !!d.apv, apd: Number(d.apd) || 0, tq: Number(d.tq) || 0, ho: Number(d.ho) || 0,
       nagOn: !!d.ng, r79s: d.r79s || '', r79ok: Number(d.r79ok) || 0, r79f: Number(d.r79f) || 0,
       r79a: d.r79a != null ? Number(d.r79a) : 999999,
       sx: !!d.sx, sxa: !!d.sxa, sxp: Number(d.sxp) || 0, sxc: Number(d.sxc) || 0, alc: !!d.alc,
       buses: [
-        { name: 'BODY', online: !!d.b1, ready: !!(Number(d.br) & 1), ageMs: Number(d.ba1) || 0 },
-        { name: 'CHASSIS', online: !!d.b2, ready: !!(Number(d.br) & 2), ageMs: Number(d.ba2) || 0 },
-        { name: 'PARTY', online: !!d.b3, ready: !!(Number(d.br) & 4), ageMs: Number(d.ba3) || 0 }
+        { name: 'BODY', online: !!d.b1, ready: !!(Number(d.brm) & 1), ageMs: Number(d.ba1) || 0 },
+        { name: 'CHASSIS', online: !!d.b2, ready: !!(Number(d.brm) & 2), ageMs: Number(d.ba2) || 0 },
+        { name: 'PARTY', online: !!d.b3, ready: !!(Number(d.brm) & 4), ageMs: Number(d.ba3) || 0 }
       ]
     }
   };
@@ -2815,6 +2860,9 @@ function compactToState(d) {
 function applyState(d, full) {
   if (d && d.c === 1) d = compactToState(d);
   if (!d) return;
+  // 板子 STA IP（热点里的新地址）：蓝牙紧凑包 sip / 全量包 uplink.ip
+  const sip = d.sip || (d.uplink && d.uplink.ip) || '';
+  if (sip) notifyBoardIp(sip);
   if (d.profile) S.profile = Object.assign(S.profile || {}, d.profile);
   if (d.vehicle) S.vehicle = Object.assign(S.vehicle || {}, d.vehicle);
   if (d.board) S.board = Object.assign(S.board || {}, d.board);
