@@ -226,6 +226,14 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .dev-bus .s i{width:6px;height:6px;border-radius:50%;background:#c7c9cf;display:inline-block}
 .dev-bus .s.on i{background:#22c55e}
 .dev-bus .s.wait i{background:#f59e0b}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;padding:12px 0 4px}
+.stat-cell{text-align:center;min-width:0}
+.stat-cell .v{font-size:14px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-cell .k{font-size:10.5px;color:var(--muted);margin-top:2px}
+.stat-cell .v.ok{color:var(--green)}
+.stat-cell .v.warn{color:var(--amber)}
+.stat-cell .v.off{color:var(--muted)}
+
 .dev-fw{margin-top:12px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
 .dev-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line2);border-bottom:1px solid var(--line2)}
 .dev-cell{background:#fff;padding:13px 6px;text-align:center}
@@ -396,6 +404,24 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
   </div>
 
+  <div class="sec-head"><div class="sec-title">智驾与注入状态</div><span class="sec-note" id="homeApSub">—</span></div>
+  <div class="card" style="padding:0 16px 4px">
+    <div class="stat-grid" id="homeAutoStats">
+      <div class="stat-cell"><div class="v" id="hsAp">--</div><div class="k">AP 状态</div></div>
+      <div class="stat-cell"><div class="v" id="hsTorque">--</div><div class="k">原厂扭矩</div></div>
+      <div class="stat-cell"><div class="v" id="hsNag">--</div><div class="k">NAG</div></div>
+      <div class="stat-cell"><div class="v" id="hsBlink">--</div><div class="k">转向灯</div></div>
+      <div class="stat-cell"><div class="v" id="hsTlssc">--</div><div class="k">TLSSC</div></div>
+      <div class="stat-cell"><div class="v" id="hsAlc">--</div><div class="k">越野 ALC</div></div>
+      <div class="stat-cell"><div class="v" id="hsS3xy">--</div><div class="k">S3XY 蓝牙</div></div>
+      <div class="stat-cell"><div class="v" id="hsR79">--</div><div class="k">R79 注入</div></div>
+    </div>
+    <div class="kv" style="padding:8px 0 10px"><b>R79 最近发送</b><span id="hsR79Tx">--</span></div>
+  </div>
+
+  <div class="sec-head"><div class="sec-title">CAN 总线</div><span class="sec-note" id="hsCanNote">未接 CAN 线显示等待报文</span></div>
+  <div class="card"><div class="dev-buses" id="homeBuses" style="margin:0 0 10px"></div></div>
+
   <button class="banner" id="homeUplinkBanner">
     <span class="banner-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1.3" fill="currentColor" stroke="none"/></svg></span>
     <span class="banner-main"><div class="banner-title" id="homeUplinkTitle">Wi-Fi 中继</div><div class="banner-sub" id="homeUplinkSub">读取中…</div></span>
@@ -516,6 +542,10 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="row clickable" data-detail="vision"><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-detail="lane"><div class="row-main"><div class="row-title">变道设置</div><div class="row-sub">自动变道 ALC · 无确认变道 · ULC 越野/盲区</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-detail="country"><div class="row-main"><div class="row-title">国家 / 地图</div><div class="row-sub">国家预设 · 地图区域</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-detail="s3xy"><div class="row-main"><div class="row-title">S3XY 蓝牙按钮</div><div class="row-sub">蓝牙主机开关 · 自动回连 · 配对状态 · 扫描/清除</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-detail="nagh"><div class="row-main"><div class="row-title">Nag 人工接管（Mode H）</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 策略/阈值 · 视觉救援</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-detail="diag"><div class="row-main"><div class="row-title">系统诊断</div><div class="row-sub">芯片温度 · 内存 · 复位原因 · 启动记录 · BLE 桥统计 · CAN 总线</div></div><span class="row-val">查看 ›</span></div>
+    <div class="row clickable" data-detail="cangpio"><div class="row-main"><div class="row-title">CAN GPIO 引脚</div><div class="row-sub">三路 CAN 当前/默认 TX/RX 引脚映射（修改请用网页端）</div></div><span class="row-val">查看 ›</span></div>
     <div class="row clickable" data-detail="service"><div class="row-main"><div class="row-title">服务模式</div><div class="row-sub">进入服务模式 · TLSSC 恢复</div></div><span class="row-val">设置 ›</span></div>
   </div>
 <div class="card">
@@ -828,7 +858,7 @@ function errText(e) {
    预览模式模拟后端
    ══════════════════════════════════════════════════════════════════════════ */
 const DEMO = {
-  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.8-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
+  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.9-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
   tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, replayOk: 48, replayFail: 0, windowLeft: 0, windowMs: 60000, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErrName: 'OK' },
   blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryCount: 0, txOk: 7, txFail: 0, cancelPaused: false, behaviorType: 'NOA' },
   lighting: { ok: true, apForcedHighBeam: false, dynamicBrakeMode: 1, running: false, apActive: false, stalkSupported: true, bodyTxSupported: true, strobeGesture: false, strobeActive: false, hornFlash: true, hornActive: false, pilotMode: 0, reverseRearFog: true, rearFogBurstActive: false, rearFogLampOn: false, rearFogTemplateReady: true, highBeamTemplateReady: true, txOk: 25, txFail: 0 },
@@ -841,7 +871,7 @@ const DEMO = {
     right: { action: 0, result: 0, posFresh: true, txOk: 5, txFail: 0, yields: 0, lumbarMask: 0, massage: 0, massageStep: 0, massageCycles: 0, pos: { valid: true, track: 120, back: 860, lift: 210, tilt: 420 }, occSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 }, unoccSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 } } },
   features: { ok: true, lab: false, preheat: true, doorCancel: true, bodyControlsSupported: true, advancedEapSupported: true, nagTorqueSupported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, s3xy: false },
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
-  wifi: { ok: true, fwVersion: 'v2.5.8-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
+  wifi: { ok: true, fwVersion: 'v2.5.9-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
@@ -1110,8 +1140,8 @@ function updateConnUI() {
   }
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.7') + ' · 界面 v' + (nat.uiVersion || 13) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.7');
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.8') + ' · 界面 v' + (nat.uiVersion || 14) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.8');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1320,7 +1350,50 @@ function renderHome() {
   $('homeGear').textContent = (v.gearSeen && v.gear && v.gear !== '-') ? v.gear : '--';
   $('homeAmb').innerHTML = v.ambientSeen ? (n1(v.ambientC, 1) + '<small>°C</small>') : '--';
   $('homeBattTemp').innerHTML = v.packTempSeen ? (n1(v.packTempAvgC, 1) + '<small>°C</small>') : '--';
-  syncQuickGrid(); renderUplink();
+  syncQuickGrid(); renderUplink(); renderHomeStatus();
+}
+function renderHomeStatus() {
+  const a = S.autoStatus || {};
+  const hasNew = a.apv !== undefined;
+  const apv = hasNew ? !!a.apv : !!(S.blinkA && S.blinkA.dasStateValid);
+  const apd = hasNew ? (Number(a.apd) || 0) : Number((S.blinkA && S.blinkA.dasState) || 0);
+  const apAct = hasNew ? !!a.ap : !!(S.nag && S.nag.apActive);
+  const ap = (() => {
+    if (!apv) return { t: '未知', cls: 'off', sub: '等待 DAS 状态' };
+    if (apAct && (apd === 3 || apd === 4)) return { t: 'Autosteer', cls: 'ok', sub: 'AP · Autosteer' };
+    if (apAct && (apd === 5 || apd === 6)) return { t: 'NOA', cls: 'ok', sub: 'AP · NOA / FSD' };
+    if (!apAct) return { t: '待命', cls: 'off', sub: 'AP 未激活' };
+    return { t: '未知', cls: 'off', sub: '等待 DAS 状态' };
+  })();
+  const setV = (id, text, cls) => { const el = $(id); if (!el) return; el.textContent = text; el.className = 'v' + (cls ? (' ' + cls) : ''); };
+  setV('hsAp', ap.t, ap.cls);
+  if ($('homeApSub')) $('homeApSub').textContent = ap.sub;
+  const tq = hasNew ? (Number(a.tq) || 0) : Math.round((Number(S.nag && S.nag.torque) || 0) * 100);
+  setV('hsTorque', (tq / 100).toFixed(2) + ' Nm', Math.abs(tq) > 1 ? 'warn' : '');
+  const nagOn = a.nagOn != null ? a.nagOn : !!(S.nagCfg && S.nagCfg.enabled);
+  setV('hsNag', !nagOn ? 'OFF' : (apAct ? 'ACTIVE' : 'STANDBY'), !nagOn ? 'off' : (apAct ? 'ok' : 'warn'));
+  setV('hsBlink', (S.blinkA && S.blinkA.enabled) ? '开启' : '关闭', (S.blinkA && S.blinkA.enabled) ? 'ok' : 'off');
+  setV('hsTlssc', (S.tlssc && S.tlssc.enabled) ? '开启' : '关闭', (S.tlssc && S.tlssc.enabled) ? 'ok' : 'off');
+  setV('hsAlc', a.alc ? '开启' : '关闭', a.alc ? 'ok' : 'off');
+  setV('hsS3xy', a.sx ? ((a.sxc || 0) + '/' + (a.sxp || 0)) : 'BT OFF', a.sx ? ((a.sxp && a.sxc >= a.sxp) ? 'ok' : 'warn') : 'off');
+  const r79ok = !!a.r79s && a.r79s === 'ACTIVE';
+  setV('hsR79', a.r79s || '--', r79ok ? 'ok' : (a.r79s ? 'warn' : 'off'));
+  if ($('hsR79Tx')) $('hsR79Tx').textContent = (!a.r79a || a.r79a >= 999999) ? ('暂无 · 成功 ' + (a.r79ok || 0) + ' / 失败 ' + (a.r79f || 0))
+    : (Math.round(a.r79a) + ' ms 前 · 成功 ' + (a.r79ok || 0) + ' / 失败 ' + (a.r79f || 0));
+  const box = $('homeBuses');
+  if (box) {
+    const buses = (Array.isArray(a.buses) && a.buses.length) ? a.buses : (S.board && Array.isArray(S.board.buses) && S.board.buses.length ? S.board.buses : null);
+    box.innerHTML = [0, 1, 2].map(i => {
+      const x = buses ? buses[i] : null;
+      let label = '读取中', cls = '';
+      if (x) {
+        if (x.online) { label = 'LIVE ' + Math.round(x.ageMs || 0) + 'ms'; cls = ' on'; }
+        else if (x.ready) { label = '等待报文'; cls = ' wait'; }
+        else { label = '离线'; }
+      }
+      return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc((x && x.name) || ['BODY', 'CHASSIS', 'PARTY'][i]) + '</div><div class="s' + cls + '"><i></i>' + label + '</div></div>';
+    }).join('');
+  }
 }
 function renderBoard() {
   const b = S.board || {};
@@ -1963,8 +2036,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.5.7') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 12);
-    const uiCur = '界面 v' + (st.uiVersion || 13) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.5.8') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 13);
+    const uiCur = '界面 v' + (st.uiVersion || 14) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2412,6 +2485,106 @@ function openServiceDetail() {
   });
 }
 
+
+function openS3xyDetail() {
+  const html = '<div class="card" id="dtSxCard"><div class="status-line">读取 S3XY 蓝牙状态…</div></div>';
+  openSheet('detail', 'S3XY 蓝牙按钮', html, async () => {
+    let s = {};
+    try { s = await apiJson('/api/s3xy/stats'); } catch (e) { handleApiError(e); }
+    const h = '<div class="card">'
+      + dRow('蓝牙主机（外接按钮通道）', '开启后板子作为 BLE 主机连接 S3XY 按钮；关闭可释放 BLE 给手机 App', dSw('dtSxEn', s.bluetoothEnabled))
+      + dRow('自动回连', '上车后自动重连已配对按钮', dSw('dtSxAuto', s.autoEnabled))
+      + '<div class="btn-row" style="padding-top:0"><button class="btn" id="dtSxScan">扫描附近按钮</button><button class="btn danger" id="dtSxReset">清除全部配对</button></div>'
+      + dInfo('dtSxCnt', '已配对 / 已连接', (s.pairedCount || 0) + ' / ' + (s.connectedCount || 0))
+      + dInfo('dtSxInit', 'BLE 初始化 / 加密自检', (s.bleInitialized ? '是' : '否') + ' / ' + (s.cryptoSelfTestOk ? '通过' : '未通过'))
+      + dInfo('dtSxErr', '最近错误', s.discoveryError || s.probeError || '无')
+      + '</div><div class="mini-note">S3XY 蓝牙主机与手机 App 共用板载 BLE，同时使用时连接可能互相影响。</div>';
+    $('dtSxCard').outerHTML = h;
+    dToggle('dtSxEn', v => v ? '/api/s3xy/bluetooth-enable' : '/api/s3xy/bluetooth-disable', '蓝牙主机已开启', '蓝牙主机已关闭');
+    dToggle('dtSxAuto', v => v ? '/api/s3xy/auto-enable' : '/api/s3xy/auto-disable', '自动回连已开启', '自动回连已关闭');
+    $('dtSxScan').onclick = () => dPost('/api/s3xy/scan', '已开始扫描 S3XY 按钮');
+    $('dtSxReset').onclick = async () => { const yes = await confirmDialog('清除全部 S3XY 配对', '将删除全部已配对的 S3XY 按钮，需要重新配对。确定？', '清除'); if (yes) dPost('/api/s3xy/reset-all', '已清除全部配对'); };
+  });
+}
+
+function openNagHDetail() {
+  const html = '<div class="card" id="dtNagHCard"><div class="status-line">读取 Mode H 人工接管参数…</div></div>';
+  openSheet('detail', 'Nag 人工接管（Mode H）', html, async () => {
+    let c = {};
+    try { c = await apiJson('/api/nag/h-profile/stats'); } catch (e) { handleApiError(e); }
+    const h = '<div class="card">'
+      + dNum('dtNhPeakMin', '峰值扭矩下限（Nm，1.00..3.00）', c.peakMinNm, 1, 3, 0.05)
+      + dNum('dtNhPeakMax', '峰值扭矩上限（Nm，1.00..3.00）', c.peakMaxNm, 1, 3, 0.05)
+      + dNum('dtNhCarMin', '驻车扭矩下限（Nm，0.10..0.80）', c.carrierMinNm, 0.1, 0.8, 0.05)
+      + dNum('dtNhCarMax', '驻车扭矩上限（Nm，0.10..0.80）', c.carrierMaxNm, 0.1, 0.8, 0.05)
+      + dSegRow('HO 策略', '始终 HO=1 / 阈值 HO=1 / 分级 HO=1·2', 'dtNhPolicy', [[0, '始终 HO=1'], [1, '阈值 HO=1'], [2, '分级 HO=1/2']], c.hoPolicy != null ? c.hoPolicy : 0)
+      + dNum('dtNhHo1', 'HO1 阈值（Nm，0.10..3.00）', c.ho1ThresholdNm, 0.1, 3, 0.05)
+      + dNum('dtNhHo2', 'HO2 阈值（Nm，0.10..3.00）', c.ho2ThresholdNm, 0.1, 3, 0.05)
+      + dRow('视觉警告救援', '检测到视觉警告时补充扭矩', dSw('dtNhVisual', c.visualRescueEnabled))
+      + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtNhSave" style="grid-column:1/-1">保存人工接管参数</button><button class="btn danger" id="dtNhReset" style="grid-column:1/-1">恢复默认</button></div>'
+      + '</div><div class="mini-note">仅在 NAG 波形模式为 H（人工接管）时生效；数值单位 Nm，支持两位小数。</div>';
+    $('dtNagHCard').outerHTML = h;
+    $('dtNhSave').onclick = () => {
+      const q = ['peakMinNm', 'peakMaxNm', 'carrierMinNm', 'carrierMaxNm', 'ho1ThresholdNm', 'ho2ThresholdNm']
+        .map((k, i) => [k, $(['dtNhPeakMin', 'dtNhPeakMax', 'dtNhCarMin', 'dtNhCarMax', 'dtNhHo1', 'dtNhHo2'][i]).value.trim()])
+        .filter(x => x[1] !== '' && isFinite(Number(x[1])))
+        .map(x => x[0] + '=' + encodeURIComponent(Number(x[1]).toFixed(2)));
+      q.push('hoPolicy=' + dSegVal('dtNhPolicy'));
+      q.push('visualRescueEnabled=' + ($('dtNhVisual').checked ? 1 : 0));
+      dPost('/api/nag/h-profile/update?' + q.join('&'), '人工接管参数已保存');
+    };
+    $('dtNhReset').onclick = async () => { const yes = await confirmDialog('恢复默认人工接管参数', '将 Mode H 人工接管参数恢复为默认值。确定？', '恢复'); if (yes) dPost('/api/nag/h-profile/reset', '已恢复默认参数'); };
+  });
+}
+
+function openDiagDetail() {
+  const html = '<div class="card" id="dtDiagCard"><div class="status-line">读取系统诊断…</div></div>';
+  openSheet('detail', '系统诊断', html, async () => {
+    let b = {}, ble = {}, mem = {};
+    try {
+      const res = await Promise.all([apiJson('/api/board/status'), apiJson('/api/ble-bridge/stats').catch(() => ({})), apiJson('/api/system/stats?section=memory').catch(() => ({}))]);
+      b = res[0] || {}; ble = res[1] || {}; mem = res[2] || {};
+    } catch (e) { handleApiError(e); }
+    const buses = Array.isArray(b.buses) ? b.buses : [];
+    const log = Array.isArray(b.bootLog) ? b.bootLog.slice(0, 5) : [];
+    const kb = (v) => (v != null ? (Math.round(v / 1024) + ' KB') : '--');
+    const h = '<div class="card">'
+      + dInfo('dtDgTemp', '芯片温度 / 峰值', (b.chipTempSeen ? n1(b.chipTempC, 1) + ' °C' : '--') + ' / ' + (b.chipPeakC != null ? n1(b.chipPeakC, 1) + ' °C' : '--') + (b.chipTempHot ? ' · 高温' : (b.chipTempWarn ? ' · 偏热' : '')))
+      + dInfo('dtDgRst', '复位原因 / 启动序号', (b.resetReasonText || '--') + ' · #' + (b.bootSeq || 0))
+      + dInfo('dtDgUp', '运行时间', secText(b.uptimeSec))
+      + dInfo('dtDgHeap', '剩余堆 / 最小堆', (b.freeHeapKb != null ? b.freeHeapKb + ' KB' : '--') + ' / ' + kb(mem.minFreeHeap))
+      + dInfo('dtDgRam', '内部 RAM 空闲 / 最小', kb(mem.internalRamFreeBytes) + ' / ' + kb(mem.internalRamMinFreeBytes))
+      + dInfo('dtDgPs', 'PSRAM 空闲 / 最小', kb(mem.psramFreeBytes) + ' / ' + kb(mem.psramMinFreeBytes))
+      + '</div><div class="sec-head"><div class="sec-title">BLE 桥</div></div><div class="card">'
+      + dInfo('dtDgBle', 'MTU / 分片', (ble.mtu || '--') + ' / ' + (ble.chunk || '--'))
+      + dInfo('dtDgBleCnt', '命令数 / API 成功 / 失败', (ble.cmds || 0) + ' / ' + (ble.apiOk || 0) + ' / ' + (ble.apiFail || 0))
+      + '</div><div class="sec-head"><div class="sec-title">CAN 总线</div></div><div class="card">'
+      + (buses.length ? buses.map(x => dInfo('', x.name, (x.online ? ('在线 ' + Math.round(x.ageMs || 0) + ' ms') : (x.ready ? '等待报文' : '离线')) + ' · RX ' + (x.rxCount || 0))).join('') : '<div class="status-line">暂无总线数据</div>')
+      + '</div><div class="sec-head"><div class="sec-title">启动记录（最近 5 次）</div></div><div class="card"><div class="card-pad">'
+      + (log.length ? log.map(r => '<div class="boot-row"><span class="l">#' + esc(r.bootSeq) + ' ' + esc(r.reason || '') + '</span><span class="r">' + (r.prevValid ? ('上次运行 ' + secText(r.prevUptimeSec)) : ('启动 ' + Math.round(r.bootMs || 0) + ' ms')) + '</span></div>').join('') : '<div class="status-line">暂无启动记录</div>')
+      + '</div></div>';
+    $('dtDiagCard').outerHTML = h;
+  });
+}
+
+function openCanGpioDetail() {
+  const html = '<div class="card" id="dtGpioCard"><div class="status-line">读取 CAN GPIO…</div></div>';
+  openSheet('detail', 'CAN GPIO 引脚', html, async () => {
+    let g = {};
+    try { g = await apiJson('/api/system/can-gpio'); } catch (e) { handleApiError(e); }
+    const names = ['CAN 1 · BODY', 'CAN 2 · CHASSIS', 'CAN 3 · PARTY'];
+    const rows = (arr) => Array.isArray(arr) ? arr.map((x, i) => dInfo('', names[i], 'TX ' + x.tx + ' / RX ' + x.rx)).join('') : '<div class="status-line">无数据</div>';
+    const h = '<div class="card">'
+      + dInfo('dtGpioSt', '当前状态', g.valid ? (g.rebootRequired ? '需重启生效' : '已生效') : '配置异常 / 需重启') + (g.error ? '' : '')
+      + dInfo('dtGpioErr', '错误信息', g.error || '无')
+      + '</div><div class="sec-head"><div class="sec-title">当前生效</div></div><div class="card">' + rows(g.active) + '</div>'
+      + '<div class="sec-head"><div class="sec-title">已保存</div></div><div class="card">' + rows(g.saved) + '</div>'
+      + '<div class="sec-head"><div class="sec-title">默认引脚</div></div><div class="card">' + rows(g.defaults) + '</div>'
+      + '<div class="mini-note">可用引脚：' + (Array.isArray(g.allowedPins) ? g.allowedPins.join(', ') : '--') + '。修改引脚需停 CAN 并在网页端「CAN GPIO」面板操作，保存后重启生效。</div>';
+    $('dtGpioCard').outerHTML = h;
+  });
+}
+
 function openDetail(name) {
   switch (name) {
     case 'lighting': return openLightingDetail();
@@ -2426,6 +2599,10 @@ function openDetail(name) {
     case 'lane': return openLaneDetail();
     case 'country': return openCountryDetail();
     case 'service': return openServiceDetail();
+    case 's3xy': return openS3xyDetail();
+    case 'nagh': return openNagHDetail();
+    case 'diag': return openDiagDetail();
+    case 'cangpio': return openCanGpioDetail();
   }
 }
 
@@ -2576,7 +2753,18 @@ function compactToState(d) {
       subnetConflict: !!d.upCf, gatewayRttMs: Number(d.upRtt) || 0,
       ssid: d.upSsid || '', channel: d.ch || 0
     },
-    wifi: { ssid: d.apSsid || '', ip: d.apIp || '', apIpTarget: d.apIp || '', actualChannel: d.ch || 0, effectiveChannel: d.ch || 0, bandModeActive: d.bm || '', fwVersion: d.fw }
+    wifi: { ssid: d.apSsid || '', ip: d.apIp || '', apIpTarget: d.apIp || '', actualChannel: d.ch || 0, effectiveChannel: d.ch || 0, bandModeActive: d.bm || '', fwVersion: d.fw },
+    autoStatus: {
+      ap: !!d.ap, apv: !!d.apv, apd: Number(d.apd) || 0, tq: Number(d.tq) || 0, ho: Number(d.ho) || 0,
+      nagOn: !!d.ng, r79s: d.r79s || '', r79ok: Number(d.r79ok) || 0, r79f: Number(d.r79f) || 0,
+      r79a: d.r79a != null ? Number(d.r79a) : 999999,
+      sx: !!d.sx, sxa: !!d.sxa, sxp: Number(d.sxp) || 0, sxc: Number(d.sxc) || 0, alc: !!d.alc,
+      buses: [
+        { name: 'BODY', online: !!d.b1, ready: !!(Number(d.br) & 1), ageMs: Number(d.ba1) || 0 },
+        { name: 'CHASSIS', online: !!d.b2, ready: !!(Number(d.br) & 2), ageMs: Number(d.ba2) || 0 },
+        { name: 'PARTY', online: !!d.b3, ready: !!(Number(d.br) & 4), ageMs: Number(d.ba3) || 0 }
+      ]
+    }
   };
 }
 function applyState(d, full) {
@@ -2597,6 +2785,7 @@ function applyState(d, full) {
   if (d.nag) S.nag = Object.assign({}, S.nag || {}, d.nag);
   if (d.nagCfg) S.nagCfg = Object.assign({}, S.nagCfg || {}, d.nagCfg);
   if (d.moduleSwitch) S.moduleSwitch = Object.assign({}, S.moduleSwitch || {}, d.moduleSwitch);
+  if (d.autoStatus) S.autoStatus = d.autoStatus;
   if (d.features) S.features = d.features;
   if (d.seat) S.seat = d.seat;
   if (d.capture) S.capture = d.capture;
@@ -2680,7 +2869,12 @@ function initNativeEvents() {
 async function init() {
   const params = new URLSearchParams(location.search);
   S.demo = params.has('demo') || (location.protocol === 'file:' && !Native.available);
-  if (S.demo) { $('demoBadge').hidden = false; setOffline(false); }
+  if (S.demo) {
+    $('demoBadge').hidden = false; setOffline(false);
+    S.autoStatus = { ap: true, apv: true, apd: 3, tq: 42, ho: 2, nagOn: true, r79s: 'ACTIVE', r79ok: 12, r79f: 0, r79a: 1200,
+      sx: true, sxa: true, sxp: 2, sxc: 2, alc: false,
+      buses: [{ name: 'BODY', online: true, ready: true, ageMs: 96 }, { name: 'CHASSIS', online: true, ready: true, ageMs: 180 }, { name: 'PARTY', online: true, ready: true, ageMs: 340 }] };
+  }
   renderQuickGrid();
   const credits = [
     '@06066060606060 — P4can-universal-unlock：P4-CAN 通用底层框架与 v3.29.3 基线。',

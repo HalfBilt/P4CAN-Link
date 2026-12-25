@@ -3,11 +3,17 @@
 Tesla CAN firmware, web console and Android / iOS Bluetooth apps for the 2022 Model Y (Model Y Legacy).
 Hardware: ESP32-P4 + ESP32-C6, 32 MB flash, board rev v3.2, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- Versions: firmware `v2.5.8-Link` (internal test), apps `2.5.7` (Shell 12), UI package v13
+- Versions: firmware `v2.5.9-Link` (internal test), apps `2.5.8` (Shell 13), UI package v14
 - Repository: `https://github.com/HalfBilt/P4CAN-Link` (public, in-app updates need no token)
 - License: GPL-3.0-or-later
 
 The main documentation is in Chinese: [README.md](README.md).
+
+## Online demo
+
+- **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
+- Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically so the demo page always matches the latest interface.
+- Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
 
 ## What is what
 
@@ -30,14 +36,14 @@ v2.5 adds no new car-control features. It changes the high-beam strobe gesture, 
 Built with Arduino-ESP32 **3.3.12**, FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- Web OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v2.5.8.bin` or `P4CAN-Link.C6.en.OTA.v2.5.8.bin`, uploaded from the web console at `http://192.168.4.1` (Settings -> Online flashing).
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.8.merged.bin`
+- Web OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v2.5.9.bin` or `P4CAN-Link.C6.en.OTA.v2.5.9.bin`, uploaded from the web console at `http://192.168.4.1` (Settings -> Online flashing).
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.9.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - Android / iOS are built by `.github/workflows/build-apps.yml` on every push touching `apps/**`: signed APK for Android, unsigned arm64 IPA for iOS.
-- Android `2.5.7` (versionCode 14), iOS `2.5.7` (build 14), shell `SHELL_VERSION = 12`.
+- Android `2.5.8` (versionCode 15), iOS `2.5.8` (build 15), shell `SHELL_VERSION = 13`.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow

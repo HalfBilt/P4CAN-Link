@@ -1,19 +1,19 @@
 {
-  "version": "v2.5.8",
-  "fwVersion": "v2.5.8-Link",
-  "notes": "P4CAN Link v2.5.8：修复 /api/state 与 full=1 非法 JSON（App 离线/板子未响应的根因）、diag 截断；Android 13+ 通知回调与握手；App 详细设置页（灯光/NAG/SmartShift/R79/FSD 等）与 CAN 状态显示。",
+  "version": "v2.5.9",
+  "fwVersion": "v2.5.9-Link",
+  "notes": "P4CAN Link v2.5.9：BLE ui 状态扩展（AP/扭矩/NAG/R79/S3XY/ALC/CAN 总线）；App 首页状态卡与 4 个新详情页；在线演示页。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.8.bin",
-      "size": 1780224,
-      "sha256": "60b1e8b35f0698d8e1a3aa62b5feabd7c4a5acfc23c93a33644679b98032de8d",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.8.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.9.bin",
+      "size": 1781168,
+      "sha256": "b4e8852ad98ae557171e8cccbded40fb84bd519909a5871ac0cda81063af7ad6",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.9.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.5.8.bin",
-      "size": 1774320,
-      "sha256": "6c69895b4ccd9bab590fefce315e62cc9d640e211b070cfa40381ff0702663bc",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.8.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.5.9.bin",
+      "size": 1775264,
+      "sha256": "09fa7be9634df9ed5055d5b3addf7f4221bd6121919f82aff5ed6eeecde4cb7c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.9.bin"
     }
   ]
 }

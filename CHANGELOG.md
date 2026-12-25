@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## v2.5.9-Link（内部测试：App 状态显示补齐 + 更多上游详情页 + 在线演示页）
+
+- **功能基线对齐**：功能以 `VictorHall6055` 基线为准（完整源码与网页端一致），参考 `baicyber/P4can-No-Reboot` 补齐状态显示项，并对照 `ldchenzee/P4CAN-PureEdition`（上游 06066060606060 v3.29.3 功能清单）确认 App 覆盖全部模块：智驾核心、灯光、自动换挡、优化重启（TLSSC 免重启）、车辆与数据、网络、系统与维护。
+- **蓝牙紧凑状态扩展**：`ui` 命令新增 AP 状态（ap/apv/apd）、原厂扭矩（tq）、Hands-On（ho）、R79 运行状态/成功/失败/最近发送（r79s/r79ok/r79f/r79a）、S3XY 蓝牙（sx/sxa/sxp/sxc）、越野 ALC（alc）以及三路 CAN 的在线/就绪/时延（b1~b3/br/ba1~ba3），单包约 680 字节。
+- **App 首页新增状态卡片**：「智驾与注入状态」显示 AP 状态、原厂扭矩、NAG、转向灯、TLSSC、越野 ALC、S3XY 蓝牙、R79 注入与最近发送；「CAN 总线」显示三路 BODY/CHASSIS/PARTY 的 LIVE/等待报文/离线与时延。
+- **新增 4 个详情页**：S3XY 蓝牙按钮（主机开关/自动回连/扫描/清除配对）、Nag 人工接管 Mode H（峰值/驻车扭矩、HO 策略与阈值、视觉救援）、系统诊断（芯片温度、复位原因、内存与 PSRAM、BLE 桥统计、CAN 总线、启动记录）、CAN GPIO 引脚（当前/已保存/默认映射只读查看）。
+- **在线演示页**：新增 `docs/demo/`（`index.html` 演示中心、`web.html` 网页端模拟数据、`app.html` App 预览模式），`tools/build_demo.py` 一键重建；GitHub Actions `Build online demo` 在界面文件变更时自动重建并提交，演示页始终反映最新界面。
+- **版本**：固件 `v2.5.9-Link`，Android/iOS `2.5.8`（versionCode/build 15），Shell 13，界面包 v14（`minShell=13`）。仅内部测试，不发布公开 Release。
+
 ## v2.5.8-Link（内部测试：修复 App 离线/板子未响应根因 + 上游功能详细设置页）
 
 - **修复 `/api/state` 与 `/api/state?full=1` 返回非法 JSON（关键）**：`httpFastState` 合并子对象时误删了开头的 `{`，输出成 `"tlssc":"enabled":false,...` / `"profile":"canBusCount":3,...`，导致 App 走 HTTP 隧道时解析失败：全量状态拿不到（CAN 显示离线、控制页详情缺失）、回退请求报“板子未响应”。已改为完整拼接子对象，并用电脑蓝牙直连实测两个接口均返回合法 JSON（`/api/state` 11.8 KB / 0.56 s，`full=1` 21 KB / 1.0 s）。

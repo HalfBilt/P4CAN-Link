@@ -7454,6 +7454,43 @@ static String p4BleUiJson() {
   if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
   char buf[1280];
   const bool upCg = p4UpConnecting || p4UpProbeActive || p4UpBgScanning;
+  bool apAct = false, apValid = false;
+  uint8_t apDs = 0;
+  portENTER_CRITICAL(&stateMux);
+  apAct = gateAPActive;
+  apValid = dasAutopilotStateValid;
+  apDs = dasAutopilotState4;
+  portEXIT_CRITICAL(&stateMux);
+  NagContext nagHomeCtx;
+  portENTER_CRITICAL(&nagCtxMux); nagHomeCtx = nagCtx; portEXIT_CRITICAL(&nagCtxMux);
+  const int32_t tqCenti = (int32_t)nagRealTorqueCenti;
+  bool s3xyBt = false, s3xyAuto = false;
+  portENTER_CRITICAL(&s3xyMux);
+  s3xyBt = s3xyBluetoothEnabled;
+  s3xyAuto = s3xyAutoEnabled;
+  portEXIT_CRITICAL(&s3xyMux);
+  const uint8_t s3xyPaired = s3xyRegisteredCount();
+  const uint8_t s3xyConn = s3xyConnectedCount();
+  uint8_t alcOn = 0;
+  portENTER_CRITICAL(&lab3f8Mux);
+  alcOn = (lab3f8AlcMode == LAB3F8_ALC_FORCE_ON) ? 1u : 0u;
+  portEXIT_CRITICAL(&lab3f8Mux);
+  uint32_t r79Ok = 0, r79Fail = 0, r79Age = 999999UL;
+  portENTER_CRITICAL(&r79LabMux);
+  r79Ok = r79LabTxOk; r79Fail = r79LabTxFail;
+  r79Age = r79LabLastTxMs ? (uint32_t)(now - r79LabLastTxMs) : 999999UL;
+  portEXIT_CRITICAL(&r79LabMux);
+  const R79RuntimeStatus r79rt = r79RuntimeStatusSnapshot(now);
+  const char *r79StateName = r79RuntimeStateName(r79rt.state);
+  int busOnline[3] = {0, 0, 0};
+  int busReadyMask = 0;
+  uint32_t busAge[3] = {0, 0, 0};
+  for (uint8_t b = 0; b < 3 && b < P4_CAN_COUNT; ++b) {
+    const uint32_t last = p4CanLastRxMs[b];
+    busAge[b] = last ? (uint32_t)(now - last) : 0u;
+    busOnline[b] = (last && busAge[b] <= 2500u) ? 1 : 0;
+    if (p4CanOnline[b]) busReadyMask |= (1 << b);
+  }
   snprintf(buf, sizeof(buf),
     "{\"c\":1,\"fw\":\"%s\",\"pn\":\"%s\",\"tp\":\"%s\","
     "\"soc\":%.1f,\"socOk\":%d,\"rng\":%.1f,\"rngOk\":%d,\"gr\":\"%s\",\"grOk\":%d,"
@@ -7462,7 +7499,11 @@ static String p4BleUiJson() {
     "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%u,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,"
     "\"perm\":%d,\"sg\":%d,\"sa\":%d,\"pil\":%d,"
     "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upCg\":%d,\"upNapt\":%d,\"upCf\":%d,\"upRtt\":%lu,"
-    "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"ch\":%u,\"bm\":\"%s\"}",
+    "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
+    "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"ho\":%u,"
+    "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu,"
+    "\"sx\":%d,\"sxa\":%d,\"sxp\":%u,\"sxc\":%u,\"alc\":%d,"
+    "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"br\":%d,\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
     FW_VERSION, vehicleProfileName(activeVehicleProfile), vehicleProfileTopologyName(activeVehicleTopology),
     socX10 / 10.0, socOk ? 1 : 0, rngX10 / 10.0, rngOk ? 1 : 0, gStr, fresh(gearMs, 5000UL) ? 1 : 0,
     amb / 10.0, ambOk ? 1 : 0, tAvg / 10.0, tpOk ? 1 : 0,
@@ -7476,7 +7517,12 @@ static String p4BleUiJson() {
     p4UpEnabled ? 1 : 0, p4UpConnected ? 1 : 0, p4UpGwOk ? 1 : 0, p4UpNetOk ? 1 : 0,
     upCg ? 1 : 0, p4UpNapt ? 1 : 0, p4UpSubnetConflictFlag ? 1 : 0, (unsigned long)p4UpLastGwRttMs,
     p4UpJsonEscape(p4UpSsid).c_str(), wifiApJsonEscape(wifiApActiveSsid).c_str(),
-    WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName());
+    WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
+    (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, (unsigned)nagHomeCtx.handsOnState,
+    r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age,
+    s3xyBt ? 1 : 0, s3xyAuto ? 1 : 0, (unsigned)s3xyPaired, (unsigned)s3xyConn, (int)alcOn,
+    busOnline[0], busOnline[1], busOnline[2], busReadyMask,
+    (unsigned long)busAge[0], (unsigned long)busAge[1], (unsigned long)busAge[2]);
   return String(buf);
 }
 
