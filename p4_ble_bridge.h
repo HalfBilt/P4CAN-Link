@@ -370,61 +370,8 @@ static void p4BleTxnExecute() {
 
 // ── `set k=v` 快捷控制（复用本机 Web API，行为与网页端完全一致）──────────────
 static bool p4BleSetQuick(const String &key, bool on, String &errOut) {
-  String path;
-  const char *v = on ? "1" : "0";
-  if (key == "perm") {
-    path = String("/api/lighting/update?fast=1&apForcedHighBeam=") + v;
-  } else if (key == "strobeGesture") {
-    path = String("/api/lighting/update?fast=1&strobeGesture=") + v;
-  } else if (key == "strobeActive") {
-    path = String("/api/lighting/update?fast=1&strobeActive=") + v;
-  } else if (key == "horn") {
-    path = String("/api/lighting/update?fast=1&hornFlash=") + v;
-  } else if (key == "revfog") {
-    path = String("/api/lighting/update?fast=1&reverseRearFog=") + v;
-  } else if (key == "brake") {
-    path = String("/api/lighting/update?fast=1&dynamicBrakeMode=") + (on ? "1" : "0");
-  } else if (key == "pilot") {
-    path = String("/api/lighting/update?fast=1&pilotMode=") + v;
-  } else if (key == "ab" || key == "blink" || key == "blinkA") {
-    path = on ? "/api/blinkA/enable" : "/api/blinkA/disable";
-  } else if (key == "tlssc") {
-    path = String("/api/tlssc-nr/set?key=on&enabled=") + v;
-  } else if (key == "nag") {
-    path = String("/api/nag/update?enabled=") + v;
-  } else if (key == "ash" || key == "smartshift") {
-    path = String("/api/smartshift/update?gearAutomationEnabled=") + v;
-  } else if (key == "preheat") {
-    path = String("/api/features/preheat?enabled=") + v;
-  } else if (key == "doorHz") {
-    path = String("/api/door-hazard/update?enabled=") + v;
-  } else if (key == "module") {
-    path = String("/api/system/module-switch?enabled=") + v;
-  } else if (key == "contAp") {
-    path = String("/api/continuous-ap/config?enabled=") + v;
-  } else if (key == "dms") {
-    path = String("/api/driver-monitoring/config?enabled=") + v;
-  } else if (key == "isa") {
-    path = String("/api/isa-suppression/config?enabled=") + v;
-  } else if (key == "doorCancel") {
-    path = String("/api/features/door-cancel?enabled=") + v;
-  } else if (key == "apDrive") {
-    path = String("/api/features/ap-drive-profile?enabled=") + v;
-  } else if (key == "lab") {
-    path = String("/api/features/lab?enabled=") + v;
-  } else {
-    errOut = key;
-    return false;
-  }
-  P4BleHttpResult res;
-  if (!p4BleHttpRequest("POST", path, nullptr, 0, res, 6000u)) {
-    errOut = "begin";
-    return false;
-  }
-  const bool ok = (res.code >= 200 && res.code < 300);
-  p4BleHttpFree(res);
-  if (!ok) errOut = "http";
-  return ok;
+  // 直接进程内执行，不再经 127.0.0.1:80 回环 HTTP，避免嵌套事务和额外延迟。
+  return p4ApplyQuickSet(key, on, errOut);
 }
 
 // ── OTA 控制 ────────────────────────────────────────────────────────────────
@@ -619,6 +566,23 @@ static void p4BleHandleLine(String line) {
     }
     if (allOk) p4BleNotifyLine("ok set\n");
     else p4BleNotifyFmt("err set %s\n", bad.c_str());
+    return;
+  }
+  if (line == "diag") {
+    // 不依赖 127.0.0.1:80 的 WebServer，用于在网页/隧道异常时直接读板子状态。
+    p4BleNotifyFmt(
+      "diag {\"uptimeMs\":%lu,\"freeHeap\":%u,\"webBeat\":%lu,\"netPhase\":\"%s\","
+      "\"apStarted\":%s,\"bleStarted\":%s,\"bleConnected\":%s,\"apiOk\":%lu,\"apiFail\":%lu,"
+      "\"setupMode\":%s,\"nvsError\":%s,\"gpioValid\":%s}\n",
+      (unsigned long)millis(), (unsigned)ESP.getFreeHeap(), (unsigned long)webBeat,
+      p4NetworkPhaseName(),
+      p4NetworkAllowsBle() ? "true" : "false",
+      p4BleBridgeStarted ? "true" : "false",
+      p4BleConnected ? "true" : "false",
+      (unsigned long)(p4BleApiCount - p4BleApiFail), (unsigned long)p4BleApiFail,
+      vehicleProfileSetupMode ? "true" : "false",
+      vehicleProfileNvsError ? "true" : "false",
+      p4CanGpioValid ? "true" : "false");
     return;
   }
   if (line == "reboot") {
@@ -995,7 +959,7 @@ static void p4BleBridgeStartTask() {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;
   }
-  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 1,
+  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 2,
                               &p4BleBridgeTaskHandle, 0) != pdPASS) {
     p4BleBridgeTaskHandle = nullptr;
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] task create failed");

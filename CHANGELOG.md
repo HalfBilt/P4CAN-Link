@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## v2.5.3-Link（内部测试：修复 v2.5.2 控制通道自死锁）
+
+- **修复 `/api/cmd` 自死锁**：v2.5.2 的 `/api/cmd` 运行在 `webTask` 内，却调用 `p4BleSetQuick()` 再次向 `127.0.0.1:80` 发回环 HTTP，等于 WebServer 等待自己，每次命令必然 6 秒超时并阻塞整条 Web 服务（表现为 Wi-Fi 网页无响应、蓝牙已连接但板子未响应）。改为进程内 `p4ApplyQuickSet()` 直接调用底层设置函数，BLE `set` 与 `/api/cmd` 共用，不再产生嵌套 HTTP 事务。
+- **Web 循环与上游对齐**：`webTask()` 回到纯 `server.handleClient()` + `vTaskDelay(1)`，优先级恢复 1、栈 20480；R79 时序/抓包拷贝/预热持久化三个后台服务移到 Core 1 独立低优先级任务；BLE 桥优先级提升到 2。
+- **新增 BLE `diag` 诊断命令**：不依赖 WebServer，直接回传 `webBeat`、网络阶段、AP/BLE 状态、API 成功/失败计数与安全模式标志，便于在隧道异常时定位。
+- **版本**：固件 `v2.5.3-Link`，与 v2.5.2 App / 界面包 v9 协议兼容，只需刷写固件。仅内部测试，不发布公开 Release。
+
 ## v2.5.2-Link（内部测试：精简控制链路，降低蓝牙 / Wi-Fi 延迟）
 
 参考 `baicyber/P4can-No-Reboot` 的精简思路，重做手机端与固件之间的控制通道，功能范围不变：

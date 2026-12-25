@@ -348,3 +348,6 @@ static inline bool continuousApValidateNagCanA(struct CanFrame *out,void *arg);
 static inline bool continuousApValidateNagCanB(twai_message_t *out,void *arg);
 
 static bool toggleFsdSettingsFromButton();
+
+// 进程内快捷设置（Web /api/cmd 与 BLE `set` 共用，禁止回环 HTTP 自死锁）
+static bool p4ApplyQuickSet(const String &key, bool on, String &errOut);

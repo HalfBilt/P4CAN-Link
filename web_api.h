@@ -7560,6 +7560,151 @@ static void httpFastState() {
   server.send(200, "application/json", j);
 }
 
+// 进程内直接执行快捷设置：不经过 127.0.0.1:80 回环，避免 WebServer 自己等自己。
+static bool p4ApplyQuickSet(const String &key, bool on, String &errOut) {
+  if (key == "perm" || key == "strobeGesture" || key == "strobeActive" ||
+      key == "horn" || key == "revfog" || key == "brake" || key == "pilot") {
+    portENTER_CRITICAL(&lightingSettingsMux);
+    bool permission = lightingPermission;
+    uint8_t mode = lightingBrakeMode;
+    bool strobeGesture = lightingStrobeGesture;
+    uint8_t pilot = lightingPilotMode;
+    bool revfog = lightingReverseRearFog;
+    bool horn = lightingHornFlash;
+    portEXIT_CRITICAL(&lightingSettingsMux);
+    if (key == "perm") permission = on;
+    else if (key == "strobeGesture") strobeGesture = on;
+    else if (key == "brake") mode = on ? 1 : 0;
+    else if (key == "pilot") pilot = on ? 1 : 0;
+    else if (key == "revfog") revfog = on;
+    else if (key == "horn") horn = on;
+    if ((key == "perm" || key == "strobeGesture" || key == "strobeActive") && on &&
+        activeTurnSignalVariant != TURN_SIGNAL_STALK) { errOut = "stalk-required"; return false; }
+    if (key != "perm" && key != "brake" && !P4_LIGHTING_BODY_TX_SUPPORTED()) {
+      errOut = "body-tx-unsupported"; return false;
+    }
+    if (key != "strobeActive" &&
+        !lightingSettingsSaveAll(permission, mode, strobeGesture, pilot, revfog, horn)) {
+      errOut = "save-failed"; return false;
+    }
+    if (key == "strobeActive" && !lightingSetStrobeActive(on)) {
+      errOut = "stalk-required"; return false;
+    }
+    return true;
+  }
+  if (key == "ab" || key == "blink" || key == "blinkA") {
+    if (on && !activeProfileAdvancedEapSupported()) { errOut = "eap-unavailable"; return false; }
+    if (!setAutoBlinkerEnabled(on, true)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "tlssc") {
+    const char *note = "applied";
+    if (!tlssNrSet("on", on, note)) { errOut = note; return false; }
+    return true;
+  }
+  if (key == "nag") {
+    NagConfig nc;
+    portENTER_CRITICAL(&nagCfgMux); nc = nagCfg; portEXIT_CRITICAL(&nagCfgMux);
+    const NagConfig previous = nc;
+    nagCfgApplyActiveProfilePolicy(nc, false);
+    nc.enabled = on;
+    nagCfgClampAll(nc);
+    const bool changed = previous.enabled != nc.enabled;
+    if (changed && !tsl9InputQuiesceForConfig()) { errOut = "quiesce-pending"; return false; }
+    if (changed) setCanTxAdministrativeHold(true);
+    if (!nagCfgSaveCandidate(nc)) {
+      if (changed) setCanTxAdministrativeHold(false);
+      errOut = "save-failed"; return false;
+    }
+    if (changed) nagTsl9RuntimeReset();
+    nagCfgCommit(nc);
+    if (changed) {
+      tsl9InputHardResetAfterQuiesce(false);
+      setCanTxAdministrativeHold(false);
+    }
+    return true;
+  }
+  if (key == "ash" || key == "smartshift") {
+    if (vehicleProfileSetupMode || vehicleProfileNvsError) { errOut = "setup-mode"; return false; }
+    albert_gear::Config next{};
+    albert_gear::StatusSnapshot stats{};
+    bool err = false; uint32_t rev = 0;
+    gearShiftSnapshot(next, stats, err, rev);
+    next.enabled = on;
+    if (!gearShiftApplyAndSaveConfig(next)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "preheat") {
+    if (on && !activeProfilePreheatSupported()) { errOut = "preheat-unsupported"; return false; }
+    if (!preheatMenuSetEnabled(on)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "doorHz") {
+    doorhazard::Config next = doorHzCfg;
+    next.enabled = on;
+    if (!doorHazardConfigSave(next)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "module") {
+    const char *err = nullptr;
+    if (!moduleSwitchSet(on, &err)) { errOut = err ? err : "failed"; return false; }
+    return true;
+  }
+  if (key == "contAp") {
+    ContApConfig next{};
+    portENTER_CRITICAL(&continuousApMux); next = continuousApConfig; portEXIT_CRITICAL(&continuousApMux);
+    next.enabled = on;
+    if (on && next.method == ContApMethod::Unset) { errOut = "choose-method"; return false; }
+    if (on && continuousApGestureRoutePure(activeVehicleProfile, activeVehicleTopology, next.method) == ContApRoute::None) {
+      errOut = "unsupported-method"; return false;
+    }
+    if (!continuousApControlApply(next)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "dms") {
+    if (on && !activeProfileDmsNagSupported()) { errOut = "unsupported"; return false; }
+    if (!driverMonitoringControlApply(on)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "isa") {
+    if (on && !activeProfileIsaSuppressionSupported()) { errOut = "unsupported"; return false; }
+    if (!isaSuppressionControlApply(on)) { errOut = "save-failed"; return false; }
+    return true;
+  }
+  if (key == "doorCancel") {
+    if (!activeProfileBodyControlsSupported() && !activeProfileIsYl()) { errOut = "body-required"; return false; }
+    FeatureCfgSnapshot next = featureCfgRuntimeSnapshot();
+    next.door = on;
+    if (!featureCfgPersistCandidate(next)) { errOut = "save-failed"; return false; }
+    featureCfgRuntimeRestore(next);
+    return true;
+  }
+  if (key == "apDrive") {
+    if (!activeProfileApDriveProfileSupported()) { errOut = "unsupported"; return false; }
+    FeatureCfgSnapshot next = featureCfgRuntimeSnapshot();
+    next.apDrive = on;
+    if (!featureCfgPersistCandidate(next)) { errOut = "save-failed"; return false; }
+    featureCfgRuntimeRestore(next);
+    return true;
+  }
+  if (key == "lab") {
+    if (on && !researchCaptureEntries && !researchCaptureInit()) { errOut = "alloc-failed"; return false; }
+    if (!countryOverrideSetLabEnabledWithBarrier(on, true)) { errOut = "save-failed"; return false; }
+    if (!on) {
+      portENTER_CRITICAL(&researchCaptureMux);
+      researchCaptureSnapshotCancelled = true;
+      if (!researchCaptureExporting && researchCaptureState == RESEARCH_CAPTURE_CAPTURING)
+        researchCaptureState = RESEARCH_CAPTURE_PAUSED;
+      portEXIT_CRITICAL(&researchCaptureMux);
+      driverMonitorCaptureSuspend();
+      driverWindowLabResetRuntime();
+    }
+    return true;
+  }
+  errOut = key;
+  return false;
+}
+
 static void httpFastCmd() {
   String line = server.hasArg("line") ? server.arg("line") : String("");
   line.trim();
@@ -7581,7 +7726,7 @@ static void httpFastCmd() {
     const String key = tok.substring(0, eq);
     const String val = tok.substring(eq + 1);
     if (val != "0" && val != "1") { errOut = "bad-value"; break; }
-    if (!p4BleSetQuick(key, val == "1", errOut)) break;
+    if (!p4ApplyQuickSet(key, val == "1", errOut)) break;
     applied++;
   }
   if (errOut.length() || applied == 0) {
@@ -7592,6 +7737,24 @@ static void httpFastCmd() {
     return;
   }
   server.send(200, "application/json", "{\"ok\":true,\"reply\":\"ok\"}");
+}
+
+// 后台服务从 webTask 剥离到 Core 1，保证 Core 0 的 WebServer 与 BLE 隧道
+// 主循环与上游一致：只有 server.handleClient() + vTaskDelay(1)。
+static TaskHandle_t p4WebSvcTaskHandle = nullptr;
+static void p4WebServicesTask(void *) {
+  for (;;) {
+    p4R79TimingDriverPoll();
+    researchCaptureService();
+    preheatSettingsService();
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+static void p4WebServicesStart() {
+  if (p4WebSvcTaskHandle) return;
+  if (xTaskCreatePinnedToCore(p4WebServicesTask, "webSvc", 4096, nullptr, 1,
+                              &p4WebSvcTaskHandle, 1) != pdPASS)
+    p4WebSvcTaskHandle = nullptr;
 }
 
 static void webTask(void *arg) {
@@ -7780,19 +7943,10 @@ static void webTask(void *arg) {
   server.collectHeaders(kHdrKeys, 2);
   server.onNotFound(httpCaptiveOrNotFound);
   server.begin();
+  p4WebServicesStart();
 
-  uint32_t lastServiceMs = (uint32_t)millis();
   for (;;) {
     server.handleClient();
-    // 后台服务降频到 10 ms 一次，Web 主循环保持贴近上游的纯 handleClient 节奏。
-    // 三项服务各自内部已有节流（R79 100 ms、预热持久化 1 s），10 ms 不影响功能。
-    const uint32_t svcNow = (uint32_t)millis();
-    if ((uint32_t)(svcNow - lastServiceMs) >= 10u) {
-      lastServiceMs = svcNow;
-      p4R79TimingDriverPoll();
-      researchCaptureService();
-      preheatSettingsService();
-    }
     webBeat++;
     vTaskDelay(1);
   }
