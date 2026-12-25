@@ -371,18 +371,47 @@ static void p4BleTxnExecute() {
 // ── `set k=v` 快捷控制（复用本机 Web API，行为与网页端完全一致）──────────────
 static bool p4BleSetQuick(const String &key, bool on, String &errOut) {
   String path;
+  const char *v = on ? "1" : "0";
   if (key == "perm") {
-    path = String("/api/lighting/update?apForcedHighBeam=") + (on ? "1" : "0");
-  } else if (key == "ab" || key == "blink") {
+    path = String("/api/lighting/update?fast=1&apForcedHighBeam=") + v;
+  } else if (key == "strobeGesture") {
+    path = String("/api/lighting/update?fast=1&strobeGesture=") + v;
+  } else if (key == "strobeActive") {
+    path = String("/api/lighting/update?fast=1&strobeActive=") + v;
+  } else if (key == "horn") {
+    path = String("/api/lighting/update?fast=1&hornFlash=") + v;
+  } else if (key == "revfog") {
+    path = String("/api/lighting/update?fast=1&reverseRearFog=") + v;
+  } else if (key == "brake") {
+    path = String("/api/lighting/update?fast=1&dynamicBrakeMode=") + (on ? "1" : "0");
+  } else if (key == "pilot") {
+    path = String("/api/lighting/update?fast=1&pilotMode=") + v;
+  } else if (key == "ab" || key == "blink" || key == "blinkA") {
     path = on ? "/api/blinkA/enable" : "/api/blinkA/disable";
   } else if (key == "tlssc") {
-    path = String("/api/tlssc-nr/set?key=on&enabled=") + (on ? "1" : "0");
+    path = String("/api/tlssc-nr/set?key=on&enabled=") + v;
   } else if (key == "nag") {
-    path = String("/api/nag/update?enabled=") + (on ? "1" : "0");
-  } else if (key == "ash") {
-    path = String("/api/smartshift/update?enabled=") + (on ? "1" : "0");
+    path = String("/api/nag/update?enabled=") + v;
+  } else if (key == "ash" || key == "smartshift") {
+    path = String("/api/smartshift/update?gearAutomationEnabled=") + v;
   } else if (key == "preheat") {
-    path = String("/api/features/preheat?enabled=") + (on ? "1" : "0");
+    path = String("/api/features/preheat?enabled=") + v;
+  } else if (key == "doorHz") {
+    path = String("/api/door-hazard/update?enabled=") + v;
+  } else if (key == "module") {
+    path = String("/api/system/module-switch?enabled=") + v;
+  } else if (key == "contAp") {
+    path = String("/api/continuous-ap/config?enabled=") + v;
+  } else if (key == "dms") {
+    path = String("/api/driver-monitoring/config?enabled=") + v;
+  } else if (key == "isa") {
+    path = String("/api/isa-suppression/config?enabled=") + v;
+  } else if (key == "doorCancel") {
+    path = String("/api/features/door-cancel?enabled=") + v;
+  } else if (key == "apDrive") {
+    path = String("/api/features/ap-drive-profile?enabled=") + v;
+  } else if (key == "lab") {
+    path = String("/api/features/lab?enabled=") + v;
   } else {
     errOut = key;
     return false;

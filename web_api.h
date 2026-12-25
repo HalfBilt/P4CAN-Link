@@ -2417,8 +2417,7 @@ static void httpVehicleAccelReset() {
   server.send(200, "application/json", vehicleTelemetryJson());
 }
 
-static void httpBoardStatus() {
-  server.sendHeader("Cache-Control", "no-store");
+static String boardStatusJson() {
   String b = boardDiagJson();
   String j = b.substring(0, b.length() - 1);
   j += ",\"buses\":[";
@@ -2438,7 +2437,11 @@ static void httpBoardStatus() {
     j += item;
   }
   j += "]}";
-  server.send(200, "application/json", j);
+  return j;
+}
+static void httpBoardStatus() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", boardStatusJson());
 }
 
 // ── P4CAN Link v2.2：模块总开关 / 开门双闪 / 座椅控制（主副驾+腰托+按摩）──
@@ -7408,6 +7411,189 @@ static void httpResetRuntimeStats() {
   server.send(200, "application/json", "{\"ok\":true,\"action\":\"runtime-stats-reset\"}");
 }
 
+// ── 精简控制通道：一次请求拿全量常用状态，一条短命令完成开关 ────────────────
+// 参考 baicyber/P4can-No-Reboot 的做法：避免手机端每 1~2 秒发 8~10 个独立
+// HTTP 事务（Wi-Fi 单线程 WebServer 与 BLE loopback 隧道都会因此排队）。
+static void httpFastState() {
+  server.sendHeader("Cache-Control", "no-store");
+  if (server.hasArg("full")) {
+    String j = "{\"ok\":true";
+    auto merge = [&](const char *key, const String &sub) {
+      if (sub.length() > 2 && sub.startsWith("{") && sub.endsWith("}")) {
+        j += ",\""; j += key; j += "\":"; j += sub.substring(1);
+      }
+    };
+    merge("profile", vehicleProfileStatusJson());
+    merge("vehicle", vehicleTelemetryJson());
+    merge("board", boardStatusJson());
+    merge("wifi", wifiApStatusJson());
+    merge("uplink", p4UpStatusJson());
+    merge("tlssc", tlsscNrStatusJson());
+    merge("blinkA", blinkAStatsToJson());
+    merge("lighting", lightingStatsJson());
+    merge("preheat", preheatStatsToJson());
+    merge("doorHz", doorHazardStatsJson());
+    merge("features", v3FeaturePolicyJson());
+    merge("smartshift", albert_gear_web::buildStatusJson());
+    merge("nag", nagStatsToJson());
+    merge("nagCfg", nagCfgToJson());
+    merge("capture", ffCapStatsJson());
+    merge("seat", seatControlJsonCompat());
+    merge("pedalmap", pedalMapStatsJson());
+    merge("filter", p4DnsFilterStatusJson());
+    String aux = "{\"contAp\":";
+    aux += continuousApControlJson();
+    aux += ",\"dms\":"; aux += driverMonitoringControlJson();
+    aux += ",\"isa\":"; aux += isaSuppressionControlJson();
+    aux += ",\"summon\":"; aux += summonStatsToJson();
+    aux += "}";
+    merge("aux", aux);
+    j += ",\"moduleSwitch\":{\"ok\":true,\"enabled\":";
+    j += moduleControlEnabled ? "true" : "false";
+    j += "}}";
+    server.send(200, "application/json", j);
+    return;
+  }
+
+  // 高频轮询用精简包：不读 NVS、不拼大数组，单次响应控制在 ~2 KB 内，
+  // BLE 分片与 Wi-Fi 单线程 WebServer 都能立刻处理完，避免命令排队。
+  const uint32_t now = (uint32_t)millis();
+  auto fresh = [now](uint32_t ms, uint32_t win) -> bool {
+    return ms != 0u && (uint32_t)(now - ms) <= win;
+  };
+  portENTER_CRITICAL(&vtMux);
+  const uint8_t gear = vt.gearCode;
+  const uint32_t gearMs = vt.gearMs;
+  const bool socOk = fresh(vt.socMs, 15000UL);
+  const uint16_t socX10 = vt.socX10;
+  const bool rngOk = fresh(vt.rangeMs, 15000UL);
+  const uint16_t rngX10 = vt.rangeKmX10;
+  const bool ambOk = fresh(vt.ambMs, 30000UL);
+  const int16_t amb = vt.ambCx10;
+  const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
+  const int16_t tAvg = (int16_t)(((int32_t)vt.packMaxCx10 + vt.packMinCx10) / 2);
+  portEXIT_CRITICAL(&vtMux);
+  portENTER_CRITICAL(&bdMux);
+  const bool tv = bdTempValid;
+  const int16_t tNow = bdTempX10;
+  portEXIT_CRITICAL(&bdMux);
+
+  String j;
+  j.reserve(2200);
+  JsonWriterArduino jw(j);
+  jw.boolean("ok", true);
+  jw.string("fwVersion", FW_VERSION);
+  jw.string("profileName", vehicleProfileName(activeVehicleProfile));
+  jw.string("topologyName", vehicleProfileTopologyName(activeVehicleTopology));
+  jw.boolean("pedalMapSupported", activeProfilePedalMapSupported());
+  const char *gStr = "-";
+  if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
+  jw.beginObject("vehicle");
+  jw.boolean("socSeen", socOk);
+  jw.fixed("socPct", socX10, 1);
+  jw.boolean("rangeSeen", rngOk);
+  jw.fixed("rangeKm", rngX10, 1);
+  jw.boolean("gearSeen", fresh(gearMs, 5000UL));
+  jw.string("gear", gStr);
+  jw.boolean("ambientSeen", ambOk);
+  jw.fixed("ambientC", amb, 1);
+  jw.boolean("packTempSeen", tpOk);
+  jw.fixed("packTempAvgC", tAvg, 1);
+  jw.endObject();
+  jw.beginObject("board");
+  jw.boolean("chipTempSeen", tv);
+  jw.fixed("chipTempC", tv ? tNow : 0, 1);
+  jw.fixed("chipPeakC", (tv && bdPeakTempX10 != -32768) ? bdPeakTempX10 : 0, 1);
+  jw.boolean("chipTempWarn", tv && tNow >= 650);
+  jw.boolean("chipTempHot", tv && tNow >= 780);
+  jw.u32("freeHeapKb", ESP.getFreeHeap() / 1024u);
+  jw.u32("uptimeSec", now / 1000u);
+  jw.endObject();
+  jw.beginObject("wifi");
+  jw.string("fwVersion", FW_VERSION);
+  jw.raw("ssid", ("\"" + wifiApJsonEscape(wifiApActiveSsid) + "\"").c_str());
+  jw.string("ip", WiFi.softAPIP().toString());
+  jw.string("bandMode", p4WifiBandCfgName(p4WifiBandCfg));
+  jw.string("bandModeActive", p4WifiLiveBandModeName());
+  jw.u32("actualChannel", (uint32_t)WiFi.channel());
+  jw.u32("effectiveChannel", (uint32_t)p4WifiEffectiveChannel());
+  jw.string("apIpTarget", p4WifiApIpStr());
+  jw.endObject();
+  uint32_t nextRetrySec = 0;
+  if (p4UplinkWanted() && !p4UpConnected && !p4UpConnecting && !p4UpProbeActive &&
+      !p4UpBgScanning && !p4UpPending) {
+    const uint32_t delayMs = (p4UpMissStreak == 0) ? P4_UP_RELINK_DELAY_MS : p4UpBackoffDelayMs(p4UpMissStreak);
+    const int32_t rem = (int32_t)(p4UpLastTryMs + delayMs - now);
+    if (rem > 0) nextRetrySec = (uint32_t)((rem + 999) / 1000);
+  }
+  jw.beginObject("uplink");
+  jw.boolean("enabled", p4UpEnabled);
+  jw.boolean("haveCfg", p4UpHaveCfg);
+  jw.raw("ssid", ("\"" + p4UpJsonEscape(p4UpSsid) + "\"").c_str());
+  jw.boolean("connected", p4UpConnected);
+  jw.boolean("connecting", p4UpConnecting || p4UpProbeActive || p4UpBgScanning);
+  jw.boolean("napt", p4UpNapt);
+  jw.boolean("subnetConflict", p4UpSubnetConflictFlag);
+  jw.u32("channel", (uint32_t)p4UpRealChannel);
+  jw.boolean("gatewayOk", p4UpGwOk);
+  jw.boolean("internetOk", p4UpNetOk);
+  jw.u32("gatewayRttMs", (uint32_t)p4UpLastGwRttMs);
+  jw.u32("nextRetryInSec", nextRetrySec);
+  jw.raw("lastDropReason", ("\"" + p4UpJsonEscape(p4UpLastDropReason) + "\"").c_str());
+  jw.endObject();
+  auto merge = [&](const char *key, const String &sub) {
+    if (sub.length() > 2 && sub.startsWith("{") && sub.endsWith("}")) {
+      j += ",\""; j += key; j += "\":"; j += sub.substring(1);
+    }
+  };
+  merge("tlssc", tlsscNrStatusJson());
+  merge("blinkA", blinkAStatsToJson());
+  merge("lighting", lightingStatsJson());
+  merge("preheat", preheatStatsToJson());
+  merge("doorHz", doorHazardStatsJson());
+  merge("smartshift", albert_gear_web::buildStatusJson());
+  merge("nag", nagStatsToJson());
+  merge("nagCfg", nagCfgToJson());
+  j += ",\"moduleSwitch\":{\"ok\":true,\"enabled\":";
+  j += moduleControlEnabled ? "true" : "false";
+  j += "}}";
+  server.send(200, "application/json", j);
+}
+
+static void httpFastCmd() {
+  String line = server.hasArg("line") ? server.arg("line") : String("");
+  line.trim();
+  if (!line.startsWith("set ")) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"bad-cmd\"}");
+    return;
+  }
+  String rest = line.substring(4);
+  rest.trim();
+  int pos = 0;
+  int applied = 0;
+  String errOut;
+  while (pos < rest.length()) {
+    const int end = rest.indexOf(' ', pos);
+    const String tok = rest.substring(pos, end < 0 ? rest.length() : end);
+    pos = end < 0 ? rest.length() : end + 1;
+    const int eq = tok.indexOf('=');
+    if (eq <= 0) { errOut = "bad-arg"; break; }
+    const String key = tok.substring(0, eq);
+    const String val = tok.substring(eq + 1);
+    if (val != "0" && val != "1") { errOut = "bad-value"; break; }
+    if (!p4BleSetQuick(key, val == "1", errOut)) break;
+    applied++;
+  }
+  if (errOut.length() || applied == 0) {
+    String j = "{\"ok\":false,\"error\":\"";
+    j += errOut.length() ? errOut : "empty-cmd";
+    j += "\"}";
+    server.send(400, "application/json", j);
+    return;
+  }
+  server.send(200, "application/json", "{\"ok\":true,\"reply\":\"ok\"}");
+}
+
 static void webTask(void *arg) {
   P4CAN_SERIAL_PRINTLN("WiFi: Starting AP...");
   while (!p4NetworkAllowsBle()) {
@@ -7430,6 +7616,8 @@ static void webTask(void *arg) {
   server.on("/apple-touch-icon.png", HTTP_GET, httpAppleTouchIcon);
   server.on("/fonts/geist-lab.woff2", HTTP_GET, httpLabGeistFont);
   server.on("/fonts/geist-mono-lab.woff2", HTTP_GET, httpLabGeistMonoFont);
+  server.on("/api/state", HTTP_GET, httpFastState);
+  server.on("/api/cmd", HTTP_POST, httpFastCmd);
   server.on("/api/profile/status", HTTP_GET, httpProfileStatus);
   server.on("/api/profile/select", HTTP_POST, httpProfileSelect);
   server.on("/api/system/factory-reset", HTTP_POST, httpFactoryReset);
@@ -7593,11 +7781,18 @@ static void webTask(void *arg) {
   server.onNotFound(httpCaptiveOrNotFound);
   server.begin();
 
+  uint32_t lastServiceMs = (uint32_t)millis();
   for (;;) {
     server.handleClient();
-    p4R79TimingDriverPoll();
-    researchCaptureService();
-    preheatSettingsService();
+    // 后台服务降频到 10 ms 一次，Web 主循环保持贴近上游的纯 handleClient 节奏。
+    // 三项服务各自内部已有节流（R79 100 ms、预热持久化 1 s），10 ms 不影响功能。
+    const uint32_t svcNow = (uint32_t)millis();
+    if ((uint32_t)(svcNow - lastServiceMs) >= 10u) {
+      lastServiceMs = svcNow;
+      p4R79TimingDriverPoll();
+      researchCaptureService();
+      preheatSettingsService();
+    }
     webBeat++;
     vTaskDelay(1);
   }

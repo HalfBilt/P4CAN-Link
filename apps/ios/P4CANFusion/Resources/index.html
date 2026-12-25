@@ -720,7 +720,8 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v2.5.1（2022 款白色 Model Y 定制）
+   P4CAN Link App UI v2.5.2（2022 款白色 Model Y 定制）
+   - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
    ══════════════════════════════════════════════════════════════════════════ */
@@ -747,7 +748,7 @@ const S = {
   bleScanning: false, bleDevices: [], bleConnectId: '', bleTimer: null,
   native: { available: false, platform: 'web', connected: false, state: '', device: '', savedDevice: '', appVersion: '', appVersionCode: 0, shellVersion: 0, uiVersion: 0, uiCustom: false, uiLogTitle: '' },
   ota: { running: false }, appUpd: { info: null, running: false },
-  poll: { running: false, last: {} }, cmdBusy: 0, uiUpd: { pending: false },
+  poll: { running: false, last: {}, lastFull: 0 }, cmdBusy: 0, uiUpd: { pending: false },
 };
 
 /* ── 原生桥 ── */
@@ -811,7 +812,7 @@ function errText(e) {
    预览模式模拟后端
    ══════════════════════════════════════════════════════════════════════════ */
 const DEMO = {
-  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.1-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
+  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.2-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
   tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, replayOk: 48, replayFail: 0, windowLeft: 0, windowMs: 60000, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErrName: 'OK' },
   blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryCount: 0, txOk: 7, txFail: 0, cancelPaused: false, behaviorType: 'NOA' },
   lighting: { ok: true, apForcedHighBeam: false, dynamicBrakeMode: 1, running: false, apActive: false, stalkSupported: true, bodyTxSupported: true, strobeGesture: false, strobeActive: false, hornFlash: true, hornActive: false, pilotMode: 0, reverseRearFog: true, rearFogBurstActive: false, rearFogLampOn: false, rearFogTemplateReady: true, highBeamTemplateReady: true, txOk: 25, txFail: 0 },
@@ -824,7 +825,7 @@ const DEMO = {
     right: { action: 0, result: 0, posFresh: true, txOk: 5, txFail: 0, yields: 0, lumbarMask: 0, massage: 0, massageStep: 0, massageCycles: 0, pos: { valid: true, track: 120, back: 860, lift: 210, tilt: 420 }, occSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 }, unoccSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 } } },
   features: { ok: true, lab: false, preheat: true, doorCancel: true, bodyControlsSupported: true, advancedEapSupported: true, nagTorqueSupported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, s3xy: false },
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
-  wifi: { ok: true, fwVersion: 'v2.5.1-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
+  wifi: { ok: true, fwVersion: 'v2.5.2-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
@@ -847,6 +848,46 @@ function demoFetch(path, opts) {
   const ok = (body) => ({ ok: true, status: 200, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) });
   const fail = (msg, status) => ({ ok: false, status: status || 400, json: () => Promise.resolve({ ok: false, error: msg }), text: () => Promise.resolve('{"ok":false,"error":"' + msg + '"}') });
 
+  if (p === '/api/state') {
+    const full = q.full === '1';
+    const st = {
+      ok: true, fwVersion: DEMO.profile.fwVersion, profileName: DEMO.profile.profileName,
+      topologyName: DEMO.profile.topologyName, pedalMapSupported: DEMO.profile.pedalMapSupported,
+      vehicle: DEMO.vehicle, board: DEMO.board, wifi: DEMO.wifi, uplink: DEMO.uplink,
+      tlssc: DEMO.tlssc, blinkA: DEMO.blinkA, lighting: DEMO.lighting, preheat: DEMO.preheat,
+      doorHz: DEMO.doorHz, smartshift: DEMO.smartshift, nag: DEMO.nag, nagCfg: DEMO.nagCfg,
+      moduleSwitch: DEMO.moduleSwitch
+    };
+    if (full) {
+      st.features = DEMO.features; st.seat = DEMO.seat; st.capture = DEMO.capture;
+      st.pedalmap = DEMO.pedalmap; st.filter = DEMO.filter;
+      st.aux = { contAp: DEMO.contAp, dms: DEMO.dms, isa: DEMO.isa, summon: DEMO.summon };
+    }
+    return ok(st);
+  }
+  if (p === '/api/cmd') {
+    const line = String(q.line || '');
+    const m = /^set\s+([a-zA-Z0-9_]+)=([01])/.exec(line);
+    if (!m) return fail('bad-cmd');
+    const k = m[1], on = m[2] === '1';
+    switch (k) {
+      case 'tlssc': DEMO.tlssc.enabled = on; break;
+      case 'blinkA': case 'blink': case 'ab': DEMO.blinkA.enabled = on; break;
+      case 'preheat': DEMO.preheat.enabled = on; break;
+      case 'brake': DEMO.lighting.dynamicBrakeMode = on ? 1 : 0; break;
+      case 'horn': DEMO.lighting.hornFlash = on; break;
+      case 'revfog': DEMO.lighting.reverseRearFog = on; break;
+      case 'perm': DEMO.lighting.apForcedHighBeam = on; DEMO.lighting.running = on; break;
+      case 'strobeGesture': DEMO.lighting.strobeGesture = on; break;
+      case 'strobeActive': DEMO.lighting.strobeActive = on; break;
+      case 'smartshift': case 'ash': DEMO.smartshift.gearAutomationEnabled = on; DEMO.smartshift.enabled = on; break;
+      case 'nag': DEMO.nagCfg.enabled = on; break;
+      case 'doorHz': DEMO.doorHz.enabled = on; break;
+      case 'module': DEMO.moduleSwitch.enabled = on; break;
+      default: return fail('unknown-key');
+    }
+    return ok({ ok: true, reply: 'ok' });
+  }
   if (p === '/api/profile/status') return ok(DEMO.profile);
   if (p === '/api/vehicle/status') return ok(DEMO.vehicle);
   if (p === '/api/board/status') return ok(DEMO.board);
@@ -1007,10 +1048,22 @@ async function apiJson(path, opts) {
   if (!r.ok || (d && d.ok === false)) { const err = new Error((d && (d.error || d.message)) || ('HTTP ' + r.status)); err.status = r.status; err.data = d; throw err; }
   return d || {};
 }
+// 所有控制命令串行发送，避免 BLE 隧道上多条请求交错或排队失控
+let cmdChain = Promise.resolve();
+function cmd(task) {
+  const run = cmdChain.then(task, task);
+  cmdChain = run.then(() => {}, () => {});
+  return run;
+}
 async function apiPost(path) {
-  S.cmdBusy++;
-  try { return await apiJson(path, { method: 'POST' }); }
-  finally { S.cmdBusy--; }
+  return cmd(async () => {
+    S.cmdBusy++;
+    try { return await apiJson(path, { method: 'POST' }); }
+    finally { S.cmdBusy--; }
+  });
+}
+async function fastCmd(line) {
+  return apiPost('/api/cmd?line=' + encodeURIComponent(line));
 }
 function setOffline(flag, reason) {
   S.offline = flag;
@@ -1037,8 +1090,8 @@ function updateConnUI() {
   $('devBlePill').textContent = connected ? '● 蓝牙' : '○ 未连接';
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.1') + ' · 界面 v' + (nat.uiVersion || 8) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.1');
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.2') + ' · 界面 v' + (nat.uiVersion || 9) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.2');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1068,6 +1121,23 @@ async function toggleAction(el, url, after, okMsg) {
   try { const d = await apiPost(url); if (after) after(d); toast(okMsg || (want ? '已开启' : '已关闭')); setOffline(false); }
   catch (e) { el.checked = prev; toast('操作失败：' + errText(e), true); handleApiError(e); }
   finally { el.disabled = false; if (el.parentElement) el.parentElement.classList.remove('busy'); }
+}
+function optField(obj, field) {
+  return (v) => { S[obj] = Object.assign({}, S[obj] || {}, { [field]: v }); };
+}
+async function fastToggleAction(el, key, optFn, renderFn) {
+  const want = el.checked, prev = !want;
+  el.disabled = true; if (el.parentElement) el.parentElement.classList.add('busy');
+  if (optFn) optFn(want);
+  if (renderFn) renderFn();
+  try {
+    await fastCmd('set ' + key + '=' + (want ? '1' : '0'));
+    toast(want ? '已开启' : '已关闭'); setOffline(false);
+  } catch (e) {
+    if (optFn) optFn(prev);
+    if (renderFn) renderFn();
+    toast('操作失败：' + errText(e), true); handleApiError(e);
+  } finally { el.disabled = false; if (el.parentElement) el.parentElement.classList.remove('busy'); }
 }
 async function segmentedAction(segEl, url, after, okMsg) {
   if (!segEl) return; const btns = qsa('button', segEl); btns.forEach(b => { b.disabled = true; });
@@ -1187,33 +1257,41 @@ function syncQuickGrid() {
     const sub = qs('[data-quick-sub="' + k + '"]', $('quickGrid')); if (sub) sub.textContent = st.sub;
   });
 }
+const FAST_KEYS = {
+  tlssc: 'tlssc', blinkA: 'blinkA', preheat: 'preheat',
+  brake: 'brake', horn: 'horn', revfog: 'revfog',
+  smartshift: 'smartshift', nag: 'nag', doorHz: 'doorHz'
+};
+function setQuickOptimistic(key, want) {
+  switch (key) {
+    case 'tlssc': S.tlssc = Object.assign({}, S.tlssc || {}, { enabled: want }); break;
+    case 'blinkA': S.blinkA = Object.assign({}, S.blinkA || {}, { enabled: want }); break;
+    case 'preheat': S.preheat = Object.assign({}, S.preheat || {}, { enabled: want }); break;
+    case 'brake': S.lighting = Object.assign({}, S.lighting || {}, { dynamicBrakeMode: want ? 1 : 0 }); break;
+    case 'horn': S.lighting = Object.assign({}, S.lighting || {}, { hornFlash: want }); break;
+    case 'revfog': S.lighting = Object.assign({}, S.lighting || {}, { reverseRearFog: want }); break;
+    case 'smartshift': S.smartshift = Object.assign({}, S.smartshift || {}, { gearAutomationEnabled: want }); break;
+    case 'nag': S.nagCfg = Object.assign({}, S.nagCfg || {}, { enabled: want }); break;
+    case 'doorHz': S.doorHz = Object.assign({}, S.doorHz || {}, { enabled: want }); break;
+  }
+}
 async function quickToggle(btn, key) {
   if (!btn || btn.classList.contains('disabled') || btn.classList.contains('busy')) return;
-  const want = !quickState(key).on; btn.classList.add('busy');
+  const fk = FAST_KEYS[key];
+  if (!fk) return;
+  const want = !quickState(key).on;
+  btn.classList.add('busy');
+  setQuickOptimistic(key, want);
+  syncQuickGrid();
   try {
-    let d;
-    switch (key) {
-      case 'tlssc': d = await apiPost('/api/tlssc-nr/set?key=on&enabled=' + (want ? 1 : 0)); if (d && d.state) S.tlssc = d.state; break;
-      case 'blinkA': d = await apiPost('/api/blinkA/' + (want ? 'enable' : 'disable')); S.blinkA = d; break;
-      case 'preheat': d = await apiPost('/api/preheat/set?enabled=' + (want ? 1 : 0)); S.preheat = d; break;
-      case 'brake': d = await apiPost('/api/lighting/update?dynamicBrakeMode=' + (want ? 1 : 0)); S.lighting = d; break;
-      case 'horn': d = await apiPost('/api/lighting/update?hornFlash=' + (want ? 1 : 0)); S.lighting = d; break;
-      case 'revfog': d = await apiPost('/api/lighting/update?reverseRearFog=' + (want ? 1 : 0)); S.lighting = d; break;
-      case 'smartshift': d = await apiPost('/api/smartshift/update?gearAutomationEnabled=' + (want ? 1 : 0)); S.smartshift = d; break;
-      case 'nag': d = await apiPost('/api/nag/update?enabled=' + (want ? 1 : 0)); if (d && d.mode != null) S.nagCfg = d; break;
-      case 'doorHz': d = await apiPost('/api/door-hazard/update?enabled=' + (want ? 1 : 0)); S.doorHz = d; break;
-    }
-    toast(want ? '已开启' : '已关闭'); setOffline(false); await refreshKey(key);
-  } catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); }
-  finally { btn.classList.remove('busy'); renderQuickGrid(); }
+    await fastCmd('set ' + fk + '=' + (want ? '1' : '0'));
+    toast(want ? '已开启' : '已关闭'); setOffline(false);
+  } catch (e) {
+    setQuickOptimistic(key, !want);
+    toast('操作失败：' + errText(e), true); handleApiError(e);
+  } finally { btn.classList.remove('busy'); syncQuickGrid(); }
 }
-async function refreshKey(key) {
-  try {
-    if (key === 'tlssc') await loadTlssc(); else if (key === 'blinkA') await loadBlinkA(); else if (key === 'preheat') await loadPreheat();
-    else if (key === 'brake' || key === 'horn' || key === 'revfog') await loadLighting(); else if (key === 'smartshift') await loadSmartShift();
-    else if (key === 'nag') await loadNag(); else if (key === 'doorHz') await loadDoorHz();
-  } catch (e) {}
-}
+async function refreshKey() {}
 function renderHome() {
   const v = S.vehicle || {};
   $('homeSocPct').textContent = v.socSeen ? (n0(v.socPct) + '%') : '--%';
@@ -1410,12 +1488,10 @@ function seatStopHold() {
   clearInterval(seatHoldTimer); seatHoldTimer = 0;
   qsa('.jog-btn.holding').forEach(b => b.classList.remove('holding'));
   if (!seatHoldMask) return; seatHoldMask = 0;
-  const sendStop = () => rawFetch('/api/seat/action?action=stop', { method: 'POST' })
-    .then(r => r.json()).then(d => { if (d && d.seat) { S.seat = d.seat; renderSeat(); } }).catch(() => {});
-  if (seatHoldInFlight) {
-    const waitThenStop = () => { if (seatHoldInFlight) setTimeout(waitThenStop, 30); else sendStop(); };
-    waitThenStop();
-  } else sendStop();
+  seatHoldInFlight = true;
+  rawFetch('/api/seat/action?action=stop', { method: 'POST' })
+    .then(r => r.json()).then(d => { if (d && d.seat) { S.seat = d.seat; renderSeat(); } })
+    .catch(() => {}).finally(() => { seatHoldInFlight = false; });
 }
 function seatStartHold(maskKey, btn) {
   if (btn.disabled) return;
@@ -1453,7 +1529,7 @@ function renderDoorHz() {
 }
 async function doorHzPost(query, okMsg) {
   try { S.doorHz = await apiPost('/api/door-hazard/update?' + query); renderDoorHz(); if (okMsg) toast(okMsg); }
-  catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); loadDoorHz().catch(() => {}); }
+  catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); }
 }
 function renderModuleSwitch() {
   const m = S.moduleSwitch; if (!m) return;
@@ -1553,6 +1629,7 @@ function openSheet(name, title, html, onMount) {
   S.sheet = name; $('sheetTitle').textContent = title; $('sheetBody').innerHTML = html;
   $('sheet').hidden = false; $('sheetMask').hidden = false; document.body.classList.add('sheet-open');
   $('sheetBody').scrollTop = 0; if (onMount) onMount();
+  if (name === 'wifi' || name === 'ap') { S.poll.lastFull = 0; refresh(true); }
 }
 function closeSheet() { S.sheet = null; $('sheet').hidden = true; $('sheetMask').hidden = true; document.body.classList.remove('sheet-open'); }
 $('sheetClose').onclick = closeSheet; $('sheetMask').onclick = closeSheet;
@@ -1859,8 +1936,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.5.1') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 8);
-    const uiCur = '界面 v' + (st.uiVersion || 8) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.5.2') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 9);
+    const uiCur = '界面 v' + (st.uiVersion || 9) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -1988,7 +2065,8 @@ function bindStatic() {
     try { S.vehicle = await apiPost('/api/vehicle/accel/reset'); renderCar(); toast('最佳成绩已清除'); } catch (e) { toast('清除失败：' + errText(e), true); handleApiError(e); }
   };
   // lighting
-  const lightToggle = (id, key) => { $(id).onchange = (e) => toggleAction(e.target, '/api/lighting/update?' + key + '=' + (e.target.checked ? 1 : 0), d => { S.lighting = d; renderLighting(); }); };
+  const LIGHT_FAST = { apForcedHighBeam: 'perm', strobeGesture: 'strobeGesture', strobeActive: 'strobeActive', hornFlash: 'horn', reverseRearFog: 'revfog' };
+  const lightToggle = (id, key) => { $(id).onchange = (e) => fastToggleAction(e.target, LIGHT_FAST[key], optField('lighting', key), renderLighting); };
   lightToggle('ctlLightAp', 'apForcedHighBeam'); lightToggle('ctlLightStrobeGesture', 'strobeGesture'); lightToggle('ctlLightStrobeActive', 'strobeActive');
   lightToggle('ctlLightHorn', 'hornFlash'); lightToggle('ctlLightRevFog', 'reverseRearFog');
   qsa('#ctlLightBrakeSeg button, #autoBrakeSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?dynamicBrakeMode=' + b.dataset.val, d => { S.lighting = d; renderLighting(); }); });
@@ -2009,16 +2087,17 @@ function bindStatic() {
   window.addEventListener('blur', () => seatStopHold());
   qsa('#seatMassageSeg button').forEach(b => { b.onclick = () => { const m = Number(b.dataset.massage) || 0; segmentedAction(b.parentElement, '/api/seat/action?action=massage&side=' + S.seatSide + '&mode=' + m, d => { if (d && d.seat) S.seat = d.seat; renderSeat(); }, m ? ('按摩：' + MASSAGE_NAMES[m]) : '已停止按摩'); }; });
   // aux
-  $('ctlContAp').onchange = (e) => { const m = S.contAp && S.contAp.method ? S.contAp.method : 1; toggleAction(e.target, '/api/continuous-ap/config?enabled=' + (e.target.checked ? 1 : 0) + '&method=' + (e.target.checked ? (m || 1) : (S.contAp && S.contAp.method != null ? S.contAp.method : 1)), d => { S.contAp = d; renderAux(); }); };
+  $('ctlContAp').onchange = (e) => fastToggleAction(e.target, 'contAp', optField('contAp', 'enabled'), renderAux);
   qsa('#ctlContApMethod button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/continuous-ap/config?enabled=' + (S.contAp && S.contAp.enabled ? 1 : 0) + '&method=' + b.dataset.val, d => { S.contAp = d; renderAux(); }); });
-  $('ctlDms').onchange = (e) => toggleAction(e.target, '/api/driver-monitoring/config?enabled=' + (e.target.checked ? 1 : 0), d => { S.dms = d; renderAux(); });
-  $('ctlIsa').onchange = (e) => toggleAction(e.target, '/api/isa-suppression/config?enabled=' + (e.target.checked ? 1 : 0), d => { S.isa = d; renderAux(); });
+  $('ctlDms').onchange = (e) => fastToggleAction(e.target, 'dms', optField('dms', 'enabled'), renderAux);
+  $('ctlIsa').onchange = (e) => fastToggleAction(e.target, 'isa', optField('isa', 'enabled'), renderAux);
   $('ctlSummonTlssc').onchange = (e) => toggleAction(e.target, '/api/summon/tlssc-' + (e.target.checked ? 'enable' : 'disable'), d => { S.summon = d; renderAux(); });
   // drive
-  $('ctlSmartShift').onchange = (e) => toggleAction(e.target, '/api/smartshift/update?gearAutomationEnabled=' + (e.target.checked ? 1 : 0), d => { S.smartshift = d; renderSmartShift(); renderDrive(); });
-  $('autoSmartShift').onchange = (e) => toggleAction(e.target, '/api/smartshift/update?gearAutomationEnabled=' + (e.target.checked ? 1 : 0), d => { S.smartshift = d; renderSmartShift(); renderDrive(); });
-  $('ctlDoorCancel').onchange = (e) => toggleAction(e.target, '/api/features/door-cancel?enabled=' + (e.target.checked ? 1 : 0), d => { S.features = d; renderFeatures(); renderDrive(); });
-  $('ctlApDrive').onchange = (e) => toggleAction(e.target, '/api/features/ap-drive-profile?enabled=' + (e.target.checked ? 1 : 0), d => { S.features = d; renderFeatures(); renderDrive(); });
+  const smartRender = () => { renderSmartShift(); renderDrive(); };
+  $('ctlSmartShift').onchange = (e) => fastToggleAction(e.target, 'smartshift', optField('smartshift', 'gearAutomationEnabled'), smartRender);
+  $('autoSmartShift').onchange = (e) => fastToggleAction(e.target, 'smartshift', optField('smartshift', 'gearAutomationEnabled'), smartRender);
+  $('ctlDoorCancel').onchange = (e) => fastToggleAction(e.target, 'doorCancel', optField('features', 'doorCancel'), () => { renderFeatures(); renderDrive(); });
+  $('ctlApDrive').onchange = (e) => fastToggleAction(e.target, 'apDrive', optField('features', 'apDriveProfile'), () => { renderFeatures(); renderDrive(); });
   qsa('#ctlApRegenSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/features/ap-drive-profile?regen=' + b.dataset.val, d => { S.features = d; renderFeatures(); renderDrive(); }, '动能回收已设置为 ' + b.textContent); });
   qsa('#ctlPedalMap button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/pedalmap/set?mode=' + encodeURIComponent(b.dataset.val), d => { S.pedalmap = d; renderDrive(); }); });
   $('rowReboot').onclick = async () => {
@@ -2035,16 +2114,16 @@ function bindStatic() {
     const yes = await confirmDialog('应用平顺预设', '将 SmartShift 参数恢复为官方平顺（smooth）预设，当前自定义换挡参数会被覆盖。确定？', '应用');
     if (!yes) return; try { S.smartshift = await apiPost('/api/smartshift/update?preset=smooth'); renderSmartShift(); renderDrive(); toast('已应用平顺预设'); } catch (e) { toast('应用失败：' + errText(e), true); handleApiError(e); }
   };
-  $('autoNag').onchange = (e) => toggleAction(e.target, '/api/nag/update?enabled=' + (e.target.checked ? 1 : 0), d => { if (d && d.mode != null) S.nagCfg = d; renderNag(); });
+  $('autoNag').onchange = (e) => fastToggleAction(e.target, 'nag', optField('nagCfg', 'enabled'), renderNag);
   qsa('#autoNagModes button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/nag/mode?m=' + b.dataset.nagmode, d => { if (d && d.mode != null) S.nagCfg = d; renderNag(); }, 'NAG 模式已切换'); });
-  $('autoBlink').onchange = (e) => toggleAction(e.target, '/api/blinkA/' + (e.target.checked ? 'enable' : 'disable'), d => { S.blinkA = d; renderBlinkA(); });
+  $('autoBlink').onchange = (e) => fastToggleAction(e.target, 'blinkA', optField('blinkA', 'enabled'), renderBlinkA);
   $('autoBlinkSave').onclick = async () => { const ms = Math.round(Number($('autoBlinkDelay').value)); if (!isFinite(ms) || ms < 0 || ms > 30000) { toast('延迟需在 0~30000 ms 之间', true); return; } try { S.blinkA = await apiPost('/api/blinkA/delay?ms=' + ms); renderBlinkA(); toast('转向灯延迟已保存'); } catch (e) { toast('保存失败：' + errText(e), true); handleApiError(e); } };
-  $('autoTlssc').onchange = (e) => toggleAction(e.target, '/api/tlssc-nr/set?key=on&enabled=' + (e.target.checked ? 1 : 0), d => { if (d && d.state) S.tlssc = d.state; renderTlssc(); });
+  $('autoTlssc').onchange = (e) => fastToggleAction(e.target, 'tlssc', optField('tlssc', 'enabled'), renderTlssc);
   $('autoTlsscClear').onclick = async () => { const yes = await confirmDialog('清除 0x331 缓存', '将删除已缓存的 0x331（TLSSC）帧，换车或缓存异常时使用；不影响开关状态。确定清除？', '清除'); if (!yes) return; try { const d = await apiPost('/api/tlssc-nr/set?clear=1'); if (d && d.state) S.tlssc = d.state; renderTlssc(); toast('0x331 缓存已清除'); } catch (e) { toast('清除失败：' + errText(e), true); handleApiError(e); } };
-  $('autoPreheat').onchange = (e) => toggleAction(e.target, '/api/preheat/set?enabled=' + (e.target.checked ? 1 : 0), d => { S.preheat = d; renderPreheat(); });
+  $('autoPreheat').onchange = (e) => fastToggleAction(e.target, 'preheat', optField('preheat', 'enabled'), renderPreheat);
   $('autoPreheatSave').onclick = async () => { const t = Number($('autoPreheatTarget').value); if (!isFinite(t) || t < 20 || t > 50) { toast('目标温度需在 20.0~50.0 °C 之间', true); return; } try { S.preheat = await apiPost('/api/preheat/set?targetC=' + encodeURIComponent(t.toFixed(1))); renderPreheat(); toast('预热目标温度已保存'); } catch (e) { toast('保存失败：' + errText(e), true); handleApiError(e); } };
   // door hazard
-  $('autoDoorHz').onchange = (e) => doorHzPost('enabled=' + (e.target.checked ? 1 : 0), e.target.checked ? '已开启开门自动双闪' : '已关闭开门自动双闪');
+  $('autoDoorHz').onchange = (e) => fastToggleAction(e.target, 'doorHz', optField('doorHz', 'enabled'), renderDoorHz);
   const dhzMask = () => (($('dhzFL').checked ? 1 : 0) | ($('dhzFR').checked ? 2 : 0) | ($('dhzRL').checked ? 4 : 0) | ($('dhzRR').checked ? 8 : 0));
   ['dhzFL', 'dhzFR', 'dhzRL', 'dhzRR'].forEach(id => { $(id).onchange = () => doorHzPost('doors=' + dhzMask(), '触发车门已更新'); });
   qsa('#autoDoorHzHold button').forEach(b => { b.onclick = () => doorHzPost('hold=' + b.dataset.hold, '点亮时长已更新'); });
@@ -2066,26 +2145,85 @@ function bindStatic() {
 function switchTab(tab) {
   if (!['home', 'control', 'car', 'auto', 'device'].includes(tab)) return;
   S.tab = tab; qsa('.page').forEach(p => p.classList.toggle('active', p.dataset.tab === tab)); qsa('#tabbar .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (['control', 'car', 'device'].includes(tab)) S.poll.lastFull = 0;
   window.scrollTo(0, 0); refresh(true);
 }
-const TASK_DUE = {
-  home: [['profile', 15000, loadProfile], ['vehicle', 2500, loadVehicle], ['board', 4000, loadBoard], ['tlssc', 3000, loadTlssc], ['blinkA', 3000, loadBlinkA], ['lighting', 4000, loadLighting], ['preheat', 4000, loadPreheat], ['uplink', 4000, loadUplink], ['doorHz', 5000, loadDoorHz]],
-  control: [['lighting', 4000, loadLighting], ['seat', 2500, loadSeat], ['features', 5000, loadFeatures], ['aux', 5000, loadAux], ['smartshift', 5000, loadSmartShift], ['pedalmap', 5000, loadDrive], ['capture', 1200, loadCapture], ['nag', 5000, loadNag]],
-  car: [['vehicle', 2500, loadVehicle], ['preheat', 5000, loadPreheat], ['board', 6000, loadBoard]],
-  auto: [['smartshift', 3000, loadSmartShift], ['nag', 3000, loadNag], ['blinkA', 3000, loadBlinkA], ['tlssc', 3000, loadTlssc], ['preheat', 3000, loadPreheat], ['lighting', 4000, loadLighting], ['doorHz', 2000, loadDoorHz]],
-  device: [['profile', 8000, loadProfile], ['board', 4000, loadBoard], ['uplink', 4000, loadUplink], ['wifi', 12000, loadWifi], ['moduleSwitch', 6000, loadModuleSwitch], ['filter', 15000, loadFilter]]
-};
+/* ── 标签切换与精简轮询 ──
+   参考上游 baicyber/P4can-No-Reboot：高频只跑一条 /api/state，
+   深层大包按需每 12 秒或切页时取一次，命令走 /api/cmd 短请求。 */
+const STATE_POLL_MS = 1500;
+const FULL_POLL_MS = 12000;
+function applyState(d, full) {
+  if (!d) return;
+  if (d.profile) S.profile = Object.assign(S.profile || {}, d.profile);
+  if (d.vehicle) S.vehicle = Object.assign(S.vehicle || {}, d.vehicle);
+  if (d.board) S.board = Object.assign(S.board || {}, d.board);
+  if (d.wifi) S.wifi = Object.assign(S.wifi || {}, d.wifi);
+  if (d.uplink) S.uplink = Object.assign(S.uplink || {}, d.uplink);
+  if (d.tlssc) S.tlssc = d.tlssc.state ? d.tlssc.state : d.tlssc;
+  if (d.blinkA) S.blinkA = d.blinkA;
+  if (d.lighting) S.lighting = d.lighting;
+  if (d.preheat) S.preheat = d.preheat;
+  if (d.doorHz) S.doorHz = d.doorHz;
+  if (d.smartshift) S.smartshift = d.smartshift;
+  if (d.nag) S.nag = d.nag;
+  if (d.nagCfg) S.nagCfg = d.nagCfg;
+  if (d.moduleSwitch) S.moduleSwitch = d.moduleSwitch;
+  if (d.features) S.features = d.features;
+  if (d.seat) S.seat = d.seat;
+  if (d.capture) S.capture = d.capture;
+  if (d.pedalmap) S.pedalmap = d.pedalmap;
+  if (d.filter) S.filter = d.filter;
+  if (d.aux) {
+    if (d.aux.contAp) S.contAp = d.aux.contAp;
+    if (d.aux.dms) S.dms = d.aux.dms;
+    if (d.aux.isa) S.isa = d.aux.isa;
+    if (d.aux.summon) S.summon = d.aux.summon;
+  }
+  const pn = (S.profile && S.profile.profileName) || '';
+  const isLegacyY = /Model Y Legacy/i.test(pn);
+  if ($('homeModel')) $('homeModel').textContent = isLegacyY ? 'Model Y' : (pn.replace(/ Legacy$/i, '') || 'P4CAN Link');
+  if ($('homeModelSub')) $('homeModelSub').textContent = isLegacyY ? '2022 款 · Model Y Legacy' : (pn ? (pn + ' · ' + ((S.profile && S.profile.topologyName) || '')) : '');
+  const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
+  if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
+  if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙 OTA 与在线检查';
+  renderHome();
+  if (full || S.tab !== 'device') renderBoard();
+  else if (S.board && S.board.chipTempSeen) {
+    $('homeChipTemp').textContent = n1(S.board.chipTempC, 1) + '°C';
+    if ($('homeDevSub')) $('homeDevSub').textContent = 'ESP32-P4 · 堆 ' + (S.board.freeHeapKb != null ? S.board.freeHeapKb : '--') + ' KB · 运行 ' + secText(S.board.uptimeSec);
+  }
+  renderWifiRow();
+  renderTlssc(); renderBlinkA(); renderLighting(); renderPreheat(); renderDoorHz();
+  renderSmartShift(); renderNag(); renderModuleSwitch();
+  if (S.tab === 'car') renderCar();
+  if (full) {
+    if (S.capture && S.capture.on) {
+      apiJson('/api/capture/frames?limit=20').then(f => { S.capFrames = f.rows || []; renderCapture(); }).catch(() => {});
+    } else S.capFrames = [];
+    renderFeatures(); renderSeat(); renderDrive(); renderCapture();
+    if (S.sheet === 'wifi') renderWifiSheet();
+    if (S.sheet === 'ap') renderApSheet();
+  }
+}
 async function refresh(force) {
   if (S.poll.running || document.hidden) return;
   if (S.cmdBusy > 0) return;
   if (Native.available && !S.native.connected && !S.demo) { updateConnUI(); return; }
-  S.poll.running = true; const now = Date.now(); const list = TASK_DUE[S.tab] || []; let anyOk = false, firstErr = null;
+  S.poll.running = true;
+  let anyOk = false, firstErr = null;
   try {
-    for (const [key, ms, fn] of list) {
-      if (S.cmdBusy > 0) break;
-      if (!force && S.poll.last[key] && (now - S.poll.last[key] < ms)) continue;
-      try { await fn(); S.poll.last[key] = Date.now(); anyOk = true; }
-      catch (e) { if (!firstErr) firstErr = e; if (e && (e.message === 'ble-not-connected' || e.status === 503 || e.status === 504 || e.status === 0)) break; }
+    const now = Date.now();
+    if (!force && S.poll.last.state && (now - S.poll.last.state < STATE_POLL_MS)) return;
+    let d = null;
+    try { d = await apiJson('/api/state'); S.poll.last.state = Date.now(); anyOk = true; }
+    catch (e) { firstErr = e; }
+    if (d) applyState(d, false);
+    const needFull = ['control', 'car', 'device'].includes(S.tab) || S.sheet === 'wifi' || S.sheet === 'ap';
+    if (d && needFull && S.cmdBusy === 0 &&
+        (force || !S.poll.lastFull || (Date.now() - S.poll.lastFull >= FULL_POLL_MS))) {
+      try { const fd = await apiJson('/api/state?full=1'); S.poll.lastFull = Date.now(); applyState(fd, true); }
+      catch (e) { if (!firstErr) firstErr = e; }
     }
     if (anyOk) setOffline(false); else if (firstErr) handleApiError(firstErr);
   } finally { S.poll.running = false; }
@@ -2098,7 +2236,7 @@ function initNativeEvents() {
       S.native.connected = !!d.connected; if (d.state) S.native.state = d.state; if (d.device != null) S.native.device = d.device || '';
       if (!S.native.connected) { S.bleScanning = false; S.bleConnectId = ''; }
       updateConnUI(); if (S.sheet === 'ble') renderBleSheet();
-      if (S.native.connected && !was) { S.poll.last = {}; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
+      if (S.native.connected && !was) { S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
       if (!S.native.connected && was) setOffline(true, '蓝牙连接已断开');
     } else if (d.type === 'devices') { renderBleDevices(d.devices || []); }
     else if (d.type === 'ota' || d.type === 'otaDone') { renderOtaEvent(d); }
@@ -2133,7 +2271,7 @@ async function init() {
       else setTimeout(() => { if (!S.native.connected && S.sheet !== 'ble') openBleSheet(false); }, 450);
     }
   } else { refresh(true); }
-  setInterval(() => { refresh(false); }, 2400);
+  setInterval(() => { refresh(false); }, STATE_POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

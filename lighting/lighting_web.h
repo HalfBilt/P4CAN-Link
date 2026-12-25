@@ -1,5 +1,5 @@
 #pragma once
-static void httpLightingStats(){
+static String lightingStatsJson(){
   const uint32_t now=millis();
   portENTER_CRITICAL(&lightingSettingsMux);
   const bool permission=lightingPermission,running=lightingState.run.running;
@@ -30,8 +30,9 @@ static void httpLightingStats(){
   jw.boolean("rearFogTemplateReady",rearFogTemplateReady);
   jw.boolean("highBeamTemplateReady",highBeamTemplateReady);
   jw.u32("txOk",ok);jw.u32("txFail",fail);
-  jw.finish();server.send(200,"application/json",json);
+  jw.finish();return json;
 }
+static void httpLightingStats(){ server.send(200,"application/json",lightingStatsJson()); }
 static void httpLightingUpdate(){
   portENTER_CRITICAL(&lightingSettingsMux);
   bool permission=lightingPermission;
@@ -85,5 +86,6 @@ static void httpLightingUpdate(){
   if(hasBurst&&burstReq&&!lightingTriggerRearFogBurst()){
     server.send(409,"application/json","{\"error\":\"body-tx-unsupported\"}");return;
   }
-  httpLightingStats();
+  if(server.hasArg("fast")) server.send(200,"application/json","{\"ok\":true}");
+  else httpLightingStats();
 }

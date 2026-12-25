@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FQBN = ('esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,'
         'PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,'
         'CDCOnBoot=cdc,FlashMode=qio')
-REVISION = 'v2.5.1'
+REVISION = 'v2.5.2'
 
 
 def run(cmd, cwd=None):
