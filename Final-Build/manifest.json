@@ -1,30 +1,30 @@
 {
-  "P4CAN-Fusion.Android.v2.1.0.apk": {
-    "sha256": "6fa953e33b2072fd0dc033acd6ce637f5ef50cce207753ebbe10433222578d2c",
-    "size": 130008
+  "P4CAN-Fusion.Android.v2.2.0.apk": {
+    "sha256": "5392a45a05aeff478ee66c3831c3053d55ce1184af0f561fa30348f860f01b12",
+    "size": 220008
   },
-  "P4CAN-Fusion.C6.en.FULLFLASH.v2.1.0.merged.bin": {
-    "sha256": "d85d9f8ec149f11216bfe2c4ed92a3e6dd8ab7b277c0a3b555d282ec1cf5b631",
+  "P4CAN-Fusion.C6.en.FULLFLASH.v2.2.0.merged.bin": {
+    "sha256": "dee174c251099f14a3da508abdb3e9ddbb6f8912decb893e10c0295f1184f682",
     "size": 33554432
   },
-  "P4CAN-Fusion.C6.en.OTA.v2.1.0.bin": {
-    "sha256": "143dd59440597f6ea7381d6c01295f0c2f2e58a3ab0f1d8b17ef3a34471c984f",
-    "size": 1666576
+  "P4CAN-Fusion.C6.en.OTA.v2.2.0.bin": {
+    "sha256": "95754f841109c1ea96339811dcd33e7494880da273cd48a03da949f5e6d36743",
+    "size": 1686672
   },
-  "P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.1.0.merged.bin": {
-    "sha256": "772c98b353158de3753892ac95e63426b88ace9b644fc46ad69cdb5ffbff2052",
+  "P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.2.0.merged.bin": {
+    "sha256": "58b209c1b08499576e0397bf5099df98a0bd64de6b1455d157304338e40fddeb",
     "size": 33554432
   },
-  "P4CAN-Fusion.C6.zh-CN.OTA.v2.1.0.bin": {
-    "sha256": "b8bf97e61f28e127497d5e2aef6f8b6d57d98ebc7a7ad8c55b921cc6e20e8d8a",
-    "size": 1672464
+  "P4CAN-Fusion.C6.zh-CN.OTA.v2.2.0.bin": {
+    "sha256": "65a7dd675447885c165034de2b0bb13ab42ed4e3f348c4ffa09854395bbef38e",
+    "size": 1692576
   },
-  "P4CAN-Fusion.iOS.v2.1.0.unsigned.ipa": {
-    "sha256": "850d77c270f4f85ea6d6d581e3927d3dac822dd89c69bf129c62eb45ed24b216",
-    "size": 322050
+  "P4CAN-Fusion.iOS.v2.2.0.unsigned.ipa": {
+    "sha256": "0878bb908fa01c0bdfc6df64143a685840859b6629479e668304f3e8a3017613",
+    "size": 651516
   },
   "p4-ui-update.json": {
-    "sha256": "2f7d059a6bff31b5fc40f13729837265325cdca7b8e8d19d45c5872a73b4ae21",
-    "size": 212898
+    "sha256": "7cb2a6d64bc23d7f9d2bc61be10afe6bf938e5e571896fa91c28a3a4f6318d54",
+    "size": 261405
   }
 }
