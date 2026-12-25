@@ -236,7 +236,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         return jsonBytes(503, "{\"ok\":false,\"error\":\"ble-not-connected\"}");
                     }
                     try {
-                        BleBridge.HttpResult r = ble.http(request.getMethod(), pathAndQuery, null, 20000);
+                        BleBridge.HttpResult r = ble.http(request.getMethod(), pathAndQuery, null, 9000);
                         if (r != null) {
                             String ct = path.endsWith(".csv") ? "text/csv" : "application/json";
                             return textResponse(r.code, ct, "no-store", r.body);
@@ -299,7 +299,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 byte[] bytes = new byte[0];
                 String replyCt = (path != null && path.endsWith(".csv")) ? "text/csv" : (ct != null && !ct.isEmpty() && ct.startsWith("application/json") ? ct : guessReplyType(path));
                 if (bleReady && path != null && path.startsWith("/")) {
-                    BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, 22000);
+                    BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, 9000);
                     if (r != null) {
                         code = r.code;
                         bytes = r.body;
@@ -536,7 +536,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
     private JSONObject fetchLatestRelease() throws Exception {
         String token = githubToken();
-        String txt = httpGetText("https://api.github.com/repos/" + REPO + "/releases?per_page=10", token, "application/vnd.github+json");
+        String txt = httpGetText("https://api.github.com/repos/" + REPO + "/releases?per_page=10", "", "application/vnd.github+json");
         JSONArray arr = new JSONArray(txt);
         JSONObject rel = null;
         for (int i = 0; i < arr.length(); i++) {
@@ -705,23 +705,18 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 case "getUpdateSource": {
                     JSONObject o = new JSONObject();
                     o.put("ok", true);
-                    o.put("url", prefs.getString("ui_update_url", DEFAULT_UPDATE_URL));
-                    o.put("token", prefs.getString("github_token", ""));
+                    o.put("url", DEFAULT_UPDATE_URL);
+                    o.put("token", "");
                     resolveJs(cbId, true, o);
                     break;
                 }
                 case "setUpdateSource": {
-                    prefs.edit()
-                            .putString("ui_update_url", args.optString("url", DEFAULT_UPDATE_URL).trim())
-                            .putString("github_token", args.optString("token", "").trim())
-                            .apply();
                     resolveJs(cbId, true, new JSONObject().put("ok", true));
                     break;
                 }
                 case "checkUiUpdate": {
-                    String url = prefs.getString("ui_update_url", DEFAULT_UPDATE_URL);
-                    String token = prefs.getString("github_token", "");
-                    uiUpdater.fetchRemote(url, token, (bundle, error) -> {
+                    String url = DEFAULT_UPDATE_URL;
+                    uiUpdater.fetchRemote(url, "", (bundle, error) -> {
                         if (error != null) {
                             resolveJs(cbId, true, errObj(error.getMessage()));
                             return;

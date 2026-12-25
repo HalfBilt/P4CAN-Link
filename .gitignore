@@ -1,4 +1,5 @@
-# Arduino / esp32 构建中间产物（Final-Build 需提交发布，不要忽略）
+# Arduino / esp32 构建中间产物（内部测试，不把二进制发布包提交到公开仓库）
+Final-Build/
 build_variants/
 build/
 __pycache__/

@@ -431,7 +431,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     /// HTTP-over-BLE 隧道。path 必须以 "/" 开头。
-    func http(_ method: String, _ path: String, body: String?, timeout: TimeInterval = 15.0) -> HttpResult? {
+    func http(_ method: String, _ path: String, body: String?, timeout: TimeInterval = 9.0) -> HttpResult? {
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
 

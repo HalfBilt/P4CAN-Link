@@ -3,7 +3,7 @@
 2022 款 Model Y（Model Y Legacy）用的特斯拉 CAN 固件，带网页控制台和 Android / iOS 蓝牙 App。
 硬件是 ESP32-P4 + ESP32-C6，32 MB Flash，板卡 v3.2，三路 CAN：`BODY`、`CHASSIS`、`PARTY`。
 
-- 当前版本：`v2.5.0-Link`（固件）、`2.5.0`（App，Shell 7）、界面包 v7
+- 当前版本：`v2.5.1-Link`（固件）、`2.5.0`（App，Shell 8）、界面包 v8
 - 仓库：`https://github.com/HalfBilt/P4CAN-Link`（公开，App 内在线更新不需要 Token）
 - 协议：GPL-3.0-or-later，见 [LICENSE](LICENSE)
 - 适用车型：2022 款 Model Y（Profile 3，怀挡拨杆，HW3，热泵）
@@ -43,7 +43,7 @@
 | 座椅、开门双闪、模块总开关 | `Kaiser-DMr/p4can-firmware-ban-reboot-fix` 的修复版座椅实现，以及开门双闪、车控总开关的思路 |
 | 信号位核对 | `joshwardell/Model3CAN`、`commaai/opendbc` |
 
-v2.5 没有新增车控功能，只改了四处：远光爆闪手势、网页设置页合并、网页加了在线刷机页、首页换成实车风格的白色 Model Y 图片。后续要加功能会先在 issue 或对话里商量。
+v2.5 没有新增车控功能，只改了四处：远光爆闪手势、网页设置页合并、网页加了在线刷机页、首页换成实车风格的白色 Model Y 图片。v2.5.1 修复手机端蓝牙隧道的轮询拥塞与命令优先、把 App 与界面包更新合并为一个入口并去掉 Token/地址输入。后续要加功能会先在 issue 或对话里商量。
 
 ---
 
@@ -184,7 +184,7 @@ App 不直接实现业务逻辑。它把板子的 HTTP API 通过 GATT 隧道转
 
 App 界面是 `apps/app_ui.html`，一个 5-Tab 的单页：总览 / 控制 / 车况 / 自动化 / 设备。原生壳只做三件事：WebView 容器、蓝牙、更新。Android 通过 `P4AppNative.invoke(method, argsJson, cbId)` 调原生，iOS 通过 `window.webkit.messageHandlers.p4app.postMessage`，回调统一走 `window.__p4AppResolve` / `window.__p4AppEvent`。
 
-界面热更新：`p4-ui-update.json` 里带版本号、`minShell`、SHA-256 和整份 HTML。App 启动或手动检查时下载，校验通过就替换本地页面，下次启动生效，不用重装。当前 Shell 7，界面包 v7。
+界面热更新：`p4-ui-update.json` 里带版本号、`minShell`、SHA-256 和整份 HTML。App 启动或手动检查时下载，校验通过就替换本地页面，下次启动生效，不用重装。当前 Shell 8，界面包 v8。
 
 ### 3.12 在线更新
 
@@ -192,9 +192,9 @@ App 界面是 `apps/app_ui.html`，一个 5-Tab 的单页：总览 / 控制 / �
 
 | 更新对象 | 入口 | 流程 |
 | --- | --- | --- |
-| 界面包 | App「设备 → 界面包更新」/ 网页 | 读仓库里的 `p4-ui-update.json` → 校验版本、`minShell`、SHA-256 → 替换本地 HTML |
+| 界面包 | App「设备 → 检查更新」里的界面包分区 | 读仓库里的 `p4-ui-update.json` → 校验版本、`minShell`、SHA-256 → 替换本地 HTML |
 | 固件 | 网页「在线刷机」/ App「固件升级」 | 网页：选 OTA `.bin` → 检查首字节 `0xE9` → `POST /update`（multipart 字段 `update`）→ 轮询 `/api/ota/status` 等重启；App：下载 Release 里的 `.OTA.` 固件 → 校验 `0xE9` 和 SHA-256 → 走 GATT OTA 写入 |
-| App 自身 | App「设备 → App 更新」 | 比对 Release 版本号；Android 下载 APK 后交给系统安装器（`ApkProvider`），iOS 打开 Release 页自行签名安装 |
+| App 自身 | App「设备 → 检查更新」里的 App 分区 | 比对 Release 版本号；Android 下载 APK 后交给系统安装器（`ApkProvider`），iOS 打开 Release 页自行签名安装。界面包与 App 在一次检查里分别执行、分别显示结果 |
 
 固件 OTA 只接受 `app5M` 分区布局下的 OTA 包，不能拿 `FULLFLASH.merged.bin` 来刷，网页端会在上传前检查首字节并拒绝整包。刷机时板子暂停 CAN 发送并自动重启，配置和 NVS 保留。
 
@@ -264,29 +264,29 @@ v2.5 把设置页收了一下，原来一长串卡片现在是三个入口：
 
 ### 6.1 烧录固件
 
-1. **网页 OTA（保留配置）**：连 `P4-CAN` 热点 → 打开 `http://192.168.4.1` → 设置 → 在线刷机 → 选 `Final-Build/P4CAN-Link.C6.zh-CN.OTA.v2.5.0.bin`（英文用 `en`）→ 开始刷机 → 等板子重启。
+1. **网页 OTA（保留配置）**：连 `P4-CAN` 热点 → 打开 `http://192.168.4.1` → 设置 → 在线刷机 → 选 `Final-Build/P4CAN-Link.C6.zh-CN.OTA.v2.5.1.bin`（英文用 `en`）→ 开始刷机 → 等板子重启。
 2. **USB 整包（首次烧录或救砖）**：
 
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.0.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.1.merged.bin
    ```
 
 3. 首次启动后连热点，在网页里选车型 **Model Y Legacy**，确认三路 CAN 状态都是在线。
 
 ### 6.2 手机 App
 
-- **Android**：装 `Final-Build/P4CAN-Link.Android.v2.5.0.apk`（已签名）。首次要允许安装未知来源应用，打开后授权蓝牙，App 会引导扫描并连接 `P4CAN Link`。
-- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.5.0.unsigned.ipa` 没有签名，用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签完再装。免费账号 7 天过期，到期重签。
+- **Android**：装 `Final-Build/P4CAN-Link.Android.v2.5.1.apk`（已签名）。首次要允许安装未知来源应用，打开后授权蓝牙，App 会引导扫描并连接 `P4CAN Link`。
+- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.5.1.unsigned.ipa` 没有签名，用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签完再装。免费账号 7 天过期，到期重签。
 - 连上之后不需要 Wi-Fi，所有 `/api/*` 都走蓝牙隧道。
 
 ### 6.3 在线更新
 
-- 界面包：仓库根目录的 `p4-ui-update.json`，当前 v7，`minShell=7`。App 里点检查更新即可，公开仓库不需要 Token。
+- 界面包：仓库根目录的 `p4-ui-update.json`，当前 v8，`minShell=8`。App 里点检查更新即可，公开仓库不需要 Token。
 - 固件：App 里点检查新固件，会读 `HalfBilt/P4CAN-Link` 最新 Release 里的 `.OTA.` 文件。
 - 重新生成界面包：
 
   ```bash
-  python tools/make_ui_update.py --version 8 --min-shell 7 --log "更新说明"
+  python tools/make_ui_update.py --version 8 --min-shell 8 --log "更新说明"
   ```
 
 ---
@@ -302,7 +302,7 @@ python tools/build_dashboard.py --language zh-CN
 python tools/build_dashboard.py --language en
 
 # 重新生成界面热更新包
-python tools/make_ui_update.py --version 7 --min-shell 7 --log "更新说明"
+python tools/make_ui_update.py --version 8 --min-shell 8 --log "更新说明"
 ```
 
 - Android / iOS 由 `.github/workflows/build-apps.yml` 在云端编译，`apps/**` 有改动就触发：Android 出签名 APK，iOS 出未签名 ARM64 IPA。
@@ -335,8 +335,8 @@ P4CAN-Fusion/
 ├── web/                        # 电脑浏览器可直接打开的演示页
 ├── apps/
 │   ├── app_ui.html             # 5-Tab 界面（Android/iOS 共用）
-│   ├── android/                # Android 原生壳（Shell 7）
-│   └── ios/                    # iOS 原生壳（Shell 7）
+│   ├── android/                # Android 原生壳（Shell 8）
+│   └── ios/                    # iOS 原生壳（Shell 8）
 ├── docs/                       # 协议说明、界面 JSON 格式、截图
 ├── tools/                      # build_release.py / build_dashboard.py / make_ui_update.py
 └── keystore/fusion.p12         # Android 发布签名

@@ -3,7 +3,7 @@
 Tesla CAN firmware, web console and Android / iOS Bluetooth apps for the 2022 Model Y (Model Y Legacy).
 Hardware: ESP32-P4 + ESP32-C6, 32 MB flash, board rev v3.2, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- Versions: firmware `v2.5.0-Link`, apps `2.5.0` (Shell 7), UI package v7
+- Versions: firmware `v2.5.1-Link`, apps `2.5.0` (Shell 8), UI package v7
 - Repository: `https://github.com/HalfBilt/P4CAN-Link` (public, in-app updates need no token)
 - License: GPL-3.0-or-later
 
@@ -30,20 +30,20 @@ v2.5 adds no new car-control features. It changes the high-beam strobe gesture, 
 Built with Arduino-ESP32 **3.3.12**, FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- Web OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v2.5.0.bin` or `P4CAN-Link.C6.en.OTA.v2.5.0.bin`, uploaded from the web console at `http://192.168.4.1` (Settings -> Online flashing).
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.0.merged.bin`
+- Web OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v2.5.1.bin` or `P4CAN-Link.C6.en.OTA.v2.5.1.bin`, uploaded from the web console at `http://192.168.4.1` (Settings -> Online flashing).
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.1.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - Android / iOS are built by `.github/workflows/build-apps.yml` on every push touching `apps/**`: signed APK for Android, unsigned arm64 IPA for iOS.
-- Android `2.5.0` (versionCode 7), iOS `2.5.0` (build 7), shell `SHELL_VERSION = 7`.
+- Android `2.5.0` (versionCode 8), iOS `2.5.0` (build 8), shell `SHELL_VERSION = 8`.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html` (and copy it to the Android/iOS asset paths).
-2. Run `python tools/make_ui_update.py --version 7 --min-shell 7 --log "UI tweak"` to produce `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 8 --min-shell 7 --log "UI tweak"` to produce `p4-ui-update.json`.
 3. In the app: check online (public repo, no token) or import the JSON file locally. Version, `minShell` and SHA-256 are verified before the page is replaced.
 
 See `docs/UI_UPDATE_JSON.md` and `apps/README.md` for details.

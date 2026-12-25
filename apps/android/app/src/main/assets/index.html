@@ -671,8 +671,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="row clickable" data-sheet="wifi"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 中继</div><div class="row-sub" id="rowWifiSub">读取中…</div></div><span class="row-val blue">配置 ›</span></div>
     <div class="row clickable" data-sheet="ap"><div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11M8 20v-6h8v6M8 11h.01M16 11h.01"/></svg></div><div class="row-main"><div class="row-title">热点与射频</div><div class="row-sub" id="rowApSub">读取中…</div></div><span class="row-val blue">设置 ›</span></div>
     <div class="row clickable" data-sheet="ota"><div class="icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg></div><div class="row-main"><div class="row-title">固件升级</div><div class="row-sub" id="rowOtaSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
-    <div class="row clickable" data-sheet="ui"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/></svg></div><div class="row-main"><div class="row-title">界面包更新</div><div class="row-sub" id="rowUiSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
-    <div class="row clickable" data-sheet="app"><div class="icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div><div class="row-main"><div class="row-title">App 更新</div><div class="row-sub" id="rowAppSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
+    <div class="row clickable" data-sheet="update"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div><div class="row-main"><div class="row-title">检查更新</div><div class="row-sub" id="rowUpdateSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">安全与维护</div></div>
@@ -721,7 +720,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v2.5（2022 款白色 Model Y 定制）
+   P4CAN Link App UI v2.5.1（2022 款白色 Model Y 定制）
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
    ══════════════════════════════════════════════════════════════════════════ */
@@ -748,7 +747,7 @@ const S = {
   bleScanning: false, bleDevices: [], bleConnectId: '', bleTimer: null,
   native: { available: false, platform: 'web', connected: false, state: '', device: '', savedDevice: '', appVersion: '', appVersionCode: 0, shellVersion: 0, uiVersion: 0, uiCustom: false, uiLogTitle: '' },
   ota: { running: false }, appUpd: { info: null, running: false },
-  poll: { running: false, last: {} }
+  poll: { running: false, last: {} }, cmdBusy: 0, uiUpd: { pending: false },
 };
 
 /* ── 原生桥 ── */
@@ -812,7 +811,7 @@ function errText(e) {
    预览模式模拟后端
    ══════════════════════════════════════════════════════════════════════════ */
 const DEMO = {
-  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.0-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
+  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.1-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
   tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, replayOk: 48, replayFail: 0, windowLeft: 0, windowMs: 60000, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErrName: 'OK' },
   blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryCount: 0, txOk: 7, txFail: 0, cancelPaused: false, behaviorType: 'NOA' },
   lighting: { ok: true, apForcedHighBeam: false, dynamicBrakeMode: 1, running: false, apActive: false, stalkSupported: true, bodyTxSupported: true, strobeGesture: false, strobeActive: false, hornFlash: true, hornActive: false, pilotMode: 0, reverseRearFog: true, rearFogBurstActive: false, rearFogLampOn: false, rearFogTemplateReady: true, highBeamTemplateReady: true, txOk: 25, txFail: 0 },
@@ -825,7 +824,7 @@ const DEMO = {
     right: { action: 0, result: 0, posFresh: true, txOk: 5, txFail: 0, yields: 0, lumbarMask: 0, massage: 0, massageStep: 0, massageCycles: 0, pos: { valid: true, track: 120, back: 860, lift: 210, tilt: 420 }, occSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 }, unoccSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 } } },
   features: { ok: true, lab: false, preheat: true, doorCancel: true, bodyControlsSupported: true, advancedEapSupported: true, nagTorqueSupported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, s3xy: false },
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
-  wifi: { ok: true, fwVersion: 'v2.5.0-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
+  wifi: { ok: true, fwVersion: 'v2.5.1-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
@@ -1008,7 +1007,11 @@ async function apiJson(path, opts) {
   if (!r.ok || (d && d.ok === false)) { const err = new Error((d && (d.error || d.message)) || ('HTTP ' + r.status)); err.status = r.status; err.data = d; throw err; }
   return d || {};
 }
-async function apiPost(path) { return apiJson(path, { method: 'POST' }); }
+async function apiPost(path) {
+  S.cmdBusy++;
+  try { return await apiJson(path, { method: 'POST' }); }
+  finally { S.cmdBusy--; }
+}
 function setOffline(flag, reason) {
   S.offline = flag;
   const bar = $('offlineBar');
@@ -1034,9 +1037,8 @@ function updateConnUI() {
   $('devBlePill').textContent = connected ? '● 蓝牙' : '○ 未连接';
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowAppSub')) $('rowAppSub').textContent = '当前 v' + (nat.appVersion || '2.5.0') + ' · ' + (nat.platform === 'ios' ? 'iOS' : (nat.platform === 'android' ? 'Android' : '浏览器'));
-  if ($('rowUiSub')) $('rowUiSub').textContent = '当前界面 v' + (nat.uiVersion || 7) + (nat.uiCustom ? '（JSON 更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.0');
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.1') + ' · 界面 v' + (nat.uiVersion || 8) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.1');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1054,7 +1056,10 @@ function updateConnUI() {
 
 /* ── 通用控件 ── */
 function setSwitch(el, on, disabled, busy) {
-  if (!el) return; el.checked = !!on; el.disabled = !!disabled || !!busy;
+  if (!el) return;
+  const inFlight = !!(el.parentElement && el.parentElement.classList.contains('busy'));
+  if (inFlight && !busy) { el.disabled = true; return; }
+  el.checked = !!on; el.disabled = !!disabled || !!busy;
   if (el.parentElement) el.parentElement.classList.toggle('busy', !!busy);
 }
 async function toggleAction(el, url, after, okMsg) {
@@ -1400,18 +1405,29 @@ function renderSeat() {
   setSeg('seatMassageSeg', sd.massage || 0, 'massage');
   syncQuickGrid();
 }
-let seatHoldTimer = 0, seatHoldMask = 0;
+let seatHoldTimer = 0, seatHoldMask = 0, seatHoldInFlight = false;
 function seatStopHold() {
   clearInterval(seatHoldTimer); seatHoldTimer = 0;
   qsa('.jog-btn.holding').forEach(b => b.classList.remove('holding'));
   if (!seatHoldMask) return; seatHoldMask = 0;
-  rawFetch('/api/seat/action?action=stop', { method: 'POST' }).then(r => r.json()).then(d => { if (d && d.seat) { S.seat = d.seat; renderSeat(); } }).catch(() => {});
+  const sendStop = () => rawFetch('/api/seat/action?action=stop', { method: 'POST' })
+    .then(r => r.json()).then(d => { if (d && d.seat) { S.seat = d.seat; renderSeat(); } }).catch(() => {});
+  if (seatHoldInFlight) {
+    const waitThenStop = () => { if (seatHoldInFlight) setTimeout(waitThenStop, 30); else sendStop(); };
+    waitThenStop();
+  } else sendStop();
 }
 function seatStartHold(maskKey, btn) {
   if (btn.disabled) return;
   const mask = SEAT_MASKS[S.seatSide][maskKey]; if (!mask) return;
   seatStopHold(); seatHoldMask = mask; btn.classList.add('holding');
-  const send = () => rawFetch('/api/seat/action?action=move&side=' + S.seatSide + '&mask=0x' + mask.toString(16), { method: 'POST' }).then(r => r.json()).then(d => { if (d && d.seat) { S.seat = d.seat; renderSeat(); } }).catch(() => {});
+  const send = () => {
+    if (seatHoldInFlight || !seatHoldMask) return;
+    seatHoldInFlight = true;
+    rawFetch('/api/seat/action?action=move&side=' + S.seatSide + '&mask=0x' + mask.toString(16), { method: 'POST' })
+      .then(r => r.json()).then(d => { if (d && d.seat) { S.seat = d.seat; renderSeat(); } })
+      .catch(() => {}).finally(() => { seatHoldInFlight = false; });
+  };
   send(); seatHoldTimer = setInterval(send, 350);
 }
 async function seatAction(action, extra) {
@@ -1799,8 +1815,7 @@ async function checkFirmwareOnline() {
   finally { btn.disabled = false; }
 }
 async function browserCheckFirmware() {
-  const token = localStorage.getItem('p4fusion.token') || ''; const headers = { 'Accept': 'application/vnd.github+json' }; if (token) headers['Authorization'] = 'Bearer ' + token;
-  const r = await fetch('https://api.github.com/repos/HalfBilt/P4CAN-Link/releases?per_page=10', { headers: headers });
+  const r = await fetch('https://api.github.com/repos/HalfBilt/P4CAN-Link/releases?per_page=10', { headers: { 'Accept': 'application/vnd.github+json' } });
   if (!r.ok) throw new Error('GitHub API HTTP ' + r.status + (r.status === 404 ? '（请检查网络连接或稍后重试）' : ''));
   const list = await r.json(); const rel = (list || []).filter(x => !x.draft).sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at))[0];
   if (!rel) throw new Error('未找到 Release');
@@ -1827,76 +1842,97 @@ function renderOtaEvent(d) {
   }
 }
 
-/* ── 界面包更新 sheet ── */
-function openUiSheet() {
+/* ── 统一「检查更新」sheet：一次检查 App 与界面包两个更新 ── */
+function openUpdateSheet() {
   const st = S.native;
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">当前界面</div><div class="card-sub" id="uiCur"></div></div>'
-    + '<div class="field"><label>p4-ui-update.json 地址</label><input class="input" id="uiUrl" autocomplete="off" placeholder="https://raw.githubusercontent.com/.../p4-ui-update.json"></div>'
-    + '<div class="field"><label>GitHub Token（公开仓库无需填写，可留空）</label><input class="input" id="uiToken" type="password" autocomplete="off" placeholder="可留空（仅访问受限时填写）"></div>'
-    + '<div class="btn-row" style="padding-top:0"><button class="btn" id="uiSaveSrc">保存更新源</button><button class="btn primary" id="uiCheck">在线检查界面更新</button><button class="btn" id="uiImport">导入本地 JSON</button><button class="btn danger" id="uiReset">恢复内置界面</button></div>'
-    + '<div class="status-line" id="uiMsg">公开仓库可直接在线检查界面更新（无需 Token）；应用后页面自动刷新，无需重装 App。</div></div>';
-  openSheet('ui', '界面包更新', html, () => {
-    $('uiCur').textContent = '界面 v' + (st.uiVersion || 7) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + ' · 原生壳 v' + (st.shellVersion || 7) + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
-    $('uiUrl').value = localStorage.getItem('p4fusion.uiUrl') || 'https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json';
-    $('uiToken').value = localStorage.getItem('p4fusion.token') || '';
-    if (Native.available) Native.invoke('getUpdateSource').then(s => { if (s && s.url) $('uiUrl').value = s.url; if (s && s.token) $('uiToken').value = s.token; }).catch(() => {});
-    $('uiSaveSrc').onclick = async () => { const url = $('uiUrl').value.trim(), token = $('uiToken').value.trim(); localStorage.setItem('p4fusion.uiUrl', url); localStorage.setItem('p4fusion.token', token); if (Native.available) { try { await Native.invoke('setUpdateSource', { url: url, token: token }); } catch (e) {} } $('uiMsg').textContent = '更新源已保存' + (token ? '（已填写 Token）' : '（公开仓库无需 Token）'); toast('更新源已保存'); };
-    $('uiCheck').onclick = uiCheckUpdate;
-    $('uiImport').onclick = async () => { if (!Native.available) { toast('仅 App 内可用', true); return; } try { await Native.invoke('importUiJson'); $('uiMsg').textContent = '请在系统文件选择器中选择 p4-ui-update.json…'; } catch (e) { toast(errText(e), true); } };
-    $('uiReset').onclick = async () => { if (!Native.available) { toast('仅 App 内可用', true); return; } const yes = await confirmDialog('恢复内置界面', '将删除已下载/导入的 JSON 界面，恢复 App 安装包内置页面。确定？', '恢复'); if (!yes) return; try { await Native.invoke('resetUi'); $('uiMsg').textContent = '已恢复内置界面，正在刷新…'; } catch (e) { toast(errText(e), true); } };
-  });
-}
-async function uiCheckUpdate() {
-  if (!Native.available) { toast('在线界面更新仅 App 内可用；浏览器请直接访问板子网页', true); return; }
-  $('uiCheck').disabled = true; $('uiMsg').textContent = '正在检查界面更新…';
-  try {
-    const r = await Native.invoke('checkUiUpdate'); if (!r || !r.ok) throw new Error((r && r.error) || '检查失败');
-    if (!r.available) { $('uiMsg').textContent = '当前已是最新界面（v' + r.current + '，服务器 v' + r.version + '）'; toast('界面已是最新'); return; }
-    $('uiMsg').textContent = '发现新界面 v' + r.version + '（当前 v' + r.current + '）' + (r.logTitle ? (' · ' + r.logTitle) : '');
-    const yes = await confirmDialog('发现新界面 v' + r.version, (r.logTitle ? (r.logTitle + '\n\n') : '') + '当前界面：v' + r.current + '\n更新通过 JSON 下发，无需重装 App。\n\n立即更新并刷新？', '立即更新');
-    if (!yes) return; $('uiMsg').textContent = '正在应用界面包…'; await Native.invoke('applyUiUpdate');
-  } catch (e) { $('uiMsg').textContent = '检查失败：' + errText(e); toast('检查失败：' + errText(e), true); }
-  finally { $('uiCheck').disabled = false; }
-}
-
-/* ── App 更新 sheet ── */
-function openAppSheet() {
-  const st = S.native;
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">P4CAN Link App</div><div class="card-sub" id="appCur"></div></div>'
-    + '<div class="btn-row"><button class="btn primary" id="appCheck">检查 App 更新</button></div>'
+  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">软件与界面</div>'
+    + '<div class="card-sub" id="updCur"></div></div>'
+    + '<div class="btn-row"><button class="btn primary" id="updCheckAll" style="grid-column:1/-1">检查全部更新</button></div>'
+    + '<div class="status-line" id="updMsg" style="padding-top:0">公开仓库在线检查，无需填写地址或 Token；App 与界面包分别检查、分别更新。</div></div>'
+    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">界面包更新</div><div class="card-sub" id="updUiState"></div></div>'
+    + '<div class="status-line" id="updUiMsg" style="padding-top:0">尚未检查</div>'
+    + '<div class="btn-row"><button class="btn primary" id="updUiApply" style="display:none;grid-column:1/-1">更新界面包</button></div>'
+    + '<div class="btn-row"><button class="btn" id="updUiImport">导入本地 JSON</button><button class="btn danger" id="updUiReset">恢复内置界面</button></div></div>'
+    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">App 更新</div><div class="card-sub" id="updAppState"></div></div>'
+    + '<div class="status-line" id="updAppMsg" style="padding-top:0">尚未检查</div>'
     + '<div class="progress" id="appProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="appProgressBar"></div></div>'
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
-    + '<div class="status-line" id="appMsg">检查 GitHub Release 中的最新版本。Android 可直接下载并安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
-  openSheet('app', 'App 更新', html, () => { $('appCur').textContent = '当前版本 v' + (st.appVersion || '2.5.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 7); $('appCheck').onclick = checkAppUpdate; });
+    + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
+  openSheet('update', '检查更新', html, () => {
+    const appCur = 'v' + (st.appVersion || '2.5.1') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 8);
+    const uiCur = '界面 v' + (st.uiVersion || 8) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    $('updCur').textContent = appCur + ' · ' + uiCur;
+    $('updUiState').textContent = uiCur;
+    $('updAppState').textContent = appCur;
+    $('updCheckAll').onclick = checkAllUpdates;
+    $('updUiApply').onclick = applyUiUpdateNow;
+    $('updUiImport').onclick = async () => { if (!Native.available) { toast('仅 App 内可用', true); return; } try { await Native.invoke('importUiJson'); $('updUiMsg').textContent = '请在系统文件选择器中选择 p4-ui-update.json…'; } catch (e) { toast(errText(e), true); } };
+    $('updUiReset').onclick = async () => { if (!Native.available) { toast('仅 App 内可用', true); return; } const yes = await confirmDialog('恢复内置界面', '将删除已下载/导入的 JSON 界面，恢复 App 安装包内置页面。确定？', '恢复'); if (!yes) return; try { await Native.invoke('resetUi'); $('updUiMsg').textContent = '已恢复内置界面，正在刷新…'; } catch (e) { toast(errText(e), true); } };
+  });
 }
-async function checkAppUpdate() {
-  if (!Native.available) { toast('App 更新检查仅 App 内可用', true); return; }
-  const btn = $('appCheck'); btn.disabled = true; $('appMsg').textContent = '正在检查最新 Release…';
+async function checkAllUpdates() {
+  if (!Native.available) { toast('在线更新检查仅 App 内可用；浏览器请直接访问板子网页', true); return; }
+  const btn = $('updCheckAll'); btn.disabled = true; $('updMsg').textContent = '正在分别检查 App 与界面包更新…';
+  const [uiRes, appRes] = await Promise.allSettled([
+    Native.invoke('checkUiUpdate'),
+    Native.invoke('checkAppUpdate')
+  ]);
+  btn.disabled = false;
+  let okCount = 0;
+  // 界面包结果
   try {
-    const r = await Native.invoke('checkAppUpdate'); if (!r || !r.ok) throw new Error((r && r.error) || '检查失败'); S.appUpd.info = r;
-    if (!r.available) { $('appMsg').textContent = '当前已是最新 App（v' + r.current + '，最新 v' + r.version + '）'; toast('App 已是最新'); return; }
-    $('appMsg').textContent = '发现新版本 v' + r.version + '（当前 v' + r.current + '）';
-    const box = $('appResult'); box.style.display = 'block'; box.innerHTML = '';
-    const info = document.createElement('div'); info.className = 'list-item'; info.style.display = 'block';
-    info.innerHTML = '<b>v' + esc(r.version) + '</b>' + (r.tag ? (' <span class="tag">' + esc(r.tag) + '</span>') : '') + '<div style="color:var(--muted);font-size:11.5px;margin-top:4px;line-height:1.5">' + esc(r.notes || '新版本发布') + '</div>';
-    box.appendChild(info);
-    const act = document.createElement('button'); act.className = 'list-item';
-    act.innerHTML = '<span style="font-weight:700;color:var(--blue)">' + (r.canInstall ? '下载并安装 APK' : '打开下载页') + '</span><span class="r">' + (r.size ? (r.size + ' 字节') : '') + '</span>';
-    act.onclick = () => installAppUpdate(r); box.appendChild(act);
-  } catch (e) { $('appMsg').textContent = '检查失败：' + errText(e); toast('检查失败：' + errText(e), true); }
-  finally { btn.disabled = false; }
+    const r = uiRes.status === 'fulfilled' ? uiRes.value : null;
+    if (!r || !r.ok) throw new Error((r && r.error) || (uiRes.reason && uiRes.reason.message) || '检查失败');
+    okCount++;
+    S.uiUpd.pending = !!r.available;
+    if (!r.available) $('updUiMsg').textContent = '当前已是最新界面（v' + r.current + '，服务器 v' + r.version + '）';
+    else {
+      $('updUiMsg').textContent = '发现新界面 v' + r.version + '（当前 v' + r.current + '）' + (r.logTitle ? (' · ' + r.logTitle) : '');
+      $('updUiApply').style.display = 'block';
+      $('updUiApply').textContent = '更新界面包至 v' + r.version;
+    }
+  } catch (e) { $('updUiMsg').textContent = '界面包检查失败：' + errText(e); }
+  // App 结果
+  try {
+    const r = appRes.status === 'fulfilled' ? appRes.value : null;
+    if (!r || !r.ok) throw new Error((r && r.error) || (appRes.reason && appRes.reason.message) || '检查失败');
+    okCount++;
+    S.appUpd.info = r;
+    if (!r.available) $('updAppMsg').textContent = '当前已是最新 App（v' + r.current + '，最新 v' + r.version + '）';
+    else {
+      $('updAppMsg').textContent = '发现新版本 v' + r.version + '（当前 v' + r.current + '）';
+      const box = $('appResult'); box.style.display = 'block'; box.innerHTML = '';
+      const info = document.createElement('div'); info.className = 'list-item'; info.style.display = 'block';
+      info.innerHTML = '<b>v' + esc(r.version) + '</b>' + (r.tag ? (' <span class="tag">' + esc(r.tag) + '</span>') : '') + '<div style="color:var(--muted);font-size:11.5px;margin-top:4px;line-height:1.5">' + esc(r.notes || '新版本发布') + '</div>';
+      box.appendChild(info);
+      const act = document.createElement('button'); act.className = 'list-item';
+      act.innerHTML = '<span style="font-weight:700;color:var(--blue)">' + (r.canInstall ? '下载并安装 APK' : '打开下载页') + '</span><span class="r">' + (r.size ? (r.size + ' 字节') : '') + '</span>';
+      act.onclick = () => installAppUpdate(r); box.appendChild(act);
+    }
+  } catch (e) { $('updAppMsg').textContent = 'App 检查失败：' + errText(e); }
+  $('updMsg').textContent = okCount === 2 ? '检查完成：App 与界面包分别显示结果' : '部分检查失败，请检查网络后重试';
+}
+async function applyUiUpdateNow() {
+  try {
+    $('updUiMsg').textContent = '正在应用界面包…';
+    const r = await Native.invoke('applyUiUpdate');
+    if (!r || !r.ok) throw new Error((r && r.error) || '应用失败');
+    S.uiUpd.pending = false;
+    $('updUiMsg').textContent = '已应用界面包 v' + (r.version || '') + '，页面即将刷新…';
+    toast('界面包已更新');
+  } catch (e) { $('updUiMsg').textContent = '应用失败：' + errText(e); toast('应用失败：' + errText(e), true); }
 }
 async function installAppUpdate(r) {
   if (!r.canInstall) { try { await Native.invoke('openExternal', { url: r.url || r.htmlUrl || '' }); } catch (e) { toast(errText(e), true); } return; }
   if (S.appUpd.running) { toast('下载进行中'); return; }
   const yes = await confirmDialog('下载并安装 App v' + r.version, '将从 GitHub Release 下载 APK 并调起系统安装器。\n若系统提示「允许安装未知来源应用」，请按提示授权后返回继续。', '下载并安装');
-  if (!yes) return; S.appUpd.running = true; $('appProgress').style.display = 'block'; $('appProgressBar').style.width = '0%'; $('appMsg').textContent = '正在下载 APK…';
+  if (!yes) return; S.appUpd.running = true; $('appProgress').style.display = 'block'; $('appProgressBar').style.width = '0%'; $('updAppMsg').textContent = '正在下载 APK…';
   try { await Native.invoke('installAppUpdate', { url: r.apkUrl || r.url, name: r.apkName || '', sha256: r.sha256 || '', size: r.size || 0 }); }
-  catch (e) { S.appUpd.running = false; $('appMsg').textContent = '安装失败：' + errText(e); toast('安装失败：' + errText(e), true); }
+  catch (e) { S.appUpd.running = false; $('updAppMsg').textContent = '安装失败：' + errText(e); toast('安装失败：' + errText(e), true); }
 }
 function renderAppEvent(d) {
-  if (d.type === 'appDownload') { const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); if ($('appProgress')) { $('appProgress').style.display = 'block'; $('appProgressBar').style.width = pct + '%'; $('appMsg').textContent = '正在下载 APK ' + pct + '%' + (d.total ? ('（' + d.written + ' / ' + d.total + '）') : ''); } }
-  else if (d.type === 'appInstall') { S.appUpd.running = false; if ($('appMsg')) $('appMsg').textContent = d.ok ? '下载完成，已调起系统安装器' : ('安装失败：' + (d.message || '未知错误')); toast(d.ok ? '已调起系统安装器' : ('安装失败：' + (d.message || '')), !d.ok); }
+  if (d.type === 'appDownload') { const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); if ($('appProgress')) { $('appProgress').style.display = 'block'; $('appProgressBar').style.width = pct + '%'; $('updAppMsg').textContent = '正在下载 APK ' + pct + '%' + (d.total ? ('（' + d.written + ' / ' + d.total + '）') : ''); } }
+  else if (d.type === 'appInstall') { S.appUpd.running = false; if ($('updAppMsg')) $('updAppMsg').textContent = d.ok ? '下载完成，已调起系统安装器' : ('安装失败：' + (d.message || '未知错误')); toast(d.ok ? '已调起系统安装器' : ('安装失败：' + (d.message || '')), !d.ok); }
 }
 
 /* ── 快捷控制编辑 sheet ── */
@@ -1929,7 +1965,7 @@ function bindStatic() {
   $('offlineBtn').onclick = () => { if (Native.available) openBleSheet(true); else { setOffline(false); refresh(true); } };
   $('homeDevDetail').onclick = () => switchTab('device');
   $('homeUplinkBanner').onclick = () => { switchTab('device'); openWifiSheet(); };
-  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'ui') openUiSheet(); else if (n === 'app') openAppSheet(); }; });
+  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); }; });
   // car page
   $('carRefresh').onclick = () => { refresh(true); toast('已刷新'); };
   $('carTireUnit').onclick = () => { S.tireKpa = !S.tireKpa; renderCar(); };
@@ -2041,10 +2077,12 @@ const TASK_DUE = {
 };
 async function refresh(force) {
   if (S.poll.running || document.hidden) return;
+  if (S.cmdBusy > 0) return;
   if (Native.available && !S.native.connected && !S.demo) { updateConnUI(); return; }
   S.poll.running = true; const now = Date.now(); const list = TASK_DUE[S.tab] || []; let anyOk = false, firstErr = null;
   try {
     for (const [key, ms, fn] of list) {
+      if (S.cmdBusy > 0) break;
       if (!force && S.poll.last[key] && (now - S.poll.last[key] < ms)) continue;
       try { await fn(); S.poll.last[key] = Date.now(); anyOk = true; }
       catch (e) { if (!firstErr) firstErr = e; if (e && (e.message === 'ble-not-connected' || e.status === 503 || e.status === 504 || e.status === 0)) break; }
@@ -2082,7 +2120,6 @@ async function init() {
     '@dalathegreat — Battery-Emulator：特斯拉 BMS CAN 帧解码参考。',
     'flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。',
     'Kaiser-DMr/p4can-firmware-ban-reboot-fix：座椅控制修复（主副驾/腰托/按摩）、开门自动双闪、模块总开关参考。',
-    '车辆图片：Elise240SX / Wikimedia Commons（CC BY-SA 4.0），白色 Model Y 实拍参考。',
     '基础固件与上游贡献者：VictorHall6055（P4can-universal-noreboot-plus）及 P4-CAN 社区。'
   ];
   $('creditsBox').textContent = credits.join('\n');
@@ -2096,7 +2133,7 @@ async function init() {
       else setTimeout(() => { if (!S.native.connected && S.sheet !== 'ble') openBleSheet(false); }, 450);
     }
   } else { refresh(true); }
-  setInterval(() => { refresh(false); }, 1200);
+  setInterval(() => { refresh(false); }, 2400);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

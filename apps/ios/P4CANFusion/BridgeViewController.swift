@@ -845,16 +845,13 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         case "getUpdateSource":
             resolveApp(cbId: cbId, ok: true, payload: [
                 "ok": true,
-                "url": defaults.string(forKey: "uiUpdateUrl") ?? defaultUiUrl,
-                "token": githubToken()
+                "url": defaultUiUrl,
+                "token": ""
             ])
         case "setUpdateSource":
-            defaults.set((args["url"] as? String ?? defaultUiUrl).trimmingCharacters(in: .whitespacesAndNewlines), forKey: "uiUpdateUrl")
-            defaults.set((args["token"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), forKey: "githubToken")
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
         case "checkUiUpdate":
-            let url = defaults.string(forKey: "uiUpdateUrl") ?? defaultUiUrl
-            uiUpdater.fetchRemote(urlString: url, token: githubToken()) { [weak self] result in
+            uiUpdater.fetchRemote(urlString: defaultUiUrl, token: "") { [weak self] result in
                 guard let self = self else { return }
                 switch result {
                 case .failure(let err):

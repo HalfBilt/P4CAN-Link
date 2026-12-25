@@ -1,4 +1,4 @@
-# P4CAN Link 手机 App（v2.5 · Shell 7）
+# P4CAN Link 手机 App（v2.5 · Shell 8）
 
 Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`），通过蓝牙直连 P4CAN Link 板子，无需连接 Wi-Fi。
 
@@ -23,7 +23,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
 
 ## 3. 在线更新
 
-- **界面包**：`p4-ui-update.json`（v7，`minShell=7`）由 `tools/make_ui_update.py` 生成；App 支持在线检查（公开仓库无需 Token，可选配置 URL / Token）与本地 JSON 导入，校验版本 / `minShell` / SHA-256 后应用并自动刷新。
+- **界面包**：`p4-ui-update.json`（v7，`minShell=8`）由 `tools/make_ui_update.py` 生成；App 支持在线检查（公开仓库无需 Token，可选配置 URL / Token）与本地 JSON 导入，校验版本 / `minShell` / SHA-256 后应用并自动刷新。
 - **固件**：在线读取 `HalfBilt/P4CAN-Link` 最新 Release，下载 C6 OTA `.bin`（校验 `0xE9` 与 SHA-256）后通过蓝牙 OTA 写入并显示进度。
 - **App 自更新**：比较 Release 版本号；Android 下载 APK 并通过 `ApkProvider` 调起系统安装器（首次需允许安装未知来源应用）；iOS 打开 Release 页面由用户使用 Sideloadly / AltStore / 爱思助手签名安装。
 
@@ -40,7 +40,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
 
 - Android：`cd apps/android && ./gradlew assembleRelease`（CI 自动构建签名 APK）。
 - iOS：`xcodebuild -project apps/ios/P4CANFusion.xcodeproj -scheme P4CANFusion -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ENABLE_DEBUG_DYLIB=NO build`（CI 自动打包未签名 IPA）。
-- 版本：Android `2.5.0`（versionCode 7），iOS `2.5.0`（build 7），Shell `SHELL_VERSION = 7`。
+- 版本：Android `2.5.0`（versionCode 8），iOS `2.5.0`（build 8），Shell `SHELL_VERSION = 8`。
 - App 图标：Android `res/mipmap-*` + `mipmap-anydpi-v26`；iOS `P4CANFusion/Assets.xcassets/AppIcon.appiconset`。
 - 界面源文件：`apps/app_ui.html`，修改后需同步复制到 `apps/android/app/src/main/assets/index.html` 与 `apps/ios/P4CANFusion/Resources/index.html`，并重新生成 `p4-ui-update.json`。
 
