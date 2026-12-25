@@ -382,7 +382,8 @@ static void p4CanDrainExtra() {
     vehicleTelemetryObservePhysical(frame.bus, frame.can_id, frame.can_dlc, frame.data);
     const uint32_t fsdEpoch=canTxEpochSnapshot(), fsdMs=(uint32_t)millis();
     lightingObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
-    if (activeProfileIsYl()) seatMemoryObserve(frame.bus, frame.can_id, frame.can_dlc, frame.data, fsdMs);
+    doorHazardObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
+    seatObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     fsdSettingsObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     fsdSettingsExtra(frame,fsdEpoch,fsdMs);
     chinaRestoreEcho(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
@@ -523,6 +524,8 @@ static void canTaskNativeA(void* arg) {
       if ((rxf.can_id & 0xc0000000UL) == 0) {
         preheatRuntimeIngestPhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
         vehicleTelemetryObservePhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
+        doorHazardObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
+        seatObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
       }
       if((rxf.can_id&0xc0000000UL)==0){
         lightingObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);
@@ -575,7 +578,6 @@ static void canTaskNativeA(void* arg) {
         }
         if (partyId == DOOR_SWITCH_ID && rxf.can_dlc >= 4)
           handle102LaneChangeCancel(rxf.data, rxf.can_dlc);
-        seatMemoryObserve(P4_BODY, partyId, rxf.can_dlc, rxf.data, prefetchedRxMs[bi]);
       }
       }
       canTaskDiagnosticsEnterStagePure(canTaskNativeADiagnostics,
@@ -590,6 +592,7 @@ static void canTaskNativeA(void* arg) {
                                      (uint32_t)millis());
     continuousApService(ContApRoute::BodyA);
     tsl9InputServiceCanA();
+    doorHazardTick((uint32_t)millis());
     if (activeProfileIsYl()) {
       P4_CAN_DIAG_SERVICE(p4CanBusExtra());
       p4CanDrainExtra();
@@ -751,6 +754,8 @@ static void canTaskTwai(void* arg) {
       if (!f.extd && !f.rtr) {
         preheatRuntimeIngestPhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
         vehicleTelemetryObservePhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
+        doorHazardObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
+        seatObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
       }
       // Only standard 11-bit DATA frames may reach Tesla decoders or TX paths.
       if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff) {
@@ -1297,7 +1302,7 @@ static void canUsbModeService() {
   if (ok && canTxBarrierMutex && xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(500)) == pdTRUE) {
     __atomic_store_n(&canUsbTransitionHeld, false, __ATOMIC_RELEASE);
     __atomic_store_n(&canTxAdministrativeHold, canTxAdministrativeRequested ||
-                              canMaintenanceActive() || canUsbTxHeld(), __ATOMIC_RELEASE);
+                              canMaintenanceActive() || canUsbTxHeld() || moduleControlDisabled, __ATOMIC_RELEASE);
     xSemaphoreGive(canTxBarrierMutex);
   } else ok = false;
   __atomic_store_n(&canUsbModeResult, ok, __ATOMIC_RELEASE);

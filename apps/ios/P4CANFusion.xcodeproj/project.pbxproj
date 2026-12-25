@@ -17,6 +17,7 @@
 		D994C0C6E2824958E0375C45 /* ble-shim.js in Resources */ = {isa = PBXBuildFile; fileRef = F06410D7C4B10EE0D1CF81A5 /* ble-shim.js */; };
 		DC0C7AF9B71BBB1C2C6E9B0C /* geist-lab.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 4058D8AF5C19F583E0CD34F2 /* geist-lab.woff2 */; };
 		A2C29E4B7962D2C7F99CAA12 /* geist-mono-lab.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = A8FE122AD3A5E1D4213989CE /* geist-mono-lab.woff2 */; };
+		A1B2C3D4E5F60718293A4B5C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,6 +33,7 @@
 		F06410D7C4B10EE0D1CF81A5 /* ble-shim.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = ble-shim.js; sourceTree = "<group>"; };
 		4058D8AF5C19F583E0CD34F2 /* geist-lab.woff2 */ = {isa = PBXFileReference; lastKnownFileType = wrapper.ios-font; path = geist-lab.woff2; sourceTree = "<group>"; };
 		A8FE122AD3A5E1D4213989CE /* geist-mono-lab.woff2 */ = {isa = PBXFileReference; lastKnownFileType = wrapper.ios-font; path = geist-mono-lab.woff2; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -60,6 +62,7 @@
 				3C8886F5E446651A50173FD9 /* BridgeViewController.swift */,
 				278D48C7E9648BBA44A5EF76 /* LocalSchemeHandler.swift */,
 				F4352991D319A6F87338532A /* UiUpdater.swift */,
+				A1B2C3D4E5F60718293A4B5D /* Assets.xcassets */,
 				D80B0F04555611D3FFDCE40B /* Info.plist */,
 				7366317C7F277D475357D61C /* Resources */,
 			);
@@ -106,6 +109,7 @@
 				D994C0C6E2824958E0375C45 /* ble-shim.js in Resources */,
 				DC0C7AF9B71BBB1C2C6E9B0C /* geist-lab.woff2 in Resources */,
 				A2C29E4B7962D2C7F99CAA12 /* geist-mono-lab.woff2 in Resources */,
+				A1B2C3D4E5F60718293A4B5C /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -227,13 +231,14 @@
 		3E6CC2D2D3A97FCF27D88019 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = P4CANFusion/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.p4can.fusion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -243,13 +248,14 @@
 		BDE758A73F0CBF0CA1A45823 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = P4CANFusion/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.p4can.fusion;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = "1,2";

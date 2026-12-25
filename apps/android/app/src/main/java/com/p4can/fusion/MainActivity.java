@@ -79,6 +79,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private volatile String lastStateText = "未连接";
     private volatile UiUpdater.UiBundle pendingUiBundle = null;
     private volatile boolean otaFromJs = false;
+    private volatile boolean jsScanning = false;
+    private volatile boolean pendingJsScan = false;
     private final Map<String, String> foundDevices = new LinkedHashMap<>();
     private final ArrayList<String> deviceLabels = new ArrayList<>();
     private final ArrayList<String> deviceAddrs = new ArrayList<>();
@@ -147,7 +149,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         webView = new WebView(this);
         setupWebView();
 
-        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        // v2.2：隐藏原生顶栏，由 App 界面自行绘制顶部区域（整屏体验）
+        bar.setVisibility(View.GONE);
         root.addView(webView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
     }
@@ -606,6 +609,31 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         }
     }
 
+    private void startJsScan() {
+        mainHandler.post(() -> {
+            if (!hasBlePermissions()) {
+                pendingJsScan = true;
+                ensurePermissionsAndScan();
+                return;
+            }
+            userDisconnected = false;
+            jsScanning = true;
+            jsDevices.clear();
+            emitDevices();
+            ble.startScan((name, address, rssi) -> mainHandler.post(() -> {
+                if (!jsScanning) return;
+                jsDevices.put(address, name + "|" + rssi);
+                emitDevices();
+            }));
+            mainHandler.postDelayed(() -> {
+                if (jsScanning) {
+                    jsScanning = false;
+                    ble.stopScan();
+                }
+            }, 12000);
+        });
+    }
+
     private void handleInvoke(final String method, final JSONObject args, final int cbId) {
         try {
             switch (method == null ? "" : method) {
@@ -629,38 +657,34 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     break;
                 }
                 case "scan": {
-                    mainHandler.post(() -> {
-                        if (!hasBlePermissions()) {
-                            ensurePermissionsAndScan();
-                            return;
-                        }
-                        userDisconnected = false;
-                        jsDevices.clear();
-                        emitDevices();
-                        ble.startScan((name, address, rssi) -> mainHandler.post(() -> {
-                            jsDevices.put(address, name + "|" + rssi);
-                            emitDevices();
-                        }));
-                        mainHandler.postDelayed(() -> ble.stopScan(), 12000);
-                    });
+                    startJsScan();
                     resolveJs(cbId, true, new JSONObject().put("ok", true));
                     break;
                 }
                 case "stopScan": {
-                    mainHandler.post(() -> ble.stopScan());
+                    mainHandler.post(() -> {
+                        jsScanning = false;
+                        pendingJsScan = false;
+                        ble.stopScan();
+                    });
                     resolveJs(cbId, true, new JSONObject().put("ok", true));
                     break;
                 }
                 case "connect": {
                     final String id = args.optString("id", "");
                     mainHandler.post(() -> {
+                        jsScanning = false;
+                        pendingJsScan = false;
                         ble.stopScan();
                         String addr = id.isEmpty() ? prefs.getString("last_bt_addr", "") : id;
                         if (addr.isEmpty()) {
                             autoConnectSaved();
                             return;
                         }
-                        prefs.edit().putString("last_bt_addr", addr).apply();
+                        String name = "";
+                        String entry = jsDevices.get(addr);
+                        if (entry != null) name = entry.split("\\|", 2)[0];
+                        prefs.edit().putString("last_bt_addr", addr).putString("last_bt_name", name).apply();
                         userDisconnected = false;
                         ble.connectByAddress(addr);
                     });
@@ -670,6 +694,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 case "disconnect": {
                     mainHandler.post(() -> {
                         userDisconnected = true;
+                        jsScanning = false;
+                        pendingJsScan = false;
                         ble.disconnect();
                     });
                     resolveJs(cbId, true, new JSONObject().put("ok", true));
@@ -959,8 +985,18 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_PERMISSIONS) {
-            if (hasBlePermissions()) autoConnectSaved();
-            else toast("需要蓝牙权限才能连接板子（请在系统设置中授权）");
+            if (hasBlePermissions()) {
+                if (pendingJsScan) {
+                    pendingJsScan = false;
+                    startJsScan();
+                } else {
+                    autoConnectSaved();
+                }
+            } else {
+                pendingJsScan = false;
+                emitBleState();
+                toast("需要蓝牙权限才能连接板子（请在系统设置中授权）");
+            }
         }
     }
 
@@ -976,14 +1012,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
             statusView.setText("正在连接上次设备…");
             ble.connectByAddress(last);
         } else if (!bleReady) {
-            // 未保存过设备时自动扫第一个广播 PCAN 服务的设备
-            ble.startScan((name, address, rssi) -> mainHandler.post(() -> {
-                if (!bleReady && !userDisconnected) {
-                    ble.stopScan();
-                    prefs.edit().putString("last_bt_addr", address).apply();
-                    ble.connectByAddress(address);
-                }
-            }));
+            // 未保存过设备时不自动连接陌生设备，由 App 界面弹出扫描/连接页
+            emitBleState();
         }
     }
 
@@ -1057,6 +1087,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     public void onReady(String info) {
         bleReady = true;
         userDisconnected = false;
+        jsScanning = false;
         lastStateText = "已连接";
         connectBtn.setText("已连接");
         statusView.setText("蓝牙已连接 · " + info);

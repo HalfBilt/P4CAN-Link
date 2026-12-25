@@ -45,8 +45,22 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         buildUi()
         wireBridge()
         loadDashboard()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            self?.bridge.startScan()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self = self else { return }
+            let saved = UserDefaults.standard.string(forKey: "lastBleUuid") ?? ""
+            if !saved.isEmpty && !self.ready {
+                self.jsScanning = true
+                self.jsDevices.removeAll()
+                self.emitDevices()
+                self.bridge.startScan()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+                    guard let self = self, self.jsScanning else { return }
+                    self.jsScanning = false
+                    self.bridge.stopScan()
+                }
+            } else {
+                self.emitBleState()
+            }
         }
     }
 
@@ -55,6 +69,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private func buildUi() {
         let bar = UIView()
         bar.backgroundColor = .white
+        bar.isHidden = true
         bar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bar)
 
@@ -108,7 +123,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bar.heightAnchor.constraint(equalToConstant: 48),
+            bar.heightAnchor.constraint(equalToConstant: 0),
 
             statusLabel.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 12),
             statusLabel.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
@@ -249,6 +264,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         bridge.onDisconnected = { [weak self] in
             guard let self = self else { return }
             self.ready = false
+            self.jsScanning = false
             self.lastStateText = "已断开"
             self.connectButton.setTitle("连接", for: .normal)
             self.statusLabel.text = "已断开 · 点击「连接」重新连接"
@@ -822,6 +838,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         case "disconnect":
             DispatchQueue.main.async { [weak self] in
                 self?.userDisconnected = true
+                self?.jsScanning = false
                 self?.bridge.disconnect()
             }
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true])

@@ -28,7 +28,7 @@ import java.util.Locale;
  * - 随时可以「恢复内置界面」。
  */
 public class UiUpdater {
-    public static final int SHELL_VERSION = 3;
+    public static final int SHELL_VERSION = 4;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);

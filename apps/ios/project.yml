@@ -13,6 +13,7 @@ targets:
           - Info.plist
           - "fonts/**"
     resources:
+      - path: P4CANFusion/Assets.xcassets
       - path: P4CANFusion/Resources/index.html
       - path: P4CANFusion/Resources/ble-shim.js
       - path: P4CANFusion/Resources/fonts

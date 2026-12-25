@@ -2402,6 +2402,21 @@ static void httpVehicleReference() {
   server.send(200, "application/json", vehicleTelemetryJson());
 }
 
+static void httpVehicleAccelReset() {
+  portENTER_CRITICAL(&vtMux);
+  vt.accelBestMs = 0;
+  vt.accel060Ms = 0;
+  vt.accel0100Ms = 0;
+  vt.accelBestDirty = false;
+  portEXIT_CRITICAL(&vtMux);
+  Preferences p;
+  if (p.begin("fusion", false)) {
+    p.remove("best0100");
+    p.end();
+  }
+  server.send(200, "application/json", vehicleTelemetryJson());
+}
+
 static void httpBoardStatus() {
   server.sendHeader("Cache-Control", "no-store");
   String b = boardDiagJson();
@@ -2424,6 +2439,173 @@ static void httpBoardStatus() {
   }
   j += "]}";
   server.send(200, "application/json", j);
+}
+
+// ── P4CAN-Fusion v2.2：模块总开关 / 开门双闪 / 座椅控制（主副驾+腰托+按摩）──
+static bool httpBoolArg(const char *name, bool &out);
+
+static void httpModuleSwitch() {
+  if (server.method() == HTTP_GET) {
+    String j = "{\"ok\":true,\"enabled\":";
+    j += moduleControlEnabled ? "true" : "false";
+    j += "}";
+    server.send(200, "application/json", j);
+    return;
+  }
+  bool enabled = true;
+  if (!httpBoolArg("enabled", enabled)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-enabled\"}");
+    return;
+  }
+  const char *err = nullptr;
+  if (!moduleSwitchSet(enabled, &err)) {
+    String j = "{\"ok\":false,\"error\":\"";
+    j += (err ? err : "failed");
+    j += "\"}";
+    server.send(409, "application/json", j);
+    return;
+  }
+  String j = "{\"ok\":true,\"enabled\":";
+  j += moduleControlEnabled ? "true" : "false";
+  j += "}";
+  server.send(200, "application/json", j);
+}
+
+static String seatControlJsonCompat() {
+  const uint32_t now = (uint32_t)millis();
+  portENTER_CRITICAL(&seatMux);
+  const SeatSideRt &r = seatSides[SEAT_SIDE_R];
+  const SeatAxesPure curPos = r.pos;
+  const SeatAxesPure unocc = r.unoccSlot;
+  const SeatAxesPure occ = r.occSlot;
+  const bool posFresh = r.pos.valid && r.posMs != 0u && (uint32_t)(now - r.posMs) <= SEAT_POS_MAX_AGE_MS;
+  const uint8_t action = r.action, lastResult = r.lastResult;
+  const uint32_t txOk = r.txOk, txFail = r.txFail, yields = r.yields;
+  const uint32_t triggers = seatSides[SEAT_SIDE_L].triggers + r.triggers;
+  const bool autoOn = seatAutoEnabled, retOn = seatReturnUnocc;
+  bool restFresh = false, occupied = false, buckled = false;
+  seatRestraintSnapshotPure(seatRestraint, now, restFresh, occupied, buckled);
+  portEXIT_CRITICAL(&seatMux);
+
+  String j = seatControlJson();
+  if (j.endsWith("}")) j.remove(j.length() - 1);
+  j += ",\"ok\":true,\"txSupported\":"; j += seatTxSupported() ? "true" : "false";
+  j += ",\"posFresh\":"; j += posFresh ? "true" : "false";
+  j += ",\"tmplFresh\":true";
+  j += ",\"action\":"; j += String((unsigned)action);
+  j += ",\"lastResult\":"; j += String((unsigned)lastResult);
+  j += ",\"txOk\":"; j += String((unsigned long)txOk);
+  j += ",\"txFail\":"; j += String((unsigned long)txFail);
+  j += ",\"yieldCount\":"; j += String((unsigned long)yields);
+  j += ",\"autoEnabled\":"; j += autoOn ? "true" : "false";
+  j += ",\"returnUnoccupied\":"; j += retOn ? "true" : "false";
+  j += ",\"occupied\":"; j += occupied ? "true" : "false";
+  j += ",\"buckled\":"; j += buckled ? "true" : "false";
+  j += ",\"restraintFresh\":"; j += restFresh ? "true" : "false";
+  j += ",\"occTriggers\":"; j += String((unsigned long)triggers);
+  j += ",\"unoccTriggers\":"; j += String((unsigned long)triggers);
+  j += ",\"current\":"; seatAxesJson(j, curPos);
+  j += ",\"unoccupiedSlot\":"; seatAxesJson(j, unocc);
+  j += ",\"occupiedSlot\":"; seatAxesJson(j, occ);
+  j += "}";
+  return j;
+}
+
+static void httpSeatStats() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", seatControlJsonCompat());
+}
+
+static void httpSeatAction() {
+  if (!server.hasArg("action")) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"missing-action\"}");
+    return;
+  }
+  const String action = server.arg("action");
+  uint8_t side = SEAT_SIDE_R;
+  if (server.hasArg("side")) {
+    String s = server.arg("side"); s.toLowerCase();
+    if (s == "l" || s == "left" || s == "driver") side = SEAT_SIDE_L;
+  }
+  bool occ = true;
+  if (server.hasArg("slot")) {
+    String s = server.arg("slot"); s.toLowerCase();
+    if (s == "unocc" || s == "unoccupied" || s == "0") occ = false;
+  }
+  bool legacy = false;
+  String act = action;
+  if (act == "save_unoccupied") { legacy = true; act = "save"; occ = false; side = SEAT_SIDE_R; }
+  else if (act == "save_occupied") { legacy = true; act = "save"; occ = true; side = SEAT_SIDE_R; }
+  else if (act == "recall_unoccupied") { legacy = true; act = "recall"; occ = false; side = SEAT_SIDE_R; }
+  else if (act == "recall_occupied") { legacy = true; act = "recall"; occ = true; side = SEAT_SIDE_R; }
+  else if (act == "manual_start") { legacy = true; act = "move"; side = SEAT_SIDE_R; }
+  else if (act == "manual_stop") { legacy = true; act = "stop"; side = SEAT_SIDE_R; }
+
+  const char *result = "unknown-action";
+  if (act == "move") {
+    const uint32_t mask = server.hasArg("mask")
+                              ? (uint32_t)strtoul(server.arg("mask").c_str(), nullptr, 0)
+                              : 0u;
+    result = seatManualStart(side, mask);
+  } else if (act == "stop" || act == "cancel") {
+    seatStopAll();
+    result = "ok";
+  } else if (act == "save") {
+    result = seatSaveSlot(side, occ);
+  } else if (act == "recall") {
+    result = seatRecallStart(side, occ);
+  } else if (act == "massage") {
+    const uint8_t mode = server.hasArg("mode")
+                             ? (uint8_t)strtoul(server.arg("mode").c_str(), nullptr, 0)
+                             : 0u;
+    result = seatMassageStart(side, mode);
+  }
+  const bool ok = strcmp(result, "ok") == 0;
+  if (legacy) {
+    String j = seatControlJsonCompat();
+    if (j.endsWith("}")) j.remove(j.length() - 1);
+    j += ",\"ok\":"; j += ok ? "true" : "false";
+    j += ",\"result\":\""; j += result; j += "\"}";
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(ok ? 200 : 409, "application/json", j);
+    return;
+  }
+  String j = "{\"ok\":";
+  j += ok ? "true" : "false";
+  j += ",\"result\":\"";
+  j += result;
+  j += "\",\"seat\":";
+  j += seatControlJson();
+  j += "}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(ok ? 200 : 409, "application/json", j);
+}
+
+static void httpSeatConfig() {
+  bool autoOn = seatAutoEnabled;
+  bool retOn = seatReturnUnocc;
+  if (server.hasArg("auto") && !httpBoolArg("auto", autoOn)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-auto\"}");
+    return;
+  }
+  if (server.hasArg("autoEnabled") && !httpBoolArg("autoEnabled", autoOn)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-autoEnabled\"}");
+    return;
+  }
+  if (server.hasArg("returnUnoccupied") && !httpBoolArg("returnUnoccupied", retOn)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-returnUnoccupied\"}");
+    return;
+  }
+  if (!seatPersist(autoOn, retOn)) {
+    server.send(503, "application/json", "{\"ok\":false,\"error\":\"nvs-write\"}");
+    return;
+  }
+  portENTER_CRITICAL(&seatMux);
+  seatAutoEnabled = autoOn;
+  seatReturnUnocc = retOn;
+  portEXIT_CRITICAL(&seatMux);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", seatControlJsonCompat());
 }
 
 // ── Wi-Fi 中继（/api/wifi/uplink）─────────────────────────────────────────
@@ -7266,18 +7448,23 @@ static void webTask(void *arg) {
   server.on("/api/vehicle/reference", HTTP_GET, httpVehicleReference);
   server.on("/api/vehicle/reference", HTTP_POST, httpVehicleReference);
   server.on("/api/board/status", HTTP_GET, httpBoardStatus);
+  server.on("/api/vehicle/accel/reset", HTTP_POST, httpVehicleAccelReset);
   server.on("/api/wifi/filter", HTTP_GET, httpWifiFilter);
   server.on("/api/wifi/filter", HTTP_POST, httpWifiFilter);
   server.on("/api/ble-bridge/stats", HTTP_GET, httpBleBridgeStats);
   server.on("/api/ota/status", HTTP_GET, httpOtaStatus);
+  server.on("/api/door-hazard/stats", HTTP_GET, httpDoorHazardStats);
+  server.on("/api/door-hazard/update", HTTP_POST, httpDoorHazardUpdate);
+  server.on("/api/system/module-switch", HTTP_GET, httpModuleSwitch);
+  server.on("/api/system/module-switch", HTTP_POST, httpModuleSwitch);
   server.on("/update", HTTP_POST, httpOtaFinish, httpOtaUpload);
 
   if (!vehicleProfileSetupMode && !vehicleProfileNvsError) {
     server.on("/api/lighting/stats",HTTP_GET,httpLightingStats);
     server.on("/api/lighting/update",HTTP_POST,httpLightingUpdate);
-    server.on("/api/seat/stats", HTTP_GET, httpSeatMemoryStats);
-    server.on("/api/seat/config", HTTP_POST, httpSeatMemoryConfig);
-    server.on("/api/seat/action", HTTP_POST, httpSeatMemoryAction);
+    server.on("/api/seat/stats", HTTP_GET, httpSeatStats);
+    server.on("/api/seat/config", HTTP_POST, httpSeatConfig);
+    server.on("/api/seat/action", HTTP_POST, httpSeatAction);
     server.on("/api/service-mode/stats",HTTP_GET,httpServiceSettingsStats);
     server.on("/api/service-mode/enter",HTTP_POST,httpServiceSettingsEnter);
     server.on("/api/service-mode/restore",HTTP_POST,httpServiceSettingsRestore);

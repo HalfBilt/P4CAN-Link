@@ -338,6 +338,7 @@ static void canATraceReset() {
 }
 
 static volatile bool canTxAdministrativeHold = false;
+static volatile bool moduleControlDisabled = false;
 static bool canTxAdministrativeRequested = false;
 // Sticky until reboot: configuration handlers cannot release maintenance hold.
 static bool canMaintenanceRequested = false;
@@ -360,12 +361,12 @@ static bool canMaintenanceActive() {
 static void setCanTxAdministrativeHold(bool hold) {
   if (!canTxBarrierMutex) {
     canTxAdministrativeRequested = hold;
-    __atomic_store_n(&canTxAdministrativeHold, hold || canMaintenanceActive() || canUsbTxHeld(), __ATOMIC_RELEASE);
+    __atomic_store_n(&canTxAdministrativeHold, hold || canMaintenanceActive() || canUsbTxHeld() || moduleControlDisabled, __ATOMIC_RELEASE);
     return;
   }
   if (xSemaphoreTake(canTxBarrierMutex, portMAX_DELAY) == pdTRUE) {
     canTxAdministrativeRequested = hold;
-    __atomic_store_n(&canTxAdministrativeHold, hold || canMaintenanceActive() || canUsbTxHeld(), __ATOMIC_RELEASE);
+    __atomic_store_n(&canTxAdministrativeHold, hold || canMaintenanceActive() || canUsbTxHeld() || moduleControlDisabled, __ATOMIC_RELEASE);
     xSemaphoreGive(canTxBarrierMutex);
   }
 }

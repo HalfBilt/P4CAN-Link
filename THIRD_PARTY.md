@@ -53,3 +53,9 @@ flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。
 - 固件本体整体采用 **GPL-3.0-or-later**（见 [LICENSE](LICENSE)）。
 
 > Tesla、Model 3、Model Y、Model Y L、Autopilot、FSD 为 Tesla, Inc. 的商标；本项目与 Tesla, Inc. 无任何关联。
+
+## 5. v2.2 新增参考
+
+- **Kaiser-DMr/p4can-firmware-ban-reboot-fix**（GPL-3.0）：`seat_control.h` / `seat_control_pure.h` / `seat_lumbar_pure.h`（基于 VictorHall6055 `seat_memory` 修复：主副驾、去模板化组帧、腰托、5 种按摩、自动回位）、`door_hazard.h`（开门自动双闪）、模块总开关思路，以及只读遥测字段参考。
+- **joshwardell/Model3CAN**（MIT）与 **commaai/opendbc**：CAN 信号位定义与帧格式核对。
+- **Espressif esp_hosted / ESP-IDF**：ESP32-P4 + ESP32-C6 SDIO Wi-Fi、网络自愈机制参考。

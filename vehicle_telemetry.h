@@ -99,6 +99,33 @@ static struct {
   uint32_t mcuCpuMs = 0;
   int16_t apBoardCx10 = 0;
   uint32_t apBoardMs = 0;
+  // 0x33A 附加：额定能耗 Wh/km*10、理想续航 km*10、uSOE %
+  uint16_t ratedWhKmX10 = 0;
+  uint16_t idealRangeKmX10 = 0;
+  uint8_t usoePct = 0;
+  uint32_t rangeExtraMs = 0;
+  // 0x312 热管理：散热 kW*100、冷却液流量 L/min*10、进液目标温度 °C*10
+  uint16_t thermDissipKwX100 = 0;
+  uint16_t thermFlowLpmX10 = 0;
+  int16_t inletCoolTargetCx10 = 0;
+  int16_t inletHeatTargetCx10 = 0;
+  int16_t inletPassiveTargetCx10 = 0;
+  bool thermNoFlow = false;
+  uint32_t thermMs = 0;
+  // 0x204 / 0x333 充电附加
+  uint16_t chargeAcPowerKwX10 = 0;
+  uint16_t chargeMaxAcPowerKwX10 = 0;
+  uint8_t chargeLimitA = 0;
+  uint16_t chargeLimitPctX10 = 0;
+  uint32_t chargeExtraMs = 0;
+  // 0-100 km/h 加速计时（由 0x257 车速帧驱动，纯只读）
+  bool accelArmed = true;
+  bool accelRunning = false;
+  uint32_t accelStartMs = 0;
+  uint32_t accel060Ms = 0;
+  uint32_t accel0100Ms = 0;
+  uint32_t accelBestMs = 0;
+  bool accelBestDirty = false;
 } vt;
 
 static uint16_t vtManualRefKwhX10 = 0; // 0 = 自动用 BMS BoL；>0 手动校准满充参考容量(0.1kWh)
@@ -124,6 +151,34 @@ static bool vtSaveManualRef(uint16_t kwhX10) {
 
 static void vehicleTelemetryBegin() {
   vtManualRefKwhX10 = vtManualRefLoadFromPrefs();
+  Preferences p;
+  if (p.begin("fusion", true)) {
+    const uint32_t b = p.getUInt("best0100", 0);
+    p.end();
+    if (b >= 1500u && b <= 30000u) {
+      portENTER_CRITICAL(&vtMux);
+      vt.accelBestMs = b;
+      portEXIT_CRITICAL(&vtMux);
+    }
+  }
+}
+
+static void vehicleTelemetryTick() {
+  bool dirty = false;
+  uint32_t best = 0;
+  portENTER_CRITICAL(&vtMux);
+  if (vt.accelBestDirty) {
+    dirty = true;
+    best = vt.accelBestMs;
+    vt.accelBestDirty = false;
+  }
+  portEXIT_CRITICAL(&vtMux);
+  if (!dirty) return;
+  Preferences p;
+  if (p.begin("fusion", false)) {
+    p.putUInt("best0100", best);
+    p.end();
+  }
 }
 
 static bool vehicleTelemetrySetRefKwhX10(uint16_t kwhX10) {
@@ -173,6 +228,29 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portENTER_CRITICAL(&vtMux);
       vt.speedKmhX10 = (int16_t)kphX10;
       vt.speedMs = now;
+      if (kphX10 <= 5) {
+        vt.accelRunning = false;
+        vt.accelArmed = true;
+      } else if (vt.accelArmed && kphX10 >= 10 && !vt.accelRunning) {
+        vt.accelArmed = false;
+        vt.accelRunning = true;
+        vt.accelStartMs = now;
+        vt.accel060Ms = 0;
+        vt.accel0100Ms = 0;
+      } else if (vt.accelRunning) {
+        const uint32_t el = (uint32_t)(now - vt.accelStartMs);
+        if (vt.accel060Ms == 0u && kphX10 >= 600) vt.accel060Ms = el ? el : 1u;
+        if (kphX10 >= 1000) {
+          vt.accel0100Ms = el ? el : 1u;
+          vt.accelRunning = false;
+          if (vt.accelBestMs == 0u || vt.accel0100Ms < vt.accelBestMs) {
+            vt.accelBestMs = vt.accel0100Ms;
+            vt.accelBestDirty = true;
+          }
+        } else if (el > 20000u) {
+          vt.accelRunning = false;
+        }
+      }
       portEXIT_CRITICAL(&vtMux);
       break;
     }
@@ -195,10 +273,19 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
     case 0x33Au: { // UI_rangeSOC: UI_Range 0|10 (mi), UI_SOC 48|7 (%)
       if (dlc < 7) return;
       const uint16_t mi = (uint16_t)(raw & 0x3FFu);
+      const uint16_t idealMi = (uint16_t)((raw >> 16) & 0x3FFu);
+      const uint16_t ratedRaw = (uint16_t)((raw >> 32) & 0x3FFu);
       const uint8_t socInt = (uint8_t)((raw >> 48) & 0x7Fu);
+      const uint8_t usoe = (uint8_t)((raw >> 56) & 0x7Fu);
       const uint32_t kmX10 = (uint32_t)(((uint64_t)mi * 160934ULL) / 100000ULL);
+      const uint32_t idealKmX10 = (uint32_t)(((uint64_t)idealMi * 160934ULL) / 100000ULL);
+      const uint16_t ratedX10 = (uint16_t)(((uint32_t)ratedRaw * 1609u + 50u) / 100u);
       portENTER_CRITICAL(&vtMux);
       if (mi < 1000u) { vt.rangeKmX10 = (uint16_t)kmX10; vt.rangeMs = now; }
+      if (idealMi < 1000u) vt.idealRangeKmX10 = (uint16_t)idealKmX10;
+      if (ratedRaw >= 50u && ratedRaw <= 600u) vt.ratedWhKmX10 = ratedX10;
+      if (usoe <= 100u) vt.usoePct = usoe;
+      vt.rangeExtraMs = now;
       if (!vt.socFromUi292 && socInt <= 100u) { vt.socX10 = socInt * 10u; vt.socMs = now; }
       portEXIT_CRITICAL(&vtMux);
       break;
@@ -334,11 +421,50 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
     case 0x204u: { // PCS_chgStatus: hvChargeStatus bits4..5 (2=充电中 3=故障), chgMainState bits0..3
       if (dlc < 1) return;
       const uint8_t hv = (d[0] >> 4) & 3u, main = d[0] & 0x0Fu;
+      const uint16_t ac = (uint16_t)((raw >> 16) & 0xFFu);
+      const uint16_t maxAc = (uint16_t)((raw >> 24) & 0xFFu);
       portENTER_CRITICAL(&vtMux);
       vt.chargeState = hv;
       vt.charging = (hv == 2u || main == 6u);
       vt.chargeFault = (hv == 3u || main == 8u);
+      vt.chargeAcPowerKwX10 = ac;
+      vt.chargeMaxAcPowerKwX10 = maxAc;
+      vt.chargeExtraMs = now;
       vt.chargeMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x333u: { // UI_chargeRequest: acChargeCurrentLimit 8|7 A, chargeTerminationPct 16|10 (0.1%)
+      if (dlc < 4) return;
+      const uint8_t limA = (uint8_t)vtGetBitsLe(d, 8, 7);
+      const uint16_t limPct = (uint16_t)vtGetBitsLe(d, 16, 10);
+      portENTER_CRITICAL(&vtMux);
+      vt.chargeLimitA = limA;
+      if (limPct <= 1000u) vt.chargeLimitPctX10 = limPct;
+      vt.chargeExtraMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x312u: { // BMS_thermalStatus: 散热/流量/进液目标温度
+      if (dlc < 8) return;
+      const uint16_t diss = (uint16_t)vtGetBitsLe(d, 0, 10);
+      const uint8_t flow = (uint8_t)vtGetBitsLe(d, 10, 7);
+      const uint16_t coolRaw = (uint16_t)vtGetBitsLe(d, 17, 9);
+      const uint16_t passRaw = (uint16_t)vtGetBitsLe(d, 26, 9);
+      const uint16_t heatRaw = (uint16_t)vtGetBitsLe(d, 35, 9);
+      const bool noFlow = ((d[7] >> 7) & 1u) != 0u;
+      const auto convT = [](uint16_t rawT) -> int16_t {
+        if (rawT >= 0x1FFu) return 0;
+        return (int16_t)(((int32_t)rawT * 25) / 10 - 250);
+      };
+      portENTER_CRITICAL(&vtMux);
+      vt.thermDissipKwX100 = (uint16_t)(diss * 2u);
+      vt.thermFlowLpmX10 = (uint16_t)(flow * 3u);
+      vt.inletCoolTargetCx10 = convT(coolRaw);
+      vt.inletPassiveTargetCx10 = convT(passRaw);
+      vt.inletHeatTargetCx10 = convT(heatRaw);
+      vt.thermNoFlow = noFlow;
+      vt.thermMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
@@ -351,6 +477,20 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       vt.tires[loc].barX100 = barX100;
       vt.tires[loc].tempC = (int8_t)((int16_t)d[2] - 40);
       vt.tires[loc].ms = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x31Fu: { // TPMS_data: byte0/1 FL 压力/温度 ... byte6/7 RR（压力*0.025bar，255=SNA）
+      if (dlc < 8) return;
+      portENTER_CRITICAL(&vtMux);
+      for (uint8_t w = 0; w < 4u; ++w) {
+        const uint8_t rawP = d[w * 2u];
+        const uint8_t rawT = d[w * 2u + 1u];
+        if (rawP == 0xFFu || rawP == 0xFEu) continue;
+        vt.tires[w].barX100 = (uint16_t)(((uint32_t)rawP * 25u + 5u) / 10u);
+        if (rawT != 0xFFu) vt.tires[w].tempC = (int8_t)((int16_t)rawT - 40);
+        vt.tires[w].ms = now;
+      }
       portEXIT_CRITICAL(&vtMux);
       break;
     }
@@ -384,7 +524,7 @@ static String vehicleTelemetryJson() {
   auto fresh = [now](uint32_t ms, uint32_t win) -> bool { return ms != 0u && (uint32_t)(now - ms) <= win; };
 
   String s;
-  s.reserve(1700);
+  s.reserve(2600);
   JsonWriterArduino jw(s);
 
   portENTER_CRITICAL(&vtMux);
@@ -433,6 +573,20 @@ static String vehicleTelemetryJson() {
   const int16_t cpuC = vt.mcuCpuCx10;
   const bool apOk = fresh(vt.apBoardMs, VT_TEMP_FRESH_MS);
   const int16_t apC = vt.apBoardCx10;
+  const bool rngExOk = fresh(vt.rangeExtraMs, 15000UL);
+  const uint16_t ratedX10 = vt.ratedWhKmX10, idealX10 = vt.idealRangeKmX10;
+  const uint8_t usoe = vt.usoePct;
+  const bool thermOk = fresh(vt.thermMs, 10000UL);
+  const uint16_t thermDiss = vt.thermDissipKwX100, thermFlow = vt.thermFlowLpmX10;
+  const int16_t inletCool = vt.inletCoolTargetCx10, inletHeat = vt.inletHeatTargetCx10, inletPass = vt.inletPassiveTargetCx10;
+  const bool thermNoFlow = vt.thermNoFlow;
+  const bool chgExOk = fresh(vt.chargeExtraMs, 10000UL);
+  const uint16_t chgAc = vt.chargeAcPowerKwX10, chgMaxAc = vt.chargeMaxAcPowerKwX10;
+  const uint8_t chgLimA = vt.chargeLimitA;
+  const uint16_t chgLimPct = vt.chargeLimitPctX10;
+  const bool accelRun = vt.accelRunning;
+  const uint32_t accelEl = accelRun ? (uint32_t)(now - vt.accelStartMs) : 0u;
+  const uint32_t accel60 = vt.accel060Ms, accel100 = vt.accel0100Ms, accelBest = vt.accelBestMs;
   const uint8_t hCount = vtHistCount, hHead = vtHistHead;
   int16_t histP[VT_TEMP_HIST_CAP];
   for (uint8_t i = 0; i < hCount; ++i) {
@@ -464,6 +618,12 @@ static String vehicleTelemetryJson() {
   jw.string("socSource", soc292 ? "0x292-ui" : "0x33a-ui");
   jw.boolean("rangeSeen", rngOk);
   jw.fixed("rangeKm", rngX10, 1);
+  jw.boolean("ratedWhKmSeen", rngExOk && ratedX10 > 0u);
+  jw.fixed("ratedWhKm", ratedX10, 1);
+  jw.boolean("idealRangeSeen", rngExOk && idealX10 > 0u);
+  jw.fixed("idealRangeKm", idealX10, 1);
+  jw.boolean("usoeSeen", rngExOk && usoe <= 100u);
+  jw.u32("usoePct", usoe);
   jw.boolean("hvSeen", hvOk);
   jw.fixed("packVoltage", (int32_t)pv, 2);
   jw.fixed("packCurrentA", pa, 1);
@@ -479,6 +639,8 @@ static String vehicleTelemetryJson() {
   jw.fixed("sohPct", sohX10, 1);
   jw.u32("bolRefX10", bol);
   jw.boolean("bolManual", bolCal);
+  jw.boolean("energyToChargeSeen", enOk && fullX10 >= remX10);
+  jw.fixed("energyToChargeKwh", (int32_t)fullX10 - (int32_t)remX10, 1);
 
   jw.boolean("packTempSeen", tpOk);
   jw.fixed("packTempAvgC", tAvg, 1);
@@ -492,6 +654,13 @@ static String vehicleTelemetryJson() {
   jw.fixed("ambientC", amb, 1);
   jw.boolean("preheatSeen", heatOk);
   jw.boolean("heatingActive", heatAct);
+  jw.boolean("thermalSeen", thermOk);
+  jw.fixed("thermalDissipationKw", thermDiss, 2);
+  jw.fixed("coolantFlowLpm", thermFlow, 1);
+  jw.fixed("inletCoolTargetC", inletCool, 1);
+  jw.fixed("inletHeatTargetC", inletHeat, 1);
+  jw.fixed("inletPassiveTargetC", inletPass, 1);
+  jw.boolean("coolantNoFlow", thermOk && thermNoFlow);
 
   jw.boolean("closureSeen", cloOk || doorSeen);
   jw.boolean("doorFlOpen", dFL); jw.boolean("doorFrOpen", dFR);
@@ -506,6 +675,12 @@ static String vehicleTelemetryJson() {
   jw.boolean("chargeSeen", chgOk);
   jw.boolean("charging", chg);
   jw.boolean("chargeFault", chgFault);
+  jw.boolean("chargeExtraSeen", chgExOk);
+  jw.fixed("chargeAcPowerKw", chgAc, 1);
+  jw.fixed("chargeMaxAcPowerKw", chgMaxAc, 1);
+  jw.boolean("chargeLimitSeen", chgExOk && chgLimA > 0u);
+  jw.u32("chargeLimitA", chgLimA);
+  jw.fixed("chargeLimitPct", chgLimPct, 1);
 
   const char *tKeys[4] = {"fl", "fr", "rl", "rr"};
   for (uint8_t i = 0; i < 4; ++i) {
@@ -521,6 +696,11 @@ static String vehicleTelemetryJson() {
   jw.fixed("mcuTempC", cpuC, 1);
   jw.boolean("apTempSeen", apOk);
   jw.fixed("apTempC", apC, 1);
+  jw.boolean("accelRunning", accelRun);
+  jw.u32("accelElapsedMs", accelEl);
+  jw.u32("accel060Ms", accel60);
+  jw.u32("accel0100Ms", accel100);
+  jw.u32("accelBestMs", accelBest);
   jw.raw("packTempHistC", histArr);
   jw.finish();
   return s;

@@ -3600,4 +3600,278 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="使
 })();
 </script>
 
+
+<script id="fusionV22">
+/* ── P4CAN-Fusion v2.2：清理无效入口 + 新座椅面板 + 开门双闪 + 车控总开关 + 能耗/加速 ── */
+(function(){
+  if (window.__fusionV22) return; window.__fusionV22 = true;
+  var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
+  var T = ZH ? {
+    seatTitle:'座椅调节与记忆', seatSub:'主驾 / 副驾四轴调节、腰托、按摩与两档记忆。按住方向键移动，松手即停；操作实体按键会自动让出控制权。',
+    right:'副驾', left:'主驾', tmpl:'模板 0x4F3', seen:'已见', unseen:'未见', restraint:'副驾占位', occ:'有人', unocc:'无人', buckled:'已系安全带', unbuckled:'未系安全带', wait:'等待中',
+    cur:'当前位置（轨 / 背 / 高 / 倾）', occSlot:'已存有人位', unoccSlot:'已存无人位', tx:'发送成功 / 失败 · 让行', notSaved:'未保存', waitPos:'等待位置反馈…',
+    autoSeat:'自动便利进出（副驾）', autoSeatSub:'有人且系好安全带后自动调至有人位（仅 P 挡）', retSeat:'离座且解带自动回无人位', retSeatSub:'P 挡静止、无人且解开安全带 1.5 秒后自动回位',
+    recallOcc:'移至有人位', recallUnocc:'移至无人位', saveOcc:'设为有人位', saveUnocc:'设为无人位', stop:'停止调节',
+    jogTitle:'手动微调（按住移动）', jogNote:'0x4F3 · 松手即停', track:'前后导轨', fwd:'向前', back:'向后', backAngle:'靠背角度', upright:'前倾', recline:'后仰',
+    height:'整体高度', liftUp:'升高', liftDown:'降低', tilt:'坐垫倾角', tiltUp:'抬高', tiltDown:'降低', lumbar:'腰托', lumbarUp:'上', lumbarDown:'下', lumbarOut:'顶出', lumbarIn:'收回',
+    massage:'座椅按摩', m0:'关闭', m1:'深压', m2:'波浪', m3:'揉捏', m4:'脉动', m5:'对角',
+    actNames:['空闲','移向有人位','移向无人位','手动调节','按摩中'], resNames:['待命','已到达目标','已在目标位置','物理按键已让行','超时停止','已取消','总线未就绪','未保存目标'],
+    doorTitle:'开门自动双闪', doorSw:'开门时自动点亮双闪', doorSwSub:'通过原车 0x3C2 双闪按键帧闭环控制；车主手动操作会立即让出控制权', doorHold:'最短点亮时长',
+    doorFL:'左前', doorFR:'右前', doorRL:'左后', doorRR:'右后', hold0:'关门即灭', hold2:'2 秒', hold5:'5 秒', hold10:'10 秒', hold30:'30 秒', holdForever:'一直闪',
+    moduleTitle:'车控总开关（维修模式）', moduleSw:'允许发送车控指令', moduleSub:'关闭后暂停所有车控 CAN 发送（仅 P 挡可关闭）；蓝牙 / 网页 / 只读遥测不受影响',
+    extraHead:'能耗 · 热管理 · 加速计时', rated:'额定能耗 / 理想续航', usoe:'可用能量 uSOE / 距充满', thermal:'热管理（散热 / 冷却液流量）', inlet:'进液目标（冷 / 热 / 被动）', charge:'充电（AC / 最大 / 限流 / 终止 SOC）', accel:'0-100 km/h 加速（最佳 / 最近 / 0-60）',
+    enabled:'已开启', disabled:'已关闭', okSaved:'已保存', failed:'操作失败', parkReq:'请先挂入 P 挡', noStalk:'当前车型不支持'
+  } : {
+    seatTitle:'Seat Adjust & Memory', seatSub:'Driver / passenger 4-axis adjust, lumbar, massage and two memory slots. Hold arrows to move, release to stop.',
+    right:'Passenger', left:'Driver', tmpl:'Template 0x4F3', seen:'seen', unseen:'not seen', restraint:'Passenger sensor', occ:'Occupied', unocc:'Empty', buckled:'Belt on', unbuckled:'Belt off', wait:'waiting',
+    cur:'Current position (track / back / lift / tilt)', occSlot:'Saved occupied slot', unoccSlot:'Saved empty slot', tx:'TX ok / fail · yields', notSaved:'Not saved', waitPos:'Waiting for position...',
+    autoSeat:'Passenger auto easy-entry', autoSeatSub:'Occupied + seatbelt on -> recall occupied slot (P gear only)', retSeat:'Return when empty & unbuckled', retSeatSub:'P gear, empty and unbuckled for 1.5 s -> recall empty slot',
+    recallOcc:'Recall occupied', recallUnocc:'Recall empty', saveOcc:'Save occupied', saveUnocc:'Save empty', stop:'Stop',
+    jogTitle:'Manual adjust (hold to move)', jogNote:'0x4F3 · release to stop', track:'Track', fwd:'Forward', back:'Back', backAngle:'Backrest', upright:'Forward', recline:'Recline',
+    height:'Height', liftUp:'Up', liftDown:'Down', tilt:'Cushion tilt', tiltUp:'Up', tiltDown:'Down', lumbar:'Lumbar', lumbarUp:'Up', lumbarDown:'Down', lumbarOut:'Out', lumbarIn:'In',
+    massage:'Seat massage', m0:'Off', m1:'Press', m2:'Wave', m3:'Knead', m4:'Pulse', m5:'Diag',
+    actNames:['Idle','Recall occupied','Recall empty','Manual','Massaging'], resNames:['Idle','Reached','Already there','Physical key yield','Timeout','Cancelled','Bus unavailable','No target'],
+    doorTitle:'Auto Hazard on Door Open', doorSw:'Flash hazard when a door opens', doorSwSub:'Closed-loop via stock 0x3C2 hazard button frame; manual user action yields immediately', doorHold:'Minimum on time',
+    doorFL:'FL', doorFR:'FR', doorRL:'RL', doorRR:'RR', hold0:'Off on close', hold2:'2 s', hold5:'5 s', hold10:'10 s', hold30:'30 s', holdForever:'Stay on',
+    moduleTitle:'Master TX Switch (Service)', moduleSw:'Allow vehicle control TX', moduleSub:'When off, all vehicle control CAN TX is paused (P gear required); BLE / web / read-only telemetry keep working',
+    extraHead:'Energy · Thermal · Acceleration', rated:'Rated consumption / ideal range', usoe:'uSOE / energy to full', thermal:'Thermal (dissipation / coolant flow)', inlet:'Inlet targets (cool / heat / passive)', charge:'Charge (AC / max / limit / term SOC)', accel:'0-100 km/h (best / last / 0-60)',
+    enabled:'ON', disabled:'OFF', okSaved:'Saved', failed:'Failed', parkReq:'Shift to P first', noStalk:'Not supported'
+  };
+
+  // ── CSS ──
+  var st = document.createElement('style'); st.id = 'fusionV22Css';
+  st.textContent = ''
+    + 'body .navbtn[data-page="lab"],body main.page[data-page="lab"]{display:none!important}'
+    + 'body [data-panel="panelResearchCapture"],body [data-panel="panelCountry"],body [data-panel="panelVisionControl"],body [data-panel="panelAutoLaneChange"],body [data-panel="panelUlc"],'
+    + 'body #panelResearchCapture,body #panelCountry,body #panelVisionControl,body #panelAutoLaneChange,body #panelUlc{display:none!important}'
+    + '.fv22Card{padding:0 0 6px;margin-top:10px}'
+    + '.fv22Seg{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--field);border:1px solid var(--line)}'
+    + '.fv22Seg button{flex:1;padding:8px 6px;border-radius:10px;font-size:11px;font-weight:650;color:var(--muted);background:transparent;border:0}'
+    + '.fv22Seg button.on{background:var(--card);color:var(--ink);font-weight:720;box-shadow:0 2px 8px rgba(30,64,120,.12)}'
+    + '.fv22Seg button:disabled{opacity:.45}'
+    + '.fv22Pills{display:flex;flex-wrap:wrap;gap:5px;padding:11px 15px 4px}'
+    + '.fv22Pill{font-size:9px;font-weight:680;padding:4px 8px;border-radius:999px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}'
+    + '.fv22Pill.ok{background:rgba(39,131,83,.12);color:var(--green);border-color:rgba(39,131,83,.35)}'
+    + '.fv22Pill.warn{background:rgba(255,149,0,.14);color:var(--amber);border-color:rgba(255,149,0,.4)}'
+    + '.fv22JogGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 15px 4px}'
+    + '.fv22JogGrid.four{grid-template-columns:repeat(4,1fr)}'
+    + '.fv22JogBox{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px}'
+    + '.fv22JogLabel{font-size:9px;font-weight:700;color:var(--muted);text-align:center;margin-bottom:6px}'
+    + '.fv22JogBtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}'
+    + '.fv22JogGrid.four .fv22JogBtns{grid-template-columns:1fr}'
+    + '.fv22JogBtn{padding:10px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:10.5px;font-weight:680;user-select:none;-webkit-user-select:none;touch-action:none;text-align:center}'
+    + '.fv22JogBtn.holding{background:var(--blue);color:#fff;border-color:var(--blue)}'
+    + '.fv22JogBtn:disabled{opacity:.4}'
+    + '.fv22Sub{font-size:10px;font-weight:700;color:var(--muted);padding:12px 15px 0}'
+    + '.fv22SegWrap{padding:8px 15px 12px}'
+    + '.fv22CheckRow{display:flex;flex-wrap:wrap;gap:12px;padding:10px 15px 6px;font-size:10px;font-weight:650}'
+    + '.fv22CheckRow label{display:flex;align-items:center;gap:5px}'
+    + '.fv22Field{padding:6px 15px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;color:var(--muted);font-weight:650}'
+    + '.fv22Field select{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:8px 10px;font-size:11px}'
+    + '.fv22Note{font-size:9.5px;color:var(--muted);line-height:1.5;padding:4px 15px 10px}'
+    + '.fv22Note.warn{color:var(--amber)}'
+    + '@media(max-width:360px){.fv22JogGrid.four{grid-template-columns:repeat(2,1fr)}}';
+  document.head.appendChild(st);
+
+  function $(id){ return document.getElementById(id); }
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function n1(v, d){ var x = Number(v); return isFinite(x) ? x.toFixed(d == null ? 1 : d) : '--'; }
+  function n0(v){ var x = Number(v); return isFinite(x) ? Math.round(x) : '--'; }
+  function fmtMs(ms){ var x = Number(ms); return (isFinite(x) && x > 0) ? (x / 1000).toFixed(2) + ' s' : '--'; }
+  function jget(path){ return fetch(path, {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function jpost(path){ return fetch(path, {method:'POST', cache:'no-store'}).then(function(r){ return r.json().then(function(d){ if(!r.ok || (d && d.ok === false)) throw Object.assign(new Error((d && (d.error || d.result)) || ('HTTP ' + r.status)), {data:d}); return d; }); }); }
+
+  // ── 车辆卡片扩展：能耗 / 热管理 / 加速计时 ──
+  var vehCard = $('fvVehCard');
+  if (vehCard && !$('fv22Extra')) {
+    var extra = document.createElement('div'); extra.id = 'fv22Extra';
+    extra.innerHTML = '<div class="fvSubHead">' + T.extraHead + '</div><div class="fvRows">'
+      + '<div class="fvRow"><b>' + T.rated + '</b><span id="fv22Rated">--</span></div>'
+      + '<div class="fvRow"><b>' + T.usoe + '</b><span id="fv22Usoc">--</span></div>'
+      + '<div class="fvRow"><b>' + T.thermal + '</b><span id="fv22Thermal">--</span></div>'
+      + '<div class="fvRow"><b>' + T.inlet + '</b><span id="fv22Inlet">--</span></div>'
+      + '<div class="fvRow"><b>' + T.charge + '</b><span id="fv22Charge">--</span></div>'
+      + '<div class="fvRow"><b>' + T.accel + '</b><span id="fv22Accel">--</span></div>'
+      + '</div>';
+    var bolInput = $('fvBolInput');
+    var anchor = bolInput ? bolInput.closest('.fvSubHead') : null;
+    if (anchor && anchor.parentNode === vehCard) vehCard.insertBefore(extra, anchor);
+    else vehCard.appendChild(extra);
+  }
+  function renderVehicleExtra(v){
+    if (!v || !$('fv22Extra')) return;
+    $('fv22Rated').textContent = v.ratedWhKmSeen ? (n1(v.ratedWhKm, 1) + ' Wh/km · ' + n1(v.idealRangeKm, 1) + ' km') : '--';
+    $('fv22Usoc').textContent = v.usoeSeen ? (n0(v.usoePct) + ' %' + (v.energyToChargeSeen ? (' · 距充满 ' + n1(v.energyToChargeKwh, 1) + ' kWh') : '')) : '--';
+    $('fv22Thermal').textContent = v.thermalSeen ? (n1(v.thermalDissipationKw, 2) + ' kW / ' + n1(v.coolantFlowLpm, 1) + ' L/min' + (v.coolantNoFlow ? ' · 无流量请求' : '')) : '--';
+    $('fv22Inlet').textContent = v.thermalSeen ? (n1(v.inletCoolTargetC, 1) + ' / ' + n1(v.inletHeatTargetC, 1) + ' / ' + n1(v.inletPassiveTargetC, 1) + ' °C') : '--';
+    $('fv22Charge').textContent = v.chargeExtraSeen ? (n1(v.chargeAcPowerKw, 1) + ' / ' + n1(v.chargeMaxAcPowerKw, 1) + ' kW' + (v.chargeLimitSeen ? (' · ' + v.chargeLimitA + ' A · ' + n1(v.chargeLimitPct, 1) + '%') : '')) : '--';
+    $('fv22Accel').textContent = (v.accelBestMs ? ('最佳 ' + fmtMs(v.accelBestMs)) : '最佳 --') + ' · ' + (v.accel0100Ms ? fmtMs(v.accel0100Ms) : '--') + ' · 0-60 ' + (v.accel060Ms ? fmtMs(v.accel060Ms) : '--') + (v.accelRunning ? (' · 计时中 ' + ((Number(v.accelElapsedMs || 0)) / 1000).toFixed(2) + ' s') : '');
+  }
+
+  // ── 车控总开关（设置页）──
+  var settings = document.querySelector('main.page[data-page="settings"]');
+  if (settings && !$('fv22ModuleCard')) {
+    var mc = document.createElement('section'); mc.className = 'card fv22Card'; mc.id = 'fv22ModuleCard';
+    mc.innerHTML = '<div class="fvHead"><div class="fvTitle">' + T.moduleTitle + '</div><div class="fvNote" id="fv22ModuleNote">--</div></div>'
+      + '<div class="listrow"><div><div class="listkey">' + T.moduleSw + '</div><div class="listdesc" id="fv22ModuleDesc">' + T.moduleSub + '</div></div><label class="toggle"><input id="fv22ModuleSw" type="checkbox"><span class="track"></span></label></div>';
+    var firstSec = settings.querySelector('section.card');
+    if (firstSec && firstSec.parentNode === settings) settings.insertBefore(mc, firstSec); else settings.appendChild(mc);
+    $('fv22ModuleSw').onchange = function(){
+      var want = this.checked, el = this;
+      if (!want && !window.confirm(ZH ? '将关闭车控总开关：暂停所有车控 CAN 发送（仅 P 挡允许关闭）。确定？' : 'Disable master TX switch? All vehicle control CAN TX pauses (P gear only). Continue?')) { el.checked = true; return; }
+      el.disabled = true;
+      jpost('/api/system/module-switch?enabled=' + (want ? 1 : 0)).then(function(d){ renderModule(d); })
+        .catch(function(e){ el.checked = !want; $('fv22ModuleNote').textContent = (e.message === 'park-required' ? T.parkReq : T.failed); })
+        .then(function(){ el.disabled = false; });
+    };
+  }
+  function renderModule(d){
+    if (!d) return;
+    if ($('fv22ModuleSw')) { $('fv22ModuleSw').checked = !!d.enabled; }
+    if ($('fv22ModuleNote')) $('fv22ModuleNote').textContent = d.enabled ? T.enabled : T.disabled;
+    if ($('fv22ModuleDesc')) $('fv22ModuleDesc').textContent = d.enabled ? T.moduleSub : (ZH ? '已暂停所有车控 CAN 发送；蓝牙 / 网页 / 只读遥测不受影响。重新开启随时允许。' : 'All vehicle control CAN TX paused; BLE / web / read-only telemetry unaffected. Re-enable anytime.');
+  }
+
+  // ── 开门自动双闪（功能页）──
+  var features = document.querySelector('main.page[data-page="features"]');
+  if (features && !$('fv22DoorCard')) {
+    var dc = document.createElement('section'); dc.className = 'card fv22Card'; dc.id = 'fv22DoorCard';
+    dc.innerHTML = '<div class="fvHead"><div class="fvTitle">' + T.doorTitle + '</div><div class="fvNote" id="fv22DoorState">--</div></div>'
+      + '<div class="listrow"><div><div class="listkey">' + T.doorSw + '</div><div class="listdesc">' + T.doorSwSub + '</div></div><label class="toggle"><input id="fv22DoorSw" type="checkbox"><span class="track"></span></label></div>'
+      + '<div class="fv22CheckRow"><label><input type="checkbox" id="fv22DoorFL" checked>' + T.doorFL + '</label><label><input type="checkbox" id="fv22DoorFR" checked>' + T.doorFR + '</label><label><input type="checkbox" id="fv22DoorRL" checked>' + T.doorRL + '</label><label><input type="checkbox" id="fv22DoorRR" checked>' + T.doorRR + '</label></div>'
+      + '<div class="fv22Field"><span>' + T.doorHold + '</span><select id="fv22DoorHold"><option value="0">' + T.hold0 + '</option><option value="2">' + T.hold2 + '</option><option value="5">' + T.hold5 + '</option><option value="10">' + T.hold10 + '</option><option value="30">' + T.hold30 + '</option><option value="forever">' + T.holdForever + '</option></select></div>'
+      + '<div class="fv22Note" id="fv22DoorDetail">--</div>';
+    features.appendChild(dc);
+    $('fv22DoorSw').onchange = function(){ doorPost('enabled=' + (this.checked ? 1 : 0)); };
+    ['fv22DoorFL','fv22DoorFR','fv22DoorRL','fv22DoorRR'].forEach(function(id){ $(id).onchange = function(){ doorPost('doors=' + (($('fv22DoorFL').checked?1:0)|($('fv22DoorFR').checked?2:0)|($('fv22DoorRL').checked?4:0)|($('fv22DoorRR').checked?8:0))); }; });
+    $('fv22DoorHold').onchange = function(){ doorPost('hold=' + this.value); };
+  }
+  function doorPost(q){
+    jpost('/api/door-hazard/update?' + q).then(function(d){ renderDoor(d); })
+      .catch(function(){ if ($('fv22DoorDetail')) { $('fv22DoorDetail').textContent = T.failed; $('fv22DoorDetail').className = 'fv22Note warn'; } });
+  }
+  function renderDoor(d){
+    if (!d) return;
+    if ($('fv22DoorSw')) $('fv22DoorSw').checked = !!d.enabled;
+    var doors = Number(d.doors) || 0;
+    if ($('fv22DoorFL')) { $('fv22DoorFL').checked = !!(doors & 1); $('fv22DoorFR').checked = !!(doors & 2); $('fv22DoorRL').checked = !!(doors & 4); $('fv22DoorRR').checked = !!(doors & 8); }
+    if ($('fv22DoorHold')) $('fv22DoorHold').value = d.holdForever ? 'forever' : String(d.holdSec || 0);
+    if ($('fv22DoorState')) $('fv22DoorState').textContent = (d.enabled ? T.enabled : T.disabled) + ' · 双闪' + (d.hazardOn ? '亮' : '灭') + (d.owned ? ' · 自动管理中' : '');
+    if ($('fv22DoorDetail')) { $('fv22DoorDetail').className = 'fv22Note'; $('fv22DoorDetail').textContent = '发送 ' + (d.txOk || 0) + ' / 失败 ' + (d.txFail || 0) + ' · 重试 ' + (d.retries || 0) + ' · 模板 0x3C2 ' + (d.tplSeen ? '已见' : '未见') + ' · 触发 ' + (d.triggers || 0) + ' 次'; }
+  }
+
+  // ── 座椅面板重做（替换旧副驾面板）──
+  var SEAT_MASKS = {
+    L: { fwd:0x000004, back:0x000008, recline:0x000040, upright:0x000080, tiltUp:0x000400, tiltDown:0x000800, liftUp:0x004000, liftDown:0x008000, lumbarUp:0x00010000, lumbarDown:0x00020000, lumbarOut:0x00200000, lumbarIn:0x00100000 },
+    R: { fwd:0x000001, back:0x000002, recline:0x000010, upright:0x000020, tiltUp:0x000100, tiltDown:0x000200, liftUp:0x001000, liftDown:0x002000, lumbarUp:0x00040000, lumbarDown:0x00080000, lumbarOut:0x00800000, lumbarIn:0x00400000 }
+  };
+  var seatSide = 'R', seatData = null, seatTimer = 0, seatMask = 0;
+  function fmtAxes(a){ return a && a.valid ? (a.track + ' / ' + a.back + ' / ' + a.lift + ' / ' + a.tilt) : T.notSaved; }
+  function buildSeatPanel(){
+    var panel = $('panelSeatMemory'); if (!panel) return;
+    var inner = panel.querySelector('.panelin'); if (!inner) return;
+    inner.innerHTML = ''
+      + '<div class="paneltop"><button aria-label="返回" class="backbtn" id="fv22SeatBack">‹</button><div class="paneltitle">' + (ZH ? '功能' : 'Features') + '</div></div>'
+      + '<div class="panelHero">' + T.seatTitle + '</div><div class="panelSub">' + T.seatSub + '</div>'
+      + '<div class="fv22Seg" id="fv22SeatSide"><button data-side="R" class="on">' + T.right + '</button><button data-side="L">' + T.left + '</button></div>'
+      + '<section class="card" style="margin-top:10px">'
+      + '<div class="fv22Pills" id="fv22SeatPills"></div>'
+      + '<div class="fv22Note" id="fv22SeatAction" style="padding:2px 15px 8px">--</div>'
+      + '<div class="body" style="padding:0 15px">'
+      + '<div class="r"><span>' + T.cur + '</span><span id="fv22SeatCur">--</span></div>'
+      + '<div class="r"><span>' + T.occSlot + '</span><span id="fv22SeatOcc">' + T.notSaved + '</span></div>'
+      + '<div class="r"><span>' + T.unoccSlot + '</span><span id="fv22SeatUnocc">' + T.notSaved + '</span></div>'
+      + '<div class="r"><span>' + T.tx + '</span><span id="fv22SeatTx">--</span></div>'
+      + '</div>'
+      + '<div class="listrow"><div><div class="listkey">' + T.autoSeat + '</div><div class="listdesc">' + T.autoSeatSub + '</div></div><label class="toggle"><input id="fv22SeatAuto" type="checkbox"><span class="track"></span></label></div>'
+      + '<div class="listrow"><div><div class="listkey">' + T.retSeat + '</div><div class="listdesc">' + T.retSeatSub + '</div></div><label class="toggle"><input id="fv22SeatReturn" type="checkbox"><span class="track"></span></label></div>'
+      + '<div class="controlgrid">'
+      + '<button class="btn primary" id="fv22SeatRecallOcc">' + T.recallOcc + '</button><button class="btn primary" id="fv22SeatRecallUnocc">' + T.recallUnocc + '</button>'
+      + '<button class="btn" id="fv22SeatSaveOcc">' + T.saveOcc + '</button><button class="btn" id="fv22SeatSaveUnocc">' + T.saveUnocc + '</button>'
+      + '<button class="btn danger" id="fv22SeatStop" style="grid-column:1/-1">' + T.stop + '</button></div></section>'
+      + '<div class="sectionhead" style="padding:16px 2px 8px"><div class="sectiontitle" style="font-size:16px">' + T.jogTitle + '</div><div class="sectionnote">' + T.jogNote + '</div></div>'
+      + '<section class="card"><div class="fv22JogGrid">'
+      + jogBox('track', 'fwd', 'back', T.fwd, T.back) + jogBox('backAngle', 'upright', 'recline', T.upright, T.recline)
+      + jogBox('height', 'liftUp', 'liftDown', T.liftUp, T.liftDown) + jogBox('tilt', 'tiltUp', 'tiltDown', T.tiltUp, T.tiltDown)
+      + '</div><div class="fv22Sub">' + T.lumbar + '</div><div class="fv22JogGrid four">'
+      + singleJog('lumbarUp', T.lumbarUp) + singleJog('lumbarDown', T.lumbarDown) + singleJog('lumbarOut', T.lumbarOut) + singleJog('lumbarIn', T.lumbarIn)
+      + '</div><div class="fv22Sub">' + T.massage + '</div><div class="fv22SegWrap"><div class="fv22Seg" id="fv22SeatMassage">'
+      + [0,1,2,3,4,5].map(function(m){ return '<button data-massage="' + m + '">' + T['m' + m] + '</button>'; }).join('')
+      + '</div></div></section>';
+    $('fv22SeatBack').onclick = function(){ if (typeof closePanels === 'function') closePanels('back'); else panel.classList.remove('show'); };
+    document.querySelectorAll('#fv22SeatSide button').forEach(function(b){ b.onclick = function(){ seatSide = b.dataset.side; renderSeatV22(); }; });
+    $('fv22SeatAuto').onchange = seatConfig; $('fv22SeatReturn').onchange = seatConfig;
+    $('fv22SeatRecallOcc').onclick = function(){ seatAct('recall', '&slot=occ'); }; $('fv22SeatRecallUnocc').onclick = function(){ seatAct('recall', '&slot=unocc'); };
+    $('fv22SeatSaveOcc').onclick = function(){ seatAct('save', '&slot=occ'); }; $('fv22SeatSaveUnocc').onclick = function(){ seatAct('save', '&slot=unocc'); };
+    $('fv22SeatStop').onclick = function(){ stopSeatJog(); seatAct('stop', ''); };
+    document.querySelectorAll('#fv22SeatMassage button').forEach(function(b){ b.onclick = function(){ seatAct('massage', '&mode=' + b.dataset.massage); }; });
+    document.querySelectorAll('.fv22JogBtn').forEach(function(btn){
+      var mk = btn.dataset.maskKey; if (!mk) return;
+      btn.addEventListener('pointerdown', function(ev){ ev.preventDefault(); startSeatJog(mk, btn); });
+      ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(function(evt){ btn.addEventListener(evt, stopSeatJog); });
+    });
+    window.addEventListener('blur', stopSeatJog);
+  }
+  function jogBox(label, k1, k2, t1, t2){ return '<div class="fv22JogBox"><div class="fv22JogLabel">' + label + '</div><div class="fv22JogBtns"><button class="fv22JogBtn" data-mask-key="' + k1 + '">' + t1 + '</button><button class="fv22JogBtn" data-mask-key="' + k2 + '">' + t2 + '</button></div></div>'; }
+  function singleJog(k, t){ return '<div class="fv22JogBox"><div class="fv22JogBtns"><button class="fv22JogBtn" data-mask-key="' + k + '">' + t + '</button></div></div>'; }
+  function seatAct(action, extra){
+    jpost('/api/seat/action?action=' + action + '&side=' + seatSide + (extra || '')).then(function(d){ if (d && d.seat) seatData = d.seat; renderSeatV22(); })
+      .catch(function(){ seatFetch(); });
+  }
+  function seatConfig(){
+    jpost('/api/seat/config?auto=' + ($('fv22SeatAuto').checked ? 1 : 0) + '&returnUnoccupied=' + ($('fv22SeatReturn').checked ? 1 : 0))
+      .then(function(d){ seatData = d; renderSeatV22(); }).catch(function(){ seatFetch(); });
+  }
+  function seatFetch(){
+    if (!$('panelSeatMemory')) return;
+    jget('/api/seat/stats').then(function(d){ seatData = d; renderSeatV22(); }).catch(function(){});
+  }
+  function startSeatJog(key, btn){
+    if (!seatData || seatData.supported === false) return;
+    var mask = SEAT_MASKS[seatSide][key]; if (!mask) return;
+    stopSeatJog(); seatMask = mask; btn.classList.add('holding');
+    var send = function(){ jpost('/api/seat/action?action=move&side=' + seatSide + '&mask=0x' + mask.toString(16)).then(function(d){ if (d && d.seat) { seatData = d.seat; renderSeatV22(); } }).catch(function(){}); };
+    send(); seatTimer = setInterval(send, 350);
+  }
+  function stopSeatJog(){
+    clearInterval(seatTimer); seatTimer = 0;
+    document.querySelectorAll('.fv22JogBtn.holding').forEach(function(b){ b.classList.remove('holding'); });
+    if (!seatMask) return; seatMask = 0;
+    jpost('/api/seat/action?action=stop').then(function(d){ if (d && d.seat) { seatData = d.seat; renderSeatV22(); } }).catch(function(){});
+  }
+  function renderSeatV22(){
+    if (!seatData || !$('fv22SeatPills')) return;
+    var s = seatData, supported = s.supported !== false, sd = seatSide === 'L' ? (s.left || {}) : (s.right || {});
+    document.querySelectorAll('#fv22SeatSide button').forEach(function(b){ b.classList.toggle('on', b.dataset.side === seatSide); });
+    var pills = '';
+    pills += '<span class="fv22Pill ' + (s.tmplSeen ? 'ok' : 'warn') + '">' + T.tmpl + ' ' + (s.tmplSeen ? T.seen : T.unseen) + '</span>';
+    pills += '<span class="fv22Pill ' + (s.restraintFresh ? 'ok' : '') + '">' + T.restraint + ' ' + (s.restraintFresh ? ((s.occupied ? T.occ : T.unocc) + ' / ' + (s.buckled ? T.buckled : T.unbuckled)) : T.wait) + '</span>';
+    pills += '<span class="fv22Pill ' + (sd.posFresh ? 'ok' : 'warn') + '">' + (seatSide === 'L' ? T.left : T.right) + ' ' + (sd.posFresh ? T.seen : T.wait) + '</span>';
+    $('fv22SeatPills').innerHTML = pills;
+    $('fv22SeatAction').textContent = supported ? ((T.actNames[sd.action || 0] || T.actNames[0]) + ' · ' + (T.resNames[sd.result || 0] || T.resNames[0]) + ' · 自动触发 ' + (s.autoTriggers || 0) + ' 次') : T.noStalk;
+    $('fv22SeatCur').textContent = sd.posFresh ? fmtAxes(sd.pos) : T.waitPos;
+    $('fv22SeatOcc').textContent = fmtAxes(sd.occSlot); $('fv22SeatUnocc').textContent = fmtAxes(sd.unoccSlot);
+    $('fv22SeatTx').textContent = (sd.txOk || 0) + ' / ' + (sd.txFail || 0) + ' · ' + (sd.yields || 0);
+    $('fv22SeatAuto').checked = !!s.autoEnabled; $('fv22SeatReturn').checked = !!s.returnUnoccupied;
+    $('fv22SeatAuto').disabled = !supported; $('fv22SeatReturn').disabled = !supported;
+    var posOk = !!sd.posFresh, occOk = posOk && !!(sd.occSlot && sd.occSlot.valid), unoccOk = posOk && !!(sd.unoccSlot && sd.unoccSlot.valid);
+    $('fv22SeatRecallOcc').disabled = !supported || !occOk; $('fv22SeatRecallUnocc').disabled = !supported || !unoccOk;
+    $('fv22SeatSaveOcc').disabled = !supported || !posOk; $('fv22SeatSaveUnocc').disabled = !supported || !posOk;
+    $('fv22SeatStop').disabled = !supported;
+    document.querySelectorAll('.fv22JogBtn').forEach(function(b){ b.disabled = !supported; });
+    document.querySelectorAll('#fv22SeatMassage button').forEach(function(b){ b.classList.toggle('on', Number(b.dataset.massage) === (sd.massage || 0)); b.disabled = !supported; });
+  }
+  window.fetchSeatMemory = seatFetch;
+  buildSeatPanel();
+
+  // ── 轮询 ──
+  function pollVehicleExtra(){ if (document.hidden || !$('fv22Extra')) return; jget('/api/vehicle/status').then(renderVehicleExtra).catch(function(){}); }
+  function pollDoor(){ if (document.hidden || !$('fv22DoorCard')) return; jget('/api/door-hazard/stats').then(renderDoor).catch(function(){}); }
+  function pollModule(){ if (document.hidden || !$('fv22ModuleCard')) return; jget('/api/system/module-switch').then(renderModule).catch(function(){}); }
+  function pollSeat(){ var p = $('panelSeatMemory'); if (document.hidden || !p || !p.classList.contains('show')) return; seatFetch(); }
+  pollVehicleExtra(); pollDoor(); pollModule();
+  setInterval(function(){ pollVehicleExtra(); pollDoor(); pollModule(); pollSeat(); }, 2500);
+})();
+</script>
+
 </body></html>
