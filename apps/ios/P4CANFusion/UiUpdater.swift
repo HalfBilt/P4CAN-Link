@@ -5,7 +5,7 @@ import CryptoKit
 /// 文件格式：{"version": Int, "minShell": Int, "logTitle": String, "html": Base64(String), "sha256": Hex}
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
-    static let shellVersion = 16
+    static let shellVersion = 17
 
     struct BundleInfo {
         let version: Int
@@ -47,7 +47,7 @@ final class UiUpdater {
 
     func currentMeta() -> [String: Any] {
         _ = loadHtml()
-        return cachedMeta ?? ["version": 17, "logTitle": "内置默认界面"]
+        return cachedMeta ?? ["version": 18, "logTitle": "内置默认界面"]
     }
 
     func currentVersion() -> Int {

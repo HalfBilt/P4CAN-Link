@@ -244,6 +244,28 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .boot-row:first-child{border-top:0}
 .boot-row .l{font-weight:600}
 .boot-row .r{color:var(--muted);text-align:right;max-width:56%}
+.log-row{display:flex;gap:8px;padding:9px 16px;border-top:1px solid var(--line2);font-size:11.5px;line-height:1.45}
+.log-row:first-child{border-top:0}
+.log-row .n{color:var(--muted);flex:0 0 30px;text-align:right;font-variant-numeric:tabular-nums}
+.log-row .t{color:var(--muted);flex:0 0 56px;font-variant-numeric:tabular-nums}
+.log-row .m{flex:1;word-break:break-word}
+.log-row.err .m{color:var(--red)}
+.diag-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 16px}
+.diag-cell{background:var(--field);border-radius:10px;padding:9px 10px;min-width:0}
+.diag-cell .k{font-size:11px;color:var(--muted)}
+.diag-cell .v{font-size:13px;font-weight:700;margin-top:2px;word-break:break-word}
+.export-list{padding:0}
+.export-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line2)}
+.export-row:first-child{border-top:0}
+.export-row .row-main{min-width:0}
+.export-row .row-title{font-size:13px;font-weight:600}
+.export-row .row-sub{font-size:11.5px;color:var(--muted);margin-top:1px}
+.btn.mini{padding:6px 11px;font-size:12px;border-radius:9px;flex:0 0 auto}
+.diag-detail-sec{padding:8px 16px 2px;font-size:11.5px;font-weight:700;color:var(--muted)}
+.diag-detail-kv{display:flex;justify-content:space-between;gap:10px;padding:8px 16px;border-top:1px solid var(--line2);font-size:12px}
+.diag-detail-kv:first-of-type{border-top:0}
+.diag-detail-kv b{font-weight:500;color:var(--muted);min-width:0;word-break:break-word}
+.diag-detail-kv span{font-weight:600;text-align:right;word-break:break-word}
 .tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;margin-left:5px;background:var(--field);color:var(--muted)}
 .tag.ok{background:#e9f7ef;color:var(--green)}
 .tag.warn{background:#fff4e0;color:#b45309}
@@ -544,7 +566,9 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="row clickable" data-detail="country"><div class="row-main"><div class="row-title">国家 / 地图</div><div class="row-sub">国家预设 · 地图区域</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-detail="s3xy"><div class="row-main"><div class="row-title">S3XY 蓝牙按钮</div><div class="row-sub">蓝牙主机开关 · 自动回连 · 配对状态 · 扫描/清除</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-detail="nagh"><div class="row-main"><div class="row-title">Nag 人工接管（Mode H）</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 策略/阈值 · 视觉救援</div></div><span class="row-val">设置 ›</span></div>
-    <div class="row clickable" data-detail="diag"><div class="row-main"><div class="row-title">系统诊断</div><div class="row-sub">芯片温度 · 内存 · 复位原因 · 启动记录 · BLE 桥统计 · CAN 总线</div></div><span class="row-val">查看 ›</span></div>
+    <div class="row clickable" data-detail="dms"><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub">开关 · 支持/生效状态 · DAS 遥测</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-detail="isa"><div class="row-main"><div class="row-title">ISA 提示音抑制</div><div class="row-sub">开关 · 支持/生效状态 · 改写路由 · 发送统计</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-detail="diag"><div class="row-main"><div class="row-title">诊断与恢复</div><div class="row-sub">崩溃现场 · 诊断摘要 · 导出 JSON/CSV · 重新初始化 CAN · 重置统计 · 诊断明细</div></div><span class="row-val">查看 ›</span></div>
     <div class="row clickable" data-detail="cangpio"><div class="row-main"><div class="row-title">CAN GPIO 引脚</div><div class="row-sub">三路 CAN 当前/默认 TX/RX 引脚映射（修改请用网页端）</div></div><span class="row-val">查看 ›</span></div>
     <div class="row clickable" data-detail="service"><div class="row-main"><div class="row-title">服务模式</div><div class="row-sub">进入服务模式 · TLSSC 恢复</div></div><span class="row-val">设置 ›</span></div>
   </div>
@@ -719,11 +743,14 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="row clickable" data-sheet="ap"><div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11M8 20v-6h8v6M8 11h.01M16 11h.01"/></svg></div><div class="row-main"><div class="row-title">热点与射频</div><div class="row-sub" id="rowApSub">读取中…</div></div><span class="row-val blue">设置 ›</span></div>
     <div class="row clickable" data-sheet="ota"><div class="icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg></div><div class="row-main"><div class="row-title">固件升级</div><div class="row-sub" id="rowOtaSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
     <div class="row clickable" data-sheet="update"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div><div class="row-main"><div class="row-title">检查更新</div><div class="row-sub" id="rowUpdateSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
+    <div class="row clickable" data-sheet="log"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><div class="row-main"><div class="row-title">运行日志</div><div class="row-sub" id="rowLogSub">本次会话 0 条记录 · 最新在前</div></div><span class="row-val blue">查看 ›</span></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">安全与维护</div></div>
   <div class="card">
     <div class="row"><div class="row-main"><div class="row-title">车控总开关（维修模式）</div><div class="row-sub" id="devModuleSub">开启时正常发送车控指令；关闭后暂停所有车控 CAN 发送（仅 P 挡可关闭），蓝牙 / 网页 / 只读遥测不受影响</div></div><label class="switch"><input type="checkbox" id="devModuleSwitch"><span></span></label></div>
+    <div class="row clickable" data-sheet="maint"><div class="row-main"><div class="row-title">维护与恢复</div><div class="row-sub">恢复默认设置 · 重置 NVS（保留蓝牙） · 恢复出厂设置</div></div><span class="row-val" style="color:var(--red)">进入 ›</span></div>
+    <div class="row clickable" data-detail="diag"><div class="row-main"><div class="row-title">诊断与恢复</div><div class="row-sub">崩溃现场 · 诊断摘要 · 导出记录 · 恢复动作 · 诊断明细</div></div><span class="row-val blue">查看 ›</span></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">板卡健康</div><div class="sec-note" id="devBoardNote">芯片温控 · 启动黑匣子</div></div>
@@ -783,6 +810,26 @@ const n0 = (v) => { const x = Number(v); return isFinite(x) ? Math.round(x) : '-
 const secText = (s) => { s = Math.max(0, Math.floor(Number(s) || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? (h + 'h ' + m + 'm') : (m ? (m + 'm ' + (s % 60) + 's') : (s + 's')); };
 const fmtMs = (ms) => { const x = Number(ms); if (!isFinite(x) || x <= 0) return '--'; return (x / 1000).toFixed(2) + ' s'; };
 
+/* ── 运行日志（仅本次会话，最新在前，最多 LOG_MAX 条） ── */
+const LOG_MAX = 80;
+function logTime() {
+  const d = new Date(), p = (x) => String(x).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function stamp() {
+  const d = new Date(), p = (x) => String(x).padStart(2, '0');
+  return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+function logEvent(text, kind) {
+  const msg = String(text == null ? '' : text).trim();
+  if (!msg) return;
+  S.log.unshift({ t: logTime(), ms: Date.now(), text: msg, kind: kind || 'info' });
+  if (S.log.length > LOG_MAX) S.log.length = LOG_MAX;
+  const sub = $('rowLogSub');
+  if (sub) sub.textContent = '本次会话 ' + S.log.length + ' 条记录 · 最新在前';
+  if (S.sheet === 'log') renderLogSheet();
+}
+
 /* ── 状态 ── */
 const S = {
   tab: 'home', cat: 'light', demo: false, offline: false,
@@ -796,6 +843,7 @@ const S = {
   native: { available: false, platform: 'web', connected: false, state: '', device: '', savedDevice: '', appVersion: '', appVersionCode: 0, shellVersion: 0, uiVersion: 0, uiCustom: false, uiLogTitle: '' },
   ota: { running: false }, appUpd: { info: null, running: false },
   poll: { running: false, last: {}, lastFull: 0, fail: 0 }, cmdBusy: 0, uiUpd: { pending: false },
+  log: [],
 };
 
 /* ── 原生桥 ── */
@@ -850,7 +898,11 @@ function errText(e) {
     'bad-ssid-or-password': 'SSID 或密码格式不正确', 'nvs-write': '保存失败（NVS 写入错误）', 'nvs-write-failed': '保存失败（NVS 写入错误）',
     'profile-unsupported': '当前车型拓扑不支持该功能', 'subnet-conflict': '上游网段与热点冲突', 'park-required': '请先挂入 P 挡',
     'body-tx-unsupported': '当前车型不支持车身总线发送', 'stalk-required': '当前车型不支持拨杆触发', 'position-unavailable': '尚未收到座椅位置反馈',
-    'no-slot': '该位置尚未保存', 'already-there': '座椅已在目标位置', 'template-unavailable': '等待车身控制模板', 'bad-mask': '无效的座椅方向'
+    'no-slot': '该位置尚未保存', 'already-there': '座椅已在目标位置', 'template-unavailable': '等待车身控制模板', 'bad-mask': '无效的座椅方向',
+    'CAN stop not confirmed; retry reboot': 'CAN 停止未确认，请重启板子后再试', 'setup-mode-or-nvs-error': '配置模式或 NVS 错误，暂不可用',
+    'not available in setup mode': '初始配置模式下不可用', 'CAN stopped for maintenance; reboot required': 'CAN 已停止维护，请先重启板子',
+    'LAB disabled': '实验功能（Lab）未开启，请先在网页端启用', 'empty-response': '板子返回空内容', 'save-failed': '保存失败',
+    'ble-tunnel-timeout': '蓝牙隧道超时，请靠近板子重试', 'wifi-timeout': 'Wi-Fi 请求超时', 'wifi-unreachable': 'Wi-Fi 不可达'
   };
   return map[m] || m || '未知错误';
 }
@@ -860,11 +912,11 @@ function errText(e) {
    ══════════════════════════════════════════════════════════════════════════ */
 const DEMO = {
   profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.9-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
-  tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, replayOk: 48, replayFail: 0, windowLeft: 0, windowMs: 60000, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErrName: 'OK' },
-  blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryCount: 0, txOk: 7, txFail: 0, cancelPaused: false, behaviorType: 'NOA' },
+  tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, stockMs: 120, replayOk: 48, replayFail: 0, replayBusy: 0, replaySkip: 0, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErr: 0, lastErrName: 'OK' },
+  blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryInMs: 0, autoRetryCount: 0, autoPending: 0, txOk: 7, txFail: 0, txRequests: 7, txBlocked: 0, txLastResult: 'TX_OK', txLastSource: 'AUTO_BLINKER', txLastDirection: 1, cancelPaused: false, cancelPauseRemainingMs: 0, apActive: true, noaActive: false, noaRawActive: false, noaStabilized: false, noaStabilizationRemainingMs: 0, seen249: true, realCounter: 12, realTurn: 1, realCksum: 0, cksumSelfTest: true, behaviorType: 0 },
   lighting: { ok: true, apForcedHighBeam: false, dynamicBrakeMode: 1, running: false, apActive: false, stalkSupported: true, bodyTxSupported: true, strobeGesture: false, strobeActive: false, hornFlash: true, hornActive: false, pilotMode: 0, reverseRearFog: true, rearFogBurstActive: false, rearFogLampOn: false, rearFogTemplateReady: true, highBeamTemplateReady: true, txOk: 25, txFail: 0 },
-  preheat: { ok: true, enabled: true, supported: true, targetC: 35.0, packTempAvgC: 28.4, packTempMinC: 27.5, packTempMaxC: 29.3, active: false, targetReached: false, batteryWarm: false, blocked: false, txOk: 12, txFail: 0, lastReason: 'idle' },
-  smartshift: { ok: true, enabled: true, suspended: false, topologySupported: true, gearAutomationEnabled: true, gearShiftLimit: 1, gearAutoShiftMaxSpeedKph: 8, currentGearText: 'P', targetText: 'P', activeProtocol: 1, txOk: 4, txFail: 0 },
+  preheat: { ok: true, enabled: true, supported: true, targetC: 35.0, packTempAvgC: 28.4, packTempMinC: 27.5, packTempMaxC: 29.3, active: false, targetReached: false, batteryWarm: false, blocked: false, blockedReason: '', txOk: 12, txFail: 0, lastReason: 'idle', statorHeatKw: 0.0, heatingActive: false, autoOffReason: '', coolantFlowLpm: 3.2, srcAgeMs: 120, skipNoSource: 0 },
+  smartshift: { ok: true, enabled: true, suspended: false, topologySupported: true, gearAutomationEnabled: true, gearShiftLimit: 1, gearAutoShiftMaxSpeedKph: 8, gearCooldownMs: 1000, protocolMode: 0, gearSeatbeltSafetyEnabled: true, gearBrakeSafetyBypassEnabled: false, gearBrakeToggleEnabled: true, gearParkSteeringEnabled: false, gearScrollEnabled: true, gearScrollBrakeAuthorizationEnabled: true, bleObstacleFeatureEnabled: false, bleObstacleSteeringConfirmEnabled: true, gearParkSteeringThresholdDeciDeg: 450, gearDriveReverseSteeringThresholdDeciDeg: 600, bleObstacleSteeringThresholdDeciDeg: 500, currentGearText: 'P', targetText: 'P', activeProtocol: 2, detectedHardwareGen: 2, gearTemplate678Ready: true, gearTemplate229Ready: false, gearBrakeConfirmed: true, gearShiftCountInBrake: 0, driverSeatbeltConfirmed: true, driverSeatbeltFallback3A1: false, gearActualSpeedCx100: 0, gearSpeedGateOpen: true, gearRequestCount: 6, gearSuccessCount: 4, gearFailureCount: 0, gearBlockedCount: 2, gearLastActionText: 'D', gearCooldownActive: false, gearCooldownRemainingMs: 0, txOk: 4, txFail: 0 },
   nagCfg: { ok: true, enabled: true, mode: 0, modeName: 'A', method: 0, methodName: 'TSL9', torque: 0, pauseAtZeroSpeed: true, ignoreApState: false, hoRatePct: 100 },
   nag: { method: 0, methodName: 'TSL9', apState: 'ACTIVE', torque: 0.0, txOk: 128, txFail: 0, vehicleSpeedKph: 0.0, vehicleSpeedValid: true, pauseAtZeroSpeed: true },
   seat: { supported: true, autoEnabled: false, returnUnoccupied: false, tmplSeen: true, tmplAgeMs: 120, rx4f3: 32, rxStatusL: 40, rxStatusR: 40, rx31a: 20, rx3c3: 15, restraintFresh: true, occupied: false, buckled: false, autoTriggers: 0,
@@ -878,7 +930,7 @@ const DEMO = {
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
   contAp: { enabled: false, supported: true, method: 1, methodName: 'StalkDouble', state: 'IDLE', txOk: 0, txFail: 0 },
   dms: { enabled: false, supported: true, active: false },
-  isa: { enabled: false, supported: true, active: false, state: 'IDLE', txOk: 0, txFail: 0 },
+  isa: { enabled: false, supported: true, active: false, state: 'IDLE', route: 'CHASSIS_0x399', modified: 0, txOk: 0, txFail: 0 },
   pedalmap: { ok: true, targetName: 'STOCK', stockName: 'STOCK', overrideActive: false, blocked: false, txOk: 0, txFail: 0 },
   doorHz: { ok: true, enabled: false, doors: 15, holdSec: 0, holdForever: false, holdRemainMs: 0, openBits: 0, anyOpen: false, hazardOn: false, lightFresh: true, owned: false, closeLatch: false, autoOnAgeMs: 0, tplSeen: true, tplAgeMs: 100, want: false, expectOn: false, tries: 0, txOk: 0, txFail: 0, retries: 0, skips: 0, userBlocks: 0, triggers: 0, rx3C2: 120, rx3F5: 120 },
   moduleSwitch: { ok: true, enabled: true },
@@ -1081,6 +1133,40 @@ function demoFetch(path, opts) {
   if (p === '/api/capture/clear') { DEMO.capture.total = 0; DEMO.capture.seq = 0; return ok(DEMO.capture); }
   if (p === '/api/capture/frames') return ok({ ok: true, rows: DEMO.capture.on ? [ { ms: 120, bus: 'A', id: 0x118, dlc: 8, hex: '00 00 00 00 00 00 00 00' }, { ms: 240, bus: 'B', id: 0x132, dlc: 8, hex: '00 00 00 00 00 00 00 00' } ] : [] });
   if (p === '/api/system/reboot') return ok({ ok: true });
+  if (p === '/api/system/stats') {
+    const sec = q.section || '';
+    if (sec === 'system') return ok({ fwVersion: DEMO.profile.fwVersion, chipModel: 'ESP32-P4', cpuFreqMHz: 360, cpuCores: 2, uptimeS: 1842, chipTempValid: true, chipTempC: 52.3, stackCanA: 2048, stackCanB: 1860, stackCanSup: 1520, stackWeb: 3100, stackS3xy: 2400, otaInProgress: false, otaSuccess: false, otaError: false, otaErrMsg: '', otaStage: '', otaUpdateError: 0, otaAttempt: 0, otaBytes: 0, otaTotal: 0 });
+    if (sec === 'memory') return ok({ freeHeap: 145408, minFreeHeap: 120832, largestHeapBlock: 65536, internalRamRegion: 'P4 INTERNAL 8BIT', internalRamTotalBytes: 786432, internalRamFreeBytes: 145408, internalRamMinFreeBytes: 120832, internalRamLargestBlockBytes: 65536, psramRegion: 'P4 PSRAM', psramTotalBytes: 33554432, psramFreeBytes: 31457280, psramMinFreeBytes: 30146560, psramLargestBlockBytes: 31457280 });
+    if (sec === 'wireless') return ok({ networkState: 'AP_READY', hostedHostVersion: '1.2.3', hostedC6Version: '1.2.3', hostedPinsReady: true, hostedVariant: 'C6', wifiStarted: true, apStarted: true, wifiMode: 3, apIp: '192.168.4.1', apClients: 1 });
+    if (sec === 'recovery') return ok({ nativeAReady: true, nativeAState: 2, twaiReady: true, nativeATrafficSeen: true, nativeATrafficOnline: true, nativeATrafficAgeMs: 40, twaiTrafficSeen: true, twaiTrafficOnline: true, twaiTrafficAgeMs: 120, trafficFreshMs: 1500, twaiBusOffCount: 0, canHardReinit: 0, canHardReinitFail: 0, canTaskHeartbeatTimeoutCountA: 0, canTaskHeartbeatTimeoutCountB: 0 });
+    if (sec === 'can1' || sec === 'can2' || sec === 'can3') {
+      const n = sec.slice(3), bus = DEMO.board.buses[Number(n) - 1];
+      const o = {};
+      o['can' + n + 'Name'] = bus.name; o['can' + n + 'State'] = 1; o['can' + n + 'Ready'] = true;
+      o['can' + n + 'TxPin'] = 20; o['can' + n + 'RxPin'] = 21; o['can' + n + 'Bitrate'] = 500000; o['can' + n + 'SamplePointPermille'] = 875;
+      o['can' + n + 'RxCount'] = bus.rxCount; o['can' + n + 'TrafficAgeMs'] = bus.ageMs; o['can' + n + 'TrafficOnline'] = true;
+      o['can' + n + 'TxAccepted'] = 120; o['can' + n + 'TxRejected'] = 0; o['can' + n + 'RxMissed'] = 0; o['can' + n + 'RxOverrun'] = 0;
+      o['can' + n + 'Tec'] = 0; o['can' + n + 'Rec'] = 0; o['can' + n + 'BusOffCount'] = 0;
+      return ok(o);
+    }
+    return ok({});
+  }
+  if (p === '/api/system/can-errors.json') return ok({ ok: true, buses: [] });
+  if (p === '/api/system/reinit-can' || p === '/api/system/reset-stats') return ok({ ok: true });
+  if (p === '/api/system/reset-settings' || p === '/api/system/reset-nvs-keep-ble' || p === '/api/system/factory-reset') return ok({ ok: true, rebooting: true });
+  if (p === '/api/ble-bridge/stats') return ok({ mtu: 247, chunk: 200, cmds: 128, apiOk: 420, apiFail: 2 });
+  if (p === '/api/r79/stats') return ok({ ok: true, runtimeState: 'ACTIVE', txOk: 12, txFail: 0, fastTxOk: 40, fastTxFail: 0, hw3Enabled: false, hw3Supported: true, bit18Mode: 0, mode1TxWaitMode: 0, mode1ReinjectEnabled: false, mode1DelayMs: 0 });
+  if (p === '/api/r79/update') { if (q.hw3Enabled != null) DEMO.r79Hw3 = bool(q.hw3Enabled, false); return ok({ ok: true }); }
+  if (p === '/api/r79/ap-control/stats') return ok({ ok: true, enabled: true, mode: 0, delaySeconds: 5, allowManualDriving: false, gateAllowed: true, gateReason: 'OK', apActive: true });
+  if (p === '/api/r79/ap-control/update') return ok({ ok: true });
+  if (p === '/api/r79/timing/status' || p === '/api/r79/timing/start' || p === '/api/r79/timing/stop') {
+    if (p.endsWith('/start')) DEMO.r79Timing = true;
+    if (p.endsWith('/stop')) DEMO.r79Timing = false;
+    return ok({ schema: 2, active: !!DEMO.r79Timing, session: 1, count: DEMO.r79Timing ? 240 : 120, capacity: 8192, dropped: 0, elapsedMs: 45000, exporting: false });
+  }
+  if (p === '/api/s3xy/stats') return ok({ ok: true, bluetoothEnabled: false, bleInitialized: false, cryptoSelfTestChecked: true, cryptoSelfTestOk: true, autoEnabled: true, diagnosticsEnabled: true, pairedCount: 1, connectedCount: 0, scanning: false, discoveryError: '', devices: [{ id: 1, name: 'S3XY Button', address: 'AA:BB:CC:DD:EE:FF', state: 'IDLE', connected: false, rssi: -62, error: '', singleLabel: '前备箱', doubleLabel: '手套箱', longLabel: '充电口', singleAction: 'FRUNK', doubleAction: 'GLOVEBOX', longAction: 'CHARGE_PORT' }] });
+  if (p === '/api/s3xy/clear') return ok({ ok: true });
+  if (p === '/api/das/stats') return ok({ behaviorType: 0, ulcBlindSpotConfig: 1, visualDebugRx: 12, visualDebugStaleMs: 340 });
   return ok({ ok: true });
 }
 
@@ -1124,14 +1210,17 @@ function notifyBoardIp(ip) {
   if (v === lastBoardIp) return;
   lastBoardIp = v;
   try { if (window.P4NET_JS && window.P4NET_JS.autoHost) window.P4NET_JS.autoHost(v); } catch (e) {}
+  logEvent('板子 IP 更新：' + v + '（自动切换 Wi-Fi 直连地址）');
   if (S.sheet === 'net') renderNetSheet();
   updateConnUI();
 }
 function setOffline(flag, reason) {
+  const was = S.offline;
   S.offline = flag;
   const bar = $('offlineBar');
   bar.hidden = !flag || S.demo;
   if (flag) $('offlineText').textContent = reason || '未连接板子';
+  if (flag && !was && !S.demo) logEvent('离线：' + (reason || '未连接板子'), 'err');
 }
 function handleApiError(e) {
   if (!e) return; const m = e.message || '';
@@ -1159,8 +1248,8 @@ function updateConnUI() {
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : 'Wi-Fi 直连 · 优先使用') : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '蓝牙未连接 · 当前使用 Wi-Fi 直连') : '未连接 · 点击扫描设备');
   if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 使用蓝牙 · ' + wifiHostNow())));
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.1') + ' · 界面 v' + (nat.uiVersion || 17) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.6.1');
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.2') + ' · 界面 v' + (nat.uiVersion || 18) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.6.2');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1187,8 +1276,8 @@ function setSwitch(el, on, disabled, busy) {
 async function toggleAction(el, url, after, okMsg) {
   const want = el.checked, prev = !want;
   el.disabled = true; if (el.parentElement) el.parentElement.classList.add('busy');
-  try { const d = await apiPost(url); if (after) after(d); toast(okMsg || (want ? '已开启' : '已关闭')); setOffline(false); }
-  catch (e) { el.checked = prev; toast('操作失败：' + errText(e), true); handleApiError(e); }
+  try { const d = await apiPost(url); if (after) after(d); toast(okMsg || (want ? '已开启' : '已关闭')); logEvent(okMsg || (want ? '已开启' : '已关闭')); setOffline(false); }
+  catch (e) { el.checked = prev; toast('操作失败：' + errText(e), true); logEvent('操作失败：' + errText(e), 'err'); handleApiError(e); }
   finally { el.disabled = false; if (el.parentElement) el.parentElement.classList.remove('busy'); }
 }
 function optField(obj, field) {
@@ -1201,17 +1290,17 @@ async function fastToggleAction(el, key, optFn, renderFn) {
   if (renderFn) renderFn();
   try {
     await fastCmd('set ' + key + '=' + (want ? '1' : '0'));
-    toast(want ? '已开启' : '已关闭'); setOffline(false);
+    toast(want ? '已开启' : '已关闭'); logEvent('快捷开关 ' + key + '=' + (want ? '1' : '0')); setOffline(false);
   } catch (e) {
     if (optFn) optFn(prev);
     if (renderFn) renderFn();
-    toast('操作失败：' + errText(e), true); handleApiError(e);
+    toast('操作失败：' + errText(e), true); logEvent('快捷开关失败 ' + key + '：' + errText(e), 'err'); handleApiError(e);
   } finally { el.disabled = false; if (el.parentElement) el.parentElement.classList.remove('busy'); }
 }
 async function segmentedAction(segEl, url, after, okMsg) {
   if (!segEl) return; const btns = qsa('button', segEl); btns.forEach(b => { b.disabled = true; });
-  try { const d = await apiPost(url); if (after) after(d); toast(okMsg || '已更新'); setOffline(false); }
-  catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); }
+  try { const d = await apiPost(url); if (after) after(d); toast(okMsg || '已更新'); logEvent(okMsg || '已更新'); setOffline(false); }
+  catch (e) { toast('操作失败：' + errText(e), true); logEvent('操作失败：' + errText(e), 'err'); handleApiError(e); }
   finally { btns.forEach(b => { b.disabled = false; }); }
 }
 function setSeg(segId, val, attr) {
@@ -1753,6 +1842,63 @@ function openSheet(name, title, html, onMount) {
 function closeSheet() { S.sheet = null; $('sheet').hidden = true; $('sheetMask').hidden = true; document.body.classList.remove('sheet-open'); }
 $('sheetClose').onclick = closeSheet; $('sheetMask').onclick = closeSheet;
 
+/* ── 运行日志 sheet ── */
+function renderLogSheet() {
+  const box = $('logList'); if (!box) return;
+  const n = S.log.length;
+  const head = '<div class="kv"><b>记录数</b><span>' + n + ' 条 · 最新在前</span></div>';
+  if (!n) { box.innerHTML = head + '<div class="status-line">暂无运行事件</div>'; return; }
+  box.innerHTML = head + S.log.map((r, i) => '<div class="log-row' + (r.kind === 'err' ? ' err' : '') + '"><span class="n">#' + (n - i) + '</span><span class="t">' + esc(r.t) + '</span><span class="m">' + esc(r.text) + '</span></div>').join('');
+}
+function openLogSheet() {
+  const html = '<div class="card" id="logCard"><div class="card-pad" id="logList" style="padding:0"></div></div>'
+    + '<div class="btn-row" style="padding:12px 0 0"><button class="btn" id="logClear" style="grid-column:1/-1">清空本次日志</button></div>'
+    + '<div class="mini-note">仅记录本次 App 会话内的连接、扫描、控制、更新与错误事件，最多保留 ' + LOG_MAX + ' 条，最新在前；App 重启后清空。板子侧诊断与导出请到「诊断与恢复」。</div>';
+  openSheet('log', '运行日志', html, () => {
+    renderLogSheet();
+    $('logClear').onclick = () => { S.log = []; renderLogSheet(); updateConnUI(); toast('已清空运行日志'); };
+  });
+}
+
+/* ── 导出文件：经 Wi-Fi / 蓝牙隧道取数据，交给原生壳保存 ── */
+function b64FromBytes(u8) {
+  let bin = ''; const CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  return btoa(bin);
+}
+async function downloadFromBoard(path, filename, label) {
+  if (S.demo) { toast('预览模式：导出文件需连接真实板子'); return; }
+  const name = filename || ('p4can-' + Date.now() + '.txt');
+  try {
+    const res = await fetch(path, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) {
+      let msg = 'HTTP ' + res.status;
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+      throw new Error(msg);
+    }
+    const ct = res.headers.get('Content-Type') || 'text/plain';
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (!buf.length) throw new Error('empty-response');
+    if (Native.available) {
+      const r = await Native.invoke('saveFile', { name: name, base64: b64FromBytes(buf), mime: ct });
+      if (r && r.ok === false) throw new Error(r.error || 'save-failed');
+      logEvent('导出 ' + (label || name) + '（' + buf.length + ' 字节）');
+      toast('已导出：' + ((r && r.path) ? r.path : name));
+    } else {
+      const blob = new Blob([buf], { type: ct });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      logEvent('导出 ' + (label || name) + '（' + buf.length + ' 字节）');
+      toast('已开始下载：' + name);
+    }
+  } catch (e) {
+    toast('导出失败：' + errText(e), true);
+    logEvent('导出失败 ' + (label || name) + '：' + errText(e), 'err');
+    handleApiError(e);
+  }
+}
+
 /* ── BLE 连接 sheet（重做）── */
 const BLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>';
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -1872,10 +2018,12 @@ function openNetSheet() {
         else if (window.P4NET_JS.resetHost) window.P4NET_JS.resetHost();
       }
       setNetMsg(v ? ('正在检测 ' + v + ' …') : '已恢复自动发现，正在检测…', 2600);
+      logEvent(v ? ('手动设置板卡地址 ' + v) : '恢复自动发现板卡地址');
       setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
     };
     $('netProbe').onclick = () => {
       setNetMsg('正在检测…', 2000);
+      logEvent('重新检测 Wi-Fi 数据通道');
       if (window.P4NET_JS && window.P4NET_JS.probe) window.P4NET_JS.probe();
       setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
     };
@@ -1883,16 +2031,19 @@ function openNetSheet() {
       const btn = $('netScan');
       if (!window.P4NET_JS || !window.P4NET_JS.scan) { setNetMsg('当前环境不支持局域网扫描', 3000); return; }
       btn.disabled = true; setNetMsg('正在扫描当前局域网（约需数秒）…', 12000); updateConnUI();
+      logEvent('开始扫描当前局域网 /24 网段');
       let ip = '';
       try { ip = await window.P4NET_JS.scan(); } catch (e) { ip = ''; }
       btn.disabled = false;
       if (ip) {
         setNetMsg('已发现板卡：' + ip + '，正在切换…', 2500);
+        logEvent('局域网扫描发现板卡：' + ip);
         if ($('netHost')) $('netHost').value = ip;
         updateConnUI();
         setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1500);
       } else {
         setNetMsg('未在局域网中发现板卡：请确认手机与板子连在同一个 Wi-Fi，或板子已连上当前热点。', 4000);
+        logEvent('局域网扫描未发现板卡', 'err');
         updateConnUI();
       }
     };
@@ -2093,8 +2244,9 @@ async function startFirmwareOta(asset, tag) {
   const yes = await confirmDialog('下载并蓝牙升级固件', '文件：' + asset.name + '\nRelease：' + (tag || '--') + '\n\n将通过手机网络下载固件，再经蓝牙写入板子。刷写期间请保持亮屏并靠近板子，完成后板子自动重启、配置保留。', '开始升级');
   if (!yes) return;
   S.ota.running = true; $('otaStatus').textContent = '准备下载 ' + asset.name + '…'; $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = '0%';
+  logEvent('开始固件 OTA：' + asset.name + '（' + (tag || '--') + '）');
   try { await Native.invoke('downloadAndOta', { url: asset.url, name: asset.name, sha256: asset.sha256 || '', size: asset.size || 0 }); }
-  catch (e) { S.ota.running = false; $('otaStatus').textContent = '升级失败：' + errText(e); toast('升级失败：' + errText(e), true); }
+  catch (e) { S.ota.running = false; $('otaStatus').textContent = '升级失败：' + errText(e); toast('升级失败：' + errText(e), true); logEvent('固件 OTA 启动失败：' + errText(e), 'err'); }
 }
 function renderOtaEvent(d) {
   if (d.type === 'ota') {
@@ -2104,6 +2256,7 @@ function renderOtaEvent(d) {
     S.ota.running = false;
     if ($('otaStatus')) { $('otaStatus').textContent = d.ok ? '升级完成，板子正在重启并自动重连蓝牙…' : ('升级失败：' + (d.message || '未知错误')); $('otaProgressBar').style.width = d.ok ? '100%' : '0%'; }
     toast(d.ok ? '固件升级完成，板子重启中' : ('固件升级失败：' + (d.message || '')), !d.ok);
+    logEvent(d.ok ? '固件 OTA 升级完成，板子重启中' : ('固件 OTA 失败：' + (d.message || '未知错误')), d.ok ? 'info' : 'err');
   }
 }
 
@@ -2124,8 +2277,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.6.1') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 16);
-    const uiCur = '界面 v' + (st.uiVersion || 17) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.6.2') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 17);
+    const uiCur = '界面 v' + (st.uiVersion || 18) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2184,8 +2337,8 @@ async function applyUiUpdateNow() {
     if (!r || !r.ok) throw new Error((r && r.error) || '应用失败');
     S.uiUpd.pending = false;
     $('updUiMsg').textContent = '已应用界面包 v' + (r.version || '') + '，页面即将刷新…';
-    toast('界面包已更新');
-  } catch (e) { $('updUiMsg').textContent = '应用失败：' + errText(e); toast('应用失败：' + errText(e), true); }
+    toast('界面包已更新'); logEvent('界面包已更新至 v' + (r.version || ''));
+  } catch (e) { $('updUiMsg').textContent = '应用失败：' + errText(e); toast('应用失败：' + errText(e), true); logEvent('界面包更新失败：' + errText(e), 'err'); }
 }
 async function installAppUpdate(r) {
   if (!r.canInstall) { try { await Native.invoke('openExternal', { url: r.url || r.htmlUrl || '' }); } catch (e) { toast(errText(e), true); } return; }
@@ -2197,7 +2350,7 @@ async function installAppUpdate(r) {
 }
 function renderAppEvent(d) {
   if (d.type === 'appDownload') { const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); if ($('appProgress')) { $('appProgress').style.display = 'block'; $('appProgressBar').style.width = pct + '%'; $('updAppMsg').textContent = '正在下载 APK ' + pct + '%' + (d.total ? ('（' + d.written + ' / ' + d.total + '）') : ''); } }
-  else if (d.type === 'appInstall') { S.appUpd.running = false; if ($('updAppMsg')) $('updAppMsg').textContent = d.ok ? '下载完成，已调起系统安装器' : ('安装失败：' + (d.message || '未知错误')); toast(d.ok ? '已调起系统安装器' : ('安装失败：' + (d.message || '')), !d.ok); }
+  else if (d.type === 'appInstall') { S.appUpd.running = false; if ($('updAppMsg')) $('updAppMsg').textContent = d.ok ? '下载完成，已调起系统安装器' : ('安装失败：' + (d.message || '未知错误')); toast(d.ok ? '已调起系统安装器' : ('安装失败：' + (d.message || '')), !d.ok); logEvent(d.ok ? 'App 安装包下载完成，已调起安装器' : ('App 安装包下载失败：' + (d.message || '未知错误')), d.ok ? 'info' : 'err'); }
 }
 
 /* ── 快捷控制编辑 sheet ── */
@@ -2246,11 +2399,11 @@ function dSegBind(id, fn) {
 async function dPost(url, okMsg, after) {
   try {
     const d = await apiPost(url);
-    toast(okMsg || '已保存'); setOffline(false);
+    toast(okMsg || '已保存'); logEvent(okMsg || ('保存设置 ' + String(url).split('?')[0])); setOffline(false);
     if (after) after(d);
     S.poll.lastFull = 0; refresh(true);
     return d;
-  } catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); return null; }
+  } catch (e) { toast('操作失败：' + errText(e), true); logEvent('操作失败：' + errText(e), 'err'); handleApiError(e); return null; }
 }
 function dToggle(id, urlFn, okOn, okOff, after) {
   const el = $(id); if (!el) return;
@@ -2319,6 +2472,9 @@ function openNagDetail() {
     + dRow('TSL9 右滚轮周期发送', '周期性发送右侧滚轮输入', dSw('dtNagPer', c.tsl9RightPeriodicEnabled))
     + dNum('dtNagPerInt', '周期间隔（秒，1..600）', c.tsl9RightPeriodicIntervalSeconds, 1, 600, 1)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtNagPerSave" style="grid-column:1/-1">保存周期间隔</button><button class="btn danger" id="dtNagReset" style="grid-column:1/-1">恢复默认参数</button></div>'
+    + dInfo('dtNagLive', '当前方法 / AP 状态', ((S.nag && S.nag.methodName) || '--') + ' · ' + ((S.nag && S.nag.apState) || '--'))
+    + dInfo('dtNagLiveTx', '发送成功 / 失败 / 扭矩', ((S.nag && S.nag.txOk) || 0) + ' / ' + ((S.nag && S.nag.txFail) || 0) + ' / ' + (S.nag && S.nag.torque != null ? n1(S.nag.torque, 2) : '--'))
+    + dInfo('dtNagLiveSpd', '车速 / 零速暂停', (S.nag && S.nag.vehicleSpeedValid ? (n1(S.nag.vehicleSpeedKph, 1) + ' km/h') : '--') + ' · ' + ((S.nag && S.nag.pauseAtZeroSpeed) ? '开启' : '关闭'))
     + '</div>';
   openSheet('detail', 'Nag Killer 详细设置', html, () => {
     const upd = q => '/api/nag/update?' + q;
@@ -2343,6 +2499,7 @@ function openNagDetail() {
 
 function openSmartShiftDetail() {
   const s = S.smartshift || {};
+  const protoName = s.activeProtocol === 1 ? '0x229 (V12)' : (s.activeProtocol === 2 ? '0x678 (V13/V14)' : ('协议 ' + (s.activeProtocol != null ? s.activeProtocol : '--')));
   const html = '<div class="card">'
     + dRow('启用 SmartShift 自动换挡', '支持的三路 CAN / Model Y L 拓扑', dSw('dtSsEn', s.gearAutomationEnabled))
     + dRow('要求驾驶员安全带', '0x30A / 0x3A1 两帧确认；换入 P 挡时绕过', dSw('dtSsBelt', s.gearSeatbeltSafetyEnabled !== false))
@@ -2351,22 +2508,55 @@ function openSmartShiftDetail() {
     + dNum('dtSsLimit', '换挡上限 / 每次刹车（0 = 不限）', s.gearShiftLimit, 0, 255, 1)
     + dNum('dtSsSpeed', '最大速度门限（km/h，0..8）', s.gearAutoShiftMaxSpeedKph, 0, 8, 1)
     + dNum('dtSsCool', '换挡冷却（ms，100..5000）', s.gearCooldownMs, 100, 5000, 50)
+    + '</div>'
+    + '<div class="sec-head"><div class="sec-title">换挡方式</div></div><div class="card">'
+    + dRow('刹车 + 转向拨杆换挡', 'P: 左→D / 右→R · D/R: 任意一侧拨动切换', dSw('dtSsBrakeToggle', s.gearBrakeToggleEnabled))
+    + dRow('驻车转向换挡', 'P 挡时转动方向盘换挡（需超过阈值）', dSw('dtSsParkSteer', s.gearParkSteeringEnabled))
+    + dRow('滚轮换挡', '0x3C2 滚轮档位触发', dSw('dtSsScroll', s.gearScrollEnabled))
+    + dRow('滚轮换挡需刹车授权', '踩下刹车后才允许滚轮换挡', dSw('dtSsScrollBrake', s.gearScrollBrakeAuthorizationEnabled))
+    + dRow('障碍物自动换挡', 'V13/V14 PARTY 或 V12 USS+雷达自动建议换挡', dSw('dtSsObstacle', s.bleObstacleFeatureEnabled))
+    + dRow('障碍物换挡需转向确认', '自动换挡前要求驾驶员转动方向盘确认', dSw('dtSsObstacleConfirm', s.bleObstacleSteeringConfirmEnabled))
+    + dNum('dtSsParkDeg', '驻车转向阈值（0.1°，10..3600）', s.gearParkSteeringThresholdDeciDeg, 10, 3600, 10)
+    + dNum('dtSsDriveDeg', '行车 / 倒车转向阈值（0.1°，10..3600）', s.gearDriveReverseSteeringThresholdDeciDeg, 10, 3600, 10)
+    + dNum('dtSsObsDeg', '障碍物换挡转向阈值（0.1°，10..3600）', s.bleObstacleSteeringThresholdDeciDeg, 10, 3600, 10)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtSsSave" style="grid-column:1/-1">保存基础参数</button><button class="btn" id="dtSsSmooth" style="grid-column:1/-1">应用平顺预设（1000ms · 30°/60°/30°）</button></div>'
+    + '</div>'
+    + '<div class="sec-head"><div class="sec-title">运行状态</div></div><div class="card">'
     + dInfo('dtSsCur', '当前档位 / 目标', (s.currentGearText || '--') + (s.targetText ? (' → ' + s.targetText) : ''))
     + dInfo('dtSsSub', '状态', (s.topologySupported === false ? '当前拓扑不支持' : (s.gearAutomationEnabled ? '已启用' : '已关闭')) + (s.suspended ? ' · 已挂起' : ''))
+    + dInfo('dtSsProtoSt', '检测协议 / 硬件代际', protoName + ' · 代际 ' + (s.detectedHardwareGen != null ? s.detectedHardwareGen : '--'))
+    + dInfo('dtSsTpl', '模板就绪（0x678 / 0x229）', (s.gearTemplate678Ready ? '就绪' : '等待') + ' / ' + (s.gearTemplate229Ready ? '就绪' : '等待'))
+    + dInfo('dtSsBrake', '刹车确认 / 本次刹车已换挡', (s.gearBrakeConfirmed ? '已确认' : '未确认') + ' / ' + (s.gearShiftCountInBrake || 0))
+    + dInfo('dtSsBelt2', '安全带确认 / 回退 0x3A1', (s.driverSeatbeltConfirmed ? '已确认' : '未确认') + ' / ' + (s.driverSeatbeltFallback3A1 ? '是' : '否'))
+    + dInfo('dtSsSpeed2', '车速 / 速度门限', (s.gearActualSpeedCx100 != null ? (n1(s.gearActualSpeedCx100 / 100, 1) + ' km/h') : '--') + ' / ' + (s.gearSpeedGateOpen ? '已放行' : '关闭'))
+    + dInfo('dtSsCnt', '请求 / 成功 / 失败 / 阻止', (s.gearRequestCount || 0) + ' / ' + (s.gearSuccessCount || 0) + ' / ' + (s.gearFailureCount || 0) + ' / ' + (s.gearBlockedCount || 0))
+    + dInfo('dtSsLast', '上次动作 / 冷却', (s.gearLastActionText || '--') + (s.gearCooldownActive ? (' · 冷却中 ' + (s.gearCooldownRemainingMs || 0) + ' ms') : ''))
     + '</div>';
   openSheet('detail', 'SmartShift 详细设置', html, () => {
     const upd = q => '/api/smartshift/update?' + q;
     dToggle('dtSsEn', v => upd('gearAutomationEnabled=' + v), 'SmartShift 已开启', 'SmartShift 已关闭');
     dToggle('dtSsBelt', v => upd('gearSeatbeltSafetyEnabled=' + v), '安全带确认已开启', '安全带确认已关闭');
     dToggle('dtSsBypass', v => upd('gearBrakeSafetyBypassEnabled=' + v), '刹车安全门已旁路', '刹车安全门已启用');
+    dToggle('dtSsBrakeToggle', v => upd('gearBrakeToggleEnabled=' + v), '拨杆换挡已开启', '拨杆换挡已关闭');
+    dToggle('dtSsParkSteer', v => upd('gearParkSteeringEnabled=' + v), '驻车转向换挡已开启', '驻车转向换挡已关闭');
+    dToggle('dtSsScroll', v => upd('gearScrollEnabled=' + v), '滚轮换挡已开启', '滚轮换挡已关闭');
+    dToggle('dtSsScrollBrake', v => upd('gearScrollBrakeAuthorizationEnabled=' + v), '滚轮刹车授权已开启', '滚轮刹车授权已关闭');
+    dToggle('dtSsObstacle', v => upd('bleObstacleFeatureEnabled=' + v), '障碍物自动换挡已开启', '障碍物自动换挡已关闭');
+    dToggle('dtSsObstacleConfirm', v => upd('bleObstacleSteeringConfirmEnabled=' + v), '障碍物转向确认已开启', '障碍物转向确认已关闭');
     dSegPost('dtSsProto', v => upd('protocolMode=' + v), '协议模式已更新');
     $('dtSsSave').onclick = () => {
       const lim = Math.round(Number($('dtSsLimit').value)), sp = Math.round(Number($('dtSsSpeed').value)), cool = Math.round(Number($('dtSsCool').value));
       if (!isFinite(lim) || lim < 0 || lim > 255) { toast('换挡上限需在 0~255', true); return; }
       if (!isFinite(sp) || sp < 0 || sp > 8) { toast('最大速度需在 0~8', true); return; }
       if (!isFinite(cool) || cool < 100 || cool > 5000) { toast('冷却需在 100~5000 ms', true); return; }
-      dPost(upd('gearShiftLimit=' + lim + '&gearAutoShiftMaxSpeedKph=' + sp + '&gearCooldownMs=' + cool), 'SmartShift 参数已保存');
+      const extra = [];
+      const degs = [['dtSsParkDeg', '驻车转向阈值', 'gearParkSteeringThresholdDeciDeg'], ['dtSsDriveDeg', '行车/倒车转向阈值', 'gearDriveReverseSteeringThresholdDeciDeg'], ['dtSsObsDeg', '障碍物转向阈值', 'bleObstacleSteeringThresholdDeciDeg']];
+      for (let i = 0; i < degs.length; i++) {
+        const v = Math.round(Number($(degs[i][0]).value));
+        if (!isFinite(v) || v < 10 || v > 3600) { toast(degs[i][1] + '需在 10~3600（0.1°）', true); return; }
+        extra.push(degs[i][2] + '=' + v);
+      }
+      dPost(upd('gearShiftLimit=' + lim + '&gearAutoShiftMaxSpeedKph=' + sp + '&gearCooldownMs=' + cool + '&' + extra.join('&')), 'SmartShift 参数已保存');
     };
     $('dtSsSmooth').onclick = async () => { const yes = await confirmDialog('应用平顺预设', '将 SmartShift 参数恢复为官方平顺预设，当前自定义换挡参数会被覆盖。确定？', '应用'); if (yes) dPost(upd('preset=smooth'), '已应用平顺预设'); };
   });
@@ -2382,7 +2572,12 @@ function openBlinkDetail() {
     + dNum('dtBkPause', '取消后暂停（秒）', b.cancelPauseSeconds, 1, 120, 1)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtBkTimeSave" style="grid-column:1/-1">保存时序参数</button></div>'
     + dSegRow('信号发送模式', '单次发送 / 350ms 连发（兼容不同车型）', 'dtBkMode', [[0, '单次发送'], [1, '350ms 连发']], b.txMode || 0)
-    + dInfo('dtBkStat', '发送成功 / 失败', (b.txOk || 0) + ' / ' + (b.txFail || 0))
+    + dInfo('dtBkStat', '发送成功 / 失败 / 请求 / 阻止', (b.txOk || 0) + ' / ' + (b.txFail || 0) + ' / ' + (b.txRequests || 0) + ' / ' + (b.txBlocked || 0))
+    + dInfo('dtBkDas', 'DAS 状态 / NOA / ALC', (b.dasStateValid ? ('状态 ' + (b.dasState != null ? b.dasState : '--')) : '未收到') + ' · NOA ' + (b.noaActive ? '激活' : (b.noaRawActive ? '原始激活' : '未激活')) + ' · ALC ' + (b.alcValid ? (b.alcState != null ? b.alcState : '--') : '--'))
+    + dInfo('dtBkAuto', '自动武装 / 剩余 / 重试', (b.autoArmed ? '已武装' : '未武装') + ' · ' + Math.round(b.autoRemainMs || 0) + ' ms · ' + (b.autoRetryCount || 0))
+    + dInfo('dtBkNoaSt', 'NOA 稳定 / 取消暂停', (b.noaStabilized ? '已稳定' : '等待') + (b.noaStabilizationRemainingMs ? (' · 剩余 ' + Math.round(b.noaStabilizationRemainingMs) + ' ms') : '') + ' · ' + (b.cancelPaused ? ('暂停中 ' + Math.round(b.cancelPauseRemainingMs || 0) + ' ms') : '未暂停'))
+    + dInfo('dtBkLast', '最近发送 / 来源 / 方向', (b.txLastResult || '--') + ' · ' + (b.txLastSource || '--') + ' · ' + (b.txLastDirection != null ? b.txLastDirection : '--'))
+    + dInfo('dtBk249', '原车 0x249 计数 / 转向 / 校验', (b.seen249 ? '已收到' : '未收到') + ' · ' + (b.realCounter != null ? b.realCounter : '--') + ' / ' + (b.realTurn != null ? b.realTurn : '--') + ' / ' + (b.realCksum != null ? b.realCksum : '--') + (b.cksumSelfTest ? ' · 自检通过' : ' · 自检未通过'))
     + '</div>';
   openSheet('detail', '自动转向灯详细设置', html, () => {
     dToggle('dtBkEn', v => v ? '/api/blinkA/enable' : '/api/blinkA/disable', '自动转向灯已开启', '自动转向灯已关闭');
@@ -2408,6 +2603,9 @@ function openTlsscDetail() {
     + dInfo('dtTlReplay', '补发成功 / 失败', (t.replayOk || 0) + ' / ' + (t.replayFail || 0))
     + dInfo('dtTlEcho', '回显成功 / 失败', (t.echoOk || 0) + ' / ' + (t.echoFail || 0))
     + dInfo('dtTlWake', '唤醒重武装', t.wakeRearms || 0)
+    + dInfo('dtTlStock', '原车 0x331 接收 / 最近接收', (t.stockRx || 0) + ' 帧' + (t.stockMs ? (' · ' + Math.round(t.stockMs) + ' ms') : ''))
+    + dInfo('dtTlBurst', '连发 / 最近错误', (t.burst || 0) + ' / ' + (t.lastErrName || 'OK'))
+    + dInfo('dtTlSkip', '回放忙 / 跳过', (t.replayBusy || 0) + ' / ' + (t.replaySkip || 0))
     + '</div>';
   openSheet('detail', 'TLSSC 详细设置', html, () => {
     dToggle('dtTlEn', v => '/api/tlssc-nr/set?key=on&enabled=' + v, 'TLSSC 已开启', 'TLSSC 已关闭');
@@ -2423,9 +2621,11 @@ function openPreheatDetail() {
     + dRow('启用电池预热', '低温时通过 0x082/0x347 唤醒热管理预热电池', dSw('dtPhEn', p.enabled, p.supported === false))
     + dNum('dtPhTarget', '目标温度（°C，20.0..50.0）', p.targetC, 20, 50, 0.5)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtPhSave" style="grid-column:1/-1">保存目标温度</button></div>'
-    + dInfo('dtPhNow', '当前电池均温', p.packTempAvgC != null ? (n1(p.packTempAvgC, 1) + ' °C') : '--')
-    + dInfo('dtPhSt', '状态', p.supported === false ? '当前车型不支持' : (p.targetReached ? '已达目标' : (p.active ? '加热中' : (p.enabled ? '已开启' : '已关闭'))) + (p.blocked ? ' · 条件不满足' : ''))
+    + dInfo('dtPhNow', '当前电池均温 / 最低 / 最高', p.packTempAvgC != null ? (n1(p.packTempAvgC, 1) + ' °C' + (p.packTempMinC != null ? (' / ' + n1(p.packTempMinC, 1) + ' / ' + n1(p.packTempMaxC, 1) + ' °C') : '')) : '--')
+    + dInfo('dtPhSt', '状态', p.supported === false ? '当前车型不支持' : (p.targetReached ? '已达目标' : (p.active ? '加热中' : (p.enabled ? '已开启' : '已关闭'))) + (p.blocked ? (' · 条件不满足' + (p.blockedReason ? ('（' + p.blockedReason + '）') : '')) : ''))
     + dInfo('dtPhTx', '发送成功 / 失败', (p.txOk || 0) + ' / ' + (p.txFail || 0))
+    + dInfo('dtPhHeat', '加热功率 / 加热中', (p.statorHeatKw != null ? (n1(p.statorHeatKw, 2) + ' kW') : '--') + ' · ' + (p.heatingActive ? '是' : '否') + (p.autoOffReason ? (' · 自动关闭：' + p.autoOffReason) : ''))
+    + dInfo('dtPhFlow', '冷却液流量 / 源帧年龄', (p.coolantFlowLpm != null ? (n1(p.coolantFlowLpm, 1) + ' L/min') : '--') + ' · ' + (p.srcAgeMs != null ? (Math.round(p.srcAgeMs) + ' ms') : '--'))
     + '</div>';
   openSheet('detail', '电池预热详细设置', html, () => {
     dToggle('dtPhEn', v => '/api/preheat/set?enabled=' + v, '电池预热已开启', '电池预热已关闭');
@@ -2452,8 +2652,23 @@ function openR79Detail() {
       + dRow('手动驾驶时允许 R79', '未开 AP 时也允许 R79 注入', dSw('dtR79Manual', a.allowManualDriving))
       + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtR79ApSave" style="grid-column:1/-1">保存 AP 控制策略</button></div>'
       + dInfo('dtR79Gate', 'AP 门控', (a.gateAllowed ? '放行' : '阻止') + (a.gateReason ? ' · ' + a.gateReason : '') + (a.apActive ? ' · AP 激活' : ''))
+      + '</div><div class="sec-head"><div class="sec-title">R79 时序采集</div></div><div class="card">'
+      + dInfo('dtR79TmSt', '采集状态', '读取中…')
+      + '<div class="btn-row" style="padding:0 16px 12px"><button class="btn" id="dtR79TmStart">开始采集</button><button class="btn" id="dtR79TmStop">停止</button><button class="btn ghost" id="dtR79TmCsv">导出 CSV</button></div>'
+      + '<div class="mini-note" style="padding-top:0">采集 R79 任务入队/出队、CAN 错误与发送门控时间线；停止后可导出 CSV。</div>'
       + '</div>';
     $('dtR79Card').outerHTML = h;
+    const loadTiming = async () => {
+      try {
+        const t = await apiJson('/api/r79/timing/status');
+        const el = $('dtR79TmSt'); if (!el) return;
+        el.textContent = (t.active ? '采集中' : '空闲') + ' · 会话 ' + (t.session || 0) + ' · 事件 ' + (t.count || 0) + '/' + (t.capacity || 0) + (t.dropped ? (' · 丢弃 ' + t.dropped) : '') + ' · 时长 ' + secText(Math.round((t.elapsedMs || 0) / 1000));
+      } catch (e) { const el = $('dtR79TmSt'); if (el) el.textContent = '读取失败：' + errText(e); }
+    };
+    loadTiming();
+    $('dtR79TmStart').onclick = async () => { await dPost('/api/r79/timing/start', '已开始 R79 时序采集'); loadTiming(); };
+    $('dtR79TmStop').onclick = async () => { await dPost('/api/r79/timing/stop', '已停止 R79 时序采集'); loadTiming(); };
+    $('dtR79TmCsv').onclick = () => downloadFromBoard('/api/r79/timing/csv', 'P4_R79_Timing-' + stamp() + '.csv', 'R79 时序 CSV');
     dToggle('dtR79Hw3', v => '/api/r79/update?hw3Enabled=' + v, 'HW3 设置已保存', 'HW3 设置已保存');
     dToggle('dtR79Reinj', v => '/api/r79/update?mode1Reinject=' + v, '重注已开启', '重注已关闭');
     dToggle('dtR79Ap', v => '/api/r79/ap-control/update?enabled=' + v, 'AP 控制已开启', 'AP 控制已关闭');
@@ -2586,12 +2801,23 @@ function openS3xyDetail() {
       + dInfo('dtSxCnt', '已配对 / 已连接', (s.pairedCount || 0) + ' / ' + (s.connectedCount || 0))
       + dInfo('dtSxInit', 'BLE 初始化 / 加密自检', (s.bleInitialized ? '是' : '否') + ' / ' + (s.cryptoSelfTestOk ? '通过' : '未通过'))
       + dInfo('dtSxErr', '最近错误', s.discoveryError || s.probeError || '无')
+      + '</div>'
+      + '<div class="sec-head"><div class="sec-title">已配对按钮</div><span class="sec-note">单 / 双 / 长按动作</span></div><div class="card">'
+      + (Array.isArray(s.devices) && s.devices.length
+        ? s.devices.map(d => '<div class="row"><div class="row-main"><div class="row-title">' + esc(d.name || d.address || ('#' + d.id)) + (d.connected ? ' <span class="tag ok">已连接</span>' : '') + '</div><div class="row-sub">' + esc((d.address || '') + ' · ' + (d.state || '--') + (d.rssi ? (' · ' + d.rssi + ' dBm') : '') + (d.error ? (' · ' + d.error) : '')) + '</div></div><span class="row-val">' + esc((d.singleLabel || d.singleAction || '--')) + ' / ' + esc((d.doubleLabel || d.doubleAction || '--')) + ' / ' + esc((d.longLabel || d.longAction || '--')) + '</span></div>').join('')
+        : '<div class="status-line">暂无已配对按钮</div>')
+      + '</div>'
+      + '<div class="sec-head"><div class="sec-title">蓝牙日志</div><span class="sec-note">固件环形缓冲</span></div><div class="card">'
+      + '<div class="btn-row" style="padding:12px 16px 4px"><button class="btn ghost" id="dtSxLog" style="grid-column:1/-1">导出蓝牙日志 CSV</button><button class="btn" id="dtSxLogClear" style="grid-column:1/-1">清空蓝牙日志</button></div>'
+      + '<div class="mini-note" style="padding-top:6px">日志记录 seq / ms / slot / type / rssi / len / data / detail，需固件开启 S3XY 诊断。</div>'
       + '</div><div class="mini-note">S3XY 蓝牙主机与手机 App 共用板载 BLE，同时使用时连接可能互相影响。</div>';
     $('dtSxCard').outerHTML = h;
     dToggle('dtSxEn', v => v ? '/api/s3xy/bluetooth-enable' : '/api/s3xy/bluetooth-disable', '蓝牙主机已开启', '蓝牙主机已关闭');
     dToggle('dtSxAuto', v => v ? '/api/s3xy/auto-enable' : '/api/s3xy/auto-disable', '自动回连已开启', '自动回连已关闭');
     $('dtSxScan').onclick = () => dPost('/api/s3xy/scan', '已开始扫描 S3XY 按钮');
     $('dtSxReset').onclick = async () => { const yes = await confirmDialog('清除全部 S3XY 配对', '将删除全部已配对的 S3XY 按钮，需要重新配对。确定？', '清除'); if (yes) dPost('/api/s3xy/reset-all', '已清除全部配对'); };
+    $('dtSxLog').onclick = () => downloadFromBoard('/api/s3xy/log.csv', 'P4-CAN_S3XY-' + stamp() + '.csv', 'S3XY 蓝牙日志 CSV');
+    $('dtSxLogClear').onclick = async () => { const yes = await confirmDialog('清空 S3XY 蓝牙日志', '将清空固件内的 S3XY 蓝牙日志缓冲，不影响配对信息。确定？', '清空'); if (yes) dPost('/api/s3xy/clear', 'S3XY 蓝牙日志已清空'); };
   });
 }
 
@@ -2625,33 +2851,245 @@ function openNagHDetail() {
   });
 }
 
+/* ── 诊断与恢复 ── */
+const DIAG_LABELS = {
+  fwVersion: '固件版本', chipModel: '芯片型号', cpuFreqMHz: 'CPU 频率 (MHz)', cpuCores: 'CPU 核心',
+  uptimeS: '运行时长', chipTempValid: '温度有效', chipTempC: '芯片温度 (°C)',
+  stackCanA: 'CAN A 任务栈余量', stackCanB: 'CAN B 任务栈余量', stackCanSup: 'CAN 监督任务栈余量',
+  stackWeb: 'Web 任务栈余量', stackS3xy: 'S3XY 任务栈余量',
+  otaInProgress: 'OTA 进行中', otaSuccess: 'OTA 成功', otaError: 'OTA 错误', otaErrMsg: 'OTA 错误信息',
+  otaStage: 'OTA 阶段', otaUpdateError: 'OTA 错误码', otaAttempt: 'OTA 尝试次数', otaBytes: 'OTA 已写字节', otaTotal: 'OTA 总字节',
+  freeHeap: '空闲堆 (字节)', minFreeHeap: '最小空闲堆 (字节)', largestHeapBlock: '最大可分配块',
+  internalRamRegion: '内部 RAM 区域', internalRamTotalBytes: '内部 RAM 总量', internalRamFreeBytes: '内部 RAM 空闲',
+  internalRamMinFreeBytes: '内部 RAM 最小', internalRamLargestBlockBytes: '内部 RAM 最大块',
+  psramRegion: 'PSRAM 区域', psramTotalBytes: 'PSRAM 总量', psramFreeBytes: 'PSRAM 空闲',
+  psramMinFreeBytes: 'PSRAM 最小', psramLargestBlockBytes: 'PSRAM 最大块',
+  networkState: '网络状态', hostedHostVersion: '主机版本', hostedC6Version: 'C6 版本', hostedPinsReady: '协处理器引脚就绪',
+  hostedVariant: '协处理器型号', wifiStarted: 'Wi-Fi 已启动', apStarted: '热点已启动', wifiMode: 'Wi-Fi 模式',
+  apIp: '热点 IP', apClients: '热点客户端数',
+  canBusCount: '总线数量', Name: '名称', State: '状态码', Ready: '已就绪', StatusAgeMs: '状态年龄 (ms)', StatusSeen: '已收到状态',
+  TxPin: 'TX 引脚', RxPin: 'RX 引脚', Controller: '控制器', Bitrate: '波特率', SamplePointPermille: '采样点 (‰)',
+  TimingQuantaHz: '时间量子 (Hz)', TimingTseg1: 'TSEG1', TimingTseg2: 'TSEG2', TimingSjw: 'SJW', TimingTripleSampling: '三采样',
+  TimingSemantics: '时序语义', InitResult: '初始化结果', Mode: '模式',
+  RxCount: 'RX 帧数', TrafficAgeMs: '报文年龄 (ms)', TxAccepted: 'TX 接受', TxRejected: 'TX 拒绝',
+  TrafficSeen: '收到过报文', TrafficOnline: '在线', RxCounterLifetime: 'RX 计数周期', AppCounterLifetime: '应用计数周期',
+  DriverCounterLifetime: '驱动计数周期', RxPolls: 'RX 轮询', TxQueued: 'TX 入队', RxQueued: 'RX 入队', RxResult: 'RX 结果',
+  RxMissed: '丢失帧', RxOverrun: '溢出', ErrorCountersFrozen: '错误计数冻结', Tec: 'TEC', Rec: 'REC',
+  BusErrors: '总线错误', ArbLost: '仲裁丢失', DriverTxFailed: '驱动 TX 失败',
+  BusOffCount: 'BUS OFF 次数', Recoveries: '恢复次数', RecoveryFailures: '恢复失败',
+  nativeAReady: 'CAN A 驱动就绪', nativeAState: 'CAN A 状态', twaiReady: 'TWAI 就绪',
+  nativeATrafficSeen: 'CAN A 收到报文', nativeATrafficOnline: 'CAN A 在线', nativeATrafficAgeMs: 'CAN A 报文年龄 (ms)',
+  twaiTrafficSeen: 'TWAI 收到报文', twaiTrafficOnline: 'TWAI 在线', twaiTrafficAgeMs: 'TWAI 报文年龄 (ms)',
+  trafficFreshMs: '在线判定阈值 (ms)', nativeARxOverflowCount: 'CAN A RX 溢出', nativeARxOverflowLastAgeMs: '最近溢出年龄 (ms)',
+  nativeARxOverflowLastFlags: '溢出标志', canARxFramesProcessed: 'CAN A RX 已处理帧', canARxMaxFramesPerLoop: '单轮最多帧',
+  canARxBudgetExhaustedLoops: '预算耗尽轮次', nativeAQueueOverflowObservations: '队列溢出观测',
+  twaiBusOffCount: 'TWAI BUS OFF 次数', twaiStoppedCount: 'TWAI 停止次数', twaiRestartOkCount: 'TWAI 重启成功',
+  twaiRestartFailCount: 'TWAI 重启失败', twaiLocalRecoveryStartCount: '本地恢复启动', twaiRecoveryStartFailCount: '恢复启动失败',
+  twaiLastEventReasonName: '最近事件原因', canLastHardDiagReasonName: '最近硬恢复原因',
+  canTaskHeartbeatTimeoutCountA: 'CAN A 心跳超时', canTaskHeartbeatTimeoutCountB: 'CAN B 心跳超时',
+  canHardReinit: '硬重初始化次数', canHardReinitFail: '硬重初始化失败'
+};
+function diagLabel(k) {
+  if (DIAG_LABELS[k]) return DIAG_LABELS[k];
+  const m = /^can([123])(.+)$/.exec(k);
+  if (m) return 'CAN ' + m[1] + ' ' + (DIAG_LABELS[m[2]] || m[2]);
+  return k;
+}
+function diagVal(v) {
+  if (v === true) return '是'; if (v === false) return '否';
+  if (v == null || v === '') return '--';
+  return String(v);
+}
+function diagKvHtml(obj) {
+  if (!obj || typeof obj !== 'object') return '';
+  const keys = Object.keys(obj).filter(k => obj[k] == null || typeof obj[k] !== 'object');
+  if (!keys.length) return '';
+  return keys.map(k => '<div class="diag-detail-kv"><b>' + esc(diagLabel(k)) + '</b><span>' + esc(diagVal(obj[k])) + '</span></div>').join('');
+}
+function diagVerdict(last) {
+  if (!last || !last.bootSeq) return '暂无上次运行记录（首次上电或记录已满）';
+  const r = String(last.reason || '');
+  if (/Panic|异常崩溃/i.test(r)) return '上次为异常崩溃（Panic），建议导出诊断记录排查固件';
+  if (/看门狗/i.test(r)) return '上次为看门狗复位，可能存在任务卡死或堆耗尽';
+  if (/欠压|Brownout/i.test(r)) return '上次为欠压复位，请检查供电与线束接触';
+  if (/软件重启/i.test(r)) return '上次为软件重启（升级/手动重启/配置变更）';
+  if (/上电启动/i.test(r)) return '上次为断电后重新上电（正常上下电或供电中断）';
+  if (/外部复位/i.test(r)) return '上次为外部复位（按键或复位电路）';
+  return '上次退出原因：' + (r || '未知');
+}
+function expRow(title, sub, id) {
+  return '<div class="export-row"><div class="row-main"><div class="row-title">' + esc(title) + '</div><div class="row-sub">' + esc(sub) + '</div></div><button class="btn ghost mini" id="' + id + '">导出</button></div>';
+}
 function openDiagDetail() {
   const html = '<div class="card" id="dtDiagCard"><div class="status-line">读取系统诊断…</div></div>';
-  openSheet('detail', '系统诊断', html, async () => {
-    let b = {}, ble = {}, mem = {};
+  openSheet('detail', '诊断与恢复', html, async () => {
+    let b = {}, sys = {}, mem = {}, wl = {}, rec = {}, ble = {}, r79 = {};
     try {
-      const res = await Promise.all([apiJson('/api/board/status'), apiJson('/api/ble-bridge/stats').catch(() => ({})), apiJson('/api/system/stats?section=memory').catch(() => ({}))]);
-      b = res[0] || {}; ble = res[1] || {}; mem = res[2] || {};
+      const res = await Promise.all([
+        apiJson('/api/board/status').catch(() => ({})),
+        apiJson('/api/system/stats?section=system').catch(() => ({})),
+        apiJson('/api/system/stats?section=memory').catch(() => ({})),
+        apiJson('/api/system/stats?section=wireless').catch(() => ({})),
+        apiJson('/api/system/stats?section=recovery').catch(() => ({})),
+        apiJson('/api/ble-bridge/stats').catch(() => ({})),
+        apiJson('/api/r79/stats').catch(() => ({}))
+      ]);
+      b = res[0] || {}; sys = res[1] || {}; mem = res[2] || {}; wl = res[3] || {}; rec = res[4] || {}; ble = res[5] || {}; r79 = res[6] || {};
     } catch (e) { handleApiError(e); }
+    if (!b || (!b.ok && !b.chipTempSeen && !b.bootSeq)) {
+      $('dtDiagCard').outerHTML = '<div class="card"><div class="status-line bad">读取诊断失败：板子未响应或接口不可用</div><div class="btn-row" style="padding:0 16px 14px"><button class="btn primary" id="dtDgRetry" style="grid-column:1/-1">重试</button></div></div>';
+      if ($('dtDgRetry')) $('dtDgRetry').onclick = () => openDiagDetail();
+      return;
+    }
     const buses = Array.isArray(b.buses) ? b.buses : [];
-    const log = Array.isArray(b.bootLog) ? b.bootLog.slice(0, 5) : [];
+    const bl = Array.isArray(b.bootLog) ? b.bootLog : [];
+    const last = bl[0] || {};
     const kb = (v) => (v != null ? (Math.round(v / 1024) + ' KB') : '--');
-    const h = '<div class="card">'
-      + dInfo('dtDgTemp', '芯片温度 / 峰值', (b.chipTempSeen ? n1(b.chipTempC, 1) + ' °C' : '--') + ' / ' + (b.chipPeakC != null ? n1(b.chipPeakC, 1) + ' °C' : '--') + (b.chipTempHot ? ' · 高温' : (b.chipTempWarn ? ' · 偏热' : '')))
-      + dInfo('dtDgRst', '复位原因 / 启动序号', (b.resetReasonText || '--') + ' · #' + (b.bootSeq || 0))
+    const onlineCnt = buses.filter(x => x.online).length;
+    const lastUptime = (last.prevValid && last.prevUptimeSec != null) ? secText(last.prevUptimeSec) : '--';
+    const stampStr = stamp();
+    const h = '<div class="sec-head"><div class="sec-title">上次运行 · 崩溃现场</div><span class="sec-note">启动黑匣子</span></div>'
+      + '<div class="card"><div class="diag-grid">'
+      + '<div class="diag-cell"><div class="k">上次退出</div><div class="v">' + esc(last.reason || '--') + '</div></div>'
+      + '<div class="diag-cell"><div class="k">该次运行时长</div><div class="v">' + esc(lastUptime) + '</div></div>'
+      + '<div class="diag-cell"><div class="k">上次芯片温度</div><div class="v">' + ((last.prevValid && last.prevTempC != null) ? (n1(last.prevTempC, 1) + ' °C') : '--') + '</div></div>'
+      + '<div class="diag-cell"><div class="k">上次空闲堆</div><div class="v">' + ((last.prevValid && last.prevHeapKb) ? (last.prevHeapKb + ' KB') : '--') + '</div></div>'
+      + '<div class="diag-cell"><div class="k">本次启动耗时</div><div class="v">' + (last.bootMs ? (Math.round(last.bootMs) + ' ms') : '--') + '</div></div>'
+      + '<div class="diag-cell"><div class="k">启动序号</div><div class="v">#' + (b.bootSeq || 0) + '</div></div>'
+      + '<div class="diag-cell"><div class="k">记录可信</div><div class="v">' + (last.prevValid ? '是' : '否') + '</div></div>'
+      + '<div class="diag-cell"><div class="k">CAN 在线</div><div class="v">' + onlineCnt + ' / ' + (buses.length || 3) + '</div></div>'
+      + '</div><div class="kv"><b>判定结论</b><span id="dtDgVerdict">' + esc(diagVerdict(last)) + '</span></div>'
+      + '<div class="btn-row" style="padding:10px 16px 14px"><button class="btn ghost" id="dtDgRefresh" style="grid-column:1/-1">刷新诊断</button></div></div>'
+      + '<div class="sec-head"><div class="sec-title">诊断摘要</div></div><div class="card">'
       + dInfo('dtDgUp', '运行时间', secText(b.uptimeSec))
-      + dInfo('dtDgHeap', '剩余堆 / 最小堆', (b.freeHeapKb != null ? b.freeHeapKb + ' KB' : '--') + ' / ' + kb(mem.minFreeHeap))
+      + dInfo('dtDgHeap', '剩余堆 / 最小堆', (b.freeHeapKb != null ? b.freeHeapKb + ' KB' : '--') + ' / ' + (b.minFreeHeapKb != null ? b.minFreeHeapKb + ' KB' : '--'))
       + dInfo('dtDgRam', '内部 RAM 空闲 / 最小', kb(mem.internalRamFreeBytes) + ' / ' + kb(mem.internalRamMinFreeBytes))
       + dInfo('dtDgPs', 'PSRAM 空闲 / 最小', kb(mem.psramFreeBytes) + ' / ' + kb(mem.psramMinFreeBytes))
-      + '</div><div class="sec-head"><div class="sec-title">BLE 桥</div></div><div class="card">'
-      + dInfo('dtDgBle', 'MTU / 分片', (ble.mtu || '--') + ' / ' + (ble.chunk || '--'))
-      + dInfo('dtDgBleCnt', '命令数 / API 成功 / 失败', (ble.cmds || 0) + ' / ' + (ble.apiOk || 0) + ' / ' + (ble.apiFail || 0))
-      + '</div><div class="sec-head"><div class="sec-title">CAN 总线</div></div><div class="card">'
-      + (buses.length ? buses.map(x => dInfo('', x.name, (x.online ? ('在线 ' + Math.round(x.ageMs || 0) + ' ms') : (x.ready ? '等待报文' : '离线')) + ' · RX ' + (x.rxCount || 0))).join('') : '<div class="status-line">暂无总线数据</div>')
-      + '</div><div class="sec-head"><div class="sec-title">启动记录（最近 5 次）</div></div><div class="card"><div class="card-pad">'
-      + (log.length ? log.map(r => '<div class="boot-row"><span class="l">#' + esc(r.bootSeq) + ' ' + esc(r.reason || '') + '</span><span class="r">' + (r.prevValid ? ('上次运行 ' + secText(r.prevUptimeSec)) : ('启动 ' + Math.round(r.bootMs || 0) + ' ms')) + '</span></div>').join('') : '<div class="status-line">暂无启动记录</div>')
-      + '</div></div>';
+      + dInfo('dtDgTemp', '芯片温度 / 峰值', (b.chipTempSeen ? n1(b.chipTempC, 1) + ' °C' : '--') + ' / ' + (b.chipPeakC != null ? n1(b.chipPeakC, 1) + ' °C' : '--') + (b.chipTempHot ? ' · 高温' : (b.chipTempWarn ? ' · 偏热' : '')))
+      + dInfo('dtDgCpu', '芯片 / CPU', (sys.chipModel || '--') + ' · ' + (sys.cpuFreqMHz || '--') + ' MHz × ' + (sys.cpuCores || '--'))
+      + dInfo('dtDgStack', '任务栈余量（CAN A / B / 监督 / Web / S3XY）', [sys.stackCanA, sys.stackCanB, sys.stackCanSup, sys.stackWeb, sys.stackS3xy].map(x => x != null ? x : '--').join(' / '))
+      + dInfo('dtDgRst', '本次复位 / 启动序号', (b.resetReasonText || '--') + ' · #' + (b.bootSeq || 0))
+      + dInfo('dtDgCan', 'CAN 总线', buses.length ? buses.map(x => x.name + ' ' + (x.online ? '在线' : (x.ready ? '等待' : '离线')) + ' RX ' + (x.rxCount || 0)).join(' · ') : '--')
+      + dInfo('dtDgR79', 'R79 状态 / 发送成功失败 / 快速回显', (r79.runtimeState || '--') + ' · ' + (r79.txOk || 0) + '/' + (r79.txFail || 0) + ' · ' + (r79.fastTxOk || 0) + '/' + (r79.fastTxFail || 0))
+      + dInfo('dtDgBle', 'BLE 桥 MTU / 分片 / 命令 / API 成功失败', (ble.mtu || '--') + ' / ' + (ble.chunk || '--') + ' / ' + (ble.cmds || 0) + ' / ' + (ble.apiOk || 0) + '/' + (ble.apiFail || 0))
+      + dInfo('dtDgNet', '网络 / 热点', (wl.networkState || '--') + ' · ' + (wl.hostedVariant || '--') + ' ' + (wl.hostedC6Version || '') + ' · 热点 ' + (wl.apIp || '--') + ' · 客户端 ' + (wl.apClients != null ? wl.apClients : '--'))
+      + dInfo('dtDgOta', 'OTA 状态', sys.otaInProgress ? ('进行中 · ' + (sys.otaStage || '--') + ' ' + (sys.otaBytes || 0) + '/' + (sys.otaTotal || 0)) : (sys.otaError ? ('失败 · ' + (sys.otaErrMsg || '--')) : (sys.otaSuccess ? '上次成功' : '空闲')))
+      + dInfo('dtDgRec', 'CAN 硬重初始化 / 失败 · 心跳超时 A/B', (rec.canHardReinit != null ? rec.canHardReinit : '--') + ' / ' + (rec.canHardReinitFail != null ? rec.canHardReinitFail : '--') + ' · ' + (rec.canTaskHeartbeatTimeoutCountA != null ? rec.canTaskHeartbeatTimeoutCountA : '--') + '/' + (rec.canTaskHeartbeatTimeoutCountB != null ? rec.canTaskHeartbeatTimeoutCountB : '--'))
+      + '</div>'
+      + '<div class="sec-head"><div class="sec-title">导出记录</div><span class="sec-note">保存到手机</span></div><div class="card export-list">'
+      + expRow('系统诊断 JSON', '固件/CPU/任务栈/OTA 状态（section=system）', 'dtDgExpSys')
+      + expRow('内存诊断 JSON', '内部 RAM 与 PSRAM 余量（section=memory）', 'dtDgExpMem')
+      + expRow('无线诊断 JSON', '网络阶段/协处理器/热点（section=wireless）', 'dtDgExpWl')
+      + expRow('恢复与 CAN 错误统计 JSON', 'BUS OFF/恢复/溢出/心跳（section=recovery）', 'dtDgExpRec')
+      + expRow('总线错误 JSON', '三路 CAN 完整错误快照', 'dtDgExpCanErr')
+      + expRow('上电后 30 秒 CSV', 'BOOT/CAN/WiFi/首帧时间线', 'dtDgExpBoot')
+      + expRow('CAN A TX 轨迹 CSV', '发送门控与原因（最多 64 行）', 'dtDgExpCanA')
+      + expRow('CAN B TX 轨迹 CSV', '发送门控与原因（最多 64 行）', 'dtDgExpCanB')
+      + expRow('S3XY 蓝牙日志 CSV', '配对/连接/按键事件（需诊断开启）', 'dtDgExpS3xy')
+      + '</div>'
+      + '<div class="sec-head"><div class="sec-title">恢复动作</div></div><div class="card">'
+      + '<div class="export-row"><div class="row-main"><div class="row-title">重新初始化 CAN</div><div class="row-sub">硬重初始化三路 CAN 控制器，车控发送短暂暂停</div></div><button class="btn ghost mini" id="dtDgReinit">执行</button></div>'
+      + '<div class="export-row"><div class="row-main"><div class="row-title">重置运行时统计</div><div class="row-sub">清零 RX/TX/错误/恢复计数（不影响配置）</div></div><button class="btn ghost mini" id="dtDgResetStats">执行</button></div>'
+      + '</div>'
+      + '<div class="sec-head"><div class="sec-title">诊断明细</div><span class="sec-note">/api/system/stats</span></div>'
+      + '<div class="card"><div class="row clickable" id="dtDgMore"><div class="row-main"><div class="row-title">查看全部字段</div><div class="row-sub">系统 · 内存 · 无线 · 恢复 · CAN 1/2/3 原始字段</div></div><span class="row-val blue">查看 ›</span></div></div>';
     $('dtDiagCard').outerHTML = h;
+    $('dtDgRefresh').onclick = () => openDiagDetail();
+    $('dtDgExpSys').onclick = () => downloadFromBoard('/api/system/stats?section=system', 'p4can-diag-system-' + stampStr + '.json', '系统诊断 JSON');
+    $('dtDgExpMem').onclick = () => downloadFromBoard('/api/system/stats?section=memory', 'p4can-diag-memory-' + stampStr + '.json', '内存诊断 JSON');
+    $('dtDgExpWl').onclick = () => downloadFromBoard('/api/system/stats?section=wireless', 'p4can-diag-wireless-' + stampStr + '.json', '无线诊断 JSON');
+    $('dtDgExpRec').onclick = () => downloadFromBoard('/api/system/stats?section=recovery', 'p4can-diag-recovery-' + stampStr + '.json', '恢复统计 JSON');
+    $('dtDgExpCanErr').onclick = () => downloadFromBoard('/api/system/can-errors.json', 'P4-CAN_CAN_ERRORS-' + stampStr + '.json', '总线错误 JSON');
+    $('dtDgExpBoot').onclick = () => downloadFromBoard('/api/system/boot-capture.csv', 'P4-CAN_boot_capture-' + stampStr + '.csv', '上电 30 秒 CSV');
+    $('dtDgExpCanA').onclick = () => downloadFromBoard('/api/system/cana-tx.csv', 'P4-CAN_canA_tx-' + stampStr + '.csv', 'CAN A TX 轨迹 CSV');
+    $('dtDgExpCanB').onclick = () => downloadFromBoard('/api/system/canb-tx.csv', 'P4-CAN_canB_tx-' + stampStr + '.csv', 'CAN B TX 轨迹 CSV');
+    $('dtDgExpS3xy').onclick = () => downloadFromBoard('/api/s3xy/log.csv', 'P4-CAN_S3XY-' + stampStr + '.csv', 'S3XY 蓝牙日志 CSV');
+    $('dtDgReinit').onclick = async () => {
+      const yes = await confirmDialog('重新初始化 CAN', '将请求板子对三路 CAN 控制器执行硬重初始化，期间车控发送会短暂暂停。\n\n确定执行？', '执行');
+      if (yes) dPost('/api/system/reinit-can', '已请求重新初始化 CAN');
+    };
+    $('dtDgResetStats').onclick = async () => {
+      const yes = await confirmDialog('重置运行时统计', '将清零 RX/TX/错误/恢复等运行时计数，不影响任何配置。\n\n确定重置？', '重置');
+      if (yes) dPost('/api/system/reset-stats', '运行时统计已重置');
+    };
+    $('dtDgMore').onclick = () => openDiagDetailSheet();
+  });
+}
+function openDiagDetailSheet() {
+  const html = '<div class="card" id="ddCard"><div class="status-line">读取诊断明细…</div></div>';
+  openSheet('detail', '诊断明细', html, async () => {
+    const secs = [['系统', 'system'], ['内存', 'memory'], ['无线', 'wireless'], ['恢复 / CAN 驱动', 'recovery'], ['CAN 1', 'can1'], ['CAN 2', 'can2'], ['CAN 3', 'can3']];
+    const res = await Promise.all(secs.map(s => apiJson('/api/system/stats?section=' + s[1]).catch(() => ({}))));
+    let h = '';
+    secs.forEach((s, i) => {
+      const body = diagKvHtml(res[i] || {});
+      h += '<div class="sec-head"><div class="sec-title">' + esc(s[0]) + '</div><span class="sec-note">section=' + esc(s[1]) + '</span></div>'
+        + '<div class="card">' + (body || '<div class="status-line">无数据</div>') + '</div>';
+    });
+    h += '<div class="mini-note">字段直接来自固件 /api/system/stats 各 section；完整原始 JSON 可在「诊断与恢复 → 导出记录」保存。</div>';
+    $('ddCard').outerHTML = h;
+  });
+}
+function openMaintSheet() {
+  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">维护与恢复</div><div class="card-sub">以下操作会写入 NVS 并让板子自动重启，请确认车辆处于安全状态（建议 P 挡）。</div></div>'
+    + '<div class="row clickable" id="mtResetSettings"><div class="row-main"><div class="row-title">恢复默认设置</div><div class="row-sub">车控 / 功能设置恢复默认值；保留车型配置与蓝牙配对</div></div><span class="row-val">恢复 ›</span></div>'
+    + '<div class="row clickable" id="mtResetNvs"><div class="row-main"><div class="row-title">重置 NVS（保留蓝牙）</div><div class="row-sub">清空 NVS 配置并进入初始配置流程；保留 S3XY 蓝牙配对</div></div><span class="row-val">重置 ›</span></div>'
+    + '<div class="row clickable" id="mtFactory"><div class="row-main"><div class="row-title">恢复出厂设置</div><div class="row-sub">清空全部 NVS（车型配置、设置、配对信息），板子重启进入初始配置</div></div><span class="row-val" style="color:var(--red)">恢复 ›</span></div>'
+    + '</div>'
+    + '<div class="mini-note">恢复类操作不可撤销：如需保留当前数据，请先在「诊断与恢复 → 导出记录」保存诊断文件。操作执行后蓝牙会断开，板子重启完成后需重新连接。</div>';
+  openSheet('maint', '维护与恢复', html, () => {
+    const run = async (title, msg, url, okMsg) => {
+      const yes = await confirmDialog(title, msg, '确定执行');
+      if (!yes) return;
+      try {
+        await apiPost(url);
+        toast(okMsg || '已执行，板子重启中…');
+        logEvent('维护操作 · ' + title + '：已执行，板子重启中');
+      } catch (e) {
+        toast('操作失败：' + errText(e), true);
+        logEvent('维护操作 · ' + title + ' 失败：' + errText(e), 'err');
+        handleApiError(e);
+      }
+    };
+    $('mtResetSettings').onclick = () => run('恢复默认设置', '将把车控与功能设置恢复为默认值（保留车型配置与蓝牙配对），随后板子自动重启。\n\n确定恢复默认设置？', '/api/system/reset-settings', '已恢复默认设置，板子重启中…');
+    $('mtResetNvs').onclick = () => run('重置 NVS（保留蓝牙）', '将清空 NVS 配置并进入初始配置流程，仅保留 S3XY 蓝牙配对信息，随后板子自动重启。\n\n确定重置？', '/api/system/reset-nvs-keep-ble', '已重置 NVS（保留蓝牙），板子重启中…');
+    $('mtFactory').onclick = () => run('恢复出厂设置', '将清空全部 NVS 数据（含车型配置、所有设置与配对信息），板子自动重启并进入初始配置。此操作不可撤销！\n\n确定恢复出厂设置？', '/api/system/factory-reset', '已恢复出厂设置，板子重启中…');
+  });
+}
+function openDmsDetail() {
+  const html = '<div class="card" id="dtDmsCard"><div class="status-line">读取驾驶员监测设置…</div></div>';
+  openSheet('detail', '驾驶员监测（DMS）', html, async () => {
+    let c = {}, das = {};
+    try {
+      const res = await Promise.all([apiJson('/api/driver-monitoring/config').catch(() => ({})), apiJson('/api/das/stats').catch(() => ({}))]);
+      c = res[0] || {}; das = res[1] || {};
+    } catch (e) { handleApiError(e); }
+    const h = '<div class="card">'
+      + dRow('启用 DMS 控制', '接管驾驶员监测相关报文改写（需车型支持）', dSw('dtDmsEn', c.enabled, c.supported === false))
+      + dInfo('dtDmsSup', '车型支持 / 当前生效', (c.supported === false ? '不支持' : '支持') + ' / ' + (c.active ? '生效中' : '未生效'))
+      + dInfo('dtDmsState', '状态', c.enabled ? (c.active ? '已开启并生效' : '已开启（等待条件）') : '已关闭')
+      + '</div><div class="sec-head"><div class="sec-title">DAS 遥测</div></div><div class="card">'
+      + dInfo('dtDmsBeh', '行为类型 (behaviorType)', das.behaviorType != null ? das.behaviorType : '--')
+      + dInfo('dtDmsBlind', 'ULC 盲区配置', das.ulcBlindSpotConfig != null ? das.ulcBlindSpotConfig : '--')
+      + dInfo('dtDmsRx', '视觉调试 RX / 报文年龄', (das.visualDebugRx != null ? das.visualDebugRx : '--') + ' / ' + (das.visualDebugStaleMs != null ? (Math.round(das.visualDebugStaleMs) + ' ms') : '--'))
+      + '</div><div class="mini-note">DMS 抓包与日志导出属于研究工具，请在网页端「研究抓包」中操作。</div>';
+    $('dtDmsCard').outerHTML = h;
+    dToggle('dtDmsEn', v => '/api/driver-monitoring/config?enabled=' + v, 'DMS 已开启', 'DMS 已关闭', d => { S.dms = Object.assign({}, S.dms || {}, d); renderAux(); });
+  });
+}
+function openIsaDetail() {
+  const html = '<div class="card" id="dtIsaCard"><div class="status-line">读取 ISA 提示音抑制设置…</div></div>';
+  openSheet('detail', 'ISA 提示音抑制', html, async () => {
+    let c = {};
+    try { c = await apiJson('/api/isa-suppression/config'); } catch (e) { handleApiError(e); }
+    const h = '<div class="card">'
+      + dRow('启用 ISA 提示音抑制', '改写 0x399 ISA 速度提示音相关位（需车型支持）', dSw('dtIsaEn', c.enabled, c.supported === false))
+      + dInfo('dtIsaSup', '车型支持 / 当前生效', (c.supported === false ? '不支持' : '支持') + ' / ' + (c.active ? '生效中' : '未生效'))
+      + dInfo('dtIsaRoute', '改写路由', c.route || '--')
+      + dInfo('dtIsaCnt', '已改写帧 / 发送成功 / 失败', (c.modified || 0) + ' / ' + (c.txOk || 0) + ' / ' + (c.txFail || 0))
+      + '</div><div class="mini-note">ISA 提示音抑制仅改写对应总线报文；当前车型不支持时开启会被拒绝。</div>';
+    $('dtIsaCard').outerHTML = h;
+    dToggle('dtIsaEn', v => '/api/isa-suppression/config?enabled=' + v, 'ISA 抑制已开启', 'ISA 抑制已关闭', d => { S.isa = Object.assign({}, S.isa || {}, d); renderAux(); });
   });
 }
 
@@ -2689,6 +3127,8 @@ function openDetail(name) {
     case 'service': return openServiceDetail();
     case 's3xy': return openS3xyDetail();
     case 'nagh': return openNagHDetail();
+    case 'dms': return openDmsDetail();
+    case 'isa': return openIsaDetail();
     case 'diag': return openDiagDetail();
     case 'cangpio': return openCanGpioDetail();
   }
@@ -2709,7 +3149,7 @@ function bindStatic() {
   $('homeDevDetail').onclick = () => switchTab('device');
   $('homeUplinkBanner').onclick = () => { switchTab('device'); openWifiSheet(); };
   qsa('[data-detail]').forEach(r => { r.onclick = () => openDetail(r.dataset.detail); });
-  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'net') openNetSheet(); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); }; });
+  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'net') openNetSheet(); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); else if (n === 'log') openLogSheet(); else if (n === 'maint') openMaintSheet(); }; });
   // car page
   $('carRefresh').onclick = () => { refresh(true); toast('已刷新'); };
   $('carTireUnit').onclick = () => { S.tireKpa = !S.tireKpa; renderCar(); };
@@ -2769,13 +3209,13 @@ function bindStatic() {
   qsa('#ctlPedalMap button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/pedalmap/set?mode=' + encodeURIComponent(b.dataset.val), d => { S.pedalmap = d; renderDrive(); }); });
   $('rowReboot').onclick = async () => {
     const yes = await confirmDialog('重启板子', '将重启 ESP32-P4 / C6，当前连接会断开，配置与 NVS 数据保留。\n确定重启？', '重启');
-    if (!yes) return; try { await apiPost('/api/system/reboot'); toast('已发送重启指令，板子重启中…'); } catch (e) { toast('重启失败：' + errText(e), true); handleApiError(e); }
+    if (!yes) return; try { await apiPost('/api/system/reboot'); toast('已发送重启指令，板子重启中…'); logEvent('已发送重启板子指令'); } catch (e) { toast('重启失败：' + errText(e), true); logEvent('重启板子失败：' + errText(e), 'err'); handleApiError(e); }
   };
   // capture
-  $('capStart').onclick = async () => { const id = $('capId').value.trim(); try { S.capture = await apiPost('/api/capture/start?bus=' + capBus() + (id ? '&id=' + encodeURIComponent(id) : '')); S.capFrames = []; renderCapture(); toast('开始抓包'); } catch (e) { toast('开始失败：' + errText(e), true); handleApiError(e); } };
-  $('capStop').onclick = async () => { try { S.capture = await apiPost('/api/capture/stop'); renderCapture(); toast('已停止抓包'); } catch (e) { toast('停止失败：' + errText(e), true); } };
-  $('capClear').onclick = async () => { try { S.capture = await apiPost('/api/capture/clear'); S.capFrames = []; renderCapture(); toast('已清空'); } catch (e) { toast('清空失败：' + errText(e), true); } };
-  $('capExport').onclick = () => { if (S.demo) { toast('预览模式：导出 CSV 仅连接真实板子时可用'); return; } window.open('/api/capture/export.csv', '_blank'); };
+  $('capStart').onclick = async () => { const id = $('capId').value.trim(); try { S.capture = await apiPost('/api/capture/start?bus=' + capBus() + (id ? '&id=' + encodeURIComponent(id) : '')); S.capFrames = []; renderCapture(); toast('开始抓包'); logEvent('开始 CAN 抓包 · 总线 ' + capBus() + (id ? (' · ID ' + id) : '')); } catch (e) { toast('开始失败：' + errText(e), true); logEvent('开始抓包失败：' + errText(e), 'err'); handleApiError(e); } };
+  $('capStop').onclick = async () => { try { S.capture = await apiPost('/api/capture/stop'); renderCapture(); toast('已停止抓包'); logEvent('停止 CAN 抓包'); } catch (e) { toast('停止失败：' + errText(e), true); logEvent('停止抓包失败：' + errText(e), 'err'); } };
+  $('capClear').onclick = async () => { try { S.capture = await apiPost('/api/capture/clear'); S.capFrames = []; renderCapture(); toast('已清空'); logEvent('清空抓包缓冲'); } catch (e) { toast('清空失败：' + errText(e), true); } };
+  $('capExport').onclick = () => { downloadFromBoard('/api/capture/export.csv', 'p4can-capture-' + stamp() + '.csv', '抓包 CSV'); };
   // auto page
   $('autoSmartShiftPreset').onclick = async () => {
     const yes = await confirmDialog('应用平顺预设', '将 SmartShift 参数恢复为官方平顺（smooth）预设，当前自定义换挡参数会被覆盖。确定？', '应用');
@@ -2946,6 +3386,7 @@ async function refresh(force) {
   } finally { S.poll.running = false; }
 }
 function initNativeEvents() {
+  let lastBleStateLog = '';
   Native.on((d) => {
     if (!d || !d.type) return;
     if (d.type === 'ble') {
@@ -2953,16 +3394,17 @@ function initNativeEvents() {
       S.native.connected = !!d.connected; window.__p4bleConnected = !!d.connected; if (d.state) S.native.state = d.state; if (d.device != null) S.native.device = d.device || '';
       if (!S.native.connected) { S.bleScanning = false; S.bleConnectId = ''; }
       updateConnUI(); if (S.sheet === 'ble') renderBleSheet();
-      if (S.native.connected && !was) { S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
-      if (!S.native.connected && was) setOffline(true, '蓝牙连接已断开');
+      if (S.native.connected && !was) { S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); logEvent('蓝牙已连接' + (S.native.device ? (' · ' + S.native.device) : '')); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
+      if (!S.native.connected && was) { setOffline(true, '蓝牙连接已断开'); logEvent('蓝牙连接已断开', 'err'); }
       if (!S.native.connected && d.state && /失败|错误|异常|超时|未找到|不完整|失效/.test(d.state)) {
+        if (d.state !== lastBleStateLog) { lastBleStateLog = d.state; logEvent('蓝牙：' + d.state, 'err'); }
         toast(d.state, true);
         if (S.sheet === 'ble') { const m = $('bleMsg'); if (m) m.textContent = '上次连接：' + d.state; }
       }
     } else if (d.type === 'devices') { renderBleDevices(d.devices || []); }
     else if (d.type === 'ota' || d.type === 'otaDone') { renderOtaEvent(d); }
     else if (d.type === 'appDownload' || d.type === 'appInstall') { renderAppEvent(d); }
-    else if (d.type === 'ui') { if (d.message) toast(d.message, d.ok === false); }
+    else if (d.type === 'ui') { if (d.message) { toast(d.message, d.ok === false); logEvent('界面：' + d.message, d.ok === false ? 'err' : 'info'); } }
   });
 }
 async function init() {
@@ -2990,7 +3432,13 @@ async function init() {
   bindStatic(); updateConnUI();
   if (Native.available) {
     initNativeEvents();
+    let lastNetOk = null;
     window.__p4netChange = (ok) => {
+      if (lastNetOk !== ok) {
+        if (ok) logEvent('Wi-Fi 直连可用 · ' + wifiHostNow());
+        else if (lastNetOk === true) logEvent('Wi-Fi 直连断开，回退蓝牙隧道', 'err');
+        lastNetOk = ok;
+      }
       updateConnUI();
       if (S.sheet === 'net') renderNetSheet();
       if (ok) { S.poll.last = {}; S.poll.lastFull = 0; setOffline(false); if (S.sheet === 'ble' && !S.native.connected) closeSheet(); refresh(true); }

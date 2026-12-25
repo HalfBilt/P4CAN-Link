@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -15,8 +16,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.Base64;
@@ -42,6 +45,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -244,7 +248,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         return jsonBytes(503, "{\"ok\":false,\"error\":\"ble-not-connected\"}");
                     }
                     try {
-                        BleBridge.HttpResult r = ble.http(request.getMethod(), pathAndQuery, null, 9000);
+                        long tmo = (pathAndQuery.contains(".csv") || pathAndQuery.contains("/api/system/stats") || pathAndQuery.contains("can-errors")) ? 20000 : 9000;
+                        BleBridge.HttpResult r = ble.http(request.getMethod(), pathAndQuery, null, tmo);
                         if (r != null) {
                             String ct = path.endsWith(".csv") ? "text/csv" : "application/json";
                             return textResponse(r.code, ct, "no-store", r.body);
@@ -315,7 +320,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 String replyCt = (path != null && path.endsWith(".csv")) ? "text/csv" : (ct != null && !ct.isEmpty() && ct.startsWith("application/json") ? ct : guessReplyType(path));
                 if (bleReady && path != null && path.startsWith("/")) {
                     try {
-                        BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, 9000);
+                        long tmo = (path != null && (path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"))) ? 20000 : 9000;
+                        BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, tmo);
                         if (r != null) {
                             code = r.code;
                             bytes = r.body;
@@ -1210,6 +1216,43 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     }
                     break;
                 }
+                case "saveFile": {
+                    final String name = sanitizeFileName(args.optString("name", "p4can-export.txt"));
+                    final String mime = args.optString("mime", "application/octet-stream");
+                    final String b64 = args.optString("base64", "");
+                    try {
+                        byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                        if (data.length == 0) throw new Exception("empty-file");
+                        String saved;
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            ContentValues cv = new ContentValues();
+                            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                            cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/P4CAN-Link");
+                            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                            if (uri == null) throw new Exception("mediastore-failed");
+                            OutputStream os = getContentResolver().openOutputStream(uri);
+                            if (os == null) throw new Exception("open-output-failed");
+                            try { os.write(data); } finally { os.close(); }
+                            saved = "\u4e0b\u8f7d/P4CAN-Link/" + name;
+                        } else {
+                            File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "P4CAN-Link");
+                            if (!dir.exists()) dir.mkdirs();
+                            File out = new File(dir, name);
+                            FileOutputStream fos = new FileOutputStream(out);
+                            try { fos.write(data); } finally { fos.close(); }
+                            saved = out.getAbsolutePath();
+                        }
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("path", saved);
+                        o.put("bytes", data.length);
+                        resolveJs(cbId, true, o);
+                    } catch (Exception e) {
+                        resolveJs(cbId, true, errObj("save-failed: " + e.getMessage()));
+                    }
+                    break;
+                }
                 case "openExternal": {
                     final String url = args.optString("url", "");
                     mainHandler.post(() -> {
@@ -1261,6 +1304,16 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         public void importUiJson() {
             mainHandler.post(() -> pickJsonFile());
         }
+    }
+
+    private static String sanitizeFileName(String raw) {
+        String n = raw == null ? "" : raw.replace('\\', '/');
+        int slash = n.lastIndexOf('/');
+        if (slash >= 0) n = n.substring(slash + 1);
+        n = n.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (n.isEmpty()) n = "p4can-export.txt";
+        if (n.length() > 120) n = n.substring(n.length() - 120);
+        return n;
     }
 
     private static String guessReplyType(String path) {

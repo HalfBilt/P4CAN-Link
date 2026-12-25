@@ -36,7 +36,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private var otaFromJs = false
     private var activeDownloader: P4Downloader?
 
-    enum PickerPurpose { case firmware, uiJson }
+    enum PickerPurpose { case firmware, uiJson, export }
     private var pickerPurpose: PickerPurpose = .firmware
 
     override func viewDidLoad() {
@@ -503,6 +503,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if pickerPurpose == .export { pickerPurpose = .firmware; return }
         guard let url = urls.first else { return }
         let purpose = pickerPurpose
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1017,6 +1018,16 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         dl.start()
     }
 
+    private func sanitizeFileName(_ raw: String) -> String {
+        var n = raw.replacingOccurrences(of: "\\", with: "/")
+        if let slash = n.lastIndex(of: "/") { n = String(n[n.index(after: slash)...]) }
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")
+        n = String(n.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
+        if n.isEmpty { n = "p4can-export.txt" }
+        if n.count > 120 { n = String(n.suffix(120)) }
+        return n
+    }
+
     private func handleAppInvoke(_ body: [String: Any]) {
         let method = body["method"] as? String ?? ""
         let cbId = (body["cbId"] as? NSNumber)?.intValue ?? 0
@@ -1204,6 +1215,28 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             otaFromJs = true
             DispatchQueue.main.async { [weak self] in self?.onOtaTapped() }
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "picking": true])
+        case "saveFile":
+            let name = sanitizeFileName(args["name"] as? String ?? "p4can-export.txt")
+            let b64 = args["base64"] as? String ?? ""
+            guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), !data.isEmpty else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "empty-file"])
+                return
+            }
+            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+            let fileUrl = dir.appendingPathComponent(name)
+            do {
+                try data.write(to: fileUrl, options: .atomic)
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "path": name, "bytes": data.count])
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self else { return }
+                    self.pickerPurpose = .export
+                    let picker = UIDocumentPickerViewController(forExporting: [fileUrl], asCopy: true)
+                    picker.delegate = self
+                    self.present(picker, animated: true)
+                }
+            } catch {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "save-failed: \(error.localizedDescription)"])
+            }
         case "openExternal":
             if let s = args["url"] as? String, let url = URL(string: s) {
                 DispatchQueue.main.async { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
