@@ -1,30 +1,30 @@
 {
-  "P4CAN-Fusion.Android.v2.2.0.apk": {
-    "sha256": "5392a45a05aeff478ee66c3831c3053d55ce1184af0f561fa30348f860f01b12",
-    "size": 220008
+  "P4CAN-Link.Android.v2.4.0.apk": {
+    "sha256": "5c26a8445075b6155d363dfc404d8f2d4e8ccbf23f7feb9fe8d991f5c3faf160",
+    "size": 226200
   },
-  "P4CAN-Fusion.C6.en.FULLFLASH.v2.2.0.merged.bin": {
-    "sha256": "dee174c251099f14a3da508abdb3e9ddbb6f8912decb893e10c0295f1184f682",
+  "P4CAN-Link.C6.en.FULLFLASH.v2.4.0.merged.bin": {
+    "sha256": "4426cf8721174e98cc80e04335357a77c99a8c940af11236ac9126d92aa2d447",
     "size": 33554432
   },
-  "P4CAN-Fusion.C6.en.OTA.v2.2.0.bin": {
-    "sha256": "95754f841109c1ea96339811dcd33e7494880da273cd48a03da949f5e6d36743",
-    "size": 1686672
+  "P4CAN-Link.C6.en.OTA.v2.4.0.bin": {
+    "sha256": "064ee1ef7c4b17fe14f0f9c674f3c81894229c226c2db936296a29048e1db34e",
+    "size": 1689040
   },
-  "P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.2.0.merged.bin": {
-    "sha256": "58b209c1b08499576e0397bf5099df98a0bd64de6b1455d157304338e40fddeb",
+  "P4CAN-Link.C6.zh-CN.FULLFLASH.v2.4.0.merged.bin": {
+    "sha256": "d3b0184ed33776ec1addfeec4a73db48711910b4d0da7ae49ea4eefd8600ccd5",
     "size": 33554432
   },
-  "P4CAN-Fusion.C6.zh-CN.OTA.v2.2.0.bin": {
-    "sha256": "65a7dd675447885c165034de2b0bb13ab42ed4e3f348c4ffa09854395bbef38e",
-    "size": 1692576
+  "P4CAN-Link.C6.zh-CN.OTA.v2.4.0.bin": {
+    "sha256": "e1b10218d62b810344600e37536cb6caf87fc1efc9e5265f17ee60e07a200711",
+    "size": 1694976
   },
-  "P4CAN-Fusion.iOS.v2.2.0.unsigned.ipa": {
-    "sha256": "0878bb908fa01c0bdfc6df64143a685840859b6629479e668304f3e8a3017613",
-    "size": 651516
+  "P4CAN-Link.iOS.v2.4.0.unsigned.ipa": {
+    "sha256": "74a483c1832b1dc1ffd98d9fa976880bf7210a9bf9d83d448090cac0d739bbe7",
+    "size": 692049
   },
   "p4-ui-update.json": {
-    "sha256": "7cb2a6d64bc23d7f9d2bc61be10afe6bf938e5e571896fa91c28a3a4f6318d54",
-    "size": 261405
+    "sha256": "857278cc4f2b2130b93433e41d8d0abd7579f47a67bb063e0cbef1925be4cf3d",
+    "size": 267869
   }
 }
