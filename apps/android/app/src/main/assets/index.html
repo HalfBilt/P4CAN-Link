@@ -714,6 +714,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="sec-head"><div class="sec-title">系统与连接</div></div>
   <div class="card">
     <div class="row clickable" data-sheet="ble"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div><div class="row-main"><div class="row-title">蓝牙连接</div><div class="row-sub" id="rowBleSub">读取中…</div></div><span class="row-val blue">管理 ›</span></div>
+    <div class="row clickable" data-sheet="net"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 数据通道</div><div class="row-sub" id="rowNetSub">检测中…</div></div><span class="row-val blue">设置 ›</span></div>
     <div class="row clickable" data-sheet="wifi"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 中继</div><div class="row-sub" id="rowWifiSub">读取中…</div></div><span class="row-val blue">配置 ›</span></div>
     <div class="row clickable" data-sheet="ap"><div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11M8 20v-6h8v6M8 11h.01M16 11h.01"/></svg></div><div class="row-main"><div class="row-title">热点与射频</div><div class="row-sub" id="rowApSub">读取中…</div></div><span class="row-val blue">设置 ›</span></div>
     <div class="row clickable" data-sheet="ota"><div class="icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg></div><div class="row-main"><div class="row-title">固件升级</div><div class="row-sub" id="rowOtaSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
@@ -1111,6 +1112,8 @@ async function apiPost(path) {
 async function fastCmd(line) {
   return apiPost('/api/cmd?line=' + encodeURIComponent(line));
 }
+function wifiReachable() { try { return !!(window.P4NET_JS && window.P4NET_JS.reachable && window.P4NET_JS.reachable()); } catch (e) { return false; } }
+function wifiHostNow() { try { return (window.P4NET_JS && window.P4NET_JS.host && window.P4NET_JS.host()) || '192.168.4.1'; } catch (e) { return '192.168.4.1'; } }
 function setOffline(flag, reason) {
   S.offline = flag;
   const bar = $('offlineBar');
@@ -1127,21 +1130,24 @@ function handleApiError(e) {
 /* ── 连接状态 UI ── */
 function updateConnUI() {
   const nat = S.native;
+  const wifiOn = wifiReachable();
+  const wifiOnly = !!nat.available && !nat.connected && wifiOn;
   let connected, text;
   if (S.demo) { connected = true; text = '预览模式'; }
-  else if (nat.available) { connected = !!nat.connected; text = connected ? 'P4-CAN · 已连接' : '未连接 · 点击连接'; }
+  else if (nat.available) { connected = !!nat.connected || wifiOn; text = connected ? (nat.connected ? 'P4-CAN · 已连接' : 'P4-CAN · Wi-Fi 直连') : '未连接 · 点击连接'; }
   else { connected = !S.offline; text = connected ? 'P4-CAN · 网页直连' : '未连接 · 点击重试'; }
   $('homeBleDot').className = 'ble-dot' + (connected ? ' on' : (nat.available && nat.state ? ' warn' : ''));
   $('homeBleText').textContent = text;
   {
     const connecting = nat.available && !connected && /连接|握手|MTU|服务|扫描/.test(nat.state || '');
     const pill = $('devBlePill');
-    if (pill) pill.innerHTML = '<i class="ble-dot' + (connected ? ' on' : (connecting ? ' warn' : '')) + '"></i>' + (connected ? '已连接' : (nat.available ? (connecting ? '连接中' : '未连接') : '网页直连'));
+    if (pill) pill.innerHTML = '<i class="ble-dot' + (connected ? ' on' : (connecting ? ' warn' : '')) + '"></i>' + (connected ? (wifiOnly ? 'Wi-Fi 已连接' : '已连接') : (nat.available ? (connecting ? '连接中' : '未连接') : '网页直连'));
   }
-  $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
-  if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.9') + ' · 界面 v' + (nat.uiVersion || 15) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.9');
+  $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : 'Wi-Fi 直连 · 优先使用') : '网页直连模式') : (nat.state || '未连接'));
+  if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '蓝牙未连接 · 当前使用 Wi-Fi 直连') : '未连接 · 点击扫描设备');
+  if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先使用 · ' + wifiHostNow()) : ('不可用 · 使用蓝牙 · ' + wifiHostNow()));
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.0') + ' · 界面 v' + (nat.uiVersion || 16) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.6.0');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1828,6 +1834,38 @@ function disconnectBle() { if (!Native.available) return; Native.invoke('disconn
 function renderBleDevices(devices) { S.bleDevices = Array.isArray(devices) ? devices : []; if (S.sheet === 'ble') renderBleSheet(); }
 
 /* ── Wi-Fi 中继 sheet ── */
+function openNetSheet() {
+  const host = wifiHostNow();
+  const on = wifiReachable();
+  const html = '<div class="ble-wrap">'
+    + '<div class="card-pad" style="font-size:13px;line-height:1.65;color:var(--muted)">手机连上板子热点（默认 192.168.4.1）或与板子处于同一局域网时，App 会自动改用 <b>Wi-Fi 直连</b> 读写状态与控制指令，速度比蓝牙隧道快一个数量级；Wi-Fi 不可用时自动回退蓝牙，两条链路可同时在线。</div>'
+    + '<div class="kv"><b>当前状态</b><span id="netState">' + (on ? '可用（优先 Wi-Fi）' : '不可用（使用蓝牙）') + '</span></div>'
+    + '<div class="card-pad"><div class="lab-control-title">板卡地址（host 或 host:port）</div>'
+    + '<input class="field" id="netHost" value="' + esc(host) + '" placeholder="192.168.4.1" inputmode="url" autocomplete="off">'
+    + '<div class="ble-actions" style="margin-top:10px"><button class="btn primary" id="netSave">保存并检测</button><button class="btn" id="netProbe">重新检测</button></div>'
+    + '<div class="ble-status" id="netMsg"></div></div></div>';
+  openSheet('net', 'Wi-Fi 数据通道', html, () => {
+    $('netSave').onclick = () => {
+      const v = ($('netHost').value || '').trim() || '192.168.4.1';
+      if (window.P4NET_JS && window.P4NET_JS.setHost) window.P4NET_JS.setHost(v);
+      $('netMsg').textContent = '正在检测 ' + v + ' …';
+      setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
+    };
+    $('netProbe').onclick = () => {
+      $('netMsg').textContent = '正在检测…';
+      if (window.P4NET_JS && window.P4NET_JS.probe) window.P4NET_JS.probe();
+      setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
+    };
+  });
+}
+function renderNetSheet() {
+  if (S.sheet !== 'net') return;
+  const on = wifiReachable();
+  const st = $('netState');
+  if (st) st.textContent = on ? '可用（优先 Wi-Fi）' : '不可用（使用蓝牙）';
+  const msg = $('netMsg');
+  if (msg) msg.textContent = on ? ('Wi-Fi 直连正常：' + wifiHostNow() + '，状态与控制已走 Wi-Fi。') : '未检测到板卡 HTTP 服务，继续使用蓝牙隧道。';
+}
 function openWifiSheet() {
   const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">中继状态</div><div class="card-sub" id="wsState">读取中…</div></div>'
     + '<div class="kv"><b>网关连通</b><span id="wsGw">--</span></div><div class="kv"><b>外网连通</b><span id="wsNet">--</span></div>'
@@ -2042,8 +2080,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.5.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 14);
-    const uiCur = '界面 v' + (st.uiVersion || 15) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.6.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 14);
+    const uiCur = '界面 v' + (st.uiVersion || 16) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2627,7 +2665,7 @@ function bindStatic() {
   $('homeDevDetail').onclick = () => switchTab('device');
   $('homeUplinkBanner').onclick = () => { switchTab('device'); openWifiSheet(); };
   qsa('[data-detail]').forEach(r => { r.onclick = () => openDetail(r.dataset.detail); });
-  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); }; });
+  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'net') openNetSheet(); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); }; });
   // car page
   $('carRefresh').onclick = () => { refresh(true); toast('已刷新'); };
   $('carTireUnit').onclick = () => { S.tireKpa = !S.tireKpa; renderCar(); };
@@ -2738,6 +2776,7 @@ function switchTab(tab) {
    深层大包按需每 12 秒或切页时取一次，命令走 /api/cmd 短请求。 */
 const STATE_POLL_MS = 1500;
 const FULL_POLL_MS = 12000;
+const FULL_POLL_MS_BLE = 30000;
 function compactToState(d) {
   const upEn = !!d.upEn, upCn = !!d.upCn;
   return {
@@ -2833,7 +2872,8 @@ async function refresh(force) {
   if (S.poll.running || document.hidden) return;
   if (S.ota.running) return;
   if (S.cmdBusy > 0) return;
-  if (Native.available && !S.native.connected && !S.demo) { updateConnUI(); return; }
+  const wifiOn = wifiReachable();
+  if (Native.available && !S.native.connected && !wifiOn && !S.demo) { updateConnUI(); return; }
   S.poll.running = true;
   let anyOk = false, firstErr = null;
   try {
@@ -2844,8 +2884,9 @@ async function refresh(force) {
     catch (e) { firstErr = e; }
     if (d) applyState(d, false);
     const needFull = ['control', 'car', 'device'].includes(S.tab) || S.sheet === 'wifi' || S.sheet === 'ap';
+    const fullMs = wifiOn ? FULL_POLL_MS : FULL_POLL_MS_BLE;
     if (d && needFull && S.cmdBusy === 0 &&
-        (force || !S.poll.lastFull || (Date.now() - S.poll.lastFull >= FULL_POLL_MS))) {
+        (force || !S.poll.lastFull || (Date.now() - S.poll.lastFull >= fullMs))) {
       try { const fd = await apiJson('/api/state?full=1'); S.poll.lastFull = Date.now(); applyState(fd, true); }
       catch (e) { if (!firstErr) firstErr = e; }
     }
@@ -2861,7 +2902,7 @@ function initNativeEvents() {
     if (!d || !d.type) return;
     if (d.type === 'ble') {
       const was = S.native.connected;
-      S.native.connected = !!d.connected; if (d.state) S.native.state = d.state; if (d.device != null) S.native.device = d.device || '';
+      S.native.connected = !!d.connected; window.__p4bleConnected = !!d.connected; if (d.state) S.native.state = d.state; if (d.device != null) S.native.device = d.device || '';
       if (!S.native.connected) { S.bleScanning = false; S.bleConnectId = ''; }
       updateConnUI(); if (S.sheet === 'ble') renderBleSheet();
       if (S.native.connected && !was) { S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
@@ -2901,11 +2942,16 @@ async function init() {
   bindStatic(); updateConnUI();
   if (Native.available) {
     initNativeEvents();
-    try { const st = await Native.invoke('getState'); Object.assign(S.native, st || {}); S.native.available = true; updateConnUI(); } catch (e) {}
+    window.__p4netChange = (ok) => {
+      updateConnUI();
+      if (S.sheet === 'net') renderNetSheet();
+      if (ok) { S.poll.last = {}; S.poll.lastFull = 0; setOffline(false); if (S.sheet === 'ble' && !S.native.connected) closeSheet(); refresh(true); }
+    };
+    try { const st = await Native.invoke('getState'); Object.assign(S.native, st || {}); S.native.available = true; window.__p4bleConnected = !!S.native.connected; updateConnUI(); } catch (e) {}
     refresh(true);
-    if (!S.native.connected && !S.demo) {
-      if (!S.native.savedDevice) setTimeout(() => { if (!S.native.connected && S.sheet !== 'ble') openBleSheet(true); }, 450);
-      else setTimeout(() => { if (!S.native.connected && S.sheet !== 'ble') openBleSheet(false); }, 450);
+    if (!S.native.connected && !S.demo && !wifiReachable()) {
+      if (!S.native.savedDevice) setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'ble') openBleSheet(true); }, 450);
+      else setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'ble') openBleSheet(false); }, 450);
     }
   } else { refresh(true); }
   setInterval(() => { refresh(false); }, STATE_POLL_MS);

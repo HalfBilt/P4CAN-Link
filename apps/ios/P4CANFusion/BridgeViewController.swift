@@ -106,6 +106,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         schemeHandler.htmlProvider = { [weak self] in self?.uiUpdater.loadHtml() ?? "" }
         config.setURLSchemeHandler(schemeHandler, forURLScheme: "p4can")
         config.userContentController.add(WeakScriptHandler(target: self), name: "p4ble")
+        config.userContentController.add(WeakScriptHandler(target: self), name: "p4net")
         config.userContentController.add(WeakScriptHandler(target: self), name: "p4app")
 
         webView = WKWebView(frame: .zero, configuration: config)
@@ -563,6 +564,10 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             handleAppInvoke(body)
             return
         }
+        if message.name == "p4net" {
+            handleNetMessage(body)
+            return
+        }
         if body["otaBlocked"] != nil {
             DispatchQueue.main.async {
                 self.toast("蓝牙模式下请使用顶部「OTA」按钮刷写固件")
@@ -610,6 +615,91 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         }
     }
 
+
+    // MARK: - Wi-Fi 数据通道（JS: window.webkit.messageHandlers.p4net.postMessage）
+
+    private func wifiHost() -> String {
+        let raw = UserDefaults.standard.string(forKey: "p4wifi.host") ?? "192.168.4.1"
+        var v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.hasPrefix("http://") { v.removeFirst(7) }
+        else if v.hasPrefix("https://") { v.removeFirst(8) }
+        while v.hasSuffix("/") { v.removeLast() }
+        return v.isEmpty ? "192.168.4.1" : v
+    }
+
+    private func wifiProbe() -> Bool {
+        guard let url = URL(string: "http://\(wifiHost())/api/profile/status?probe=1") else { return false }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 1.4
+        req.httpMethod = "GET"
+        req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
+        let sem = DispatchSemaphore(value: 0)
+        var ok = false
+        let task = URLSession.shared.dataTask(with: req) { _, resp, _ in
+            if let h = resp as? HTTPURLResponse, h.statusCode > 0 { ok = true }
+            sem.signal()
+        }
+        task.resume()
+        _ = sem.wait(timeout: .now() + 2.2)
+        return ok
+    }
+
+    private func wifiHttp(_ method: String, _ path: String, body: String?, ct: String) -> (Int, Data, String) {
+        let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
+        guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 6.0
+        req.httpMethod = method
+        req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
+        if let b = body, !b.isEmpty, method != "GET" {
+            req.httpBody = b.data(using: .utf8)
+            req.setValue(ct.isEmpty ? "application/json" : ct, forHTTPHeaderField: "Content-Type")
+        }
+        let sem = DispatchSemaphore(value: 0)
+        var code = 0
+        var data = Data()
+        let task = URLSession.shared.dataTask(with: req) { d, resp, _ in
+            if let h = resp as? HTTPURLResponse {
+                code = h.statusCode
+                data = d ?? Data()
+            }
+            sem.signal()
+        }
+        task.resume()
+        _ = sem.wait(timeout: .now() + 7.0)
+        return (code, data, mime)
+    }
+
+    private func handleNetMessage(_ body: [String: Any]) {
+        if let cbId = body["probe"] as? Int {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let ok = self?.wifiProbe() ?? false
+                let js = "window.__p4netProbeCb && window.__p4netProbeCb(\(cbId),\(ok ? "true" : "false"));"
+                DispatchQueue.main.async { self?.webView?.evaluateJavaScript(js, completionHandler: nil) }
+            }
+            return
+        }
+        if let host = body["setHost"] as? String {
+            var v = host.trimmingCharacters(in: .whitespacesAndNewlines)
+            if v.hasPrefix("http://") { v.removeFirst(7) }
+            else if v.hasPrefix("https://") { v.removeFirst(8) }
+            while v.hasSuffix("/") { v.removeLast() }
+            if !v.isEmpty { UserDefaults.standard.set(v, forKey: "p4wifi.host") }
+            return
+        }
+        guard let id = body["id"] as? Int,
+              let method = body["method"] as? String,
+              let path = body["path"] as? String else { return }
+        let reqBody = body["body"] as? String
+        let ct = body["ct"] as? String ?? ""
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let (status, data, mime) = self.wifiHttp(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, ct: ct)
+            let b64 = data.base64EncodedString()
+            let js = "window.__p4netResolve && window.__p4netResolve(\(id),\(status),'\(b64)','\(mime)');"
+            DispatchQueue.main.async { self.webView?.evaluateJavaScript(js, completionHandler: nil) }
+        }
+    }
 
     // MARK: - P4App 原生桥（JS: window.webkit.messageHandlers.p4app.postMessage）
 

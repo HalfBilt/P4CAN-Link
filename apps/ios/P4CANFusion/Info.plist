@@ -19,11 +19,20 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.5.9</string>
+	<string>2.6.0</string>
 	<key>CFBundleVersion</key>
-	<string>16</string>
+	<string>17</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>连接 P4CAN Link 板卡热点或局域网，加速状态读取与控制。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>P4CAN Link 需要使用蓝牙直连板子，读取车辆状态并下发控制指令、刷写固件。</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>

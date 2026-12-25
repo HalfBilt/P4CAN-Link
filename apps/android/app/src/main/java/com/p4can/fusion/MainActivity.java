@@ -77,6 +77,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService bleIo = Executors.newSingleThreadExecutor();
     private final ExecutorService appIo = Executors.newSingleThreadExecutor();
+    // Wi-Fi 数据通道：可并行直连板子 HTTP，不占用蓝牙隧道
+    private final ExecutorService netIo = Executors.newFixedThreadPool(4);
     private static final String REPO = "HalfBilt/P4CAN-Link";
     private final Map<String, String> jsDevices = new LinkedHashMap<>();
     private volatile String lastStateText = "未连接";
@@ -191,6 +193,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
         webView.addJavascriptInterface(new BleJsApi(), "P4BLENative");
+        webView.addJavascriptInterface(new NetJsApi(), "P4NETNative");
         webView.addJavascriptInterface(new AppJsApi(), "P4AppNative");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -254,6 +257,10 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
     private String injectGlue(String html) {
         String glue = "<script>" +
+                "window.P4NET={initialHost:" + JSONObject.quote(wifiHost()) + "," +
+                "probe:function(cb){window.P4NETNative.probe(cb);}," +
+                "http:function(id,m,p,b,c){window.P4NETNative.http(id,m,p,b||'',c||'');}," +
+                "setHost:function(h){window.P4NETNative.setHost(h);}};" +
                 "window.P4BLE={" +
                 "request:function(id,m,p,b,c){window.P4BLENative.request(id,m,p,b||'',c||'');}," +
                 "state:function(id){window.P4BLENative.state(id);}," +
@@ -374,6 +381,110 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 toast("网页 Wi-Fi OTA 在蓝牙模式下不可用，请选择 .bin 固件通过蓝牙升级");
                 onOtaButton();
             });
+        }
+    }
+
+    // ── Wi-Fi 数据通道（P4NETNative）────────────────────────────────────────
+    private String wifiHost() {
+        String h = prefs != null ? prefs.getString("wifi_host", "192.168.4.1") : "192.168.4.1";
+        return sanitizeHost(h);
+    }
+
+    private static String sanitizeHost(String h) {
+        String v = h == null ? "" : h.trim();
+        if (v.startsWith("http://")) v = v.substring(7);
+        else if (v.startsWith("https://")) v = v.substring(8);
+        while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
+        return v.isEmpty() ? "192.168.4.1" : v;
+    }
+
+    private java.net.HttpURLConnection wifiConnection(String path, String method, String body, String ct,
+                                                     int connectMs, int readMs) throws Exception {
+        if (path == null || !path.startsWith("/")) return null;
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + wifiHost() + path).openConnection();
+        c.setConnectTimeout(connectMs);
+        c.setReadTimeout(readMs);
+        c.setUseCaches(false);
+        c.setInstanceFollowRedirects(false);
+        c.setRequestMethod(method == null || method.isEmpty() ? "GET" : method);
+        c.setRequestProperty("Accept", "*/*");
+        if (body != null && !body.isEmpty() && !"GET".equalsIgnoreCase(method)) {
+            c.setDoOutput(true);
+            if (ct != null && !ct.isEmpty()) c.setRequestProperty("Content-Type", ct);
+            byte[] out = body.getBytes(StandardCharsets.UTF_8);
+            c.setFixedLengthStreamingMode(out.length);
+            java.io.OutputStream os = c.getOutputStream();
+            os.write(out);
+            os.flush();
+            os.close();
+        }
+        return c;
+    }
+
+    private boolean wifiProbe() {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = wifiConnection("/api/profile/status?probe=1", "GET", null, null, 700, 1400);
+            if (c == null) return false;
+            int code = c.getResponseCode();
+            return code > 0;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    public class NetJsApi {
+        @JavascriptInterface
+        public void probe(int cbId) {
+            netIo.execute(() -> {
+                boolean ok = wifiProbe();
+                final String js = "window.__p4netProbeCb && window.__p4netProbeCb(" + cbId + "," + (ok ? "true" : "false") + ");";
+                mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
+            });
+        }
+
+        @JavascriptInterface
+        public void http(int id, String method, String path, String body, String ct) {
+            netIo.execute(() -> {
+                int code = 0;
+                byte[] bytes = new byte[0];
+                String replyCt = guessReplyType(path);
+                java.net.HttpURLConnection conn = null;
+                try {
+                    conn = wifiConnection(path, method, body, ct, 1500, 6000);
+                    if (conn != null) {
+                        code = conn.getResponseCode();
+                        java.io.InputStream is = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                        if (is != null) {
+                            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                            byte[] buf = new byte[4096];
+                            int n;
+                            while ((n = is.read(buf)) > 0) {
+                                bo.write(buf, 0, n);
+                                if (bo.size() > 2 * 1024 * 1024) break;
+                            }
+                            is.close();
+                            bytes = bo.toByteArray();
+                        }
+                    }
+                } catch (Throwable t) {
+                    code = 0;
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+                final int fcode = code;
+                final byte[] fbytes = bytes;
+                final String js = "window.__p4netResolve && window.__p4netResolve(" + id + "," + fcode + ",'" +
+                        Base64.encodeToString(fbytes, Base64.NO_WRAP) + "','" + replyCt + "');";
+                mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
+            });
+        }
+
+        @JavascriptInterface
+        public void setHost(String host) {
+            if (prefs != null) prefs.edit().putString("wifi_host", sanitizeHost(host)).apply();
         }
     }
 

@@ -1,5 +1,18 @@
 # 更新日志 / Changelog
 
+## App 2.6.0（Wi-Fi 数据通道：优先直连板子 HTTP，自动回退蓝牙）
+
+- **问题**：App 之前所有 `/api/*` 都经蓝牙 HTTP 隧道串行转发，详情页/全量状态（21 KB）单次要 1–3 秒，且互相排队，操作明显卡顿。
+- **方案**（参考 `Xingheee/p4can-bluetooth-wifi-hybrid` / `v4-hybrid` 的 Wi-Fi 优先传输层）：原生壳新增 `P4NET` 通道，直接 `http://192.168.4.1`（可改 `host:port`）请求板子 Web API，连接超时 1.5 s、读取 6 s，可并发；`ble-shim.js` 按以下优先级路由：
+  1. 蓝牙已连接：`/api/state` 走原生 `ui` 单包、`/api/cmd` 走原生 `set`（约 0.1 s）；
+  2. Wi-Fi 可达：其余 `/api/*`（含 `full=1`、灯光/座椅/NAG 等详情接口）全部直连 HTTP，毫秒级；
+  3. Wi-Fi 失败或不可用：自动回退蓝牙 HTTP 隧道，两条链路可同时在线。
+- **界面**：设备页新增「Wi-Fi 数据通道」入口（状态 + 板卡地址设置 + 重新检测）；仅 Wi-Fi 未连蓝牙时也显示「Wi-Fi 直连」并正常工作，不再强弹蓝牙连接面板；离线判定仅在两条链路都失败时触发。
+- **轮询**：蓝牙链路下全量状态刷新从 12 s 放宽到 30 s（切页仍立即刷新），减少隧道排队；Wi-Fi 下保持 12 s。
+- **平台**：Android `usesCleartextTraffic=true`（局域网 HTTP）；iOS 增加 ATS 局域网明文例外与本地网络权限说明。
+- **验证**：Playwright 三种场景通过——仅 Wi-Fi（7 次请求全部走 Wi-Fi、0 次蓝牙）、BLE+Wi-Fi（state 走 BLE `ui`、`full=1` 走 Wi-Fi）、仅 BLE（全部走蓝牙隧道，回归通过）。
+- **版本**：固件保持 `v2.5.9-Link`（无需重刷），App `2.6.0`（versionCode/build 17），Shell 15，界面包 v16（`minShell=15`）。
+
 ## App 2.5.9 / 固件 v2.5.9（蓝牙连接层加固）
 
 - **电脑蓝牙实测固件侧**：`who` 0.04 s、`ui` 0.09–0.17 s（689 字节 / 68 字段）、`/api/state?full=1` 约 1.0 s（21 KB，合法 JSON）、`set` 正常；按 App 节奏做 32 秒压测（22 次 `ui` + 2 次 `full=1` + 3 次 `set`）0 失败。问题集中在手机原生连接层。

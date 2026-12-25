@@ -3,7 +3,7 @@
 Tesla CAN firmware, web console and Android / iOS Bluetooth apps for the 2022 Model Y (Model Y Legacy).
 Hardware: ESP32-P4 + ESP32-C6, 32 MB flash, board rev v3.2, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- Versions: firmware `v2.5.9-Link` (internal test), apps `2.5.9` (Shell 14), UI package v15
+- Versions: firmware `v2.5.9-Link` (internal test), apps `2.6.0` (Shell 15), UI package v16
 - Repository: `https://github.com/HalfBilt/P4CAN-Link` (public, in-app updates need no token)
 - License: GPL-3.0-or-later
 
@@ -43,7 +43,7 @@ Built with Arduino-ESP32 **3.3.12**, FQBN:
 ## App builds
 
 - Android / iOS are built by `.github/workflows/build-apps.yml` on every push touching `apps/**`: signed APK for Android, unsigned arm64 IPA for iOS.
-- Android `2.5.9` (versionCode 16), iOS `2.5.9` (build 16), shell `SHELL_VERSION = 14`.
+- Android `2.6.0` (versionCode 17), iOS `2.6.0` (build 17), shell `SHELL_VERSION = 15`.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
