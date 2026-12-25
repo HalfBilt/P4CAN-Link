@@ -93,21 +93,15 @@ static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
   if (!p4BleRspChar || !p4BleConnected) return;
   const size_t chunk = p4BleChunkSize();
   size_t off = 0;
-  uint32_t fails = 0;
   while (off < len && p4BleConnected) {
     size_t n = len - off;
     if (n > chunk) n = chunk;
     p4BleRspChar->setValue((uint8_t *)(data + off), n);
-    if (!p4BleRspChar->notify()) {
-      if (++fails >= 40u) break;  // ~600 ms 仍发不出去：放弃本次响应
-      vTaskDelay(pdMS_TO_TICKS(15));
-      continue;
-    }
-    fails = 0;
+    p4BleRspChar->notify();
     off += n;
-    // 按 BLE 连接间隔留出控制器 TX 队列排空时间；连续 1 ms 连发会被丢包，
-    // 手机端收不齐 body 只能等满 9 秒超时，表现为整体卡死。
-    vTaskDelay(pdMS_TO_TICKS(25));
+    // 仅在还有后续分片时等待：按连接间隔给控制器 TX 队列留出排空时间，
+    // 连续 1 ms 连发会被丢包，手机端收不齐 body 只能等满 9 秒超时。
+    if (off < len) vTaskDelay(pdMS_TO_TICKS(chunk >= 200 ? 20 : 8));
   }
 }
 

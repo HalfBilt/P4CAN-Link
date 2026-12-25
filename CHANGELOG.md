@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## v2.5.4-Link（内部测试：修复 BLE 通知丢包 / MTU 过小 / 过期响应串包）
+
+- **BLE 通知按连接间隔发送**：`p4BleNotifyRaw()` 原先每片只 `vTaskDelay(1)`（1 ms 连发），控制器 TX 队列很快溢出丢包，手机端收不齐 body 只能等满 9 秒超时；改为仅在还有后续分片时按 20 ms（小 MTU 时 8 ms）节流，单包响应（如 `ok set`）不再额外等待。
+- **主动协商大 MTU**：固件 BLE 初始化时 `BLEDevice::setMTU(517)`；Android 在服务发现后若 MTU 仍为 23 会再请求一次 517，避免退回 20 字节分片（3 KB 状态要拆 150 个通知包）。
+- **Android 丢弃过期响应**：`BleBridge` 记录当前等待的事务 id，收到非当前 id 的 `j ...` 只消费字节不投递，避免一次超时后旧响应串进新请求导致连环 9 秒超时。
+- **版本**：固件 `v2.5.4-Link`，Android/iOS `2.5.3`（versionCode/build 10），Shell 9 / 界面包 v9 不变，需同时刷固件并安装新 App。仅内部测试，不发布公开 Release。
+
 ## v2.5.3-Link（内部测试：修复 v2.5.2 控制通道自死锁）
 
 - **修复 `/api/cmd` 自死锁**：v2.5.2 的 `/api/cmd` 运行在 `webTask` 内，却调用 `p4BleSetQuick()` 再次向 `127.0.0.1:80` 发回环 HTTP，等于 WebServer 等待自己，每次命令必然 6 秒超时并阻塞整条 Web 服务（表现为 Wi-Fi 网页无响应、蓝牙已连接但板子未响应）。改为进程内 `p4ApplyQuickSet()` 直接调用底层设置函数，BLE `set` 与 `/api/cmd` 共用，不再产生嵌套 HTTP 事务。
