@@ -598,7 +598,7 @@ public class BleBridge {
                 String r = otaEvents.poll(12, TimeUnit.SECONDS);
                 if (r == null || !r.startsWith("ok ota begin")) {
                     msg = r == null ? "开始超时" : r;
-                    if (l != null) main.post(() -> l.onOtaDone(false, msg));
+                    final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
                     return;
                 }
                 final int payloadMax = Math.min(480, Math.max(16, mtu - 7));
@@ -645,7 +645,7 @@ public class BleBridge {
                 }
                 if (aborted) {
                     sendCmd("ota abort");
-                    if (l != null) main.post(() -> l.onOtaDone(false, msg));
+                    final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
                     return;
                 }
                 otaEvents.clear();
