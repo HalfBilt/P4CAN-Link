@@ -68,6 +68,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private static final String LOCAL_HOST = "p4ble.local";
     private static final String DEFAULT_UPDATE_URL =
             "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json";
+    private static final String OTA_MANIFEST_URL =
+            "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/manifest.json";
     private static final int REQ_PERMISSIONS = 1001;
     private static final int REQ_OTA_FILE = 1002;
     private static final int REQ_JSON_FILE = 1003;
@@ -582,6 +584,32 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         return bos.toByteArray();
     }
 
+    private JSONObject fetchFirmwareManifest() throws Exception {
+        String txt = httpGetText(OTA_MANIFEST_URL, "", null);
+        JSONObject mo = new JSONObject(txt);
+        JSONArray src = mo.optJSONArray("assets");
+        if (src == null) throw new IOException("manifest assets missing");
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < src.length(); i++) {
+            JSONObject a = src.getJSONObject(i);
+            JSONObject o = new JSONObject();
+            o.put("name", a.optString("name"));
+            o.put("size", a.optLong("size"));
+            o.put("url", a.optString("url"));
+            o.put("sha256", a.optString("sha256"));
+            out.put(o);
+        }
+        JSONObject res = new JSONObject();
+        res.put("ok", true);
+        res.put("tag", mo.optString("version"));
+        res.put("name", mo.optString("version"));
+        res.put("notes", mo.optString("notes"));
+        res.put("htmlUrl", "");
+        res.put("prerelease", false);
+        res.put("assets", out);
+        return res;
+    }
+
     private JSONObject fetchLatestRelease() throws Exception {
         String token = githubToken();
         String txt = httpGetText("https://api.github.com/repos/" + REPO + "/releases?per_page=10", "", "application/vnd.github+json");
@@ -817,7 +845,13 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     break;
                 }
                 case "checkFirmwareUpdate": {
-                    resolveJs(cbId, true, fetchLatestRelease());
+                    JSONObject fw;
+                    try {
+                        fw = fetchFirmwareManifest();
+                    } catch (Exception e) {
+                        fw = fetchLatestRelease();
+                    }
+                    resolveJs(cbId, true, fw);
                     break;
                 }
                 case "checkAppUpdate": {
