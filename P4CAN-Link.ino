@@ -120,8 +120,11 @@ void setup() {
   bootTime = millis();
   Serial.begin(115200);
   delay(300);
+  Serial.println("[P4CAN] BOOT " FW_VERSION);
   if (!p4NetworkPrepare())
     Serial.println("[P4-CAN WiFi] HOSTED_PINS_FAILED: WiFi/BLE initialization blocked");
+  else
+    Serial.println("[P4-CAN WiFi] HOSTED_PINS_OK");
   canUsbLoadMode();
   setCanTxAdministrativeHold(false);
   delay(100); // Boot settle retained for behavior compatibility; CAN startup is not held here
@@ -212,19 +215,22 @@ void setup() {
   }
 
   // No valid profile means fail-closed setup mode: Wi-Fi/Web/OTA/profile
-  // selection only. CAN controllers, CAN tasks, recovery supervisor and BLE
-  // are not initialized.
+  // selection and BLE control bridge stay available so a bad NVS state after
+  // OTA can still be recovered from either the web page or the phone App.
+  // CAN controllers, CAN tasks and the recovery supervisor are not initialized.
   if (vehicleProfileSetupMode || vehicleProfileNvsError) {
-    P4CAN_SERIAL_PRINTF("PROFILE SETUP MODE profile=%u nvsError=%s migrationNotice=%s\n",
+    Serial.printf("[P4CAN] BOOT SAFE SETUP MODE profile=%u nvsError=%s migrationNotice=%s\n",
                   (unsigned)activeVehicleProfile, vehicleProfileNvsError ? "YES" : "NO",
                   vehicleProfileMigrationNotice ? "YES" : "NO");
     wifiApBootStart();
-    BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 8192, nullptr, 1, &webTaskHandle, 0);
+    BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 16384, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) {
-      P4CAN_SERIAL_PRINTF("Web task creation failed in setup mode: %d\n", retWeb);
+      Serial.printf("[P4CAN] Web task creation failed in setup mode: %d\n", retWeb);
       restartP4CanSafely();
     }
-    P4CAN_SERIAL_PRINTLN("BOOT SAFE SETUP MODE");
+    p4BleBridgeStartTask();
+    Serial.println("[P4CAN] BLE bridge task started in setup mode");
+    Serial.println("[P4CAN] BOOT SAFE SETUP MODE READY");
     return;
   }
 
@@ -337,6 +343,7 @@ void setup() {
 
   // Start Wi-Fi/web after the CAN receive path is live.
   wifiApBootStart();
+  Serial.println("[P4CAN] AP boot requested; starting web task");
   BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 16384, nullptr, 1, &webTaskHandle, 0);
   if (retWeb != pdPASS) {
     P4CAN_SERIAL_PRINTF("Web task creation failed: %d\n", retWeb);
@@ -362,6 +369,7 @@ void setup() {
   P4CAN_SERIAL_PRINTLN("BOOT OK");
   // PCAN BLE 控制桥：任务自身等待 AP 首次就绪后才启动主机/广播。
   p4BleBridgeStartTask();
+  Serial.println("[P4CAN] BLE bridge task started");
   canUsbStartTask();
   __atomic_fetch_add(&canUsbControllerEpoch, 1U, __ATOMIC_RELAXED);
 }
