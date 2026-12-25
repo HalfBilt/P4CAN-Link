@@ -32,11 +32,11 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
       - name: Rename APK
         run: |
-          cp apps/android/app/build/outputs/apk/release/app-release.apk P4CAN-Fusion-Android-v2.0.0.apk
+          cp apps/android/app/build/outputs/apk/release/app-release.apk P4CAN-Fusion-Android-v2.1.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: P4CAN-Fusion-Android-APK
-          path: P4CAN-Fusion-Android-v2.0.0.apk
+          path: P4CAN-Fusion-Android-v2.1.0.apk
           retention-days: 30
 
   ios:
@@ -63,9 +63,9 @@ jobs:
           mkdir -p build/ipa/Payload
           cp -R build/ios-dd/Build/Products/Release-iphoneos/P4CANFusion.app build/ipa/Payload/
           cd build/ipa
-          zip -qr ../P4CAN-Fusion-iOS-v2.0.0-unsigned.ipa Payload
+          zip -qr ../P4CAN-Fusion-iOS-v2.1.0-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: P4CAN-Fusion-iOS-IPA
-          path: build/P4CAN-Fusion-iOS-v2.0.0-unsigned.ipa
+          path: build/P4CAN-Fusion-iOS-v2.1.0-unsigned.ipa
           retention-days: 30

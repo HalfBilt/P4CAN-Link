@@ -379,6 +379,7 @@ static void p4CanDrainExtra() {
       ffCapObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.can_dlc, frame.data);
     if ((frame.can_id & 0xc0000000UL) != 0) continue;
     preheatRuntimeIngestPhysical(frame.bus, frame.can_id, frame.can_dlc, frame.data);
+    vehicleTelemetryObservePhysical(frame.bus, frame.can_id, frame.can_dlc, frame.data);
     const uint32_t fsdEpoch=canTxEpochSnapshot(), fsdMs=(uint32_t)millis();
     lightingObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     if (activeProfileIsYl()) seatMemoryObserve(frame.bus, frame.can_id, frame.can_dlc, frame.data, fsdMs);
@@ -519,8 +520,10 @@ static void canTaskNativeA(void* arg) {
       lastCanAFrameMs = frameNow;
       nativeARxCount++;
       canRxObserve(CAN_RX_BUS_PARTY, frameNow);
-      if ((rxf.can_id & 0xc0000000UL) == 0)
+      if ((rxf.can_id & 0xc0000000UL) == 0) {
         preheatRuntimeIngestPhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
+        vehicleTelemetryObservePhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
+      }
       if((rxf.can_id&0xc0000000UL)==0){
         lightingObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);
         fsdSettingsObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);
@@ -745,8 +748,10 @@ static void canTaskTwai(void* arg) {
       }
       lastCanBFrameMs = frameNow;
       canRxObserve(CAN_RX_BUS_VH, frameNow);
-      if (!f.extd && !f.rtr)
+      if (!f.extd && !f.rtr) {
         preheatRuntimeIngestPhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
+        vehicleTelemetryObservePhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
+      }
       // Only standard 11-bit DATA frames may reach Tesla decoders or TX paths.
       if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff) {
         canTxMarkFresh(CAN_TX_FRESH_VH);

@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import UniformTypeIdentifiers
+import CryptoKit
 
 /// P4CAN-Fusion iOS 原生壳：
 /// - 通过自定义 scheme `p4can://` 本地加载内置或 JSON 更新后的仪表盘 HTML（秒开）；
@@ -25,6 +26,15 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private var ready = false
     private var otaRunning = false
     private var userDisconnected = false
+
+    // P4App 原生桥状态
+    private var jsDevices: [[String: Any]] = []
+    private var jsScanning = false
+    private var lastStateText = "未连接"
+    private var connectedDeviceName = ""
+    private var pendingUiBundle: UiUpdater.BundleInfo?
+    private var otaFromJs = false
+    private var activeDownloader: P4Downloader?
 
     enum PickerPurpose { case firmware, uiJson }
     private var pickerPurpose: PickerPurpose = .firmware
@@ -81,6 +91,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         schemeHandler.htmlProvider = { [weak self] in self?.uiUpdater.loadHtml() ?? "" }
         config.setURLSchemeHandler(schemeHandler, forURLScheme: "p4can")
         config.userContentController.add(WeakScriptHandler(target: self), name: "p4ble")
+        config.userContentController.add(WeakScriptHandler(target: self), name: "p4app")
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.uiDelegate = self
@@ -202,10 +213,19 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     // MARK: - BLE 回调
 
     private func wireBridge() {
-        bridge.onState = { [weak self] text in self?.statusLabel.text = text }
+        bridge.onState = { [weak self] text in
+            guard let self = self else { return }
+            self.statusLabel.text = text
+            self.lastStateText = text
+            self.emitBleState()
+        }
         bridge.onFound = { [weak self] name, uuid, rssi in
             guard let self = self else { return }
             self.addDevice(name: name, uuid: uuid, rssi: rssi)
+            if self.jsScanning && !self.jsDevices.contains(where: { ($0["id"] as? String) == uuid.uuidString }) {
+                self.jsDevices.append(["id": uuid.uuidString, "name": name, "rssi": rssi])
+                self.emitDevices()
+            }
             let saved = UserDefaults.standard.string(forKey: "lastBleUuid") ?? ""
             if !self.ready && !self.userDisconnected && uuid.uuidString == saved {
                 self.bridge.stopScan()
@@ -216,17 +236,23 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             guard let self = self else { return }
             self.ready = true
             self.userDisconnected = false
+            self.jsScanning = false
+            self.lastStateText = "已连接"
+            self.connectedDeviceName = UserDefaults.standard.string(forKey: "lastBleName") ?? ""
             self.connectButton.setTitle("已连接", for: .normal)
             self.statusLabel.text = "已连接 · 蓝牙隧道就绪"
             self.showOverlay(false)
+            self.emitBleState()
             self.loadDashboard()
             _ = info
         }
         bridge.onDisconnected = { [weak self] in
             guard let self = self else { return }
             self.ready = false
+            self.lastStateText = "已断开"
             self.connectButton.setTitle("连接", for: .normal)
             self.statusLabel.text = "已断开 · 点击「连接」重新连接"
+            self.emitBleState()
             if !self.userDisconnected && !self.otaRunning {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
                     guard let self = self, !self.ready && !self.userDisconnected else { return }
@@ -242,10 +268,26 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             self.progressView.isHidden = false
             self.progressView.progress = pct
             self.statusLabel.text = "OTA 写入 \(Int(pct * 100))% (\(written)/\(total))"
+            self.emitOta("write", written, total)
         }
         bridge.onOtaDone = { [weak self] ok, message in
             guard let self = self else { return }
             self.otaRunning = false
+            self.emitOtaDone(ok, message)
+            if self.otaFromJs {
+                self.otaFromJs = false
+                self.progressView.isHidden = true
+                if ok {
+                    self.userDisconnected = true
+                    self.bridge.disconnect()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+                        guard let self = self, !self.ready else { return }
+                        self.userDisconnected = false
+                        self.bridge.startScan()
+                    }
+                }
+                return
+            }
             if ok {
                 self.progressView.progress = 1
                 self.statusLabel.text = "OTA 完成，设备重启中…"
@@ -275,7 +317,9 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         b.addAction(UIAction { [weak self] _ in
             guard let self = self else { return }
             self.bridge.stopScan()
+            self.jsScanning = false
             UserDefaults.standard.set(uuid.uuidString, forKey: "lastBleUuid")
+            UserDefaults.standard.set(name, forKey: "lastBleName")
             self.userDisconnected = false
             self.bridge.connectByIdentifier(uuid)
             self.statusLabel.text = "正在连接所选设备…"
@@ -286,7 +330,15 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     @objc private func startScan() {
         deviceStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         statusLabel.text = "正在扫描蓝牙设备…"
+        jsScanning = true
+        jsDevices.removeAll()
+        emitDevices()
         bridge.startScan()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+            guard let self = self, self.jsScanning else { return }
+            self.jsScanning = false
+            self.bridge.stopScan()
+        }
     }
 
     @objc private func closeOverlay() {
@@ -491,6 +543,10 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
+        if message.name == "p4app" {
+            handleAppInvoke(body)
+            return
+        }
         if body["otaBlocked"] != nil {
             DispatchQueue.main.async {
                 self.toast("蓝牙模式下请使用顶部「OTA」按钮刷写固件")
@@ -512,6 +568,397 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             DispatchQueue.main.async {
                 self.webView.evaluateJavaScript(js, completionHandler: nil)
             }
+        }
+    }
+
+
+    // MARK: - P4App 原生桥（JS: window.webkit.messageHandlers.p4app.postMessage）
+
+    private func jsStringLiteral(_ text: String) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: [text], options: [])) ?? Data("[\"\"]".utf8)
+        var out = String(data: data, encoding: .utf8) ?? "[\"\"]"
+        if out.hasPrefix("[") { out.removeFirst() }
+        if out.hasSuffix("]") { out.removeLast() }
+        return out
+    }
+
+    private func resolveApp(cbId: Int, ok: Bool, payload: [String: Any]) {
+        let data = (try? JSONSerialization.data(withJSONObject: payload, options: [])) ?? Data("{}".utf8)
+        let json = String(data: data, encoding: .utf8) ?? "{}"
+        let js = "window.__p4AppResolve&&window.__p4AppResolve(\(cbId),\(ok ? "true" : "false"),\(jsStringLiteral(json)));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    private func emitAppEvent(_ ev: [String: Any]) {
+        guard JSONSerialization.isValidJSONObject(ev),
+              let data = try? JSONSerialization.data(withJSONObject: ev, options: []),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let js = "window.__p4AppEvent&&window.__p4AppEvent(\(jsStringLiteral(json)));"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    private func emitBleState() {
+        var name = connectedDeviceName
+        if name.isEmpty {
+            let uuid = UserDefaults.standard.string(forKey: "lastBleUuid") ?? ""
+            name = jsDevices.first(where: { ($0["id"] as? String) == uuid }).flatMap { $0["name"] as? String } ?? ""
+        }
+        emitAppEvent(["type": "ble", "connected": ready, "state": lastStateText, "device": name])
+    }
+
+    private func emitDevices() {
+        emitAppEvent(["type": "devices", "devices": jsDevices])
+    }
+
+    private func emitOta(_ phase: String, _ written: Int, _ total: Int) {
+        let pct = total > 0 ? min(100, written * 100 / total) : 0
+        emitAppEvent(["type": "ota", "phase": phase, "written": written, "total": total, "percent": pct])
+    }
+
+    private func emitOtaDone(_ ok: Bool, _ message: String) {
+        emitAppEvent(["type": "otaDone", "ok": ok, "message": message])
+    }
+
+    private func emitAppDownload(_ written: Int64, _ total: Int64) {
+        let pct = total > 0 ? Int(min(100, written * 100 / total)) : 0
+        emitAppEvent(["type": "appDownload", "written": Int(written), "total": Int(total), "percent": pct])
+    }
+
+    private func emitAppInstall(_ ok: Bool, _ message: String) {
+        emitAppEvent(["type": "appInstall", "ok": ok, "message": message])
+    }
+
+    private func appVersionName() -> String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.0"
+    }
+
+    private func appVersionCode() -> Int {
+        Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "3") ?? 3
+    }
+
+    private func githubToken() -> String {
+        UserDefaults.standard.string(forKey: "githubToken") ?? ""
+    }
+
+    private func parseVersion(_ raw: String) -> [Int] {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("v") || s.hasPrefix("V") { s.removeFirst() }
+        let parts = s.split(separator: ".").map { Int($0.prefix(while: { $0.isNumber })) ?? 0 }
+        return [parts.count > 0 ? parts[0] : 0, parts.count > 1 ? parts[1] : 0, parts.count > 2 ? parts[2] : 0]
+    }
+
+    private func cmpVersion(_ a: [Int], _ b: [Int]) -> Int {
+        for i in 0..<3 where a[i] != b[i] { return a[i] < b[i] ? -1 : 1 }
+        return 0
+    }
+
+    private func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func httpGetText(_ urlString: String, token: String, accept: String?, completion: @escaping (Result<String, Error>) -> Void) {
+        guard let url = URL(string: urlString) else {
+            completion(.failure(NSError(domain: "p4", code: -1, userInfo: [NSLocalizedDescriptionKey: "URL 无效"])))
+            return
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 25
+        req.setValue("P4CAN-Fusion-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
+        if let accept = accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
+        if !token.isEmpty, let host = url.host, host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        URLSession.shared.dataTask(with: req) { data, resp, err in
+            if let err = err { DispatchQueue.main.async { completion(.failure(err)) }; return }
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard code >= 200 && code < 300, let data = data, let text = String(data: data, encoding: .utf8) else {
+                DispatchQueue.main.async { completion(.failure(NSError(domain: "p4", code: code, userInfo: [NSLocalizedDescriptionKey: "HTTP \(code)"]))) }
+                return
+            }
+            DispatchQueue.main.async { completion(.success(text)) }
+        }.resume()
+    }
+
+    private func buildReleaseDict(_ rel: [String: Any], assets: [[String: Any]], shaMap: [String: String]) -> [String: Any] {
+        let list: [[String: Any]] = assets.map { a in
+            let nm = a["name"] as? String ?? ""
+            return [
+                "name": nm,
+                "size": a["size"] as? Int ?? 0,
+                "url": a["url"] as? String ?? "",
+                "browserUrl": a["browser_download_url"] as? String ?? "",
+                "sha256": shaMap[nm] ?? ""
+            ]
+        }
+        return [
+            "ok": true,
+            "tag": rel["tag_name"] as? String ?? "",
+            "name": rel["name"] as? String ?? "",
+            "notes": rel["body"] as? String ?? "",
+            "htmlUrl": rel["html_url"] as? String ?? "",
+            "prerelease": rel["prerelease"] as? Bool ?? false,
+            "assets": list
+        ]
+    }
+
+    private func fetchLatestRelease(completion: @escaping ([String: Any]) -> Void) {
+        let token = githubToken()
+        httpGetText("https://api.github.com/repos/HalfBilt/P4CAN-Fusion/releases?per_page=10", token: token, accept: "application/vnd.github+json") { [weak self] result in
+            guard let self = self else { return }
+            switch result {
+            case .failure(let err):
+                completion(["ok": false, "error": err.localizedDescription])
+            case .success(let text):
+                guard let data = text.data(using: .utf8),
+                      let arr = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+                    completion(["ok": false, "error": "Release JSON 解析失败"])
+                    return
+                }
+                guard let rel = arr.first(where: { !($0["draft"] as? Bool ?? false) }) else {
+                    completion(["ok": false, "error": "未找到 Release"])
+                    return
+                }
+                let assets = (rel["assets"] as? [[String: Any]]) ?? []
+                if let manifest = assets.first(where: { ($0["name"] as? String) == "manifest.json" }),
+                   let murl = manifest["url"] as? String {
+                    self.httpGetText(murl, token: token, accept: "application/octet-stream") { mres in
+                        var shaMap: [String: String] = [:]
+                        if case .success(let mt) = mres, let md = mt.data(using: .utf8),
+                           let mo = (try? JSONSerialization.jsonObject(with: md)) as? [String: Any] {
+                            for (k, v) in mo {
+                                if let e = v as? [String: Any], let sha = e["sha256"] as? String { shaMap[k] = sha }
+                            }
+                        }
+                        completion(self.buildReleaseDict(rel, assets: assets, shaMap: shaMap))
+                    }
+                } else {
+                    completion(self.buildReleaseDict(rel, assets: assets, shaMap: [:]))
+                }
+            }
+        }
+    }
+
+    private func downloadFile(_ urlString: String, token: String, accept: String?, expectedSize: Int64,
+                              onProgress: @escaping (Int64, Int64) -> Void,
+                              completion: @escaping (Result<Data, Error>) -> Void) {
+        guard let url = URL(string: urlString) else {
+            completion(.failure(NSError(domain: "p4", code: -1, userInfo: [NSLocalizedDescriptionKey: "URL 无效"])))
+            return
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 60
+        req.setValue("P4CAN-Fusion-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
+        if let accept = accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
+        if !token.isEmpty, let host = url.host, host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        let dl = P4Downloader(request: req, expectedSize: expectedSize, onProgress: onProgress, completion: completion)
+        activeDownloader = dl
+        dl.start()
+    }
+
+    private func handleAppInvoke(_ body: [String: Any]) {
+        let method = body["method"] as? String ?? ""
+        let cbId = (body["cbId"] as? NSNumber)?.intValue ?? 0
+        let argsText = body["args"] as? String ?? "{}"
+        var args: [String: Any] = [:]
+        if let ad = argsText.data(using: .utf8), let ao = try? JSONSerialization.jsonObject(with: ad), let adict = ao as? [String: Any] { args = adict }
+        let defaults = UserDefaults.standard
+        let defaultUiUrl = "https://raw.githubusercontent.com/HalfBilt/P4CAN-Fusion/main/p4-ui-update.json"
+
+        switch method {
+        case "getState":
+            resolveApp(cbId: cbId, ok: true, payload: [
+                "ok": true, "available": true, "platform": "ios",
+                "connected": ready, "state": lastStateText, "device": connectedDeviceName,
+                "appVersion": appVersionName(), "appVersionCode": appVersionCode(),
+                "shellVersion": UiUpdater.shellVersion, "uiVersion": uiUpdater.currentVersion(),
+                "uiCustom": uiUpdater.hasCustomUi(), "uiLogTitle": uiUpdater.currentLogTitle(),
+                "savedDevice": defaults.string(forKey: "lastBleUuid") ?? ""
+            ])
+        case "scan":
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.userDisconnected = false
+                self.deviceStack?.arrangedSubviews.forEach { $0.removeFromSuperview() }
+                self.jsScanning = true
+                self.jsDevices.removeAll()
+                self.emitDevices()
+                self.bridge.startScan()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
+                    guard let self = self, self.jsScanning else { return }
+                    self.jsScanning = false
+                    self.bridge.stopScan()
+                }
+            }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "stopScan":
+            jsScanning = false
+            bridge.stopScan()
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "connect":
+            let id = args["id"] as? String ?? ""
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.bridge.stopScan()
+                self.jsScanning = false
+                if let uuid = UUID(uuidString: id) {
+                    defaults.set(uuid.uuidString, forKey: "lastBleUuid")
+                    if let d = self.jsDevices.first(where: { ($0["id"] as? String) == id }), let nm = d["name"] as? String {
+                        defaults.set(nm, forKey: "lastBleName")
+                    }
+                    self.userDisconnected = false
+                    self.bridge.connectByIdentifier(uuid)
+                } else if let saved = defaults.string(forKey: "lastBleUuid"), let uuid = UUID(uuidString: saved) {
+                    self.userDisconnected = false
+                    self.bridge.connectByIdentifier(uuid)
+                }
+            }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "disconnect":
+            DispatchQueue.main.async { [weak self] in
+                self?.userDisconnected = true
+                self?.bridge.disconnect()
+            }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "getUpdateSource":
+            resolveApp(cbId: cbId, ok: true, payload: [
+                "ok": true,
+                "url": defaults.string(forKey: "uiUpdateUrl") ?? defaultUiUrl,
+                "token": githubToken()
+            ])
+        case "setUpdateSource":
+            defaults.set((args["url"] as? String ?? defaultUiUrl).trimmingCharacters(in: .whitespacesAndNewlines), forKey: "uiUpdateUrl")
+            defaults.set((args["token"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines), forKey: "githubToken")
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "checkUiUpdate":
+            let url = defaults.string(forKey: "uiUpdateUrl") ?? defaultUiUrl
+            uiUpdater.fetchRemote(urlString: url, token: githubToken()) { [weak self] result in
+                guard let self = self else { return }
+                switch result {
+                case .failure(let err):
+                    self.resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": err.localizedDescription])
+                case .success(let bundle):
+                    self.pendingUiBundle = bundle
+                    let cur = self.uiUpdater.currentVersion()
+                    self.resolveApp(cbId: cbId, ok: true, payload: [
+                        "ok": true, "available": bundle.version > cur, "version": bundle.version,
+                        "current": cur, "minShell": bundle.minShell, "logTitle": bundle.logTitle
+                    ])
+                }
+            }
+        case "applyUiUpdate":
+            guard let b = pendingUiBundle else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "no-pending-update"])
+                return
+            }
+            do {
+                try uiUpdater.applyBundle(b)
+                pendingUiBundle = nil
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "version": b.version])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.loadDashboard() }
+            } catch {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "保存界面失败: \(error.localizedDescription)"])
+            }
+        case "importUiJson":
+            DispatchQueue.main.async { [weak self] in self?.openDocumentPicker(purpose: .uiJson) }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "picking": true])
+        case "resetUi":
+            uiUpdater.reset()
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.loadDashboard() }
+        case "checkFirmwareUpdate":
+            fetchLatestRelease { [weak self] rel in
+                self?.resolveApp(cbId: cbId, ok: true, payload: rel)
+            }
+        case "checkAppUpdate":
+            fetchLatestRelease { [weak self] rel in
+                guard let self = self else { return }
+                if (rel["ok"] as? Bool) == false {
+                    self.resolveApp(cbId: cbId, ok: true, payload: rel)
+                    return
+                }
+                let tag = rel["tag"] as? String ?? ""
+                let latest = self.parseVersion(tag)
+                let cur = self.parseVersion(self.appVersionName())
+                let assets = rel["assets"] as? [[String: Any]] ?? []
+                let ipa = assets.first(where: { ($0["name"] as? String ?? "").lowercased().hasSuffix(".ipa") })
+                let payload: [String: Any] = [
+                    "ok": true,
+                    "available": self.cmpVersion(latest, cur) > 0,
+                    "version": tag.hasPrefix("v") ? String(tag.dropFirst()) : tag,
+                    "tag": tag,
+                    "current": self.appVersionName(),
+                    "notes": rel["notes"] as? String ?? "",
+                    "url": rel["htmlUrl"] as? String ?? "",
+                    "canInstall": false,
+                    "size": ipa?["size"] as? Int ?? 0,
+                    "sha256": ipa?["sha256"] as? String ?? ""
+                ]
+                self.resolveApp(cbId: cbId, ok: true, payload: payload)
+            }
+        case "downloadAndOta":
+            let url = args["url"] as? String ?? ""
+            let sha = args["sha256"] as? String ?? ""
+            let expected = Int64(args["size"] as? Int ?? 0)
+            guard ready else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "ble-not-connected"])
+                return
+            }
+            guard !otaRunning else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "ota-running"])
+                return
+            }
+            otaRunning = true
+            emitOta("download", 0, Int(expected))
+            downloadFile(url, token: githubToken(), accept: "application/octet-stream", expectedSize: expected, onProgress: { [weak self] w, t in
+                self?.emitOta("download", Int(w), Int(t))
+            }, completion: { [weak self] result in
+                guard let self = self else { return }
+                self.activeDownloader = nil
+                switch result {
+                case .failure(let err):
+                    self.otaRunning = false
+                    self.emitOtaDone(false, err.localizedDescription)
+                    self.resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": err.localizedDescription])
+                case .success(let data):
+                    guard data.count >= 4096, data.first == 0xE9 else {
+                        self.otaRunning = false
+                        let msg = "不是有效的 OTA 固件 .bin（首字节应为 0xE9）"
+                        self.emitOtaDone(false, msg)
+                        self.resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": msg])
+                        return
+                    }
+                    if !sha.isEmpty && sha.lowercased() != self.sha256Hex(data) {
+                        self.otaRunning = false
+                        let msg = "SHA-256 校验失败，固件可能损坏或被篡改"
+                        self.emitOtaDone(false, msg)
+                        self.resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": msg])
+                        return
+                    }
+                    self.resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "size": data.count])
+                    self.emitOta("write", 0, data.count)
+                    self.otaFromJs = true
+                    self.bridge.otaStart(data)
+                }
+            })
+        case "pickFirmwareAndOta":
+            otaFromJs = true
+            DispatchQueue.main.async { [weak self] in self?.onOtaTapped() }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "picking": true])
+        case "openExternal":
+            if let s = args["url"] as? String, let url = URL(string: s) {
+                DispatchQueue.main.async { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
+            }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "toast":
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        default:
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "unknown-method"])
         }
     }
 
@@ -563,5 +1010,78 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         target?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+
+/// 带进度的文件下载器（在线固件 / APK / IPA 资产）。
+final class P4Downloader: NSObject, URLSessionDownloadDelegate {
+    private let request: URLRequest
+    private let expectedSize: Int64
+    private let onProgress: (Int64, Int64) -> Void
+    private let completion: (Result<Data, Error>) -> Void
+    private var session: URLSession?
+    private var finished = false
+    private var data: Data?
+
+    init(request: URLRequest, expectedSize: Int64,
+         onProgress: @escaping (Int64, Int64) -> Void,
+         completion: @escaping (Result<Data, Error>) -> Void) {
+        self.request = request
+        self.expectedSize = expectedSize
+        self.onProgress = onProgress
+        self.completion = completion
+        super.init()
+    }
+
+    func start() {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 60
+        cfg.timeoutIntervalForResource = 600
+        let s = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+        session = s
+        s.downloadTask(with: request).resume()
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedSize
+        DispatchQueue.main.async { self.onProgress(totalBytesWritten, total) }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        let code = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+        if code < 200 || code >= 300 {
+            finish(.failure(NSError(domain: "p4", code: code, userInfo: [NSLocalizedDescriptionKey: "HTTP \(code)"])))
+            return
+        }
+        do {
+            let d = try Data(contentsOf: location)
+            data = d
+            let total = max(d.count, Int(expectedSize))
+            DispatchQueue.main.async { self.onProgress(Int64(d.count), Int64(total)) }
+        } catch {
+            finish(.failure(error))
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error = error {
+            finish(.failure(error))
+            return
+        }
+        if let d = data {
+            finish(.success(d))
+        } else {
+            finish(.failure(NSError(domain: "p4", code: -2, userInfo: [NSLocalizedDescriptionKey: "下载失败"])))
+        }
+    }
+
+    private func finish(_ result: Result<Data, Error>) {
+        if finished { return }
+        finished = true
+        session?.finishTasksAndInvalidate()
+        DispatchQueue.main.async { self.completion(result) }
     }
 }

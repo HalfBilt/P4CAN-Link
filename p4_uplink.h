@@ -21,6 +21,12 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 #include <esp_netif.h>
+#include <esp_wifi.h>
+#include <sys/socket.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <errno.h>
 #include <Preferences.h>
 #include "dhcpserver/dhcpserver.h"
 #include "dhcpserver/dhcpserver_options.h"
@@ -68,8 +74,27 @@ static uint32_t p4UpLastApEpoch = 0;
 static volatile bool p4UpDnsNeedResync = false;
 static char p4UpLastErr[40] = "";
 static char p4UpApDnsStr[20] = "223.5.5.5";
+// ── 稳定性增强（P4 + C6 ESP-Hosted 单射频 APSTA）──
+static uint8_t p4UpRealChannel = 0;        // 当前射频真实工作信道（AP 与 STA 共用信道）
+static int p4UpProbeFd = -1;               // 非阻塞 TCP 健康探测 socket
+static uint8_t p4UpProbeKind = 0;          // 0=网关存活探测 1=外网连通探测
+static uint32_t p4UpProbeStartMs = 0;
+static uint32_t p4UpLastGwProbeMs = 0;
+static uint32_t p4UpLastNetProbeMs = 0;
+static uint8_t p4UpGwFails = 0;            // 网关连续探测失败次数
+static bool p4UpGwOk = false;              // 网关最近探测是否可达
+static bool p4UpNetOk = false;             // 外网最近探测是否可达
+static uint32_t p4UpLastGwRttMs = 0;
+static uint32_t p4UpLastNetRttMs = 0;
+static uint32_t p4UpLinkUpMs = 0;          // 本次 STA 连上上游的时间戳（DHCP 宽限用）
+static uint32_t p4UpReconnects = 0;        // 自动恢复重连累计次数
+static bool p4UpSubnetConflictFlag = false;
+static char p4UpLastDropReason[32] = "";
+
 
 static bool p4UplinkWanted() { return p4UpEnabled && p4UpHaveCfg; }
+static void p4UpProbeClose();
+static void p4UpRecoverNow(const char *reason, bool manual);
 
 static void p4UpForceNoSleep() {
   WiFi.setSleep(false);
@@ -158,6 +183,7 @@ static void p4UpDisable() {
   p4UpConnecting = false;
   p4UpMissStreak = 0;
   p4UpConnected = false;
+  p4UpProbeClose();
   p4UpNapt = false;
   p4UpDnsOk = false;
   p4UpConnectedMs = 0;
@@ -238,7 +264,11 @@ static bool p4UpEnableNapt() {
   esp_netif_t *sta = WiFi.STA.netif();
   esp_netif_t *ap = WiFi.AP.netif();
   if (!sta || !ap) return false;
-  (void)p4UpCheckSubnetConflict();
+  p4UpSubnetConflictFlag = p4UpCheckSubnetConflict();
+  if (p4UpSubnetConflictFlag) {
+    WiFi.AP.enableNAPT(false);
+    return false;
+  }
   // 将上游 STA 设为 lwIP 默认路由出口（ESP-Hosted AP->STA 转发依赖 netif_default）。
   (void)WiFi.STA.setDefault();
   if (WiFi.AP.enableNAPT(true)) return true;
@@ -318,9 +348,11 @@ static void p4UpBeginStaChannel(int32_t ch, const uint8_t *bssid) {
   WiFi.setAutoReconnect(false);
   p4UpForceNoSleep();
   WiFi.setScanMethod(WIFI_FAST_SCAN);
-  if (ch > 0 && bssid != nullptr) {
-    if (p4UpPass.length() > 0) WiFi.begin(p4UpSsid.c_str(), p4UpPass.c_str(), ch, bssid, true);
-    else WiFi.begin(p4UpSsid.c_str(), nullptr, ch, bssid, true);
+  // 只锁定信道、不绑定单一 BSSID：Mesh 多节点同信道时可自动挑信号最好的节点，减少关联拒绝
+  (void)bssid;
+  if (ch > 0) {
+    if (p4UpPass.length() > 0) WiFi.begin(p4UpSsid.c_str(), p4UpPass.c_str(), ch, nullptr, true);
+    else WiFi.begin(p4UpSsid.c_str(), nullptr, ch, nullptr, true);
   } else {
     if (p4UpPass.length() > 0) WiFi.begin(p4UpSsid.c_str(), p4UpPass.c_str());
     else WiFi.begin(p4UpSsid.c_str());
@@ -420,10 +452,110 @@ static String p4UpScanJson() {
 }
 
 static uint32_t p4UpBackoffDelayMs(uint32_t misses) {
-  if (misses <= 1u) return P4_UP_RETRY_STEP1_MS;
-  if (misses == 2u) return P4_UP_RETRY_STEP2_MS;
-  return P4_UP_RETRY_STEP3_MS;
+  uint32_t base = (misses <= 1u) ? P4_UP_RETRY_STEP1_MS : ((misses == 2u) ? P4_UP_RETRY_STEP2_MS : P4_UP_RETRY_STEP3_MS);
+  // ±15% 抖动，避免网络恢复瞬间所有尝试撞在一起
+  const uint32_t jitter = (uint32_t)(esp_random() % 31u); // 0..30 (%)
+  return (base * (85u + jitter)) / 100u;
 }
+
+// ── 非阻塞 TCP 存活/连通性探测（不卡 loop，不阻塞 Web/CAN）──
+static void p4UpProbeClose() {
+  if (p4UpProbeFd >= 0) {
+    close(p4UpProbeFd);
+    p4UpProbeFd = -1;
+  }
+}
+
+static void p4UpStartTcpProbe(uint32_t ipRaw, uint16_t port, uint8_t kind, uint32_t now) {
+  if (p4UpProbeFd >= 0 || ipRaw == 0u) return;
+  int fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (fd < 0) return;
+  (void)fcntl(fd, F_SETFL, O_NONBLOCK);
+  struct sockaddr_in sa = {};
+  sa.sin_family = AF_INET;
+  sa.sin_port = htons(port);
+  sa.sin_addr.s_addr = ipRaw;
+  const int r = connect(fd, (struct sockaddr *)&sa, sizeof(sa));
+  if (r == 0) {
+    close(fd);
+    if (kind == 0u) { p4UpGwOk = true; p4UpGwFails = 0; p4UpLastGwRttMs = 1u; }
+    else { p4UpNetOk = true; p4UpLastNetRttMs = 1u; }
+    return;
+  }
+  if (errno == EINPROGRESS || errno == EWOULDBLOCK) {
+    p4UpProbeFd = fd;
+    p4UpProbeKind = kind;
+    p4UpProbeStartMs = now;
+  } else {
+    close(fd);
+  }
+}
+
+// 返回：0 仍在进行，1 已完成一次探测，-1 无进行中的探测
+static int p4UpPollTcpProbe(uint32_t now) {
+  if (p4UpProbeFd < 0) return -1;
+  fd_set wfds;
+  FD_ZERO(&wfds);
+  FD_SET(p4UpProbeFd, &wfds);
+  struct timeval tv = {0, 0};
+  const int sel = select(p4UpProbeFd + 1, nullptr, &wfds, nullptr, &tv);
+  const uint32_t elapsed = (uint32_t)(now - p4UpProbeStartMs);
+  if (sel <= 0 && elapsed < 1800u) return 0;
+
+  int soErr = ETIMEDOUT;
+  bool doneOk = false;
+  if (sel > 0 && FD_ISSET(p4UpProbeFd, &wfds)) {
+    socklen_t sl = sizeof(soErr);
+    if (getsockopt(p4UpProbeFd, SOL_SOCKET, SO_ERROR, &soErr, &sl) != 0) soErr = ECONNRESET;
+    // 网关探测：connect 成功(端口开着)或 ECONNREFUSED(对端回 RST，证明网关主机活着)都算链路正常
+    doneOk = (soErr == 0) || (p4UpProbeKind == 0u && soErr == ECONNREFUSED);
+  }
+  const uint8_t kind = p4UpProbeKind;
+  p4UpProbeClose();
+  if (kind == 0u) {
+    p4UpLastGwRttMs = elapsed ? elapsed : 1u;
+    p4UpGwOk = doneOk;
+    if (doneOk) p4UpGwFails = 0;
+    else if (p4UpGwFails < 255u) p4UpGwFails++;
+  } else {
+    p4UpLastNetRttMs = elapsed ? elapsed : 1u;
+    p4UpNetOk = doneOk;
+  }
+  return 1;
+}
+
+static void p4UpRecoverNow(const char *reason, bool manual) {
+  uint32_t now = (uint32_t)millis();
+  p4UpProbeClose();
+  WiFi.AP.enableNAPT(false);
+  p4UpConnected = false;
+  p4UpNapt = false;
+  p4UpDnsOk = false;
+  p4UpProbeActive = false;
+  p4UpConnecting = false;
+  p4UpBgScanning = false;
+  p4UpGwFails = 0;
+  p4UpGwOk = false;
+  p4DnsProxyUpdateRuntime(false, 0u);
+  p4UpPauseStaQuietly();
+  if (reason && reason[0]) snprintf(p4UpLastDropReason, sizeof(p4UpLastDropReason), "%s", reason);
+  if (!manual) {
+    p4UpReconnects++;
+    p4UpMissStreak = 1;
+    p4UpLastTryMs = now - P4_UP_RETRY_STEP1_MS + 5000u; // 5 秒后开始快速重连
+  } else {
+    p4UpMissStreak = 0;
+    p4UpLastTryMs = 0;
+    p4UpPending = true;
+    p4UpManualTrigger = true;
+  }
+}
+
+static void p4UpReconnectManual() {
+  if (!p4UpHaveCfg || !p4UpEnabled) return;
+  p4UpRecoverNow("manual-reconnect", true);
+}
+
 
 // 由 loop() 动态按返回间隔推进：单信道 40ms 探测后即刻回主信道，未命中则切回纯 WIFI_AP 退避。
 static uint32_t p4UpLoop() {
@@ -431,6 +563,7 @@ static uint32_t p4UpLoop() {
 
   // OTA 或总线维护期间停止 STA 扫描与重连，避免单射频抢占信道导致断线。
   if (otaInProgress || canMaintenanceActive()) {
+    p4UpProbeClose();
     p4UpProbeActive = false;
     p4UpManualTrigger = false;
     if (p4UpBgScanning && WiFi.scanComplete() != WIFI_SCAN_RUNNING) {
@@ -445,6 +578,7 @@ static uint32_t p4UpLoop() {
   }
 
   if (!p4UplinkWanted()) {
+    p4UpProbeClose();
     p4UpConnected = false;
     p4UpConnecting = false;
     p4UpProbeActive = false;
@@ -461,6 +595,7 @@ static uint32_t p4UpLoop() {
     return 1000u;
   }
 
+  (void)p4UpPollTcpProbe(now);
   const bool linked = (WiFi.status() == WL_CONNECTED);
   if (linked) {
     p4UpConnecting = false;
@@ -472,10 +607,19 @@ static uint32_t p4UpLoop() {
       p4UpBgScanning = false;
     }
     p4UpMissStreak = 0;
-    const int32_t curCh = WiFi.channel();
+    uint8_t wifiPrimary = 0;
+    wifi_second_chan_t wifiSecond = WIFI_SECOND_CHAN_NONE;
+    if (esp_wifi_get_channel(&wifiPrimary, &wifiSecond) == ESP_OK && wifiPrimary > 0) {
+      p4UpRealChannel = wifiPrimary;
+    }
+    const int32_t curCh = p4UpRealChannel ? p4UpRealChannel : WiFi.channel();
     if (curCh > 0 && curCh < 255) p4UpLastChan = (uint8_t)curCh;
     const bool apRestarted = (p4NetworkApConfigEpoch != p4UpLastApEpoch);
     if (!p4UpConnected || apRestarted || p4UpDnsNeedResync) {
+      if (!p4UpConnected) p4UpLinkUpMs = now;
+      p4UpGwFails = 0;
+      p4UpLastGwProbeMs = now;
+      p4UpLastNetProbeMs = now;
       p4UpConnected = true;
       p4UpConnectedMs = (apRestarted || p4UpDnsNeedResync) && p4UpConnectedMs ? p4UpConnectedMs : now;
       p4UpLastApEpoch = p4NetworkApConfigEpoch;
@@ -487,11 +631,31 @@ static uint32_t p4UpLoop() {
       if (!p4UpDnsOk) p4UpDnsOk = p4UpSyncDns();
       p4UpNapt = p4UpEnableNapt();
     }
+
+    // DHCP 拿不到 IP 假在线自愈：连上 15s 后仍为 0.0.0.0 则重关联
+    if ((uint32_t)(now - p4UpLinkUpMs) > 15000u && (uint32_t)WiFi.localIP() == 0u) {
+      p4UpRecoverNow("dhcp-no-ip", false);
+      return 1000u;
+    }
+    // 网关链路健康探测（每 8s 一次，连续 3 次超时不可达才触发重连，区分端口关闭与掉线）
+    if ((uint32_t)(now - p4UpLastGwProbeMs) >= 8000u && (uint32_t)(now - p4UpLinkUpMs) > 10000u) {
+      p4UpLastGwProbeMs = now;
+      p4UpStartTcpProbe((uint32_t)WiFi.gatewayIP(), 53u, 0u, now);
+    }
+    // 外网互联网可达性探测（每 20s 一次，仅作状态展示，不在受限内网环境下误判重启 STA）
+    if ((uint32_t)(now - p4UpLastNetProbeMs) >= 20000u) {
+      p4UpLastNetProbeMs = now;
+      p4UpStartTcpProbe((uint32_t)IPAddress(223, 5, 5, 5), 53u, 1u, now);
+    }
+    if (p4UpGwFails >= 3u) {
+      p4UpRecoverNow("gateway-unreachable", false);
+    }
     return 1000u;
   }
 
   if (p4UpConnected || p4UpNapt) {
     // 热点离线后关闭 AP 转发与 DNS 代理，同时维持 WIFI_AP_STA 不折腾 SoftAP 状态机，稳定保活热点。
+    p4UpProbeClose();
     WiFi.AP.enableNAPT(false);
     p4UpConnected = false;
     p4UpNapt = false;
@@ -652,12 +816,32 @@ static uint32_t p4UpLoop() {
 }
 
 static String p4UpStatusJson() {
+  uint32_t now = (uint32_t)millis();
+  uint32_t nextRetrySec = 0;
+  if (p4UplinkWanted() && !p4UpConnected && !p4UpConnecting && !p4UpProbeActive && !p4UpBgScanning && !p4UpPending) {
+    uint32_t delayMs = (p4UpMissStreak == 0) ? P4_UP_RELINK_DELAY_MS : p4UpBackoffDelayMs(p4UpMissStreak);
+    int32_t rem = (int32_t)(p4UpLastTryMs + delayMs - now);
+    if (rem > 0) nextRetrySec = (uint32_t)((rem + 999) / 1000);
+  }
   String j = "{";
   j += "\"enabled\":"; j += p4UpEnabled ? "true" : "false";
   j += ",\"haveCfg\":"; j += p4UpHaveCfg ? "true" : "false";
   j += ",\"ssid\":\""; j += p4UpJsonEscape(p4UpSsid); j += "\"";
   j += ",\"connected\":"; j += p4UpConnected ? "true" : "false";
+  j += ",\"staLink\":"; j += (WiFi.status() == WL_CONNECTED) ? "true" : "false";
+  j += ",\"connecting\":"; j += (p4UpConnecting || p4UpProbeActive || p4UpBgScanning) ? "true" : "false";
   j += ",\"napt\":"; j += p4UpNapt ? "true" : "false";
+  j += ",\"subnetConflict\":"; j += p4UpSubnetConflictFlag ? "true" : "false";
+  j += ",\"apIp\":\""; j += WiFi.softAPIP().toString(); j += "\"";
+  j += ",\"channel\":"; j += (unsigned int)p4UpRealChannel; j += "";
+  j += ",\"gatewayOk\":"; j += p4UpGwOk ? "true" : "false";
+  j += ",\"internetOk\":"; j += p4UpNetOk ? "true" : "false";
+  j += ",\"gatewayRttMs\":"; j += (unsigned long)p4UpLastGwRttMs;
+  j += ",\"netRttMs\":"; j += (unsigned long)p4UpLastNetRttMs;
+  j += ",\"gatewayFails\":"; j += (unsigned int)p4UpGwFails;
+  j += ",\"autoHeals\":"; j += (unsigned long)p4UpReconnects;
+  j += ",\"nextRetryInSec\":"; j += (unsigned long)nextRetrySec;
+  j += ",\"lastDropReason\":\""; j += p4UpLastDropReason; j += "\"";
   j += ",\"dnsOk\":"; j += p4UpDnsOk ? "true" : "false";
   j += ",\"apDns\":\""; j += p4UpApDnsStr; j += "\"";
   j += ",\"ip\":\""; j += p4UpConnected ? WiFi.localIP().toString() : String(""); j += "\"";

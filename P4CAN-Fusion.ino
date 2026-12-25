@@ -80,7 +80,7 @@
 #include "json_writer_arduino.h"
 
 // 上游 v3.35.3 基线 + P4can-No-Reboot 免重启 + 灯光/领航/副驾座椅记忆 + Wi-Fi 稳定性增强
-#define FW_VERSION "v2.0.0-Fusion"
+#define FW_VERSION "v2.1.0-Fusion"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -103,6 +103,8 @@
 // No-Reboot 侧独有、上游没有的两个模块：Wi-Fi 中继（AP+STA+NAPT+DNS过滤）与独立抓包
 #include "p4_dns_filter.h"
 #include "p4_uplink.h"
+#include "vehicle_telemetry.h"
+#include "board_diag.h"
 #include "feifan_capture.h"
 #include "p4_ble_bridge.h"
 #include "web_api.h"
@@ -351,6 +353,8 @@ void setup() {
     P4CAN_SERIAL_PRINTLN("S3XY: OFF · BLE task not started");
   }
 
+  vehicleTelemetryBegin();
+  boardDiagBegin();
   P4CAN_SERIAL_PRINTLN("BOOT OK");
   // PCAN BLE 控制桥：任务自身等待 AP 首次就绪后才启动主机/广播。
   p4BleBridgeStartTask();
@@ -386,6 +390,7 @@ void loop() {
   }
 #endif
   // Wi-Fi 中继：由 p4UpLoop() 动态返回下一次调度间隔（250-1000 ms），不阻塞任何总线。
+  boardDiagTick();
   const uint32_t upWaitMs = p4UpLoop();
   vTaskDelay(pdMS_TO_TICKS(upWaitMs));
 }

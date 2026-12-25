@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -36,9 +37,18 @@ import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +73,12 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService bleIo = Executors.newSingleThreadExecutor();
+    private final ExecutorService appIo = Executors.newSingleThreadExecutor();
+    private static final String REPO = "HalfBilt/P4CAN-Fusion";
+    private final Map<String, String> jsDevices = new LinkedHashMap<>();
+    private volatile String lastStateText = "未连接";
+    private volatile UiUpdater.UiBundle pendingUiBundle = null;
+    private volatile boolean otaFromJs = false;
     private final Map<String, String> foundDevices = new LinkedHashMap<>();
     private final ArrayList<String> deviceLabels = new ArrayList<>();
     private final ArrayList<String> deviceAddrs = new ArrayList<>();
@@ -305,7 +321,598 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         }
     }
 
+    // ── 统一 JS 原生桥（P4AppNative.invoke）─────────────────────────────────
+    private interface ProgressCallback {
+        void onProgress(long written, long total);
+    }
+
+    private static JSONObject errObj(String msg) {
+        try {
+            return new JSONObject().put("ok", false).put("error", msg == null ? "error" : msg);
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private void resolveJs(int cbId, boolean ok, JSONObject payload) {
+        final String js = "window.__p4AppResolve&&window.__p4AppResolve(" + cbId + "," + (ok ? "true" : "false") + ","
+                + JSONObject.quote(payload == null ? "{}" : payload.toString()) + ");";
+        mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
+    }
+
+    private void emitJsEvent(JSONObject ev) {
+        if (ev == null) return;
+        final String js = "window.__p4AppEvent&&window.__p4AppEvent(" + JSONObject.quote(ev.toString()) + ");";
+        mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
+    }
+
+    private void emitBleState() {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("type", "ble");
+            ev.put("connected", bleReady);
+            ev.put("state", lastStateText);
+            ev.put("device", prefs.getString("last_bt_name", ""));
+            emitJsEvent(ev);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitDevices() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (Map.Entry<String, String> e : jsDevices.entrySet()) {
+                String[] p = e.getValue().split("\\|", 2);
+                JSONObject d = new JSONObject();
+                d.put("id", e.getKey());
+                d.put("name", p[0]);
+                d.put("rssi", p.length > 1 ? Integer.parseInt(p[1]) : 0);
+                arr.put(d);
+            }
+            JSONObject ev = new JSONObject();
+            ev.put("type", "devices");
+            ev.put("devices", arr);
+            emitJsEvent(ev);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitOta(String phase, long written, long total) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("type", "ota");
+            ev.put("phase", phase);
+            ev.put("written", written);
+            ev.put("total", total);
+            ev.put("percent", total > 0 ? (int) Math.min(100, written * 100 / total) : 0);
+            emitJsEvent(ev);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitOtaDone(boolean ok, String message) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("type", "otaDone");
+            ev.put("ok", ok);
+            ev.put("message", message == null ? "" : message);
+            emitJsEvent(ev);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitAppDownload(long written, long total) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("type", "appDownload");
+            ev.put("written", written);
+            ev.put("total", total);
+            ev.put("percent", total > 0 ? (int) Math.min(100, written * 100 / total) : 0);
+            emitJsEvent(ev);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitAppInstall(boolean ok, String message) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("type", "appInstall");
+            ev.put("ok", ok);
+            ev.put("message", message == null ? "" : message);
+            emitJsEvent(ev);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String appVersionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName == null ? "2.1.0" : pi.versionName;
+        } catch (Exception e) {
+            return "2.1.0";
+        }
+    }
+
+    private long appVersionCode() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+        } catch (Exception e) {
+            return 3;
+        }
+    }
+
+    private String githubToken() {
+        return prefs.getString("github_token", "");
+    }
+
+    private static String sha256Hex(byte[] data) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(data);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format(Locale.US, "%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static int[] parseVersion(String s) {
+        if (s == null) return new int[]{0, 0, 0};
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?").matcher(s);
+        if (m.find()) {
+            return new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)),
+                    m.group(3) != null ? Integer.parseInt(m.group(3)) : 0};
+        }
+        return new int[]{0, 0, 0};
+    }
+
+    private static int cmpVersion(int[] a, int[] b) {
+        for (int i = 0; i < 3; i++) {
+            if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+        }
+        return 0;
+    }
+
+    private String httpGetText(String url, String token, String accept) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(25000);
+        c.setRequestProperty("User-Agent", "P4CAN-Fusion-App/" + appVersionName());
+        if (accept != null) c.setRequestProperty("Accept", accept);
+        if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+        int code = c.getResponseCode();
+        InputStream in = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        if (in != null) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
+            in.close();
+        }
+        c.disconnect();
+        if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private byte[] httpDownload(String url, String token, String accept, long expectedSize, ProgressCallback cb) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("User-Agent", "P4CAN-Fusion-App/" + appVersionName());
+        if (accept != null) c.setRequestProperty("Accept", accept);
+        if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setInstanceFollowRedirects(true);
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) {
+            c.disconnect();
+            throw new IOException("HTTP " + code);
+        }
+        long total = c.getContentLengthLong();
+        if (total <= 0) total = expectedSize;
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        InputStream in = c.getInputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        long written = 0, lastEmit = 0;
+        while ((n = in.read(buf)) != -1) {
+            bos.write(buf, 0, n);
+            written += n;
+            if (cb != null && (written - lastEmit >= 32768 || (total > 0 && written >= total))) {
+                lastEmit = written;
+                cb.onProgress(written, total);
+            }
+        }
+        in.close();
+        c.disconnect();
+        if (cb != null) cb.onProgress(written, total > 0 ? total : written);
+        return bos.toByteArray();
+    }
+
+    private JSONObject fetchLatestRelease() throws Exception {
+        String token = githubToken();
+        String txt = httpGetText("https://api.github.com/repos/" + REPO + "/releases?per_page=10", token, "application/vnd.github+json");
+        JSONArray arr = new JSONArray(txt);
+        JSONObject rel = null;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject r = arr.getJSONObject(i);
+            if (!r.optBoolean("draft", false)) { rel = r; break; }
+        }
+        if (rel == null) throw new IOException("未找到 Release");
+        JSONArray assets = rel.optJSONArray("assets");
+        Map<String, String> shaMap = new HashMap<>();
+        if (assets != null) {
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                if ("manifest.json".equals(a.optString("name"))) {
+                    try {
+                        String mt = httpGetText(a.optString("url"), token, "application/octet-stream");
+                        JSONObject mo = new JSONObject(mt);
+                        java.util.Iterator<String> it = mo.keys();
+                        while (it.hasNext()) {
+                            String k = it.next();
+                            JSONObject e = mo.optJSONObject(k);
+                            if (e != null && e.has("sha256")) shaMap.put(k, e.optString("sha256"));
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    break;
+                }
+            }
+        }
+        JSONArray out = new JSONArray();
+        if (assets != null) {
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                JSONObject o = new JSONObject();
+                String nm = a.optString("name");
+                o.put("name", nm);
+                o.put("size", a.optLong("size"));
+                o.put("url", a.optString("url"));
+                o.put("browserUrl", a.optString("browser_download_url"));
+                o.put("sha256", shaMap.containsKey(nm) ? shaMap.get(nm) : "");
+                out.put(o);
+            }
+        }
+        JSONObject res = new JSONObject();
+        res.put("ok", true);
+        res.put("tag", rel.optString("tag_name"));
+        res.put("name", rel.optString("name"));
+        res.put("notes", rel.optString("body"));
+        res.put("htmlUrl", rel.optString("html_url"));
+        res.put("prerelease", rel.optBoolean("prerelease"));
+        res.put("assets", out);
+        return res;
+    }
+
+    private void installApk(File apk) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                toast("请允许「安装未知来源应用」后再次点击安装");
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+                emitAppInstall(false, "需要允许安装未知来源应用，授权后请再次点击安装");
+                return;
+            }
+            Uri uri = ApkProvider.uriFor(apk);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            emitAppInstall(true, "已调起系统安装器");
+        } catch (Exception e) {
+            emitAppInstall(false, e.getMessage() == null ? "无法调起安装器" : e.getMessage());
+        }
+    }
+
+    private void handleInvoke(final String method, final JSONObject args, final int cbId) {
+        try {
+            switch (method == null ? "" : method) {
+                case "getState": {
+                    JSONObject o = new JSONObject();
+                    o.put("ok", true);
+                    o.put("available", true);
+                    o.put("platform", "android");
+                    o.put("connected", bleReady);
+                    o.put("state", lastStateText);
+                    o.put("device", prefs.getString("last_bt_name", ""));
+                    o.put("appVersion", appVersionName());
+                    o.put("appVersionCode", appVersionCode());
+                    o.put("shellVersion", UiUpdater.SHELL_VERSION);
+                    JSONObject meta = uiUpdater.currentMeta();
+                    o.put("uiVersion", meta.optInt("version", 3));
+                    o.put("uiCustom", new File(getFilesDir(), "ui-update.html").isFile());
+                    o.put("uiLogTitle", meta.optString("logTitle", ""));
+                    o.put("savedDevice", prefs.getString("last_bt_addr", ""));
+                    resolveJs(cbId, true, o);
+                    break;
+                }
+                case "scan": {
+                    mainHandler.post(() -> {
+                        if (!hasBlePermissions()) {
+                            ensurePermissionsAndScan();
+                            return;
+                        }
+                        userDisconnected = false;
+                        jsDevices.clear();
+                        emitDevices();
+                        ble.startScan((name, address, rssi) -> mainHandler.post(() -> {
+                            jsDevices.put(address, name + "|" + rssi);
+                            emitDevices();
+                        }));
+                        mainHandler.postDelayed(() -> ble.stopScan(), 12000);
+                    });
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                case "stopScan": {
+                    mainHandler.post(() -> ble.stopScan());
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                case "connect": {
+                    final String id = args.optString("id", "");
+                    mainHandler.post(() -> {
+                        ble.stopScan();
+                        String addr = id.isEmpty() ? prefs.getString("last_bt_addr", "") : id;
+                        if (addr.isEmpty()) {
+                            autoConnectSaved();
+                            return;
+                        }
+                        prefs.edit().putString("last_bt_addr", addr).apply();
+                        userDisconnected = false;
+                        ble.connectByAddress(addr);
+                    });
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                case "disconnect": {
+                    mainHandler.post(() -> {
+                        userDisconnected = true;
+                        ble.disconnect();
+                    });
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                case "getUpdateSource": {
+                    JSONObject o = new JSONObject();
+                    o.put("ok", true);
+                    o.put("url", prefs.getString("ui_update_url", DEFAULT_UPDATE_URL));
+                    o.put("token", prefs.getString("github_token", ""));
+                    resolveJs(cbId, true, o);
+                    break;
+                }
+                case "setUpdateSource": {
+                    prefs.edit()
+                            .putString("ui_update_url", args.optString("url", DEFAULT_UPDATE_URL).trim())
+                            .putString("github_token", args.optString("token", "").trim())
+                            .apply();
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                case "checkUiUpdate": {
+                    String url = prefs.getString("ui_update_url", DEFAULT_UPDATE_URL);
+                    String token = prefs.getString("github_token", "");
+                    uiUpdater.fetchRemote(url, token, (bundle, error) -> {
+                        if (error != null) {
+                            resolveJs(cbId, true, errObj(error.getMessage()));
+                            return;
+                        }
+                        try {
+                            int cur = uiUpdater.currentMeta().optInt("version", 1);
+                            pendingUiBundle = bundle;
+                            JSONObject o = new JSONObject();
+                            o.put("ok", true);
+                            o.put("available", bundle.version > cur);
+                            o.put("version", bundle.version);
+                            o.put("current", cur);
+                            o.put("minShell", bundle.minShell);
+                            o.put("logTitle", bundle.logTitle);
+                            resolveJs(cbId, true, o);
+                        } catch (Exception e) {
+                            resolveJs(cbId, true, errObj(e.getMessage()));
+                        }
+                    });
+                    break;
+                }
+                case "applyUiUpdate": {
+                    UiUpdater.UiBundle b = pendingUiBundle;
+                    if (b == null) {
+                        resolveJs(cbId, true, errObj("no-pending-update"));
+                        break;
+                    }
+                    try {
+                        uiUpdater.applyBundle(b, "remote-js");
+                        pendingUiBundle = null;
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("version", b.version);
+                        resolveJs(cbId, true, o);
+                        mainHandler.postDelayed(this::loadLocalDashboard, 350);
+                    } catch (Exception e) {
+                        resolveJs(cbId, true, errObj("保存界面失败: " + e.getMessage()));
+                    }
+                    break;
+                }
+                case "importUiJson": {
+                    mainHandler.post(this::pickJsonFile);
+                    resolveJs(cbId, true, new JSONObject().put("ok", true).put("picking", true));
+                    break;
+                }
+                case "resetUi": {
+                    uiUpdater.reset();
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    mainHandler.postDelayed(this::loadLocalDashboard, 250);
+                    break;
+                }
+                case "checkFirmwareUpdate": {
+                    resolveJs(cbId, true, fetchLatestRelease());
+                    break;
+                }
+                case "checkAppUpdate": {
+                    JSONObject rel = fetchLatestRelease();
+                    String tag = rel.optString("tag");
+                    int[] latest = parseVersion(tag);
+                    int[] cur = parseVersion(appVersionName());
+                    JSONObject o = new JSONObject();
+                    o.put("ok", true);
+                    o.put("available", cmpVersion(latest, cur) > 0);
+                    o.put("version", tag.replaceFirst("^v", ""));
+                    o.put("tag", tag);
+                    o.put("current", appVersionName());
+                    o.put("notes", rel.optString("notes"));
+                    o.put("url", rel.optString("htmlUrl"));
+                    o.put("canInstall", true);
+                    JSONArray assets = rel.optJSONArray("assets");
+                    boolean found = false;
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject a = assets.getJSONObject(i);
+                            String nm = a.optString("name");
+                            if (nm.toLowerCase(Locale.US).endsWith(".apk")) {
+                                o.put("apkUrl", a.optString("url"));
+                                o.put("apkName", nm);
+                                o.put("size", a.optLong("size"));
+                                o.put("sha256", a.optString("sha256"));
+                                found = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!found) {
+                        o.put("available", false);
+                        o.put("error", "release-no-apk");
+                    }
+                    resolveJs(cbId, true, o);
+                    break;
+                }
+                case "downloadAndOta": {
+                    final String url = args.optString("url", "");
+                    final String sha = args.optString("sha256", "");
+                    final long expected = args.optLong("size", 0);
+                    if (!bleReady) {
+                        resolveJs(cbId, true, errObj("ble-not-connected"));
+                        break;
+                    }
+                    if (otaRunning) {
+                        resolveJs(cbId, true, errObj("ota-running"));
+                        break;
+                    }
+                    otaRunning = true;
+                    try {
+                        byte[] data = httpDownload(url, githubToken(), "application/octet-stream", expected,
+                                (w, t) -> emitOta("download", w, t));
+                        if (data.length < 4096 || (data[0] & 0xFF) != 0xE9) {
+                            throw new IOException("不是有效的 OTA 固件 .bin（首字节应为 0xE9）");
+                        }
+                        if (!sha.isEmpty() && !sha.equalsIgnoreCase(sha256Hex(data))) {
+                            throw new IOException("SHA-256 校验失败，固件可能损坏或被篡改");
+                        }
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("size", data.length);
+                        resolveJs(cbId, true, o);
+                        mainHandler.post(() -> {
+                            emitOta("write", 0, data.length);
+                            ble.otaStart(data, new BleBridge.Listener() {
+                                @Override public void onState(String text) { }
+                                @Override public void onReady(String info) { }
+                                @Override public void onDisconnected() { }
+                                @Override public void onOtaProgress(int written, int total) { emitOta("write", written, total); }
+                                @Override public void onOtaDone(boolean ok, String message) {
+                                    otaRunning = false;
+                                    statusView.setText(ok ? "OTA 完成，设备重启中" : "OTA 失败: " + message);
+                                    emitOtaDone(ok, message);
+                                    if (ok) {
+                                        ble.disconnect();
+                                        mainHandler.postDelayed(() -> { if (!isFinishing()) autoConnectSaved(); }, 12000);
+                                    }
+                                }
+                            });
+                        });
+                    } catch (Exception e) {
+                        otaRunning = false;
+                        emitOtaDone(false, e.getMessage());
+                        resolveJs(cbId, true, errObj(e.getMessage()));
+                    }
+                    break;
+                }
+                case "pickFirmwareAndOta": {
+                    otaFromJs = true;
+                    mainHandler.post(this::onOtaButton);
+                    resolveJs(cbId, true, new JSONObject().put("ok", true).put("picking", true));
+                    break;
+                }
+                case "installAppUpdate": {
+                    final String url = args.optString("url", "");
+                    final String name = args.optString("name", "");
+                    final String sha = args.optString("sha256", "");
+                    final long expected = args.optLong("size", 0);
+                    try {
+                        byte[] data = httpDownload(url, githubToken(), "application/octet-stream", expected,
+                                (w, t) -> emitAppDownload(w, t));
+                        if (data.length < 1024 || data[0] != 'P' || data[1] != 'K') {
+                            throw new IOException("下载的 APK 无效");
+                        }
+                        if (!sha.isEmpty() && !sha.equalsIgnoreCase(sha256Hex(data))) {
+                            throw new IOException("APK SHA-256 校验失败");
+                        }
+                        File dir = new File(getCacheDir(), "updates");
+                        if (!dir.exists()) dir.mkdirs();
+                        File out = new File(dir, (name != null && name.toLowerCase(Locale.US).endsWith(".apk"))
+                                ? name : "p4can-fusion-update.apk");
+                        try (FileOutputStream fos = new FileOutputStream(out)) {
+                            fos.write(data);
+                        }
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("path", out.getAbsolutePath());
+                        resolveJs(cbId, true, o);
+                        mainHandler.post(() -> installApk(out));
+                    } catch (Exception e) {
+                        emitAppInstall(false, e.getMessage());
+                        resolveJs(cbId, true, errObj(e.getMessage()));
+                    }
+                    break;
+                }
+                case "openExternal": {
+                    final String url = args.optString("url", "");
+                    mainHandler.post(() -> {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                        } catch (Exception ignored) {
+                        }
+                    });
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                case "toast": {
+                    toast(args.optString("text", ""));
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
+                    break;
+                }
+                default:
+                    resolveJs(cbId, true, errObj("unknown-method"));
+            }
+        } catch (Exception e) {
+            resolveJs(cbId, true, errObj(e.getMessage()));
+        }
+    }
+
     public class AppJsApi {
+        @JavascriptInterface
+        public void invoke(String method, String argsJson, int cbId) {
+            JSONObject a;
+            try {
+                a = (argsJson == null || argsJson.isEmpty()) ? new JSONObject() : new JSONObject(argsJson);
+            } catch (Exception e) {
+                a = new JSONObject();
+            }
+            final JSONObject fargs = a;
+            appIo.execute(() -> handleInvoke(method, fargs, cbId));
+        }
+
         @JavascriptInterface
         public String getUiInfo() {
             return uiUpdater.statusSummary();
@@ -421,7 +1028,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         list.setOnItemClickListener((parent, view, position, id) -> {
             if (position < 0 || position >= deviceAddrs.size()) return;
             String addr = deviceAddrs.get(position);
-            prefs.edit().putString("last_bt_addr", addr).apply();
+            prefs.edit().putString("last_bt_addr", addr).putString("last_bt_name", deviceLabels.get(position).split("\\n")[0].replaceAll("\\s*\\(.*$", "")).apply();
             ble.stopScan();
             dlg.dismiss();
             ble.connectByAddress(addr);
@@ -441,23 +1048,29 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     // ── BleBridge.Listener（回调已在主线程）─────────────────────────────────
     @Override
     public void onState(String text) {
+        lastStateText = text == null ? "" : text;
         statusView.setText(text);
+        emitBleState();
     }
 
     @Override
     public void onReady(String info) {
         bleReady = true;
         userDisconnected = false;
+        lastStateText = "已连接";
         connectBtn.setText("已连接");
         statusView.setText("蓝牙已连接 · " + info);
+        emitBleState();
         loadLocalDashboard();
     }
 
     @Override
     public void onDisconnected() {
         bleReady = false;
+        lastStateText = "已断开";
         connectBtn.setText("连接");
         statusView.setText("已断开 · 点击「连接」重新连接");
+        emitBleState();
         if (!userDisconnected && !otaRunning) {
             mainHandler.postDelayed(() -> {
                 if (!bleReady && !userDisconnected && !isFinishing()) autoConnectSaved();
@@ -468,12 +1081,23 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     @Override
     public void onOtaProgress(int written, int total) {
         if (total > 0) statusView.setText("蓝牙 OTA: " + (written * 100 / total) + "% (" + written + "/" + total + ")");
+        emitOta("write", written, total);
     }
 
     @Override
     public void onOtaDone(boolean ok, String message) {
         otaRunning = false;
         statusView.setText(ok ? "OTA 完成，设备重启中" : "OTA 失败: " + message);
+        if (otaFromJs) {
+            otaFromJs = false;
+            emitOtaDone(ok, message);
+            if (ok) {
+                ble.disconnect();
+                mainHandler.postDelayed(() -> { if (!isFinishing()) autoConnectSaved(); }, 12000);
+            }
+            return;
+        }
+        emitOtaDone(ok, message);
         new AlertDialog.Builder(this)
                 .setTitle(ok ? "固件升级完成" : "固件升级失败")
                 .setMessage(ok ? "板子正在重启，稍后将自动重连蓝牙。" : message)
@@ -733,6 +1357,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         ble.stopScan();
         ble.disconnect();
         bleIo.shutdownNow();
+        appIo.shutdownNow();
         super.onDestroy();
     }
 }

@@ -1,0 +1,527 @@
+#pragma once
+// ═══════════════════════════════════════════════════════════════════════════
+// P4CAN-Fusion 车辆状态只读遥测（CAN 被动监听，绝不发送任何 CAN 帧）
+//
+// 数据来源与致谢：
+//   · 社区 Model 3 CAN 数据库 joshwardell/Model3CAN.dbc（MIT）信号位定义
+//   · 基础固件 can_core.h / preheat_pure.h 的总线路由与温度解码口径
+//   · 电池健康 / SoH / 0x352 双格式能量段解析参考 lipanlp Tesla-P4CAN-Ultra 与
+//     dalathegreat Battery-Emulator 实车 BMS 帧验证结果（详见 THIRD_PARTY.md）
+//
+// 物理总线编号：BODY=0, CHASSIS=1, PARTY=2（与 p4_can.h 一致）。
+// 所有信号都记录「是否见过 + 最近一次收到时间戳」，JSON 里同时输出 *Seen 字段，
+// 页面在数据缺失/超期时显示 --，绝不拿 0 冒充真实车况。
+// ═══════════════════════════════════════════════════════════════════════════
+
+#include <Arduino.h>
+#include <Preferences.h>
+
+static portMUX_TYPE vtMux = portMUX_INITIALIZER_UNLOCKED;
+
+static inline uint32_t vtGetBitsLe(const uint8_t *d, uint8_t start, uint8_t len) {
+  uint32_t v = 0;
+  for (uint8_t i = 0; i < len; ++i) {
+    const uint8_t bit = start + i;
+    if (d[bit >> 3] & (1u << (bit & 7u))) v |= (1u << i);
+  }
+  return v;
+}
+
+struct VtTire {
+  uint16_t barX100 = 0;   // 胎压 bar * 100
+  int8_t tempC = 0;       // 胎温 °C
+  uint32_t ms = 0;
+};
+
+// 温度曲线：每 60s 存一个样本点，保留 60 个点（最近 1 小时），用于 App 车况页曲线。
+static constexpr uint8_t VT_TEMP_HIST_CAP = 60u;
+static int16_t vtHistPack[VT_TEMP_HIST_CAP];
+static int16_t vtHistAmb[VT_TEMP_HIST_CAP];
+static uint32_t vtHistMs[VT_TEMP_HIST_CAP];
+static uint8_t vtHistHead = 0;
+static uint8_t vtHistCount = 0;
+static uint32_t vtHistLastMs = 0;
+
+static struct {
+  // 挡位 (0x118 DI_gear: 1=P 2=R 3=N 4=D)
+  uint8_t gearCode = 0;
+  uint32_t gearMs = 0;
+  // 车速 (0x257 12-bit, *0.08 - 40)
+  int16_t speedKmhX10 = 0;
+  uint32_t speedMs = 0;
+  // SOC (0x292 BMS_socUI 10..19 *0.1%；0x33A UI_SOC 兜底)
+  uint16_t socX10 = 0;
+  bool socFromUi292 = false;
+  uint32_t socMs = 0;
+  // 续航 (0x33A UI_Range miles *1.60934 -> km)
+  uint16_t rangeKmX10 = 0;
+  uint32_t rangeMs = 0;
+  // 电池电压电流 (0x132: V*100, I 有符号 *0.1A，负=放电 正=充电)
+  uint16_t packVx100 = 0;
+  int16_t packAx10 = 0;
+  uint32_t hvMs = 0;
+  // 能量与健康 (0x352 + 0x392/0x292 BoL)，单位统一 kWh*10
+  uint16_t fullKwhX10 = 0, remKwhX10 = 0, bufKwhX10 = 0, bolKwhX10 = 0;
+  bool bolFrom392 = false, bolFrom292 = false;
+  bool energyMux = false;
+  uint32_t energyMs = 0;
+  // 电池温度 (0x332 mux0 byte2/3 max/min *0.5-40)
+  int16_t packMaxCx10 = 0, packMinCx10 = 0;
+  uint32_t packTempMs = 0;
+  // 电芯最高/最低电压 (0x332 mux1 2|12 / 16|12 *0.002V)
+  uint16_t cellMaxMv = 0, cellMinMv = 0;
+  uint32_t cellVoltMs = 0;
+  // 车外温度 (0x321 byte3 *0.5-40)
+  int16_t ambCx10 = 0;
+  uint32_t ambMs = 0;
+  // 电池预热状态 (0x2E1 m0 bit63)
+  bool heatingActive = false;
+  uint32_t heatMs = 0;
+  // 车门/开合件 (0x2E1 m0 + 0x102 + 0x103)
+  bool anyDoorOpen = false;
+  bool anyClosureOpen = false;
+  bool hornOn = false;
+  bool doorFlOpen = false, doorFrOpen = false, doorRlOpen = false, doorRrOpen = false;
+  bool frunkOpen = false, trunkOpen = false;
+  uint32_t closureMs = 0;
+  uint32_t doorLeftMs = 0, doorRightMs = 0;
+  // 灯光 (0x3F5 status==1 为亮) + 刹车 (0x118 bit19..20)
+  bool lowBeam = false, highBeam = false, fogLight = false, turnLeft = false, turnRight = false, hazard = false, brakeLight = false;
+  uint32_t lightMs = 0, brakeMs = 0;
+  // 充电 (0x204 PCS_chgStatus)
+  bool charging = false, chargeFault = false;
+  uint8_t chargeState = 0;
+  uint32_t chargeMs = 0;
+  // 胎压 0x219: 0=FL 1=FR 2=RL 3=RR
+  VtTire tires[4];
+  // 芯片温度 (0x353 车机 CPU byte7 int8+40, 0x3FC AP 电脑 byte0-128)
+  int16_t mcuCpuCx10 = 0;
+  uint32_t mcuCpuMs = 0;
+  int16_t apBoardCx10 = 0;
+  uint32_t apBoardMs = 0;
+} vt;
+
+static uint16_t vtManualRefKwhX10 = 0; // 0 = 自动用 BMS BoL；>0 手动校准满充参考容量(0.1kWh)
+static constexpr uint32_t VT_TEMP_FRESH_MS = 30000UL;
+static constexpr uint32_t VT_TPMS_FRESH_MS = 300000UL;
+
+static uint16_t vtManualRefLoadFromPrefs() {
+  Preferences p;
+  if (!p.begin("fusion", true)) return 0;
+  uint16_t v = p.getUShort("bolRef", 0);
+  p.end();
+  if (v < 300 || v > 1500) return 0;
+  return v;
+}
+
+static bool vtSaveManualRef(uint16_t kwhX10) {
+  Preferences p;
+  if (!p.begin("fusion", false)) return false;
+  const bool ok = (kwhX10 == 0) ? (p.remove("bolRef"), true) : (p.putUShort("bolRef", kwhX10) == 2);
+  p.end();
+  return ok;
+}
+
+static void vehicleTelemetryBegin() {
+  vtManualRefKwhX10 = vtManualRefLoadFromPrefs();
+}
+
+static bool vehicleTelemetrySetRefKwhX10(uint16_t kwhX10) {
+  if (kwhX10 != 0 && (kwhX10 < 300 || kwhX10 > 1500)) return false;
+  if (!vtSaveManualRef(kwhX10)) return false;
+  portENTER_CRITICAL(&vtMux);
+  vtManualRefKwhX10 = kwhX10;
+  portEXIT_CRITICAL(&vtMux);
+  return true;
+}
+
+static inline void vtPushTempHist(uint32_t now, int16_t packCx10, int16_t ambCx10) {
+  if (vtHistLastMs != 0 && (uint32_t)(now - vtHistLastMs) < 60000UL) return;
+  vtHistLastMs = now;
+  vtHistPack[vtHistHead] = packCx10;
+  vtHistAmb[vtHistHead] = ambCx10;
+  vtHistMs[vtHistHead] = now;
+  vtHistHead = (vtHistHead + 1u) % VT_TEMP_HIST_CAP;
+  if (vtHistCount < VT_TEMP_HIST_CAP) vtHistCount++;
+}
+
+// 纯只读 CAN 帧入口（挂在 preheatRuntimeIngestPhysical 同一处，不入任何 TX 路径）
+static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dlc, const uint8_t *d) {
+  if (!d || dlc == 0 || dlc > 8u || id > 0x7FFu) return;
+  const uint32_t now = (uint32_t)millis();
+  uint64_t raw = 0;
+  for (uint8_t i = 0; i < dlc; ++i) raw |= ((uint64_t)d[i]) << (i * 8u);
+
+  switch (id) {
+    case 0x118u: { // DI_systemStatus: gear 21|3, brake 19|2
+      if (dlc < 3) return;
+      const uint8_t g = (uint8_t)vtGetBitsLe(d, 21, 3);
+      const uint8_t brk = (uint8_t)vtGetBitsLe(d, 19, 2);
+      portENTER_CRITICAL(&vtMux);
+      if (g >= 1u && g <= 4u) { vt.gearCode = g; vt.gearMs = now; }
+      if (brk != 2u) { vt.brakeLight = (brk == 1u); vt.brakeMs = now; }
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x257u: { // DI_vehicleSpeed: 12|12 (0.08,-40)
+      if (dlc < 3) return;
+      const uint16_t r = (uint16_t)(((d[1] >> 4) & 0x0Fu) | ((uint16_t)d[2] << 4));
+      if (r == 0x0FFFu) return;
+      int32_t kphX10 = (int32_t)r * 8 - 4000;
+      if (kphX10 < 0) kphX10 = 0;
+      if (kphX10 > 2600) kphX10 = 2600;
+      portENTER_CRITICAL(&vtMux);
+      vt.speedKmhX10 = (int16_t)kphX10;
+      vt.speedMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x292u: { // BMS_socStatus: socUI 10|10 (0.1%), BoL 40|10 (0.1kWh)
+      if (dlc < 7) return;
+      const uint16_t soc = (uint16_t)((raw >> 10) & 0x3FFu);
+      const uint16_t bol = (uint16_t)((raw >> 40) & 0x3FFu);
+      if (soc > 1000u) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.socX10 = soc;
+      vt.socFromUi292 = true;
+      vt.socMs = now;
+      if (!vt.bolFrom392 && bol >= 300u && bol <= 1022u) {
+        vt.bolKwhX10 = bol;
+        vt.bolFrom292 = true;
+      }
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x33Au: { // UI_rangeSOC: UI_Range 0|10 (mi), UI_SOC 48|7 (%)
+      if (dlc < 7) return;
+      const uint16_t mi = (uint16_t)(raw & 0x3FFu);
+      const uint8_t socInt = (uint8_t)((raw >> 48) & 0x7Fu);
+      const uint32_t kmX10 = (uint32_t)(((uint64_t)mi * 160934ULL) / 100000ULL);
+      portENTER_CRITICAL(&vtMux);
+      if (mi < 1000u) { vt.rangeKmX10 = (uint16_t)kmX10; vt.rangeMs = now; }
+      if (!vt.socFromUi292 && socInt <= 100u) { vt.socX10 = socInt * 10u; vt.socMs = now; }
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x132u: { // BMS_hvBusStatus: V 0|16 *0.01V, I 16|16 signed *0.1A (-放电/+充电)
+      if (dlc < 4) return;
+      const uint16_t rawV = (uint16_t)d[0] | ((uint16_t)d[1] << 8);
+      const int16_t rawI = (int16_t)((uint16_t)d[2] | ((uint16_t)d[3] << 8));
+      if (rawV < 15000u || rawV > 55000u) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.packVx100 = rawV;
+      int32_t ax10 = rawI; // 1 bit = 0.1A => 直接就是 0.1A 单位
+      if (ax10 > 20000) ax10 = 20000;
+      if (ax10 < -20000) ax10 = -20000;
+      vt.packAx10 = (int16_t)ax10;
+      vt.hvMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x392u: { // BMS_packConfig mux1 BoL 位40..49 (*0.1kWh)
+      if (dlc == 8u && d[0] == 1u) {
+        const uint16_t bol = (uint16_t)(((uint16_t)(d[6] & 0x03u) << 8) | d[5]);
+        if (bol >= 300u && bol <= 1022u) {
+          portENTER_CRITICAL(&vtMux);
+          vt.bolKwhX10 = bol;
+          vt.bolFrom392 = true;
+          portEXIT_CRITICAL(&vtMux);
+        }
+      }
+      break;
+    }
+    case 0x352u: { // BMS_energyStatus: 兼容新版 mux (0/1) 与旧版非 mux
+      if (dlc != 8u) return;
+      const uint16_t fullLeg = (uint16_t)(raw & 0x7FFu), remLeg = (uint16_t)((raw >> 11) & 0x7FFu);
+      const uint16_t expLeg = (uint16_t)((raw >> 22) & 0x7FFu);
+      const bool legacyOk = fullLeg >= 200u && fullLeg <= 1400u && remLeg <= fullLeg + 100u;
+      const uint16_t fullRaw = (uint16_t)((raw >> 16) & 0xFFFFu), remRaw = (uint16_t)((raw >> 32) & 0xFFFFu);
+      const bool mux0 = (d[0] == 0u) && fullRaw >= 1000u && fullRaw <= 7000u && remRaw <= fullRaw + 500u;
+      portENTER_CRITICAL(&vtMux);
+      if (mux0) {
+        vt.energyMux = true;
+        vt.fullKwhX10 = (fullRaw + 2u) / 5u;
+        vt.remKwhX10 = (remRaw + 2u) / 5u;
+        vt.energyMs = now;
+      } else if (d[0] == 1u && vt.energyMux && fullRaw <= 2000u) {
+        vt.bufKwhX10 = (fullRaw + 5u) / 10u;
+      } else if (legacyOk && d[0] > 2u) {
+        vt.energyMux = false;
+        vt.fullKwhX10 = fullLeg;
+        vt.remKwhX10 = remLeg;
+        vt.bufKwhX10 = 0;
+        vt.energyMs = now;
+      }
+      (void)expLeg;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x332u: { // BMS 温度(mux0)与电芯电压(mux1)
+      if (dlc < 6) return;
+      const uint8_t mux = d[0] & 0x03u;
+      if (mux == 0u) {
+        if (d[2] == 0xFFu || d[3] == 0xFFu) return;
+        const int16_t tMax = (int16_t)d[2] * 5 - 400, tMin = (int16_t)d[3] * 5 - 400;
+        if (tMin < -400 || tMax > 900 || tMax < tMin) return;
+        portENTER_CRITICAL(&vtMux);
+        vt.packMaxCx10 = tMax; vt.packMinCx10 = tMin; vt.packTempMs = now;
+        vtPushTempHist(now, (tMax + tMin) / 2, vt.ambCx10);
+        portEXIT_CRITICAL(&vtMux);
+      } else if (mux == 1u) {
+        const uint16_t vMax = vtGetBitsLe(d, 2, 12) * 2u, vMin = vtGetBitsLe(d, 16, 12) * 2u;
+        if (vMax < 2000u || vMax > 4500u || vMin < 2000u || vMin > vMax) return;
+        portENTER_CRITICAL(&vtMux);
+        vt.cellMaxMv = vMax; vt.cellMinMv = vMin; vt.cellVoltMs = now;
+        portEXIT_CRITICAL(&vtMux);
+      }
+      break;
+    }
+    case 0x321u: { // VCFRONT_sensors byte3 车外温度
+      if (dlc < 8 || d[3] == 0u) return;
+      const int16_t ambX10 = (int16_t)((int16_t)d[3] * 5 - 400);
+      portENTER_CRITICAL(&vtMux);
+      vt.ambCx10 = ambX10; vt.ambMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x2E1u: { // VCFRONT_status mux0: 车门/前备箱/鸣笛/电池加热
+      if (dlc < 8 || (d[0] & 0x07u) != 0u) return;
+      const uint8_t frunkL = (d[0] >> 3) & 0x0Fu;
+      portENTER_CRITICAL(&vtMux);
+      vt.anyClosureOpen = ((d[6] >> 1) & 1u) != 0;
+      vt.anyDoorOpen = ((d[6] >> 2) & 1u) != 0;
+      vt.hornOn = ((d[6] >> 3) & 1u) != 0;
+      vt.heatingActive = ((d[7] >> 7) & 1u) != 0;
+      if (frunkL != 0u) vt.frunkOpen = (frunkL != 2u);
+      vt.closureMs = now; vt.heatMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x102u: { // 左前 / 左后门 latch: 2=关闭, 0/7=未知忽略, 1/5=开或半开
+      if (dlc < 1) return;
+      const uint8_t fl = d[0] & 0x0Fu, rl = (d[0] >> 4) & 0x0Fu;
+      portENTER_CRITICAL(&vtMux);
+      if (fl != 0 && fl != 7) vt.doorFlOpen = (fl == 1 || fl == 5);
+      if (rl != 0 && rl != 7) vt.doorRlOpen = (rl == 1 || rl == 5);
+      vt.doorLeftMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x103u: { // 右前 / 右后 / 后备箱 latch
+      if (dlc < 8) return;
+      const uint8_t fr = d[0] & 0x0Fu, rr = (d[0] >> 4) & 0x0Fu, tk = d[7] & 0x0Fu;
+      portENTER_CRITICAL(&vtMux);
+      if (fr != 0 && fr != 7) vt.doorFrOpen = (fr == 1 || fr == 5);
+      if (rr != 0 && rr != 7) vt.doorRrOpen = (rr == 1 || rr == 5);
+      if (tk != 0 && tk != 7) vt.trunkOpen = (tk == 1 || tk == 5);
+      vt.doorRightMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x3F5u: { // VCFRONT_lighting: 状态 1 = 亮，0 = 灭
+      if (dlc < 7) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.lowBeam = vtGetBitsLe(d, 28, 2) == 1u || vtGetBitsLe(d, 30, 2) == 1u;
+      vt.highBeam = vtGetBitsLe(d, 32, 2) == 1u || vtGetBitsLe(d, 34, 2) == 1u;
+      vt.fogLight = vtGetBitsLe(d, 40, 2) == 1u || vtGetBitsLe(d, 42, 2) == 1u;
+      vt.turnLeft = vtGetBitsLe(d, 50, 2) == 1u;
+      vt.turnRight = vtGetBitsLe(d, 52, 2) == 1u;
+      vt.hazard = ((d[0] & 0x0Fu) != 0u);
+      vt.lightMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x204u: { // PCS_chgStatus: hvChargeStatus bits4..5 (2=充电中 3=故障), chgMainState bits0..3
+      if (dlc < 1) return;
+      const uint8_t hv = (d[0] >> 4) & 3u, main = d[0] & 0x0Fu;
+      portENTER_CRITICAL(&vtMux);
+      vt.chargeState = hv;
+      vt.charging = (hv == 2u || main == 6u);
+      vt.chargeFault = (hv == 3u || main == 8u);
+      vt.chargeMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x219u: { // VCSEC_TPMSData: byte1 压力*0.025bar, byte2 温度-40, byte4 低3位位置(0FL 1FR 2RL 3RR)
+      if (dlc < 5) return;
+      const uint8_t loc = d[4] & 0x07u;
+      if (loc >= 4u || d[1] == 0xFFu) return;
+      const uint16_t barX100 = (uint16_t)(((uint32_t)d[1] * 25u + 5u) / 10u);
+      portENTER_CRITICAL(&vtMux);
+      vt.tires[loc].barX100 = barX100;
+      vt.tires[loc].tempC = (int8_t)((int16_t)d[2] - 40);
+      vt.tires[loc].ms = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x353u: { // UI_status 车机 CPU 温度 byte7 int8 + 40
+      if (dlc < 8) return;
+      const int16_t c10 = (int16_t)(((int16_t)(int8_t)d[7]) + 40) * 10;
+      if (c10 < -200 || c10 > 1200) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.mcuCpuCx10 = c10; vt.mcuCpuMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x3FCu: { // APP_boardTemperatures byte0 - 128
+      if (dlc < 1 || d[0] == 0u) return;
+      const int16_t c10 = ((int16_t)d[0] - 128) * 10;
+      if (c10 < -200 || c10 > 1200) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.apBoardCx10 = c10; vt.apBoardMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    default:
+      break;
+  }
+  (void)bus;
+}
+
+// 输出车况 JSON（所有信号配 *Seen，超期自动标 false）
+static String vehicleTelemetryJson() {
+  const uint32_t now = (uint32_t)millis();
+  auto fresh = [now](uint32_t ms, uint32_t win) -> bool { return ms != 0u && (uint32_t)(now - ms) <= win; };
+
+  String s;
+  s.reserve(1700);
+  JsonWriterArduino jw(s);
+
+  portENTER_CRITICAL(&vtMux);
+  const uint8_t gear = vt.gearCode;
+  const uint32_t gearMs = vt.gearMs, speedMs = vt.speedMs;
+  const int32_t spdX10 = vt.speedKmhX10;
+  const bool socOk = fresh(vt.socMs, 15000UL);
+  const uint16_t socX10 = vt.socX10;
+  const bool soc292 = vt.socFromUi292;
+  const bool rngOk = fresh(vt.rangeMs, 15000UL);
+  const uint16_t rngX10 = vt.rangeKmX10;
+  const bool hvOk = fresh(vt.hvMs, 5000UL);
+  const uint16_t pv = vt.packVx100;
+  const int16_t pa = vt.packAx10;
+  const bool enOk = fresh(vt.energyMs, 20000UL);
+  const uint16_t fullX10 = vt.fullKwhX10, remX10 = vt.remKwhX10;
+  const uint16_t bol = (vtManualRefKwhX10 != 0u) ? vtManualRefKwhX10 : vt.bolKwhX10;
+  const bool bolCal = (vtManualRefKwhX10 != 0u);
+  const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
+  const int16_t tMax = vt.packMaxCx10, tMin = vt.packMinCx10;
+  const int16_t tAvg = (int16_t)(((int32_t)tMax + tMin) / 2);
+  const bool cellOk = fresh(vt.cellVoltMs, VT_TEMP_FRESH_MS);
+  const uint16_t cMax = vt.cellMaxMv, cMin = vt.cellMinMv;
+  const bool ambOk = fresh(vt.ambMs, 30000UL);
+  const int16_t amb = vt.ambCx10;
+  const bool heatOk = fresh(vt.heatMs, 10000UL);
+  const bool heatAct = vt.heatingActive;
+  const bool cloOk = fresh(vt.closureMs, 10000UL);
+  const bool dFL = fresh(vt.doorLeftMs, 10000UL) && vt.doorFlOpen;
+  const bool dRL = fresh(vt.doorLeftMs, 10000UL) && vt.doorRlOpen;
+  const bool dFR = fresh(vt.doorRightMs, 10000UL) && vt.doorFrOpen;
+  const bool dRR = fresh(vt.doorRightMs, 10000UL) && vt.doorRrOpen;
+  const bool frunk = fresh(vt.closureMs, 10000UL) && vt.frunkOpen;
+  const bool trunk = fresh(vt.doorRightMs, 10000UL) && vt.trunkOpen;
+  const bool horn = fresh(vt.closureMs, 10000UL) && vt.hornOn;
+  const bool ltOk = fresh(vt.lightMs, 10000UL);
+  const bool lowB = ltOk && vt.lowBeam, hiB = ltOk && vt.highBeam, fogB = ltOk && vt.fogLight;
+  const bool tL = ltOk && vt.turnLeft, tR = ltOk && vt.turnRight, haz = ltOk && vt.hazard;
+  const bool brk = fresh(vt.brakeMs, 5000UL) && vt.brakeLight;
+  const bool chgOk = fresh(vt.chargeMs, 10000UL);
+  const bool chg = chgOk && vt.charging, chgFault = chgOk && vt.chargeFault;
+  VtTire tCopy[4];
+  for (uint8_t i = 0; i < 4; ++i) tCopy[i] = vt.tires[i];
+  const bool doorSeen = (vt.doorLeftMs != 0u || vt.doorRightMs != 0u);
+  const bool cpuOk = fresh(vt.mcuCpuMs, VT_TEMP_FRESH_MS);
+  const int16_t cpuC = vt.mcuCpuCx10;
+  const bool apOk = fresh(vt.apBoardMs, VT_TEMP_FRESH_MS);
+  const int16_t apC = vt.apBoardCx10;
+  const uint8_t hCount = vtHistCount, hHead = vtHistHead;
+  int16_t histP[VT_TEMP_HIST_CAP];
+  for (uint8_t i = 0; i < hCount; ++i) {
+    const uint8_t idx = (uint8_t)((hHead + VT_TEMP_HIST_CAP - hCount + i) % VT_TEMP_HIST_CAP);
+    histP[i] = vtHistPack[idx];
+  }
+  portEXIT_CRITICAL(&vtMux);
+
+  // 温度历史数组单独组装（JSON 数组不含键名，拼接到字符串末尾最省事）
+  String histArr = "[";
+  for (uint8_t i = 0; i < hCount; ++i) {
+    if (i) histArr += ",";
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%.1f", histP[i] / 10.0);
+    histArr += buf;
+  }
+  histArr += "]";
+
+  jw.boolean("ok", true);
+  jw.boolean("gearSeen", fresh(gearMs, 5000UL));
+  const char *gStr = "-";
+  if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
+  jw.string("gear", gStr);
+  jw.u32("gearCode", gear);
+  jw.boolean("speedSeen", fresh(speedMs, 3000UL));
+  jw.fixed("speedKmh", spdX10, 1);
+  jw.boolean("socSeen", socOk);
+  jw.fixed("socPct", socX10, 1);
+  jw.string("socSource", soc292 ? "0x292-ui" : "0x33a-ui");
+  jw.boolean("rangeSeen", rngOk);
+  jw.fixed("rangeKm", rngX10, 1);
+  jw.boolean("hvSeen", hvOk);
+  jw.fixed("packVoltage", (int32_t)pv, 2);
+  jw.fixed("packCurrentA", pa, 1);
+  // 功率 kW（正数=充电/回收，负数=驱动放电）：pv(V*100)*pa(A*10) = W*1000，kW*100 = pv*pa/10000
+  const int32_t pwrFinalX100 = (int32_t)(((int64_t)pv * pa) / 10000LL);
+  jw.fixed("packPowerKw", pwrFinalX100, 2);
+
+  jw.boolean("energySeen", enOk);
+  jw.fixed("fullKwh", fullX10, 1);
+  jw.fixed("remKwh", remX10, 1);
+  jw.boolean("sohSeen", enOk && bol > 0u && fullX10 > 0u);
+  const uint16_t sohX10 = (bol > 0u) ? (uint16_t)min(1000L, (1000L * fullX10) / bol) : 0u;
+  jw.fixed("sohPct", sohX10, 1);
+  jw.u32("bolRefX10", bol);
+  jw.boolean("bolManual", bolCal);
+
+  jw.boolean("packTempSeen", tpOk);
+  jw.fixed("packTempAvgC", tAvg, 1);
+  jw.fixed("packTempMinC", tMin, 1);
+  jw.fixed("packTempMaxC", tMax, 1);
+  jw.boolean("cellSeen", cellOk);
+  jw.u32("cellMaxMv", cMax);
+  jw.u32("cellMinMv", cMin);
+  jw.u32("cellDeltaMv", (cellOk && cMax >= cMin) ? (cMax - cMin) : 0u);
+  jw.boolean("ambientSeen", ambOk);
+  jw.fixed("ambientC", amb, 1);
+  jw.boolean("preheatSeen", heatOk);
+  jw.boolean("heatingActive", heatAct);
+
+  jw.boolean("closureSeen", cloOk || doorSeen);
+  jw.boolean("doorFlOpen", dFL); jw.boolean("doorFrOpen", dFR);
+  jw.boolean("doorRlOpen", dRL); jw.boolean("doorRrOpen", dRR);
+  jw.boolean("frunkOpen", frunk); jw.boolean("trunkOpen", trunk);
+  jw.boolean("hornOn", horn);
+
+  jw.boolean("lightsSeen", ltOk);
+  jw.boolean("lowBeam", lowB); jw.boolean("highBeam", hiB); jw.boolean("fogLight", fogB);
+  jw.boolean("turnLeft", tL); jw.boolean("turnRight", tR); jw.boolean("hazard", haz); jw.boolean("brakeLight", brk);
+
+  jw.boolean("chargeSeen", chgOk);
+  jw.boolean("charging", chg);
+  jw.boolean("chargeFault", chgFault);
+
+  const char *tKeys[4] = {"fl", "fr", "rl", "rr"};
+  for (uint8_t i = 0; i < 4; ++i) {
+    String kOk = String("tire") + tKeys[i] + "Seen";
+    String kBar = String("tire") + tKeys[i] + "Bar";
+    String kTemp = String("tire") + tKeys[i] + "TempC";
+    jw.boolean(kOk.c_str(), fresh(tCopy[i].ms, VT_TPMS_FRESH_MS));
+    jw.fixed(kBar.c_str(), tCopy[i].barX100, 2);
+    jw.i32(kTemp.c_str(), tCopy[i].tempC);
+  }
+
+  jw.boolean("mcuTempSeen", cpuOk);
+  jw.fixed("mcuTempC", cpuC, 1);
+  jw.boolean("apTempSeen", apOk);
+  jw.fixed("apTempC", apC, 1);
+  jw.raw("packTempHistC", histArr);
+  jw.finish();
+  return s;
+}

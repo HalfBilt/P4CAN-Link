@@ -2,6 +2,22 @@
 
 P4CAN-Fusion 基于开源社区的多个项目构建。所有原始版权与许可证归各自作者所有；在按要求致谢的同时，我们尽量不在产品界面、功能命名与外部宣传中保留非必要的外部品牌痕迹。
 
+
+## 0. 指定致谢名单（v2.1 起）
+
+@06066060606060 — P4can-universal-unlock：P4-CAN 通用底层框架与 v3.29.3 基线。
+@baicyber — P4can-No-Reboot：0x331 TLSSC 缓存回放免重启思路、唤醒诊断与蓝牙管理架构。
+@kl79613 — P4Can-automatic-shifting：SmartShift 自动换挡核心引擎（MIT）。
+@lipanlp — Tesla-P4CAN-Ultra：动力电池健康监控、芯片温控与板卡启动黑匣子参考（GPL-3.0）。
+@lingxin7377 — P4CAN-ProMax：驻车空调干燥等功能思路参考。
+@dalathegreat — Battery-Emulator：特斯拉 BMS CAN 帧解码参考。
+flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。
+基础固件与上游贡献者：VictorHall6055（P4can-universal-noreboot-plus）及 P4-CAN 社区。
+
+- **joshwardell/Model3CAN**（MIT）：`Model3CAN.dbc` 信号位定义参考。
+- **commaai/opendbc**：特斯拉 CAN 信号定义交叉核对参考。
+- **Espressif esp_hosted / ESP-IDF**：ESP32-P4 + ESP32-C6 SDIO Wi-Fi 与网络自愈机制参考。
+
 ## 1. 核心固件来源（GPL-3.0-or-later）
 
 1. **[VictorHall6055/P4can-universal-noreboot-plus](https://github.com/VictorHall6055/P4can-universal-noreboot-plus)**

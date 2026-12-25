@@ -2367,11 +2367,80 @@ static void httpWifiStatus() {
   server.send(200, "application/json", wifiApStatusJson());
 }
 
+// ── P4CAN-Fusion v2.1：车辆 CAN 只读状态 + 板卡诊断 ──────────────────────
+static void httpVehicleStatus() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", vehicleTelemetryJson());
+}
+
+static void httpVehicleReference() {
+  if (server.method() == HTTP_POST) {
+    uint16_t kwhX10 = 0;
+    if (server.hasArg("kwhX10")) {
+      const long v = server.arg("kwhX10").toInt();
+      if (v < 0 || v > 1500) {
+        server.send(400, "application/json", "{\"ok\":false,\"error\":\"bad-kwhX10\"}");
+        return;
+      }
+      kwhX10 = (uint16_t)v;
+    } else if (server.hasArg("kwh")) {
+      const float v = server.arg("kwh").toFloat();
+      if (v < 0.0f || v > 150.0f) {
+        server.send(400, "application/json", "{\"ok\":false,\"error\":\"bad-kwh\"}");
+        return;
+      }
+      kwhX10 = (uint16_t)(v * 10.0f + 0.5f);
+    } else {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"kwh-or-kwhX10-required\"}");
+      return;
+    }
+    if (!vehicleTelemetrySetRefKwhX10(kwhX10)) {
+      server.send(500, "application/json", "{\"ok\":false,\"error\":\"save-failed\"}");
+      return;
+    }
+  }
+  server.send(200, "application/json", vehicleTelemetryJson());
+}
+
+static void httpBoardStatus() {
+  server.sendHeader("Cache-Control", "no-store");
+  String b = boardDiagJson();
+  String j = b.substring(0, b.length() - 1);
+  j += ","buses":[";
+  const uint32_t nowMs = (uint32_t)millis();
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    if (bus) j += ",";
+    const uint32_t last = p4CanLastRxMs[bus];
+    const uint32_t age = last ? (uint32_t)(nowMs - last) : 0u;
+    j += "{"name":"";
+    j += p4CanRoleName(bus);
+    j += "","ready":";
+    j += p4CanOnline[bus] ? "true" : "false";
+    j += ","rxCount":";
+    j += (unsigned long)p4CanRxCount[bus];
+    j += ","ageMs":";
+    j += (unsigned long)age;
+    j += ","online":";
+    j += (last && age <= 2500u) ? "true" : "false";
+    j += "}";
+  }
+  j += "]}";
+  server.send(200, "application/json", j);
+}
+
 // ── Wi-Fi 中继（/api/wifi/uplink）─────────────────────────────────────────
 // GET  : 读状态（不返回密码）
 // POST : ssid / password 连接；带 off=1 关闭并退回纯 AP
 static void httpWifiUplink() {
   if (server.method() == HTTP_POST) {
+    if (server.hasArg("reconnect")) {
+      p4UpReconnectManual();
+      String j = "{\"ok\":true,\"note\":\"reconnecting\",\"uplink\":";
+      j += p4UpStatusJson();
+      j += "}";
+      server.send(200, "application/json", j);
+      return;
+    }
     if (server.hasArg("off")) {
       p4UpDisable();
       String j = "{\"ok\":true,\"uplink\":";
@@ -7195,6 +7264,10 @@ static void webTask(void *arg) {
   server.on("/api/wifi/uplink", HTTP_GET, httpWifiUplink);
   server.on("/api/wifi/uplink", HTTP_POST, httpWifiUplink);
   server.on("/api/wifi/uplink/scan", HTTP_GET, httpWifiUplinkScan);
+  server.on("/api/vehicle/status", HTTP_GET, httpVehicleStatus);
+  server.on("/api/vehicle/reference", HTTP_GET, httpVehicleReference);
+  server.on("/api/vehicle/reference", HTTP_POST, httpVehicleReference);
+  server.on("/api/board/status", HTTP_GET, httpBoardStatus);
   server.on("/api/wifi/filter", HTTP_GET, httpWifiFilter);
   server.on("/api/wifi/filter", HTTP_POST, httpWifiFilter);
   server.on("/api/ble-bridge/stats", HTTP_GET, httpBleBridgeStats);

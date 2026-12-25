@@ -1,3 +1,5 @@
+# P4CAN-Fusion 手机 App（v2.1 · Shell v3）
+
 # P4CAN-Fusion 手机蓝牙控制 App（Android / iOS）
 
 两个 App 都是「**原生 WebView 壳 + JSON 界面热更新**」架构，安装后通过 BLE 蓝牙隧道控制板子，无需连接板子的 Wi-Fi。
@@ -69,3 +71,20 @@ gradlew.bat assembleDebug
 - `fonts/geist-lab.woff2` 与 `fonts/geist-mono-lab.woff2`：页面字体
 
 如果你修改了默认界面并想让新装用户直接内置新版，替换 `Resources/index.html` 后重新编译即可；日常界面微调**不需要重新编译**，更新 JSON 就行。
+
+
+---
+
+## v2.1 更新说明
+
+- **专用 5-Tab 界面**：`apps/app_ui.html` 为 Android/iOS 共用页面（已分别复制到 `android/app/src/main/assets/index.html` 与 `ios/P4CANFusion/Resources/index.html`），采用总览 / 控制 / 车况 / 自动化 / 设备五页结构，功能精简为基线固件已支持项。
+- **统一原生桥**：页面通过 `Native.invoke(method, args)` 调用原生能力：
+  - Android：`window.P4AppNative.invoke(method, argsJson, cbId)`，原生回调 `window.__p4AppResolve(cbId, ok, payloadJson)` 与事件 `window.__p4AppEvent(eventJson)`。
+  - iOS：`window.webkit.messageHandlers.p4app.postMessage({method, args, cbId})`，同样通过 `__p4AppResolve` / `__p4AppEvent` 回调。
+  - 支持方法：`getState`、`scan`、`stopScan`、`connect`、`disconnect`、`getUpdateSource`、`setUpdateSource`、`checkUiUpdate`、`applyUiUpdate`、`importUiJson`、`resetUi`、`checkFirmwareUpdate`、`downloadAndOta`、`pickFirmwareAndOta`、`checkAppUpdate`、`installAppUpdate`、`openExternal`、`toast`。
+- **在线更新**：
+  - **界面包**：`checkUiUpdate` 拉取 `p4-ui-update.json` 并校验版本 / `minShell` / SHA-256，确认后写入本地并自动刷新。
+  - **固件**：`checkFirmwareUpdate` 读取 `HalfBilt/P4CAN-Fusion` 最新 Release，`downloadAndOta` 下载 C6 OTA `.bin` → 校验首字节 `0xE9` 与 SHA-256 → 蓝牙 OTA 写入并回传进度。
+  - **App**：`checkAppUpdate` 比较版本；Android `installAppUpdate` 下载 APK → 校验 → 通过 `ApkProvider` 调起系统安装器（首次需允许安装未知来源应用）；iOS 打开 Release 页面由用户签名安装。
+- **预览模式**：直接用浏览器打开 `apps/app_ui.html`（或加 `?demo=1`）会启用本地模拟后端，便于查看界面与演示闭环；连接真实板子请使用 App 或在板子热点下访问网页端。
+- **重新生成界面热更新包**：`python tools/make_ui_update.py --version 4 --min-shell 3 --log "更新说明"`。

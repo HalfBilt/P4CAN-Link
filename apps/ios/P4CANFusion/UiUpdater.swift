@@ -5,7 +5,7 @@ import CryptoKit
 /// 文件格式：{"version": Int, "minShell": Int, "logTitle": String, "html": Base64(String), "sha256": Hex}
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
-    static let shellVersion = 2
+    static let shellVersion = 3
 
     struct BundleInfo {
         let version: Int
@@ -80,6 +80,14 @@ final class UiUpdater {
         }
         cachedHtml = String(data: b.htmlData, encoding: .utf8)
         cachedMeta = meta
+    }
+
+    func hasCustomUi() -> Bool {
+        fm.fileExists(atPath: htmlURL.path)
+    }
+
+    func currentLogTitle() -> String {
+        (currentMeta()["logTitle"] as? String) ?? ""
     }
 
     func reset() {

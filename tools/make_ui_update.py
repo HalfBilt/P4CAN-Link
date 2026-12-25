@@ -19,12 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--html', type=Path, default=ROOT / 'zh-CN/dashboard_source.zh-CN.html',
-                    help='用作手机端界面的 HTML 文件（默认使用中文正式版仪表盘）')
+    ap.add_argument('--html', type=Path, default=ROOT / 'apps/app_ui.html',
+                    help='用作手机端界面的 HTML 文件（默认使用 5-Tab 专用 App 界面）')
     ap.add_argument('--version', type=int, default=None,
                     help='界面版本号（正整数，需大于手机当前版本才会提示更新；缺省自动递增）')
-    ap.add_argument('--min-shell', type=int, default=2,
-                    help='要求的最低原生壳版本（默认 2，即本次 v2.0 原生壳）')
+    ap.add_argument('--min-shell', type=int, default=3,
+                    help='要求的最低原生壳版本（默认 3，即 v2.1 原生壳）')
     ap.add_argument('--log', '--log-title', dest='log_title', default='',
                     help='更新说明（App 弹窗中展示）')
     ap.add_argument('--out', type=Path, default=ROOT / 'p4-ui-update.json',
@@ -39,7 +39,7 @@ def main() -> None:
     out_path = args.out.resolve()
     version = args.version
     if version is None:
-        version = 2
+        version = 3
         if out_path.is_file():
             try:
                 prev = json.loads(out_path.read_text(encoding='utf-8'))
