@@ -131,9 +131,9 @@ P4CAN-Fusion/
 | `P4CAN-Fusion.iOS.v2.1.0.unsigned.ipa` | **已编译的 iOS 安装包（未签名，ARM64）**，需用 AltStore / Sideloadly / 爱思助手签名后安装。 |
 | `manifest.json` | 固件与 App 安装包的文件大小与 SHA-256 校验值。 |
 
-以上全部文件也已打包上传到本仓库的私有 Pre-release（测试预发布）页面：**`Releases → v2.0.0-test`**（仓库保持私有，发布页仅你和受邀协作者可见，不会对外公开）。
+以上全部文件也已打包上传到本仓库的私有 Pre-release（测试预发布）页面：**`Releases → v2.1.0-test`**（仓库保持私有，发布页仅你和受邀协作者可见，不会对外公开）。
 
-- **Wi-Fi 网页升级方法**：手机/电脑连接板子 Wi-Fi 热点（默认 SSID 形如 `P4-CAN`，密码与基础固件一致），浏览器打开板子管理页面（默认 `http://192.168.4.1`），在系统/设置里的 OTA 上传处选择 `*.OTA.v2.0.0.bin` 上传。上传完成后板子自动重启。
+- **Wi-Fi 网页升级方法**：手机/电脑连接板子 Wi-Fi 热点（默认 SSID 形如 `P4-CAN`，密码与基础固件一致），浏览器打开板子管理页面（默认 `http://192.168.4.1`），在系统/设置里的 OTA 上传处选择 `*.OTA.v2.1.0.bin` 上传。上传完成后板子自动重启。
 - **USB 整包烧录方法**（使用 esptool）：
   ```bash
   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.1.0.merged.bin
@@ -173,7 +173,7 @@ P4CAN-Fusion/
 
 ### 5.2 怎么安装到手机
 
-**云端已编译好的成品包已放在仓库里**（同时也可在仓库 `Releases` 的 `v2.0.0-test` 测试预发布页一键下载）：
+**云端已编译好的成品包已放在仓库里**（同时也可在仓库 `Releases` 的 `v2.1.0-test` 测试预发布页一键下载）：
 
 - **Android**：直接下载安装 `Final-Build/P4CAN-Fusion.Android.v2.1.0.apk`（已用固定证书签名，覆盖升级不会报签名冲突；首次安装需在手机系统弹窗允许「安装未知来源应用」）。
   - 以后自己重新编译时，正式签名证书位于 `keystore/fusion.p12`（storeType `PKCS12`，密码 `p4canfusion`，别名 `fusion`），只要保持使用它签名就能一直覆盖升级。

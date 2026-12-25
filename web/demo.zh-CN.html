@@ -3323,4 +3323,281 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="使
   });
 })();
 </script>
+
+<script id="fusionV21">
+/* ── P4CAN-Fusion v2.1：车辆 CAN 状态 + 板卡健康/启动黑匣子（只读，不改动原页面逻辑）── */
+(function(){
+  if (window.__fusionV21) return; window.__fusionV21 = true;
+  var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
+  var T = ZH ? {
+    vehTitle: '车辆状态', vehNote: '实时 · CAN 只读', boardTitle: '板卡健康与启动黑匣子', boardNote: '芯片温控 · 异常重启溯源',
+    gear: '当前挡位', speed: '车速', amb: '车外温度', soc: '剩余电量', range: '预计续航', battTemp: '电池均温', power: '电池功率',
+    soh: '电池健康 SoH', full: '满充容量', rem: '剩余能量', hv: '高压电压 / 电流', cell: '电芯压差', bol: '满充参考容量 BoL',
+    bolPh: '手动校准满充容量 kWh（留空=自动）', bolSet: '标定', bolAuto: '恢复自动', bolAutoOn: '自动（BMS）', bolManualOn: '手动标定',
+    bolOk: '已保存并生效', bolFail: '标定失败：范围 30~150 kWh', bolBad: '请输入 30~150 之间的数字',
+    tires: '胎压', doors: '车门', frunk: '前备箱', trunk: '后备箱', horn: '喇叭', low: '近光', high: '远光', fog: '雾灯',
+    tl: '左转', tr: '右转', haz: '双闪', brake: '刹车灯', charging: '充电中', chgFault: '充电故障', chgIdle: '未充电',
+    open: '开', closed: '关', on: '开', off: '关', chipTemp: '芯片温度', peak: '峰值温度', heap: '剩余堆内存', uptime: '运行时间',
+    reset: '本次复位原因', bootLog: '启动记录（最近 10 次）', busOnline: '在线', busOff: '离线', noData: '--', prevUp: '上次运行', chip: '芯片', noBoot: '暂无记录',
+    updated: '更新于 ', stale: '数据超时', sec: ' 秒', kb: ' KB', hot: '高温', warn: '偏热', normal: '正常'
+  } : {
+    vehTitle: 'Vehicle Status', vehNote: 'Live · CAN read-only', boardTitle: 'Board Health & Boot Blackbox', boardNote: 'Chip thermal · reset forensics',
+    gear: 'Gear', speed: 'Speed', amb: 'Ambient', soc: 'SOC', range: 'Range', battTemp: 'Pack temp', power: 'Pack power',
+    soh: 'Battery SoH', full: 'Full capacity', rem: 'Remaining', hv: 'HV voltage / current', cell: 'Cell delta', bol: 'Full-pack reference (BoL)',
+    bolPh: 'Manual full capacity kWh (blank = auto)', bolSet: 'Calibrate', bolAuto: 'Use auto', bolAutoOn: 'Auto (BMS)', bolManualOn: 'Manual',
+    bolOk: 'Saved', bolFail: 'Failed: range 30~150 kWh', bolBad: 'Enter a number 30~150',
+    tires: 'Tires', doors: 'Doors', frunk: 'Frunk', trunk: 'Trunk', horn: 'Horn', low: 'Low beam', high: 'High beam', fog: 'Fog',
+    tl: 'Turn L', tr: 'Turn R', haz: 'Hazard', brake: 'Brake', charging: 'Charging', chgFault: 'Charge fault', chgIdle: 'Not charging',
+    open: 'Open', closed: 'Closed', on: 'On', off: 'Off', chipTemp: 'Chip temp', peak: 'Peak temp', heap: 'Free heap', uptime: 'Uptime',
+    reset: 'Reset reason', bootLog: 'Boot log (last 10)', busOnline: 'Online', busOff: 'Offline', noData: '--', prevUp: 'prev run', chip: 'chip', noBoot: 'No records',
+    updated: 'Updated ', stale: 'stale', sec: ' s', kb: ' KB', hot: 'HOT', warn: 'Warm', normal: 'Normal'
+  };
+
+  var st = document.createElement('style');
+  st.id = 'fusionV21Css';
+  st.textContent = ''
+    + '.fvCard{padding:0 0 6px}'
+    + '.fvHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px 8px}'
+    + '.fvTitle{font-size:16px;font-weight:700;letter-spacing:-.02em}'
+    + '.fvNote{font-size:9px;color:var(--muted);font-weight:650}'
+    + '.fvGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}'
+    + '.fvCell{background:var(--card);padding:11px 8px;text-align:center;min-width:0}'
+    + '.fvV{font-size:18px;font-weight:720;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.fvV small{font-size:9px;font-weight:600;color:var(--muted);margin-left:2px}'
+    + '.fvK{font-size:8.5px;color:var(--muted);margin-top:3px;font-weight:600}'
+    + '.fvRows{padding:4px 15px 2px}'
+    + '.fvRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:10.5px}'
+    + '.fvRow:first-child{border-top:0}'
+    + '.fvRow b{font-weight:650;color:var(--muted);font-size:10px}'
+    + '.fvRow span{font-weight:620;text-align:right}'
+    + '.fvChips{display:flex;flex-wrap:wrap;gap:5px;padding:8px 15px 10px}'
+    + '.fvChip{font-size:9px;font-weight:650;padding:4px 8px;border-radius:999px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}'
+    + '.fvChip.on{background:rgba(255,149,0,.14);color:var(--amber);border-color:rgba(255,149,0,.4)}'
+    + '.fvChip.ok{background:rgba(39,131,83,.12);color:var(--green);border-color:rgba(39,131,83,.35)}'
+    + '.fvChip.bad{background:rgba(200,66,58,.12);color:var(--red);border-color:rgba(200,66,58,.4)}'
+    + '.fvTires{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 15px 4px}'
+    + '.fvTire{background:var(--bg);border-radius:11px;padding:7px 4px;text-align:center}'
+    + '.fvTire .tv{font-size:12.5px;font-weight:700}'
+    + '.fvTire .tk{font-size:8px;color:var(--muted);font-weight:650}'
+    + '.fvTire .tt{font-size:8px;color:var(--muted)}'
+    + '.fvBol{display:flex;gap:6px;padding:8px 15px 10px;flex-wrap:wrap}'
+    + '.fvBol input{flex:1;min-width:120px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);padding:9px 10px;font-size:11px;outline:0}'
+    + '.fvBol button{border:0;border-radius:11px;padding:9px 12px;font-size:10px;font-weight:680;background:var(--ink);color:var(--bg)}'
+    + '.fvBol button.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}'
+    + '.fvMsg{font-size:9px;color:var(--muted);padding:0 15px 8px;min-height:14px}'
+    + '.fvBoot{padding:2px 15px 10px}'
+    + '.fvBootRow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:9.5px;line-height:1.45}'
+    + '.fvBootRow:first-child{border-top:0}'
+    + '.fvBootRow .bl{color:var(--muted);text-align:right;flex:0 0 auto;max-width:55%}'
+    + '.fvBootRow .bt{font-weight:640}'
+    + '.fvBadge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:8px;font-weight:700;margin-left:4px}'
+    + '.fvBadge.ok{background:rgba(39,131,83,.14);color:var(--green)}'
+    + '.fvBadge.warn{background:rgba(255,149,0,.16);color:var(--amber)}'
+    + '.fvBadge.bad{background:rgba(200,66,58,.14);color:var(--red)}'
+    + '.fvSubHead{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:.06em;padding:8px 15px 2px;border-top:1px solid var(--line)}';
+  document.head.appendChild(st);
+
+  function $(id){ return document.getElementById(id); }
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function num(v, d){ var n = Number(v); return isFinite(n) ? n.toFixed(d == null ? 1 : d) : '--'; }
+  function fmtSec(s){ s = Math.max(0, Math.floor(Number(s) || 0)); var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h > 0 ? (h + 'h ' + m + 'm') : (m > 0 ? (m + 'm ' + (s % 60) + 's') : (s + T.sec)); }
+
+  // ── 车辆状态卡片（插入首页 CAN 卡片之前）──
+  var home = document.querySelector('main.page[data-page="home"]');
+  var canAnchor = $('homeCanCard');
+  if (home && canAnchor && !$('fvVehCard')) {
+    var sec = document.createElement('section');
+    sec.className = 'card fvCard'; sec.id = 'fvVehCard';
+    sec.innerHTML = ''
+      + '<div class="fvHead"><div class="fvTitle">' + T.vehTitle + '</div><div class="fvNote" id="fvVehNote">' + T.vehNote + '</div></div>'
+      + '<div class="fvGrid">'
+      + '<div class="fvCell"><div class="fvV" id="fvGear">--</div><div class="fvK">' + T.gear + '</div></div>'
+      + '<div class="fvCell"><div class="fvV" id="fvSpeed">--</div><div class="fvK">' + T.speed + '</div></div>'
+      + '<div class="fvCell"><div class="fvV" id="fvAmb">--</div><div class="fvK">' + T.amb + '</div></div>'
+      + '</div>'
+      + '<div class="fvGrid" style="border-top:0">'
+      + '<div class="fvCell"><div class="fvV" id="fvSoc">--</div><div class="fvK">' + T.soc + '</div></div>'
+      + '<div class="fvCell"><div class="fvV" id="fvRange">--</div><div class="fvK">' + T.range + '</div></div>'
+      + '<div class="fvCell"><div class="fvV" id="fvBattTemp">--</div><div class="fvK">' + T.battTemp + '</div></div>'
+      + '</div>'
+      + '<div class="fvRows">'
+      + '<div class="fvRow"><b>' + T.power + '</b><span id="fvPower">--</span></div>'
+      + '<div class="fvRow"><b>' + T.soh + '</b><span id="fvSoh">--</span></div>'
+      + '<div class="fvRow"><b>' + T.full + ' / ' + T.rem + '</b><span id="fvEnergy">--</span></div>'
+      + '<div class="fvRow"><b>' + T.hv + '</b><span id="fvHv">--</span></div>'
+      + '<div class="fvRow"><b>' + T.cell + '</b><span id="fvCellDelta">--</span></div>'
+      + '</div>'
+      + '<div class="fvSubHead">' + T.tires + '</div>'
+      + '<div class="fvTires">'
+      + '<div class="fvTire"><div class="tk">FL</div><div class="tv" id="fvTireFL">--</div><div class="tt" id="fvTireFLT">--</div></div>'
+      + '<div class="fvTire"><div class="tk">FR</div><div class="tv" id="fvTireFR">--</div><div class="tt" id="fvTireFRT">--</div></div>'
+      + '<div class="fvTire"><div class="tk">RL</div><div class="tv" id="fvTireRL">--</div><div class="tt" id="fvTireRLT">--</div></div>'
+      + '<div class="fvTire"><div class="tk">RR</div><div class="tv" id="fvTireRR">--</div><div class="tt" id="fvTireRRT">--</div></div>'
+      + '</div>'
+      + '<div class="fvSubHead">' + T.doors + ' / ' + T.on + ' ' + T.off + '</div>'
+      + '<div class="fvChips" id="fvChips"></div>'
+      + '<div class="fvSubHead">' + T.bol + ' · <span id="fvBolMode">--</span></div>'
+      + '<div class="fvBol">'
+      + '<input id="fvBolInput" type="number" inputmode="decimal" min="30" max="150" step="0.1" placeholder="' + T.bolPh + '"/>'
+      + '<button id="fvBolSet">' + T.bolSet + '</button>'
+      + '<button id="fvBolAuto" class="ghost">' + T.bolAuto + '</button>'
+      + '</div>'
+      + '<div class="fvMsg" id="fvBolMsg"></div>';
+    canAnchor.parentNode.insertBefore(sec, canAnchor);
+    $('fvBolSet').onclick = function(){
+      var v = parseFloat($('fvBolInput').value);
+      if (!isFinite(v) || v < 30 || v > 150) { $('fvBolMsg').textContent = T.bolBad; return; }
+      $('fvBolMsg').textContent = '…';
+      fetch('/api/vehicle/reference?kwh=' + encodeURIComponent(v.toFixed(1)), {method:'POST'})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ $('fvBolMsg').textContent = d && d.ok ? T.bolOk : T.bolFail; renderVeh(d); })
+        .catch(function(){ $('fvBolMsg').textContent = T.bolFail; });
+    };
+    $('fvBolAuto').onclick = function(){
+      $('fvBolMsg').textContent = '…';
+      fetch('/api/vehicle/reference?kwhX10=0', {method:'POST'})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ $('fvBolMsg').textContent = d && d.ok ? T.bolOk : T.bolFail; renderVeh(d); })
+        .catch(function(){ $('fvBolMsg').textContent = T.bolFail; });
+    };
+  }
+
+  var lastVeh = null;
+  function renderVeh(v){
+    if (!v || !$('fvVehCard')) return;
+    lastVeh = v;
+    var gearTxt = (v.gearSeen && v.gear && v.gear !== '-') ? v.gear : '--';
+    $('fvGear').textContent = gearTxt;
+    $('fvSpeed').innerHTML = v.speedSeen ? (num(v.speedKmh, 0) + '<small>km/h</small>') : '--';
+    $('fvAmb').innerHTML = v.ambientSeen ? (num(v.ambientC, 1) + '<small>°C</small>') : '--';
+    $('fvSoc').innerHTML = v.socSeen ? (num(v.socPct, 0) + '<small>%</small>') : '--';
+    $('fvRange').innerHTML = v.rangeSeen ? (num(v.rangeKm, 0) + '<small>km</small>') : '--';
+    $('fvBattTemp').innerHTML = v.packTempSeen ? (num(v.packTempAvgC, 1) + '<small>°C</small>') : '--';
+    if (v.hvSeen) {
+      var pwr = Number(v.packPowerKw) || 0;
+      $('fvPower').textContent = (pwr >= 0 ? '+' : '') + pwr.toFixed(2) + ' kW ' + (pwr > 0.05 ? (ZH ? '（充电/回收）' : '(charge/regen)') : (pwr < -0.05 ? (ZH ? '（驱动放电）' : '(discharge)') : ''));
+    } else $('fvPower').textContent = '--';
+    $('fvSoh').textContent = v.sohSeen ? (num(v.sohPct, 1) + ' %') : '--';
+    $('fvEnergy').textContent = v.energySeen ? (num(v.fullKwh, 1) + ' / ' + num(v.remKwh, 1) + ' kWh') : '--';
+    $('fvHv').textContent = v.hvSeen ? (num(v.packVoltage, 1) + ' V / ' + num(v.packCurrentA, 1) + ' A') : '--';
+    $('fvCellDelta').textContent = v.cellSeen ? (num(v.cellDeltaMv, 0) + ' mV (' + v.cellMinMv + '~' + v.cellMaxMv + ' mV)') : '--';
+    var tires = [
+      ['FL', v.tireflSeen, v.tireflBar, v.tireflTempC],
+      ['FR', v.tirefrSeen, v.tirefrBar, v.tirefrTempC],
+      ['RL', v.tirerlSeen, v.tirerlBar, v.tirerlTempC],
+      ['RR', v.tirerrSeen, v.tirerrBar, v.tirerrTempC]
+    ];
+    tires.forEach(function(t){
+      var el = $('fvTire' + t[0]), tl = $('fvTire' + t[0] + 'T');
+      if (el) el.textContent = t[1] ? (Number(t[2]).toFixed(2) + ' bar') : '--';
+      if (tl) tl.textContent = t[1] ? (Number(t[3]) + ' °C') : '--';
+    });
+    var chips = [];
+    function chip(label, state, cls){ chips.push('<span class="fvChip ' + (cls || '') + '">' + esc(label) + ' ' + esc(state) + '</span>'); }
+    if (v.closureSeen || v.doorLeftOpen || v.doorRightOpen) {
+      var dOpen = (v.doorFlOpen || v.doorFrOpen || v.doorRlOpen || v.doorRrOpen);
+      chip(T.doors, dOpen ? (T.open + ' ' + [v.doorFlOpen?'FL':'', v.doorFrOpen?'FR':'', v.doorRlOpen?'RL':'', v.doorRrOpen?'RR':''].filter(Boolean).join(' ')) : T.closed, dOpen ? 'on' : 'ok');
+      chip(T.frunk, v.frunkOpen ? T.open : T.closed, v.frunkOpen ? 'on' : 'ok');
+      chip(T.trunk, v.trunkOpen ? T.open : T.closed, v.trunkOpen ? 'on' : 'ok');
+      chip(T.horn, v.hornOn ? T.on : T.off, v.hornOn ? 'on' : '');
+    }
+    if (v.lightsSeen) {
+      chip(T.low, v.lowBeam ? T.on : T.off, v.lowBeam ? 'on' : '');
+      chip(T.high, v.highBeam ? T.on : T.off, v.highBeam ? 'on' : '');
+      chip(T.fog, v.fogLight ? T.on : T.off, v.fogLight ? 'on' : '');
+      chip(T.tl, v.turnLeft ? T.on : T.off, v.turnLeft ? 'on' : '');
+      chip(T.tr, v.turnRight ? T.on : T.off, v.turnRight ? 'on' : '');
+      chip(T.haz, v.hazard ? T.on : T.off, v.hazard ? 'on' : '');
+      chip(T.brake, v.brakeLight ? T.on : T.off, v.brakeLight ? 'on' : '');
+    }
+    if (v.chargeSeen) {
+      if (v.chargeFault) chip(T.chgFault, T.on, 'bad');
+      else if (v.charging) chip(T.charging, T.on, 'ok');
+      else chip(T.chgIdle, '', '');
+    }
+    var box = $('fvChips'); if (box) box.innerHTML = chips.join('') || '<span class="fvChip">' + T.noData + '</span>';
+    $('fvBolMode').textContent = v.bolManual ? (T.bolManualOn + ' ' + (Number(v.bolRefX10) / 10).toFixed(1) + ' kWh') : (T.bolAutoOn + (v.bolRefX10 ? (' ' + (Number(v.bolRefX10) / 10).toFixed(1) + ' kWh') : ''));
+    $('fvBolInput').placeholder = T.bolPh;
+    $('fvVehNote').textContent = T.vehNote + (v.socSeen || v.gearSeen || v.hvSeen ? '' : (' · ' + T.stale));
+  }
+
+  // ── 板卡健康 / 启动黑匣子卡片（设置页）──
+  var settings = document.querySelector('main.page[data-page="settings"]');
+  if (settings && !$('fvBoardCard')) {
+    var bsec = document.createElement('section');
+    bsec.className = 'card fvCard'; bsec.id = 'fvBoardCard';
+    bsec.innerHTML = ''
+      + '<div class="fvHead"><div class="fvTitle">' + T.boardTitle + '</div><div class="fvNote" id="fvBoardNote">' + T.boardNote + '</div></div>'
+      + '<div class="fvGrid">'
+      + '<div class="fvCell"><div class="fvV" id="fvChipTemp">--</div><div class="fvK">' + T.chipTemp + '</div></div>'
+      + '<div class="fvCell"><div class="fvV" id="fvChipPeak">--</div><div class="fvK">' + T.peak + '</div></div>'
+      + '<div class="fvCell"><div class="fvV" id="fvUptime">--</div><div class="fvK">' + T.uptime + '</div></div>'
+      + '</div>'
+      + '<div class="fvRows">'
+      + '<div class="fvRow"><b>' + T.heap + '</b><span id="fvHeap">--</span></div>'
+      + '<div class="fvRow"><b>' + T.reset + '</b><span id="fvReset">--</span></div>'
+      + '<div class="fvRow"><b>CAN BUS</b><span id="fvBuses">--</span></div>'
+      + '</div>'
+      + '<div class="fvSubHead">' + T.bootLog + '</div>'
+      + '<div class="fvBoot" id="fvBootLog"></div>';
+    var firstSection = settings.querySelector('section.card');
+    if (firstSection && firstSection.parentNode === settings) settings.insertBefore(bsec, firstSection);
+    else settings.appendChild(bsec);
+  }
+
+  function renderBoard(b){
+    if (!b || !$('fvBoardCard')) return;
+    if (b.chipTempSeen) {
+      $('fvChipTemp').innerHTML = num(b.chipTempC, 1) + '<small>°C</small>' + (b.chipTempHot ? ('<span class="fvBadge bad">' + T.hot + '</span>') : (b.chipTempWarn ? ('<span class="fvBadge warn">' + T.warn + '</span>') : ''));
+      $('fvChipPeak').innerHTML = num(b.chipPeakC, 1) + '<small>°C</small>';
+    } else { $('fvChipTemp').textContent = '--'; $('fvChipPeak').textContent = '--'; }
+    $('fvUptime').textContent = fmtSec(b.uptimeSec);
+    $('fvHeap').textContent = (b.freeHeapKb != null ? b.freeHeapKb : '--') + ' KB (min ' + (b.minFreeHeapKb != null ? b.minFreeHeapKb : '--') + ' KB)';
+    $('fvReset').textContent = (b.resetReasonText || '--') + ' · #' + (b.bootSeq || 0);
+    if (Array.isArray(b.buses)) {
+      $('fvBuses').innerHTML = b.buses.map(function(x){
+        var cls = x.online ? 'ok' : (x.ready ? 'warn' : 'bad');
+        return '<span class="fvBadge ' + cls + '">' + esc(x.name || 'CAN') + ' ' + (x.online ? T.busOnline : T.busOff) + (x.online ? (' ' + Math.round(x.ageMs || 0) + 'ms') : '') + '</span>';
+      }).join(' ');
+    }
+    var log = Array.isArray(b.bootLog) ? b.bootLog : [];
+    var box = $('fvBootLog');
+    if (!log.length) { box.innerHTML = '<div class="fvBootRow"><span class="bl">' + T.noBoot + '</span></div>'; return; }
+    box.innerHTML = log.slice(0, 8).map(function(r){
+      var cls = r.resetReason === 1 ? 'ok' : (r.resetReason === 3 || r.resetReason === 4 || r.resetReason === 5 || r.resetReason === 6 ? 'warn' : (r.resetReason === 7 || r.resetReason === 8 || r.resetReason === 9 ? 'bad' : ''));
+      var left = '<span class="bt">#' + esc(r.bootSeq) + ' · ' + esc(r.reason || '') + '</span>' + (cls ? ('<span class="fvBadge ' + cls + '">' + esc(r.reason || '') + '</span>') : '');
+      var right = '';
+      if (r.prevValid) {
+        right = T.prevUp + ' ' + fmtSec(r.prevUptimeSec) + (r.prevTempC != null ? (' · ' + T.chip + ' ' + Number(r.prevTempC).toFixed(1) + '°C') : '') + ' · ' + (r.prevHeapKb || 0) + ' KB';
+      } else {
+        right = 'boot ' + Math.round(r.bootMs || 0) + ' ms';
+      }
+      return '<div class="fvBootRow"><span>' + left + '</span><span class="bl">' + esc(right) + '</span></div>';
+    }).join('');
+  }
+
+  var vehBusy = false, boardBusy = false;
+  function pollVeh(){
+    if (vehBusy || document.hidden) return;
+    vehBusy = true;
+    fetch('/api/vehicle/status', {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ renderVeh(d); })
+      .catch(function(){})
+      .then(function(){ vehBusy = false; });
+  }
+  function pollBoard(){
+    if (boardBusy || document.hidden) return;
+    boardBusy = true;
+    fetch('/api/board/status', {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ renderBoard(d); })
+      .catch(function(){})
+      .then(function(){ boardBusy = false; });
+  }
+  pollVeh(); pollBoard();
+  setInterval(function(){ pollVeh(); pollBoard(); }, 2500);
+})();
+</script>
+
 </body></html>

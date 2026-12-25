@@ -2406,23 +2406,21 @@ static void httpBoardStatus() {
   server.sendHeader("Cache-Control", "no-store");
   String b = boardDiagJson();
   String j = b.substring(0, b.length() - 1);
-  j += ","buses":[";
+  j += ",\"buses\":[";
   const uint32_t nowMs = (uint32_t)millis();
   for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
     if (bus) j += ",";
     const uint32_t last = p4CanLastRxMs[bus];
     const uint32_t age = last ? (uint32_t)(nowMs - last) : 0u;
-    j += "{"name":"";
-    j += p4CanRoleName(bus);
-    j += "","ready":";
-    j += p4CanOnline[bus] ? "true" : "false";
-    j += ","rxCount":";
-    j += (unsigned long)p4CanRxCount[bus];
-    j += ","ageMs":";
-    j += (unsigned long)age;
-    j += ","online":";
-    j += (last && age <= 2500u) ? "true" : "false";
-    j += "}";
+    char item[128];
+    snprintf(item, sizeof(item),
+             "{\"name\":\"%s\",\"ready\":%s,\"rxCount\":%lu,\"ageMs\":%lu,\"online\":%s}",
+             p4CanRoleName(bus),
+             p4CanOnline[bus] ? "true" : "false",
+             (unsigned long)p4CanRxCount[bus],
+             (unsigned long)age,
+             (last && age <= 2500u) ? "true" : "false");
+    j += item;
   }
   j += "]}";
   server.send(200, "application/json", j);

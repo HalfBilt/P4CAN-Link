@@ -1,26 +1,30 @@
 {
-  "P4CAN-Fusion.C6.en.FULLFLASH.v2.0.0.merged.bin": {
-    "sha256": "9c99c5548ba31f3648d65c17070446f6806118af73e9c500ea08e18ab305b906",
+  "P4CAN-Fusion.Android.v2.1.0.apk": {
+    "sha256": "6fa953e33b2072fd0dc033acd6ce637f5ef50cce207753ebbe10433222578d2c",
+    "size": 130008
+  },
+  "P4CAN-Fusion.C6.en.FULLFLASH.v2.1.0.merged.bin": {
+    "sha256": "d85d9f8ec149f11216bfe2c4ed92a3e6dd8ab7b277c0a3b555d282ec1cf5b631",
     "size": 33554432
   },
-  "P4CAN-Fusion.C6.en.OTA.v2.0.0.bin": {
-    "sha256": "078d4f65fea41d9cf0a688d41934e0120604ab6be76bd754eca29075b7f5d23f",
-    "size": 1646064
+  "P4CAN-Fusion.C6.en.OTA.v2.1.0.bin": {
+    "sha256": "143dd59440597f6ea7381d6c01295f0c2f2e58a3ab0f1d8b17ef3a34471c984f",
+    "size": 1666576
   },
-  "P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.0.0.merged.bin": {
-    "sha256": "35382af2944003614448f2846fa2328639566157a3942b12d884804d282cee59",
+  "P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.1.0.merged.bin": {
+    "sha256": "772c98b353158de3753892ac95e63426b88ace9b644fc46ad69cdb5ffbff2052",
     "size": 33554432
   },
-  "P4CAN-Fusion.C6.zh-CN.OTA.v2.0.0.bin": {
-    "sha256": "1221d607476332d60c33826394bd2f578acc3e56ae349887e02720c494fff17c",
-    "size": 1651936
+  "P4CAN-Fusion.C6.zh-CN.OTA.v2.1.0.bin": {
+    "sha256": "b8bf97e61f28e127497d5e2aef6f8b6d57d98ebc7a7ad8c55b921cc6e20e8d8a",
+    "size": 1672464
   },
-  "P4CAN-Fusion.Android.v2.0.0.apk": {
-    "size": 208604,
-    "sha256": "364c261543e7c837f50984562f81b52fced0ef0b4aa3d7d504025e05964be65e"
+  "P4CAN-Fusion.iOS.v2.1.0.unsigned.ipa": {
+    "sha256": "850d77c270f4f85ea6d6d581e3927d3dac822dd89c69bf129c62eb45ed24b216",
+    "size": 322050
   },
-  "P4CAN-Fusion.iOS.v2.0.0.unsigned.ipa": {
-    "size": 357060,
-    "sha256": "b4262192d530765024f0f143b30cb798c37ee48a1d640a55b00b1994be87b6d6"
+  "p4-ui-update.json": {
+    "sha256": "2f7d059a6bff31b5fc40f13729837265325cdca7b8e8d19d45c5872a73b4ae21",
+    "size": 212898
   }
 }

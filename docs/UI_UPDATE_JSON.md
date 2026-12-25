@@ -9,7 +9,7 @@
 ```json
 {
   "version": 2,
-  "minShell": 2,
+  "minShell": 3,
   "logTitle": "更新说明（显示在 App 弹窗里）",
   "html": "<base64编码后的完整仪表盘HTML>",
   "sha256": "<原始HTML字节流的SHA-256十六进制小写>"
@@ -19,7 +19,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `version` | int | 是 | 界面版本号，正整数。远程检查更新时，只有 `version` **大于**手机当前界面版本才会提示「立即更新」。本地手动导入可强制应用。出厂内置界面视为 `version = 1`。 |
-| `minShell` | int | 是 | 要求的最低**原生壳版本**。本次发布的 App 原生壳 `SHELL_VERSION = 2`。若 JSON 要求的 `minShell` 大于当前壳版本，App 会拒绝加载并提示升级 App —— 这样你在 HTML 里用到新的原生能力时不会闪退。 |
+| `minShell` | int | 是 | 要求的最低**原生壳版本**。v2.1 起的 App 原生壳 `SHELL_VERSION = 3`（v2.0 旧壳为 2，无法加载 minShell=3 的新界面，需先升级 App）。若 JSON 要求的 `minShell` 大于当前壳版本，App 会拒绝加载并提示升级 App —— 这样你在 HTML 里用到新的原生能力时不会闪退。 |
 | `logTitle` | string | 否 | 更新日志说明，更新确认弹窗中展示。 |
 | `html` | string | 是 | **完整 HTML 页面**（不是片段）的 UTF-8 字节做 Base64 编码。支持 Base64 换行（解码时忽略非 Base64 字符）。 |
 | `sha256` | string | 推荐 | 对**未编码的原始 HTML 字节**计算的 SHA-256（64 位小写 hex）。App 会强制校验，不一致则拒绝应用，防止下载半截损坏页面导致白屏。 |
@@ -30,7 +30,7 @@
 
 修改以下任一处界面文件后（本项目使用的是**中文正式版仪表盘**）：
 
-- 主界面 HTML：`zh-CN/dashboard_source.zh-CN.html`
+- 主界面 HTML：`apps/app_ui.html`
 - 主题 CSS：修改 `scripts/fusion-theme.css` 后先运行 `python ../scripts/apply_theme.py` 应用到 HTML
 
 执行：

@@ -14,10 +14,10 @@
 
 ## 直接安装云端已编译的安装包（最快）
 
-GitHub Actions 已编译好两个安装包，存放在仓库 `Final-Build/` 目录以及私有 Pre-release `v2.0.0-test` 中：
+GitHub Actions 已编译好两个安装包，存放在仓库 `Final-Build/` 目录以及私有 Pre-release `v2.1.0-test` 中：
 
-- `P4CAN-Fusion.Android.v2.0.0.apk`：已签名，直接发到安卓手机安装即可。
-- `P4CAN-Fusion.iOS.v2.0.0.unsigned.ipa`：未签名真机包，用 Sideloadly / AltStore 或爱思助手配合你的 Apple ID 签名后安装。
+- `P4CAN-Fusion.Android.v2.1.0.apk`：已签名，直接发到安卓手机安装即可。
+- `P4CAN-Fusion.iOS.v2.1.0.unsigned.ipa`：未签名真机包，用 Sideloadly / AltStore 或爱思助手配合你的 Apple ID 签名后安装。
 
 ## Android（`android/`）
 
