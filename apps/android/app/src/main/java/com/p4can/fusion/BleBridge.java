@@ -347,18 +347,23 @@ public class BleBridge {
             }
             g.setCharacteristicNotification(rspChar, true);
             BluetoothGattDescriptor d = rspChar.getDescriptor(CCCD);
+            cccdLatch = new CountDownLatch(1);
             if (d != null) {
-                cccdLatch = new CountDownLatch(1);
-                d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                g.writeDescriptor(d);
-                try {
-                    cccdLatch.await(2, TimeUnit.SECONDS);
-                } catch (InterruptedException ignored) {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                } else {
+                    d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                    g.writeDescriptor(d);
                 }
+            } else {
+                cccdLatch.countDown();
             }
-            // 握手确认固件协议
+            // 握手确认固件协议。GATT 回调线程不能阻塞等待，否则 onDescriptorWrite 与
+            // 通知回调都进不来，CCCD 永远等满 2 秒、握手容易超时。
             new Thread(() -> {
                 try {
+                    try { cccdLatch.await(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) {
+                    }
                     if (mtu <= 23 && gatt != null) {
                         mtuLatch = new CountDownLatch(1);
                         if (gatt.requestMtu(517)) {
@@ -400,8 +405,16 @@ public class BleBridge {
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+            // Android 13（API 33）起系统优先走带 value 的新回调；旧回调在部分机型上
+            // c.getValue() 为空，会导致握手与所有响应都收不到。
+            if (Build.VERSION.SDK_INT >= 33) return;
             byte[] v = c.getValue();
             if (v != null && v.length > 0) feed(v);
+        }
+
+        @Override
+        public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
+            if (value != null && value.length > 0) feed(value);
         }
     };
 

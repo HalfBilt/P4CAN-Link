@@ -111,7 +111,7 @@ static void p4BleNotifyLine(const char *line) {
 }
 
 static void p4BleNotifyFmt(const char *fmt, ...) {
-  char buf[192];
+  char buf[512];
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(buf, sizeof(buf), fmt, ap);

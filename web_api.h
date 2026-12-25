@@ -7486,7 +7486,7 @@ static void httpFastState() {
     String j = "{\"ok\":true";
     auto merge = [&](const char *key, const String &sub) {
       if (sub.length() > 2 && sub.startsWith("{") && sub.endsWith("}")) {
-        j += ",\""; j += key; j += "\":"; j += sub.substring(1);
+        j += ",\""; j += key; j += "\":"; j += sub;
       }
     };
     merge("profile", vehicleProfileStatusJson());
@@ -7609,7 +7609,7 @@ static void httpFastState() {
   jw.endObject();
   auto merge = [&](const char *key, const String &sub) {
     if (sub.length() > 2 && sub.startsWith("{") && sub.endsWith("}")) {
-      j += ",\""; j += key; j += "\":"; j += sub.substring(1);
+      j += ",\""; j += key; j += "\":"; j += sub;
     }
   };
   merge("tlssc", tlsscNrStatusJson());

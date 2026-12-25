@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## v2.5.8-Link（内部测试：修复 App 离线/板子未响应根因 + 上游功能详细设置页）
+
+- **修复 `/api/state` 与 `/api/state?full=1` 返回非法 JSON（关键）**：`httpFastState` 合并子对象时误删了开头的 `{`，输出成 `"tlssc":"enabled":false,...` / `"profile":"canBusCount":3,...`，导致 App 走 HTTP 隧道时解析失败：全量状态拿不到（CAN 显示离线、控制页详情缺失）、回退请求报“板子未响应”。已改为完整拼接子对象，并用电脑蓝牙直连实测两个接口均返回合法 JSON（`/api/state` 11.8 KB / 0.56 s，`full=1` 21 KB / 1.0 s）。
+- **修复 BLE `diag` 无响应**：`p4BleNotifyFmt` 缓冲只有 192 字节，`diag` 行被截断丢失换行符，客户端永远等不到完整行；扩到 512 字节后 `diag` 0.1 s 返回完整 205 字节。
+- **修复 Android 13+ 蓝牙握手失败**：新增 API 33+ 的 `onCharacteristicChanged(g, c, value)` 回调直接取 `value`（旧回调在部分机型 `c.getValue()` 为空导致收不到任何响应）；CCCD 写入与握手等待移出 GATT 回调线程，避免 `onDescriptorWrite` 被阻塞、CCCD 永远等满 2 秒。
+- **App 详细设置页（对齐上游原始面板）**：控制 → 更多 新增「上游功能详细设置」，包含 12 个详情页：灯光与领航模式、Nag Killer（方法/波形/扭矩滚轮/TSL9 全参数）、SmartShift（安全带/刹车门/协议/上限/冷却/平顺预设）、自动转向灯、TLSSC（高速门控/NOA 屏蔽/清缓存）、电池预热、R79（HW3/bit18/Mode1/AP 控制）、FSD 可视化、视觉限速控制、变道（ALC/无确认/ULC 越野与盲区）、国家/地图、服务模式。
+- **App 状态显示修正**：CAN 总线在控制器就绪但未收到报文时显示「等待报文」（与网页端 WAITING 一致），未加载时显示「读取中」；设备页蓝牙指示改为真实状态圆点 + 已连接/连接中/未连接/网页直连；离线提示改为连续 2 次主轮询失败才出现，避免单次超时误报。
+- **版本**：固件 `v2.5.8-Link`，Android/iOS `2.5.7`（versionCode/build 14），Shell 12，界面包 v13（`minShell=12`）。仅内部测试，不发布公开 Release。
+
 ## v2.5.7-Link（内部测试：网页 UI 换回自有 v2.5 版本 + 全链路审查修复）
 
 - **网页 UI 换回以前的版本**：中英文 `dashboard_source` 恢复为我们自己的 v2.5 Tesla 风格界面（设置页 4 个合并入口：无线与网络 / 在线刷机 / 抓包与诊断 / 关于与致谢 + 车控总开关 + 板卡健康卡片），不再使用原作者基线页面。
