@@ -220,8 +220,9 @@ static void lightingObserve(uint8_t bus,uint32_t id,uint8_t dlc,const uint8_t *d
           lightingAp1RunStepPure(s.run,lightingPermission&&ap&&activeTurnSignalVariant==TURN_SIGNAL_STALK,dir==2u&&s.prevPush!=2u,quiet,ms);
           s.prevPush=dir;if(dir==2u&&quiet)s.carPushMs=ms;
           if(P4_LIGHTING_BODY_TX_SUPPORTED()&&lightingStrobeGesture&&activeTurnSignalVariant==TURN_SIGNAL_STALK&&quiet){
-            const bool pullEdge=(dir==LIGHTING_249_HIGH_BEAM_PULL&&s.prevPull!=LIGHTING_249_HIGH_BEAM_PULL);
-            const int8_t act=lightingHsGestureFeedPure(s.hsGesture,ms,pullEdge,s.hs2.armed,s.hs2.armedAtMs);
+            const bool pullHeld=(dir==LIGHTING_249_HIGH_BEAM_PULL);
+            const bool pullEdge=(pullHeld&&s.prevPull!=LIGHTING_249_HIGH_BEAM_PULL);
+            const int8_t act=lightingHsGestureFeedPure(s.hsGesture,ms,pullHeld,pullEdge,s.hs2.armed,s.hs2.armedAtMs);
             if(act==LIGHTING_HS_ACTION_ARM){
               lightingHs2ArmAtPure(s.hs2,ms);
               s.strobeReleaseNeeded=false;
@@ -278,6 +279,12 @@ static void lightingService(){
     const bool hornPullLevel=lightingHornFlashStepPure(s.horn,lightingHornFlash,now);
     const bool hornActiveNow=s.horn.active;
     const bool isStalkCar=(activeTurnSignalVariant==TURN_SIGNAL_STALK);
+    // v2.5 safety ceiling: a gesture-started strobe stops itself after 30 s.
+    if(s.hs2.armed&&s.hs2.armedAtMs!=0u&&isStalkCar&&
+       (uint32_t)(now-s.hs2.armedAtMs)>=LIGHTING_HS_MAX_RUN_MS){
+      if(s.hs2.pull)s.strobeReleaseNeeded=true;
+      lightingHs2DisarmPure(s.hs2);
+    }
     const bool hornOwns249=isStalkCar&&(hornActiveNow||s.horn.releaseNeeded);
     LightingBrakeSignalPure a={},b={};
     if(s.brakeSeen[0]&&lightingAgeOkPure(now,s.brakeMs[0],300u))a=s.brake[0];
