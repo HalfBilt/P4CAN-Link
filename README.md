@@ -3,7 +3,7 @@
 2022 款 Model Y（Model Y Legacy）用的特斯拉 CAN 固件，带网页控制台和 Android / iOS 蓝牙 App。
 硬件是 ESP32-P4 + ESP32-C6，32 MB Flash，板卡 v3.2，三路 CAN：`BODY`、`CHASSIS`、`PARTY`。
 
-- 当前版本：`v2.5.9-Link`（固件，内部测试）、`2.5.8`（App，Shell 13）、界面包 v14
+- 当前版本：`v2.5.9-Link`（固件，内部测试）、`2.5.9`（App，Shell 14）、界面包 v15
 - 仓库：`https://github.com/HalfBilt/P4CAN-Link`（公开，App 内在线更新不需要 Token）
 - 协议：GPL-3.0-or-later，见 [LICENSE](LICENSE)
 - 适用车型：2022 款 Model Y（Profile 3，怀挡拨杆，HW3，热泵）
@@ -282,13 +282,13 @@ v2.5 把设置页收了一下，原来一长串卡片现在是三个入口：
 
 ### 6.2 手机 App
 
-- **Android**：装 `Final-Build/P4CAN-Link.Android.v2.5.8.apk`（已签名）。首次要允许安装未知来源应用，打开后授权蓝牙，App 会引导扫描并连接 `P4CAN Link`。
-- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.5.8.unsigned.ipa` 没有签名，用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签完再装。免费账号 7 天过期，到期重签。
+- **Android**：装 `Final-Build/P4CAN-Link.Android.v2.5.9.apk`（已签名）。首次要允许安装未知来源应用，打开后授权蓝牙，App 会引导扫描并连接 `P4CAN Link`。
+- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.5.9.unsigned.ipa` 没有签名，用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签完再装。免费账号 7 天过期，到期重签。
 - 连上之后不需要 Wi-Fi，所有 `/api/*` 都走蓝牙隧道。
 
 ### 6.3 在线更新
 
-- 界面包：仓库根目录的 `p4-ui-update.json`，当前 v14，`minShell=13`。App 里点检查更新即可，公开仓库不需要 Token。
+- 界面包：仓库根目录的 `p4-ui-update.json`，当前 v15，`minShell=14`。App 里点检查更新即可，公开仓库不需要 Token。
 - 固件：App 里点检查新固件，会读 `HalfBilt/P4CAN-Link` 最新 Release 里的 `.OTA.` 文件。
 - 重新生成界面包：
 
@@ -342,8 +342,8 @@ P4CAN-Fusion/
 ├── web/                        # 电脑浏览器可直接打开的演示页
 ├── apps/
 │   ├── app_ui.html             # 5-Tab 界面（Android/iOS 共用）
-│   ├── android/                # Android 原生壳（Shell 13）
-│   └── ios/                    # iOS 原生壳（Shell 13）
+│   ├── android/                # Android 原生壳（Shell 14）
+│   └── ios/                    # iOS 原生壳（Shell 14）
 ├── docs/                       # 协议说明、界面 JSON 格式、截图
 ├── tools/                      # build_release.py / build_dashboard.py / make_ui_update.py
 └── keystore/fusion.p12         # Android 发布签名

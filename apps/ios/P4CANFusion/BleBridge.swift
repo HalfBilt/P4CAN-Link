@@ -116,6 +116,9 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func connect(_ peripheral: CBPeripheral) {
         bleQueue.async { [weak self] in
             guard let self = self else { return }
+            if let old = self.peripheral, old.identifier != peripheral.identifier {
+                self.central.cancelPeripheralConnection(old)
+            }
             self.resetRx()
             self.ready = false
             self.peripheral = peripheral
@@ -131,6 +134,9 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             guard let self = self, let p = self.discoveredPeripherals[uuid] else {
                 self?.state("设备已失效，请重新扫描")
                 return
+            }
+            if let old = self.peripheral, old.identifier != p.identifier {
+                self.central.cancelPeripheralConnection(old)
             }
             self.resetRx()
             self.ready = false
@@ -222,19 +228,26 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         }
         notifySem = DispatchSemaphore(value: 0)
         peripheral.setNotifyValue(true, for: rsp)
-        // 等通知订阅完成（didUpdateNotificationStateFor），最多 2 秒
-        _ = notifySem?.wait(timeout: .now() + 2)
         discoverSem?.signal()
-        // 握手
-        handshakeSem = DispatchSemaphore(value: 0)
+        // 握手放到独立队列：不能在 CoreBluetooth 回调队列里阻塞等待
+        // didUpdateNotificationStateFor，否则订阅回调永远进不来，白等 2 秒。
         apiQueue.async { [weak self] in
             guard let self = self else { return }
-            if let who = try? self.exec("who", timeout: 4.0), who.hasPrefix("ok who") {
+            _ = self.notifySem?.wait(timeout: .now() + 2)
+            var who = try? self.waitLine("who", prefix: "ok who", timeout: 4.0)
+            if who == nil {
+                Thread.sleep(forTimeInterval: 0.3)
+                who = try? self.waitLine("who", prefix: "ok who", timeout: 4.0)
+            }
+            if let w = who, w.hasPrefix("ok who") {
                 self.ready = true
                 self.state("已就绪")
-                self.post { self.onReady?(who) }
+                self.post { self.onReady?(w) }
             } else {
+                self.ready = false
                 self.state("握手失败")
+                self.post { [weak self] in self?.onDisconnected?() }
+                self.central.cancelPeripheralConnection(peripheral)
             }
         }
     }
@@ -449,6 +462,19 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func exec(_ cmd: String, timeout: TimeInterval) throws -> String? {
         guard sendCmd(cmd) else { throw BridgeError.writeFailed }
         return nextLine(timeout: timeout)
+    }
+
+    /// 发送命令并等待以 prefix 开头的响应行（忽略过期/无关行），超时返回 nil。
+    func waitLine(_ cmd: String, prefix: String, timeout: TimeInterval) throws -> String? {
+        lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+        guard sendCmd(cmd) else { throw BridgeError.writeFailed }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let left = max(0.05, deadline.timeIntervalSinceNow)
+            guard let s = nextLine(timeout: left) else { return nil }
+            if s.hasPrefix(prefix) { return s }
+        }
+        return nil
     }
 
     /// 蓝牙快路径：单条 `ui` 命令取回单包紧凑状态。

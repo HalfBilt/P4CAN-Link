@@ -99,6 +99,7 @@ public class BleBridge {
 
     private final ReentrantLock writeLock = new ReentrantLock();
     private volatile CountDownLatch writeLatch;
+    private volatile long connectStartedMs = 0L;
     private volatile CountDownLatch cccdLatch;
     private volatile CountDownLatch mtuLatch;
     private volatile CountDownLatch servicesLatch;
@@ -213,21 +214,47 @@ public class BleBridge {
     }
 
     // ── 连接 ────────────────────────────────────────────────────────────────
+    private void closeGattQuietly() {
+        if (gatt != null) {
+            try { gatt.disconnect(); } catch (Exception ignored) {
+            }
+            try { gatt.close(); } catch (Exception ignored) {
+            }
+            gatt = null;
+        }
+        cmdChar = rspChar = otaChar = infoChar = null;
+        discovered = false;
+    }
+
     @SuppressLint("MissingPermission")
     public void connect(BluetoothDevice device) {
-        if (connecting || ready) return;
+        if (ready) return;
+        // 上一次连接尝试若超过 12 秒没有任何回调（设备离线/地址过期），允许重新发起，
+        // 否则 connecting 永远为 true，后续点击连接都会被直接忽略。
+        if (connecting && System.currentTimeMillis() - connectStartedMs < 12000L) return;
+        closeGattQuietly();
         connecting = true;
+        connectStartedMs = System.currentTimeMillis();
         state("正在连接 " + device.getAddress() + " …");
         resetRx();
         mtu = 23;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
-        } else {
-            gatt = device.connectGatt(context, false, gattCallback);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
+            } else {
+                gatt = device.connectGatt(context, false, gattCallback);
+            }
+        } catch (Exception e) {
+            gatt = null;
+            connecting = false;
+            state("连接失败: " + e.getMessage());
+            if (listener != null) main.post(() -> listener.onDisconnected());
+            return;
         }
         if (gatt == null) {
             connecting = false;
             state("连接失败");
+            if (listener != null) main.post(() -> listener.onDisconnected());
         }
     }
 
@@ -245,15 +272,7 @@ public class BleBridge {
     public void disconnect() {
         ready = false;
         connecting = false;
-        if (gatt != null) {
-            try {
-                gatt.disconnect();
-                gatt.close();
-            } catch (Exception ignored) {
-            }
-            gatt = null;
-        }
-        cmdChar = rspChar = otaChar = infoChar = null;
+        closeGattQuietly();
     }
 
     private void resetRx() {
@@ -276,7 +295,9 @@ public class BleBridge {
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 connecting = false;
                 ready = false;
+                closeGattQuietly();
                 state("连接错误: " + status);
+                if (listener != null) main.post(() -> listener.onDisconnected());
                 return;
             }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
@@ -298,7 +319,7 @@ public class BleBridge {
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 ready = false;
                 connecting = false;
-                discovered = false;
+                closeGattQuietly();
                 state("已断开");
                 if (listener != null) main.post(() -> listener.onDisconnected());
             }
@@ -373,16 +394,23 @@ public class BleBridge {
                             }
                         }
                     }
-                    String who = exec("who", 4000);
-                    if (who != null && who.startsWith("ok who")) {
+                    String who = waitLine("who", "ok who", 4000);
+                    if (who == null) {
+                        try { Thread.sleep(300); } catch (InterruptedException ignored) {
+                        }
+                        who = waitLine("who", "ok who", 4000);
+                    }
+                    if (who != null) {
                         ready = true;
                         connecting = false;
-                        String info = readInfo();
                         final String msg = who;
                         if (listener != null) main.post(() -> listener.onReady(msg));
                     } else {
                         connecting = false;
-                        state("握手失败: " + who);
+                        ready = false;
+                        state("握手失败");
+                        closeGattQuietly();
+                        if (listener != null) main.post(() -> listener.onDisconnected());
                     }
                 } catch (Exception e) {
                     connecting = false;
@@ -456,7 +484,17 @@ public class BleBridge {
                 if (!sent) return false;
                 if (withResponse) {
                     try {
-                        if (!writeLatch.await(2, TimeUnit.SECONDS)) return false;
+                        if (!writeLatch.await(2, TimeUnit.SECONDS)) {
+                            // 个别机型偶发丢写回调：同一数据重发一次
+                            ch.setValue(part);
+                            writeLatch = new CountDownLatch(1);
+                            boolean resent = false;
+                            for (int tries = 0; tries < 40 && !resent; tries++) {
+                                resent = gatt.writeCharacteristic(ch);
+                                if (!resent) Thread.sleep(3);
+                            }
+                            if (!resent || !writeLatch.await(2, TimeUnit.SECONDS)) return false;
+                        }
                     } catch (InterruptedException e) {
                         return false;
                     }
@@ -475,6 +513,27 @@ public class BleBridge {
 
     private void sendCmd(String cmd) {
         writeRaw(cmdChar, (cmd + "\n").getBytes(StandardCharsets.UTF_8), true);
+    }
+
+    /** 发送命令并等待以 prefix 开头的响应行；忽略过期/无关行，超时返回 null。 */
+    private String waitLine(String cmd, String prefix, long timeoutMs) {
+        if (cmdChar == null || gatt == null) return null;
+        synchronized (httpTxnLock) {
+            lines.clear();
+            if (!writeRaw(cmdChar, (cmd + "\n").getBytes(StandardCharsets.UTF_8), true)) return null;
+            long deadline = System.currentTimeMillis() + timeoutMs;
+            while (true) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) return null;
+                try {
+                    String line = lines.poll(left, TimeUnit.MILLISECONDS);
+                    if (line == null) return null;
+                    if (line.startsWith(prefix)) return line;
+                } catch (InterruptedException e) {
+                    return null;
+                }
+            }
+        }
     }
 
     // ── 接收解析 ────────────────────────────────────────────────────────────

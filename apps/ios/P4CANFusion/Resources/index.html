@@ -1140,8 +1140,8 @@ function updateConnUI() {
   }
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.8') + ' · 界面 v' + (nat.uiVersion || 14) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.8');
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.9') + ' · 界面 v' + (nat.uiVersion || 15) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.9');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1794,7 +1794,13 @@ function renderBleSheet() {
     + (saved ? '<button class="btn ghost block" id="bleSavedBtn">直接连接上次设备</button>' : '');
   $('bleScanBtn').onclick = startBleScan;
   if ($('bleSavedBtn')) $('bleSavedBtn').onclick = () => connectBleDevice(saved);
-  msg.textContent = S.bleDevices.length ? ('发现 ' + S.bleDevices.length + ' 台设备') : (S.bleTimer === null && nat.state === 'scanned' ? '未发现设备，请确认板子已通电后重试' : '');
+  {
+    const st = String(nat.state || '');
+    if (S.bleDevices.length) msg.textContent = '发现 ' + S.bleDevices.length + ' 台设备';
+    else if (/失败|错误|异常|超时|未找到|不完整|失效/.test(st)) msg.textContent = '上次连接：' + st;
+    else if (S.bleTimer === null && st === 'scanned') msg.textContent = '未发现设备，请确认板子已通电后重试';
+    else msg.textContent = (st && st !== '已断开' && st !== '未连接') ? st : '';
+  }
   list.innerHTML = S.bleDevices.length ? S.bleDevices.map(d => bleDeviceHtml(d)).join('') : '';
   bindBleDevices();
 }
@@ -2036,8 +2042,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.5.8') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 13);
-    const uiCur = '界面 v' + (st.uiVersion || 14) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.5.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 14);
+    const uiCur = '界面 v' + (st.uiVersion || 15) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2860,6 +2866,10 @@ function initNativeEvents() {
       updateConnUI(); if (S.sheet === 'ble') renderBleSheet();
       if (S.native.connected && !was) { S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
       if (!S.native.connected && was) setOffline(true, '蓝牙连接已断开');
+      if (!S.native.connected && d.state && /失败|错误|异常|超时|未找到|不完整|失效/.test(d.state)) {
+        toast(d.state, true);
+        if (S.sheet === 'ble') { const m = $('bleMsg'); if (m) m.textContent = '上次连接：' + d.state; }
+      }
     } else if (d.type === 'devices') { renderBleDevices(d.devices || []); }
     else if (d.type === 'ota' || d.type === 'otaDone') { renderOtaEvent(d); }
     else if (d.type === 'appDownload' || d.type === 'appInstall') { renderAppEvent(d); }
