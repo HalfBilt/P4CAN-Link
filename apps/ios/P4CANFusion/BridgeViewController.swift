@@ -3,7 +3,7 @@ import WebKit
 import UniformTypeIdentifiers
 import CryptoKit
 
-/// P4CAN-Fusion iOS 原生壳：
+/// P4CAN-MY iOS 原生壳：
 /// - 通过自定义 scheme `p4can://` 本地加载内置或 JSON 更新后的仪表盘 HTML（秒开）；
 /// - 页面内 /api/* 请求经 PCAN GATT BLE 隧道转发到板子本机 Web API；
 /// - 支持远程 / 本地 JSON 界面热更新与蓝牙 OTA 固件升级。
@@ -171,7 +171,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         hint.numberOfLines = 0
         hint.font = UIFont.systemFont(ofSize: 13)
         hint.textColor = UIColor(red: 0.35, green: 0.41, blue: 0.5, alpha: 1)
-        hint.text = "蓝牙直连板子，无需连接 Wi-Fi。\n选择下方搜索到的 P4CAN-Fusion 设备即可控制与刷写固件。"
+        hint.text = "蓝牙直连板子，无需连接 Wi-Fi。\n选择下方搜索到的 P4CAN-MY 设备即可控制与刷写固件。"
 
         let row = UIStackView()
         row.axis = .horizontal
@@ -424,7 +424,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
 
     private func startRemoteUiCheck() {
         let defaults = UserDefaults.standard
-        let url = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-Fusion/main/p4-ui-update.json"
+        let url = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-MY/main/p4-ui-update.json"
         let token = defaults.string(forKey: "githubToken") ?? ""
         statusLabel.text = "正在检查界面更新…"
         uiUpdater.fetchRemote(urlString: url, token: token) { [weak self] result in
@@ -457,16 +457,16 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private func showUpdateUrlDialog() {
         let defaults = UserDefaults.standard
         let a = UIAlertController(title: "JSON 界面更新源设置",
-                                  message: "支持 raw.githubusercontent.com 或 GitHub Releases 链接。\n私有仓库也可直接下载 JSON 后用「本地文件导入」免配置。",
+                                  message: "支持 raw.githubusercontent.com 或 GitHub Releases 链接。\n公开仓库可直接在线检查更新，无需填写 Token。",
                                   preferredStyle: .alert)
         a.addTextField { tf in
             tf.placeholder = "JSON 下载 URL"
-            tf.text = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-Fusion/main/p4-ui-update.json"
+            tf.text = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-MY/main/p4-ui-update.json"
             tf.autocapitalizationType = .none
             tf.keyboardType = .URL
         }
         a.addTextField { tf in
-            tf.placeholder = "GitHub Token（私有仓库可选）"
+            tf.placeholder = "GitHub Token（公开仓库可留空）"
             tf.text = defaults.string(forKey: "githubToken")
             tf.isSecureTextEntry = true
         }
@@ -683,7 +683,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         }
         var req = URLRequest(url: url)
         req.timeoutInterval = 25
-        req.setValue("P4CAN-Fusion-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
+        req.setValue("P4CAN-MY-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         if let accept = accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
         if !token.isEmpty, let host = url.host, host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -723,7 +723,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
 
     private func fetchLatestRelease(completion: @escaping ([String: Any]) -> Void) {
         let token = githubToken()
-        httpGetText("https://api.github.com/repos/HalfBilt/P4CAN-Fusion/releases?per_page=10", token: token, accept: "application/vnd.github+json") { [weak self] result in
+        httpGetText("https://api.github.com/repos/HalfBilt/P4CAN-MY/releases?per_page=10", token: token, accept: "application/vnd.github+json") { [weak self] result in
             guard let self = self else { return }
             switch result {
             case .failure(let err):
@@ -767,7 +767,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         }
         var req = URLRequest(url: url)
         req.timeoutInterval = 60
-        req.setValue("P4CAN-Fusion-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
+        req.setValue("P4CAN-MY-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         if let accept = accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
         if !token.isEmpty, let host = url.host, host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -784,7 +784,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         var args: [String: Any] = [:]
         if let ad = argsText.data(using: .utf8), let ao = try? JSONSerialization.jsonObject(with: ad), let adict = ao as? [String: Any] { args = adict }
         let defaults = UserDefaults.standard
-        let defaultUiUrl = "https://raw.githubusercontent.com/HalfBilt/P4CAN-Fusion/main/p4-ui-update.json"
+        let defaultUiUrl = "https://raw.githubusercontent.com/HalfBilt/P4CAN-MY/main/p4-ui-update.json"
 
         switch method {
         case "getState":

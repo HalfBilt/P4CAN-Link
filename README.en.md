@@ -1,4 +1,4 @@
-# P4CAN-Fusion
+# P4CAN-MY
 
 ESP32-P4 + ESP32-C6 (32 MB flash, board rev v3.2 / `ChipVariant=postv3`) Tesla CAN gateway firmware, web dashboard and companion Bluetooth apps for Android and iOS.
 
@@ -13,7 +13,7 @@ ESP32-P4 + ESP32-C6 (32 MB flash, board rev v3.2 / `ChipVariant=postv3`) Tesla C
 Built with Arduino-ESP32 **3.3.12**, FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA from the same-partition base firmware (keeps NVS): `P4CAN-Fusion.C6.zh-CN.OTA.v2.0.0.bin` (Chinese UI) or `...C6.en.OTA.v2.0.0.bin` (English UI), uploaded at `http://192.168.4.1`.
+- OTA from the same-partition base firmware (keeps NVS): `P4CAN-MY.C6.zh-CN.OTA.v2.0.0.bin` (Chinese UI) or `...C6.en.OTA.v2.0.0.bin` (English UI), uploaded at `http://192.168.4.1`.
 - Full flash via USB (`esptool.py write_flash 0x0 ...`): `*.FULLFLASH.v2.0.0.merged.bin`.
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`.
 

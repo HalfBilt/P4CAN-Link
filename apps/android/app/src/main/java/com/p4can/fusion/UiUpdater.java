@@ -28,7 +28,7 @@ import java.util.Locale;
  * - 随时可以「恢复内置界面」。
  */
 public class UiUpdater {
-    public static final int SHELL_VERSION = 4;
+    public static final int SHELL_VERSION = 5;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);
@@ -249,7 +249,7 @@ public class UiUpdater {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(12000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "P4CAN-Fusion-App/" + SHELL_VERSION);
+            conn.setRequestProperty("User-Agent", "P4CAN-MY-App/" + SHELL_VERSION);
             if (accept != null) conn.setRequestProperty("Accept", accept);
             boolean githubHost = u.getHost() != null &&
                     (u.getHost().endsWith("github.com") || u.getHost().endsWith("githubusercontent.com"));
@@ -268,7 +268,7 @@ public class UiUpdater {
             byte[] body = in == null ? new byte[0] : readStream(in, 32 * 1024 * 1024);
             conn.disconnect();
             if (code < 200 || code >= 300) {
-                String hint = code == 404 ? "（私有仓库请确认已填写 GitHub Token，或改用本地 JSON 文件导入）" : "";
+                String hint = code == 404 ? "（请检查网络连接，或改用本地 JSON 文件导入）" : "";
                 throw new Exception("HTTP " + code + hint);
             }
             return body;

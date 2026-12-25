@@ -1,6 +1,6 @@
 #pragma once
 // ═══════════════════════════════════════════════════════════════════════════
-// P4CAN-Fusion BLE 控制桥（PCAN GATT 外设服务）
+// P4CAN-MY BLE 控制桥（PCAN GATT 外设服务）
 // ═══════════════════════════════════════════════════════════════════════════
 // 协议参考：baicyber/P4can-Bluetooth（GATT 服务前缀 5043414e "PCAN"）
 //
@@ -34,7 +34,7 @@
 #define P4BLE_RSP_UUID    "5043414e-0003-1000-8000-00805f9b34fb"
 #define P4BLE_OTA_UUID    "5043414e-0004-1000-8000-00805f9b34fb"
 #define P4BLE_INFO_UUID   "5043414e-0005-1000-8000-00805f9b34fb"
-#define P4BLE_DEVICE_NAME "P4CAN-Fusion"
+#define P4BLE_DEVICE_NAME "P4CAN-MY"
 #define P4BLE_PROTO_VER   1
 #define P4BLE_OTA_MAX_PAYLOAD 480u
 #define P4BLE_OTA_MAX_SIZE (4u * 1024u * 1024u)
@@ -867,7 +867,7 @@ static bool p4BleBridgeStartServer() {
 
   p4BleInfoChar = svc->createCharacteristic(P4BLE_INFO_UUID,
       BLECharacteristic::PROPERTY_READ);
-  const String info = String("P4CAN-Fusion|") + FW_VERSION + "|proto=1";
+  const String info = String("P4CAN-MY|") + FW_VERSION + "|proto=1";
   p4BleInfoChar->setValue(info);
 
   svc->start();

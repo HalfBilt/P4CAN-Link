@@ -1,10 +1,10 @@
-"""Build all P4CAN-Fusion release variants (C6/C5 x zh-CN/en) with arduino-cli.
+"""Build all P4CAN-MY release variants (C6/C5 x zh-CN/en) with arduino-cli.
 
 Usage (from anywhere):
     python tools/build_release.py [--cli path/to/arduino-cli] [--out build_variants]
 Outputs are copied into Final-Build/ as:
-    P4CAN-Fusion.<C6|C5>.<zh-CN|en>.OTA.REV3.X.bin
-    P4CAN-Fusion.<C6|C5>.<zh-CN|en>.FULLFLASH.REV3.X.merged.bin
+    P4CAN-MY.<C6|C5>.<zh-CN|en>.OTA.REV3.X.bin
+    P4CAN-MY.<C6|C5>.<zh-CN|en>.FULLFLASH.REV3.X.merged.bin
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FQBN = ('esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,'
         'PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,'
         'CDCOnBoot=cdc,FlashMode=qio')
-REVISION = 'v2.2.0'
+REVISION = 'v2.3.0'
 
 
 def run(cmd, cwd=None):
@@ -90,15 +90,15 @@ def main():
             tag = f'{hosted}.{language}'
             build_dir = out_root / f'build-{tag}'
             out_dir = out_root / f'out-{tag}'
-            print(f'\n=== P4CAN-Fusion {tag} ===')
+            print(f'\n=== P4CAN-MY {tag} ===')
             build(cli, sketch, hosted, out_dir, build_dir)
-            ota = out_dir / 'P4CAN-Fusion.ino.bin'
-            merged = out_dir / 'P4CAN-Fusion.ino.merged.bin'
+            ota = out_dir / 'P4CAN-MY.ino.bin'
+            merged = out_dir / 'P4CAN-MY.ino.merged.bin'
             for src in (ota, merged):
                 if not src.is_file() or src.stat().st_size == 0:
                     raise SystemExit(f'missing build output: {src}')
-            ota_name = f'P4CAN-Fusion.{hosted}.{language}.OTA.{REVISION}.bin'
-            full_name = f'P4CAN-Fusion.{hosted}.{language}.FULLFLASH.{REVISION}.merged.bin'
+            ota_name = f'P4CAN-MY.{hosted}.{language}.OTA.{REVISION}.bin'
+            full_name = f'P4CAN-MY.{hosted}.{language}.FULLFLASH.{REVISION}.merged.bin'
             shutil.copyfile(ota, final / ota_name)
             shutil.copyfile(merged, final / full_name)
             manifest[ota_name] = {'size': ota.stat().st_size, 'sha256': hashlib.sha256(ota.read_bytes()).hexdigest()}

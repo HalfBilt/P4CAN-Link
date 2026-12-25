@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>P4CAN-Fusion</string>
+	<string>P4CAN-MY</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>
@@ -19,15 +19,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.2.0</string>
+	<string>2.3.0</string>
 	<key>CFBundleVersion</key>
-	<string>4</string>
+	<string>5</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>P4CAN-Fusion 需要使用蓝牙直连板子，读取车辆状态并下发控制指令、刷写固件。</string>
+	<string>P4CAN-MY 需要使用蓝牙直连板子，读取车辆状态并下发控制指令、刷写固件。</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>P4CAN-Fusion 需要使用蓝牙直连板子，读取车辆状态并下发控制指令、刷写固件。</string>
+	<string>P4CAN-MY 需要使用蓝牙直连板子，读取车辆状态并下发控制指令、刷写固件。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

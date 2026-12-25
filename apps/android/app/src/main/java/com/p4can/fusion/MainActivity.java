@@ -58,7 +58,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * P4CAN-Fusion 安卓原生壳（参考 P4can-No-Reboot 的「WebView 壳 + JSON 界面更新」方案）：
+ * P4CAN-MY 安卓原生壳（参考 P4can-No-Reboot 的「WebView 壳 + JSON 界面更新」方案）：
  * - 本地加载内置或 JSON 更新后的完整仪表盘页面，秒开无需经蓝牙下载页面；
  * - 页面内的 /api/* 请求由 ble-shim.js 经 PCAN GATT 蓝牙隧道转发到板子本机 Web 服务；
  * - 支持远程/本地 p4-ui-update.json 界面热更新与蓝牙 OTA 固件升级。
@@ -67,7 +67,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
     private static final String LOCAL_HOST = "p4ble.local";
     private static final String DEFAULT_UPDATE_URL =
-            "https://raw.githubusercontent.com/HalfBilt/P4CAN-Fusion/main/p4-ui-update.json";
+            "https://raw.githubusercontent.com/HalfBilt/P4CAN-MY/main/p4-ui-update.json";
     private static final int REQ_PERMISSIONS = 1001;
     private static final int REQ_OTA_FILE = 1002;
     private static final int REQ_JSON_FILE = 1003;
@@ -75,7 +75,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService bleIo = Executors.newSingleThreadExecutor();
     private final ExecutorService appIo = Executors.newSingleThreadExecutor();
-    private static final String REPO = "HalfBilt/P4CAN-Fusion";
+    private static final String REPO = "HalfBilt/P4CAN-MY";
     private final Map<String, String> jsDevices = new LinkedHashMap<>();
     private volatile String lastStateText = "未连接";
     private volatile UiUpdater.UiBundle pendingUiBundle = null;
@@ -483,7 +483,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(25000);
-        c.setRequestProperty("User-Agent", "P4CAN-Fusion-App/" + appVersionName());
+        c.setRequestProperty("User-Agent", "P4CAN-MY-App/" + appVersionName());
         if (accept != null) c.setRequestProperty("Accept", accept);
         if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         int code = c.getResponseCode();
@@ -504,7 +504,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
-        c.setRequestProperty("User-Agent", "P4CAN-Fusion-App/" + appVersionName());
+        c.setRequestProperty("User-Agent", "P4CAN-MY-App/" + appVersionName());
         if (accept != null) c.setRequestProperty("Accept", accept);
         if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
         c.setInstanceFollowRedirects(true);
@@ -1052,7 +1052,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         ListView list = new ListView(this);
         list.setAdapter(scanAdapter);
         android.app.AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("选择 P4CAN-Fusion 设备")
+                .setTitle("选择 P4CAN-MY 设备")
                 .setView(list)
                 .setNegativeButton("取消", (d, w) -> ble.stopScan())
                 .create();

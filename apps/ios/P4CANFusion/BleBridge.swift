@@ -167,7 +167,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         let services = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
         let match = services.contains(BleBridge.svcUUID) || (name?.contains("P4CAN") ?? false) || (name?.contains("P4-CAN") ?? false)
         if !match { return }
-        let shown = (name?.isEmpty == false) ? name! : "P4CAN-Fusion"
+        let shown = (name?.isEmpty == false) ? name! : "P4CAN-MY"
         let uuid = peripheral.identifier
         let rssi = RSSI.intValue
         discoveredPeripherals[uuid] = peripheral
@@ -194,7 +194,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard error == nil, let svc = peripheral.services?.first(where: { $0.uuid == BleBridge.svcUUID }) else {
-            state("未找到 PCAN 服务（固件是否为 P4CAN-Fusion？）")
+            state("未找到 PCAN 服务（固件是否为 P4CAN-MY？）")
             discoverSem?.signal()
             return
         }

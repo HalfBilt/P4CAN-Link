@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#eaf3ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>P4CAN-Fusion</title>
+<title>P4CAN-MY</title>
 <style>
 :root{
   --bg:#eef4ff;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--muted2:#94a3b8;--line:#e4ecf9;
@@ -351,14 +351,14 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 <!-- ══════════ 总览 ══════════ -->
 <main class="page active" id="page-home" data-tab="home">
   <div class="top-row">
-    <div class="model-wrap"><div class="model-name" id="homeModel">P4CAN-FUSION</div></div>
+    <div class="model-wrap"><div class="model-name" id="homeModel">P4CAN-MY</div></div>
     <button class="ble-pill" id="homeBlePill"><i class="ble-dot" id="homeBleDot"></i><span id="homeBleText">连接中…</span></button>
   </div>
 
   <div class="connect-hero" id="connectHero" hidden>
     <div class="connect-hero-main">
       <div class="connect-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
-      <div><div class="connect-hero-title">连接 P4CAN-FUSION</div><div class="connect-hero-sub" id="connectHeroSub">蓝牙直连车辆，无需连接 Wi-Fi</div></div>
+      <div><div class="connect-hero-title">连接 P4CAN-MY</div><div class="connect-hero-sub" id="connectHeroSub">蓝牙直连车辆，无需连接 Wi-Fi</div></div>
     </div>
     <div class="connect-hero-btns">
       <button class="btn solid" id="connectHeroScan">扫描并连接</button>
@@ -372,21 +372,122 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   </div>
   <div class="hero">
     <div class="hero-sky"></div>
-    <svg class="hero-car" viewBox="0 0 420 168" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7fbff"/><stop offset=".55" stop-color="#c7d7ea"/><stop offset="1" stop-color="#8ea5c2"/></linearGradient>
-        <linearGradient id="carGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b6b93"/><stop offset="1" stop-color="#16263d"/></linearGradient>
-      </defs>
-      <ellipse cx="210" cy="150" rx="170" ry="11" fill="#0f172a" opacity=".16"/>
-      <path d="M28 126c-3-12 3-25 18-30 22-8 48-12 76-16 22-18 54-33 88-37 33-4 70 0 99 9 20 6 39 16 56 29 15 2 30 7 40 15 9 8 12 19 7 27-3 6-10 9-18 9H44c-9 0-14-2-16-6z" fill="url(#carBody)" stroke="#7e97b8" stroke-width="1.5"/>
-      <path d="M120 82c20-15 46-27 72-30 24-3 52 0 74 7 13 5 26 12 36 20-22 3-48 5-76 5-36 0-74-1-106-2z" fill="url(#carGlass)" opacity=".95"/>
-      <path d="M198 52l-4 34" stroke="#c7d7ea" stroke-width="3" opacity=".8"/>
-      <path d="M120 82c-10 1-22 4-32 8m246-8c8 2 15 5 21 9" stroke="#7e97b8" stroke-width="2" fill="none" opacity=".7"/>
-      <circle cx="106" cy="128" r="27" fill="#1b2433"/><circle cx="106" cy="128" r="15" fill="#9fb2c9"/><circle cx="106" cy="128" r="6" fill="#2b3a4f"/>
-      <circle cx="316" cy="128" r="27" fill="#1b2433"/><circle cx="316" cy="128" r="15" fill="#9fb2c9"/><circle cx="316" cy="128" r="6" fill="#2b3a4f"/>
-      <path d="M30 112c8-3 18-5 30-7m330 7c-8-3-18-5-30-7" stroke="#e7eff9" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/>
-      <rect x="358" y="108" width="34" height="8" rx="4" fill="#ffe9b8"/>
-    </svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 230" class="hero-car" aria-hidden="true">
+  <defs>
+    <linearGradient id="myBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#f7fafe"/>
+      <stop offset=".8" stop-color="#dde8f5"/>
+      <stop offset="1" stop-color="#c2d2e6"/>
+    </linearGradient>
+    <linearGradient id="myGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6c8cb5"/>
+      <stop offset=".45" stop-color="#2a3f5e"/>
+      <stop offset="1" stop-color="#111d30"/>
+    </linearGradient>
+    <linearGradient id="myGlassRoof" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1b2c45"/>
+      <stop offset=".5" stop-color="#3c5a82"/>
+      <stop offset="1" stop-color="#172740"/>
+    </linearGradient>
+    <linearGradient id="myTire" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3342"/>
+      <stop offset="1" stop-color="#0d1219"/>
+    </linearGradient>
+    <radialGradient id="myRim" cx=".38" cy=".32" r=".85">
+      <stop offset="0" stop-color="#f6f9fd"/>
+      <stop offset=".5" stop-color="#c3cfdf"/>
+      <stop offset="1" stop-color="#78889f"/>
+    </radialGradient>
+    <linearGradient id="myLight" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff9e6"/>
+      <stop offset="1" stop-color="#ffdf8a"/>
+    </linearGradient>
+    <linearGradient id="myTail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff6b5e"/>
+      <stop offset="1" stop-color="#c81e1e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ground shadow -->
+  <ellipse cx="262" cy="214" rx="210" ry="12" fill="#0f172a" opacity=".16"/>
+  <ellipse cx="262" cy="212" rx="150" ry="6" fill="#0f172a" opacity=".12"/>
+
+  <!-- main body silhouette (2022 Model Y crossover profile, facing right) -->
+  <path d="M28 176 C23 162 23 142 27 126 C30 113 37 104 49 98 L112 62 C142 49 192 43 252 43 C298 43 332 47 358 57 L408 86 C438 94 468 102 492 114 C504 121 512 134 510 148 C508 162 498 172 482 176 L443 176 A47 47 0 0 0 347 176 L192 176 A47 47 0 0 0 98 176 L40 178 Z"
+        fill="url(#myBody)" stroke="#b3c4da" stroke-width="1.6"/>
+
+  <!-- roof glass strip -->
+  <path d="M116 64 C146 51 194 45 252 45 C296 45 328 49 354 58 L346 64 C322 57 292 54 252 54 C200 54 154 60 124 71 Z" fill="url(#myGlassRoof)"/>
+
+  <!-- windows -->
+  <path d="M128 72 C146 62 172 57 198 55 L198 83 C174 83 150 82 131 80 Z" fill="url(#myGlass)"/>
+  <path d="M208 54 C230 52 252 51 274 51 L274 83 C252 83 230 83 208 83 Z" fill="url(#myGlass)"/>
+  <path d="M286 51 C308 52 330 55 348 60 L384 80 C358 81 322 83 286 83 Z" fill="url(#myGlass)"/>
+  <!-- glass highlights -->
+  <path d="M134 71 C150 63 172 59 192 57" stroke="#cfe2fa" stroke-width="2" fill="none" opacity=".55" stroke-linecap="round"/>
+  <path d="M214 56 C232 54 250 53 268 53" stroke="#cfe2fa" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>
+  <path d="M292 53 C312 54 330 57 346 62" stroke="#cfe2fa" stroke-width="2" fill="none" opacity=".45" stroke-linecap="round"/>
+  <!-- windshield -->
+  <path d="M354 58 C372 64 392 74 410 88 L390 84 C374 80 360 76 348 71 Z" fill="url(#myGlass)" opacity=".95"/>
+  <path d="M360 63 C374 68 388 75 400 84" stroke="#cfe2fa" stroke-width="1.8" fill="none" opacity=".5" stroke-linecap="round"/>
+  <!-- pillars -->
+  <path d="M199 54 L199 84" stroke="#f1f6fc" stroke-width="8"/>
+  <path d="M276 50 L276 84" stroke="#f1f6fc" stroke-width="7"/>
+  <path d="M352 61 L386 81" stroke="#f1f6fc" stroke-width="5" opacity=".9"/>
+
+  <!-- black wheel-arch cladding -->
+  <path d="M443 176 A47 47 0 0 0 347 176" stroke="#1b2433" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M192 176 A47 47 0 0 0 98 176" stroke="#1b2433" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <!-- black rocker -->
+  <path d="M196 177 L343 177" stroke="#1b2433" stroke-width="8" stroke-linecap="round"/>
+  <path d="M44 176 L94 177 M447 176 L478 175" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- body character lines -->
+  <path d="M58 112 C120 104 190 100 262 100 C338 100 410 104 474 114" stroke="#c7d6e8" stroke-width="2" fill="none" opacity=".9"/>
+  <path d="M82 150 C150 146 220 145 290 146 C360 147 420 150 466 154" stroke="#dce7f4" stroke-width="2.2" fill="none" opacity=".95"/>
+  <!-- door seams -->
+  <path d="M138 86 C134 112 133 140 135 168" stroke="#c3d3e7" stroke-width="1.5" fill="none"/>
+  <path d="M204 84 C201 112 200 140 202 166" stroke="#c3d3e7" stroke-width="1.5" fill="none"/>
+  <path d="M280 84 C278 112 278 140 280 164" stroke="#c3d3e7" stroke-width="1.5" fill="none"/>
+  <path d="M364 86 C368 110 370 134 369 156" stroke="#c3d3e7" stroke-width="1.5" fill="none"/>
+  <!-- flush door handles -->
+  <rect x="152" y="116" width="27" height="4.5" rx="2.2" fill="#9fb2c9"/>
+  <rect x="296" y="114" width="27" height="4.5" rx="2.2" fill="#9fb2c9"/>
+  <!-- side mirror -->
+  <path d="M356 82 C366 76 378 76 386 81 C388 84 386 88 381 90 C373 93 363 92 356 88 Z" fill="#f7fafe" stroke="#b3c4da" stroke-width="1.4"/>
+  <path d="M382 86 L391 88" stroke="#1b2433" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- headlight & taillight -->
+  <path d="M466 108 C482 112 497 118 506 126 C494 128 478 128 464 126 C462 120 463 114 466 108 Z" fill="url(#myLight)" stroke="#e2c16b" stroke-width="1"/>
+  <path d="M28 124 C36 113 46 106 60 102 C60 110 58 117 54 122 C46 125 37 126 28 124 Z" fill="url(#myTail)"/>
+  <rect x="31" y="160" width="20" height="4" rx="2" fill="#ef4444" opacity=".8"/>
+  <!-- charge port -->
+  <rect x="60" y="118" width="11" height="7" rx="2" fill="#eef3f9" stroke="#b3c4da" stroke-width="1"/>
+
+  <!-- wheels -->
+  <g>
+    <circle cx="395" cy="174" r="42" fill="url(#myTire)"/>
+    <circle cx="395" cy="174" r="27" fill="url(#myRim)"/>
+    <circle cx="395" cy="174" r="21" fill="none" stroke="#8fa0b7" stroke-width="2" opacity=".8"/>
+    <g stroke="#8b9cb4" stroke-width="4" opacity=".85" stroke-linecap="round">
+      <path d="M395 155v9M395 184v9M376 174h9M405 174h9M382 161l6 6M402 181l6 6M408 161l-6 6M388 181l-6 6"/>
+    </g>
+    <circle cx="395" cy="174" r="7" fill="#334155"/>
+  </g>
+  <g>
+    <circle cx="145" cy="174" r="42" fill="url(#myTire)"/>
+    <circle cx="145" cy="174" r="27" fill="url(#myRim)"/>
+    <circle cx="145" cy="174" r="21" fill="none" stroke="#8fa0b7" stroke-width="2" opacity=".8"/>
+    <g stroke="#8b9cb4" stroke-width="4" opacity=".85" stroke-linecap="round">
+      <path d="M145 155v9M145 184v9M126 174h9M155 174h9M132 161l6 6M152 181l6 6M158 161l-6 6M138 181l-6 6"/>
+    </g>
+    <circle cx="145" cy="174" r="7" fill="#334155"/>
+  </g>
+
+  <!-- body highlight -->
+  <path d="M96 96 C140 78 200 68 262 68 C318 68 362 74 396 86" stroke="#ffffff" stroke-width="4" fill="none" opacity=".7" stroke-linecap="round"/>
+</svg>
     <div class="hero-stats">
       <div class="hero-stat"><div class="v" id="homeGear">--</div><div class="k">当前挡位</div></div>
       <div class="hero-stat"><div class="v" id="homeAmb">--</div><div class="k">车外温度</div></div>
@@ -653,7 +754,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="dev-hero">
     <div class="dev-hero-top">
       <div class="dev-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg></div>
-      <div><div class="dev-hero-name">P4CAN-FUSION</div><div class="dev-hero-state" id="devConnState">读取中…</div></div>
+      <div><div class="dev-hero-name">P4CAN-MY</div><div class="dev-hero-state" id="devConnState">读取中…</div></div>
       <button class="dev-ble-pill" id="devBlePill">蓝牙</button>
     </div>
     <div class="dev-buses" id="devBuses">
@@ -694,7 +795,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
   <div class="sec-head"><div class="sec-title">关于与致谢</div></div>
   <div class="card">
-    <div class="card-pad" style="padding-bottom:6px"><div class="card-title">P4CAN-Fusion <span id="aboutVer" style="font-size:12px;color:var(--muted);font-weight:600"></span></div><div class="card-sub">2022 款 Model Y（Model Y Legacy）定制 · ESP32-P4 + ESP32-C6 · 32MB · v3.2 板卡</div></div>
+    <div class="card-pad" style="padding-bottom:6px"><div class="card-title">P4CAN-MY <span id="aboutVer" style="font-size:12px;color:var(--muted);font-weight:600"></span></div><div class="card-sub">2022 款 Model Y（Model Y Legacy）定制 · ESP32-P4 + ESP32-C6 · 32MB · v3.2 板卡</div></div>
     <div class="credits" id="creditsBox"></div>
   </div>
 </main>
@@ -720,7 +821,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN-Fusion App UI v2.2（2022 Model Y 定制）
+   P4CAN-MY App UI v2.3（2022 款白色 Model Y 定制）
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
    ══════════════════════════════════════════════════════════════════════════ */
@@ -811,7 +912,7 @@ function errText(e) {
    预览模式模拟后端
    ══════════════════════════════════════════════════════════════════════════ */
 const DEMO = {
-  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.2.0-Fusion', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
+  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.3.0-MY', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
   tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, replayOk: 48, replayFail: 0, windowLeft: 0, windowMs: 60000, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErrName: 'OK' },
   blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryCount: 0, txOk: 7, txFail: 0, cancelPaused: false, behaviorType: 'NOA' },
   lighting: { ok: true, apForcedHighBeam: false, dynamicBrakeMode: 1, running: false, apActive: false, stalkSupported: true, bodyTxSupported: true, strobeGesture: false, strobeActive: false, hornFlash: true, hornActive: false, pilotMode: 0, reverseRearFog: true, rearFogBurstActive: false, rearFogLampOn: false, rearFogTemplateReady: true, highBeamTemplateReady: true, txOk: 25, txFail: 0 },
@@ -824,7 +925,7 @@ const DEMO = {
     right: { action: 0, result: 0, posFresh: true, txOk: 5, txFail: 0, yields: 0, lumbarMask: 0, massage: 0, massageStep: 0, massageCycles: 0, pos: { valid: true, track: 120, back: 860, lift: 210, tilt: 420 }, occSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 }, unoccSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 } } },
   features: { ok: true, lab: false, preheat: true, doorCancel: true, bodyControlsSupported: true, advancedEapSupported: true, nagTorqueSupported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, s3xy: false },
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
-  wifi: { ok: true, fwVersion: 'v2.2.0-Fusion', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
+  wifi: { ok: true, fwVersion: 'v2.3.0-MY', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
@@ -1033,9 +1134,9 @@ function updateConnUI() {
   $('devBlePill').textContent = connected ? '● 蓝牙' : '○ 未连接';
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowAppSub')) $('rowAppSub').textContent = '当前 v' + (nat.appVersion || '2.2.0') + ' · ' + (nat.platform === 'ios' ? 'iOS' : (nat.platform === 'android' ? 'Android' : '浏览器'));
-  if ($('rowUiSub')) $('rowUiSub').textContent = '当前界面 v' + (nat.uiVersion || 4) + (nat.uiCustom ? '（JSON 更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.2.0');
+  if ($('rowAppSub')) $('rowAppSub').textContent = '当前 v' + (nat.appVersion || '2.3.0') + ' · ' + (nat.platform === 'ios' ? 'iOS' : (nat.platform === 'android' ? 'Android' : '浏览器'));
+  if ($('rowUiSub')) $('rowUiSub').textContent = '当前界面 v' + (nat.uiVersion || 5) + (nat.uiCustom ? '（JSON 更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.3.0');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1079,7 +1180,7 @@ function setSeg(segId, val, attr) {
    ══════════════════════════════════════════════════════════════════════════ */
 async function loadProfile() {
   S.profile = await apiJson('/api/profile/status');
-  $('homeModel').textContent = S.profile.profileName || 'P4CAN-FUSION';
+  $('homeModel').textContent = S.profile.profileName || 'P4CAN-MY';
   const fw = S.profile.fwVersion || '--';
   $('devFw').textContent = '固件 ' + fw;
   $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙 OTA 与在线检查';
@@ -1569,7 +1670,7 @@ function renderBleSheet() {
   if (connected) {
     title.textContent = '已连接车辆';
     sub.textContent = '蓝牙隧道已就绪，可以开始控制与查看车况';
-    const name = nat.device || 'P4CAN-FUSION';
+    const name = nat.device || 'P4CAN-MY';
     actions.innerHTML = '<button class="btn ghost block" id="bleDisconnectBtn">断开连接</button><button class="btn block" id="bleRescanBtn">扫描其他设备</button>';
     $('bleDisconnectBtn').onclick = disconnectBle;
     $('bleRescanBtn').onclick = () => { disconnectBle(); setTimeout(() => startBleScan(), 700); };
@@ -1579,7 +1680,7 @@ function renderBleSheet() {
   if (S.bleScanning) {
     title.textContent = '正在扫描附近设备…'; sub.textContent = '请保持手机靠近板子，发现设备后点击即可连接';
     actions.innerHTML = '<button class="btn primary lg block" disabled>正在扫描…</button>';
-    msg.textContent = '正在搜索 P4CAN-FUSION 蓝牙信号…';
+    msg.textContent = '正在搜索 P4CAN-MY 蓝牙信号…';
     if (!S.bleDevices.length) {
       list.innerHTML = [0,1,2].map(() => '<div class="ble-skeleton"><div class="sk icon"></div><div style="flex:1"><div class="sk l1"></div><div class="sk l2"></div></div></div>').join('');
     } else {
@@ -1589,7 +1690,7 @@ function renderBleSheet() {
     return;
   }
   title.textContent = '连接车辆';
-  sub.textContent = S.bleDevices.length ? '选择要连接的 P4CAN-FUSION 设备' : '确保板子已通电并靠近手机，点击下方按钮开始扫描';
+  sub.textContent = S.bleDevices.length ? '选择要连接的 P4CAN-MY 设备' : '确保板子已通电并靠近手机，点击下方按钮开始扫描';
   const saved = nat.savedDevice || '';
   actions.innerHTML = '<button class="btn primary lg block" id="bleScanBtn">' + (S.bleDevices.length ? '重新扫描' : '扫描附近设备') + '</button>'
     + (saved ? '<button class="btn ghost block" id="bleSavedBtn">直接连接上次设备</button>' : '');
@@ -1602,7 +1703,7 @@ function renderBleSheet() {
 function bleDeviceHtml(d) {
   const connecting = S.bleConnectId && S.bleConnectId === d.id;
   return '<button class="ble-device' + (connecting ? ' connecting' : '') + '" data-ble-id="' + esc(d.id) + '"><div class="ble-device-icon">' + BLE_ICON + '</div>'
-    + '<div class="ble-device-main"><div class="ble-device-name">' + esc(d.name || 'P4CAN-FUSION') + '</div><div class="ble-device-id">' + esc(d.id || '') + '</div></div>'
+    + '<div class="ble-device-main"><div class="ble-device-name">' + esc(d.name || 'P4CAN-MY') + '</div><div class="ble-device-id">' + esc(d.id || '') + '</div></div>'
     + '<div class="ble-device-right">' + bleSigBars(d.rssi) + '<span class="ble-connect-pill">' + (connecting ? '连接中…' : '连接 ›') + '</span></div></button>';
 }
 function bindBleDevices() { qsa('[data-ble-id]', $('bleList')).forEach(b => { b.onclick = () => connectBleDevice(b.dataset.bleId); }); }
@@ -1776,7 +1877,7 @@ function openOtaSheet() {
     + '<div class="progress" id="otaProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="otaProgressBar"></div></div>'
     + '<div class="status-line" id="otaStatus">支持蓝牙 OTA；请选择 C6 OTA 固件（.bin，非 merged 整包），刷写期间保持手机亮屏并靠近板子。</div>'
     + '<div class="list-box" id="otaAssets" style="display:none;margin:0 16px 12px"></div>'
-    + '<div class="mini-note" id="otaMsg">在线检查会读取 GitHub Release 中的固件清单；私有仓库需先在「界面包更新」里填写 GitHub Token。</div></div>';
+    + '<div class="mini-note" id="otaMsg">在线检查会读取 GitHub Release 中的固件清单；公开仓库无需填写 Token，可直接在线检查与升级。</div></div>';
   openSheet('ota', '固件升级', html, () => { const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--'; $('otaCur').textContent = '当前固件：' + fw + ' · 板载 ESP32-C6 无线协处理器'; $('otaCheck').onclick = checkFirmwareOnline; $('otaPick').onclick = pickFirmwareLocal; });
 }
 async function checkFirmwareOnline() {
@@ -1794,8 +1895,8 @@ async function checkFirmwareOnline() {
 }
 async function browserCheckFirmware() {
   const token = localStorage.getItem('p4fusion.token') || ''; const headers = { 'Accept': 'application/vnd.github+json' }; if (token) headers['Authorization'] = 'Bearer ' + token;
-  const r = await fetch('https://api.github.com/repos/HalfBilt/P4CAN-Fusion/releases?per_page=10', { headers: headers });
-  if (!r.ok) throw new Error('GitHub API HTTP ' + r.status + (r.status === 404 ? '（私有仓库请填写 Token）' : ''));
+  const r = await fetch('https://api.github.com/repos/HalfBilt/P4CAN-MY/releases?per_page=10', { headers: headers });
+  if (!r.ok) throw new Error('GitHub API HTTP ' + r.status + (r.status === 404 ? '（请检查网络连接或稍后重试）' : ''));
   const list = await r.json(); const rel = (list || []).filter(x => !x.draft).sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at))[0];
   if (!rel) throw new Error('未找到 Release');
   return { ok: true, tag: rel.tag_name, assets: (rel.assets || []).map(a => ({ name: a.name, size: a.size, url: a.url, sha256: '' })) };
@@ -1826,15 +1927,15 @@ function openUiSheet() {
   const st = S.native;
   const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">当前界面</div><div class="card-sub" id="uiCur"></div></div>'
     + '<div class="field"><label>p4-ui-update.json 地址</label><input class="input" id="uiUrl" autocomplete="off" placeholder="https://raw.githubusercontent.com/.../p4-ui-update.json"></div>'
-    + '<div class="field"><label>GitHub Token（私有仓库必填）</label><input class="input" id="uiToken" type="password" autocomplete="off" placeholder="ghp_... 或 github_pat_..."></div>'
+    + '<div class="field"><label>GitHub Token（公开仓库无需填写，可留空）</label><input class="input" id="uiToken" type="password" autocomplete="off" placeholder="可留空（仅访问受限时填写）"></div>'
     + '<div class="btn-row" style="padding-top:0"><button class="btn" id="uiSaveSrc">保存更新源</button><button class="btn primary" id="uiCheck">在线检查界面更新</button><button class="btn" id="uiImport">导入本地 JSON</button><button class="btn danger" id="uiReset">恢复内置界面</button></div>'
-    + '<div class="status-line" id="uiMsg">界面更新只需替换 p4-ui-update.json，无需重新安装 App；应用后页面自动刷新。</div></div>';
+    + '<div class="status-line" id="uiMsg">公开仓库可直接在线检查界面更新（无需 Token）；应用后页面自动刷新，无需重装 App。</div></div>';
   openSheet('ui', '界面包更新', html, () => {
-    $('uiCur').textContent = '界面 v' + (st.uiVersion || 4) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + ' · 原生壳 v' + (st.shellVersion || 4) + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
-    $('uiUrl').value = localStorage.getItem('p4fusion.uiUrl') || 'https://raw.githubusercontent.com/HalfBilt/P4CAN-Fusion/main/p4-ui-update.json';
+    $('uiCur').textContent = '界面 v' + (st.uiVersion || 5) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + ' · 原生壳 v' + (st.shellVersion || 5) + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    $('uiUrl').value = localStorage.getItem('p4fusion.uiUrl') || 'https://raw.githubusercontent.com/HalfBilt/P4CAN-MY/main/p4-ui-update.json';
     $('uiToken').value = localStorage.getItem('p4fusion.token') || '';
     if (Native.available) Native.invoke('getUpdateSource').then(s => { if (s && s.url) $('uiUrl').value = s.url; if (s && s.token) $('uiToken').value = s.token; }).catch(() => {});
-    $('uiSaveSrc').onclick = async () => { const url = $('uiUrl').value.trim(), token = $('uiToken').value.trim(); localStorage.setItem('p4fusion.uiUrl', url); localStorage.setItem('p4fusion.token', token); if (Native.available) { try { await Native.invoke('setUpdateSource', { url: url, token: token }); } catch (e) {} } $('uiMsg').textContent = '更新源已保存' + (token ? '（已填写 Token）' : '（未填写 Token，公开仓库可用）'); toast('更新源已保存'); };
+    $('uiSaveSrc').onclick = async () => { const url = $('uiUrl').value.trim(), token = $('uiToken').value.trim(); localStorage.setItem('p4fusion.uiUrl', url); localStorage.setItem('p4fusion.token', token); if (Native.available) { try { await Native.invoke('setUpdateSource', { url: url, token: token }); } catch (e) {} } $('uiMsg').textContent = '更新源已保存' + (token ? '（已填写 Token）' : '（公开仓库无需 Token）'); toast('更新源已保存'); };
     $('uiCheck').onclick = uiCheckUpdate;
     $('uiImport').onclick = async () => { if (!Native.available) { toast('仅 App 内可用', true); return; } try { await Native.invoke('importUiJson'); $('uiMsg').textContent = '请在系统文件选择器中选择 p4-ui-update.json…'; } catch (e) { toast(errText(e), true); } };
     $('uiReset').onclick = async () => { if (!Native.available) { toast('仅 App 内可用', true); return; } const yes = await confirmDialog('恢复内置界面', '将删除已下载/导入的 JSON 界面，恢复 App 安装包内置页面。确定？', '恢复'); if (!yes) return; try { await Native.invoke('resetUi'); $('uiMsg').textContent = '已恢复内置界面，正在刷新…'; } catch (e) { toast(errText(e), true); } };
@@ -1856,12 +1957,12 @@ async function uiCheckUpdate() {
 /* ── App 更新 sheet ── */
 function openAppSheet() {
   const st = S.native;
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">P4CAN-Fusion App</div><div class="card-sub" id="appCur"></div></div>'
+  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">P4CAN-MY App</div><div class="card-sub" id="appCur"></div></div>'
     + '<div class="btn-row"><button class="btn primary" id="appCheck">检查 App 更新</button></div>'
     + '<div class="progress" id="appProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="appProgressBar"></div></div>'
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="status-line" id="appMsg">检查 GitHub Release 中的最新版本。Android 可直接下载并安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
-  openSheet('app', 'App 更新', html, () => { $('appCur').textContent = '当前版本 v' + (st.appVersion || '2.2.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 4); $('appCheck').onclick = checkAppUpdate; });
+  openSheet('app', 'App 更新', html, () => { $('appCur').textContent = '当前版本 v' + (st.appVersion || '2.3.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 5); $('appCheck').onclick = checkAppUpdate; });
 }
 async function checkAppUpdate() {
   if (!Native.available) { toast('App 更新检查仅 App 内可用', true); return; }

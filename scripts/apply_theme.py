@@ -1,4 +1,4 @@
-"""Inject the P4CAN-Fusion theme layer + brand/nav labels into the base dashboards (idempotent)."""
+"""Inject the P4CAN-MY theme layer + brand/nav labels into the base dashboards (idempotent)."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,8 +34,8 @@ def inject(path: Path):
     s = s.replace('<button class="navbtn" data-page="settings">系统</button>', '<button class="navbtn" data-page="settings">设置</button>')
     s = s.replace('<button class="navbtn active" data-page="home">Status</button>', '<button class="navbtn active" data-page="home">Home</button>')
     s = s.replace('<button class="navbtn" data-page="settings">System</button>', '<button class="navbtn" data-page="settings">Settings</button>')
-    s = s.replace('<title>P4-CAN</title>', '<title>P4CAN-Fusion</title>')
-    s = s.replace('<meta name="apple-mobile-web-app-title" content="P4-CAN"/>', '<meta name="apple-mobile-web-app-title" content="P4CAN-Fusion"/>')
+    s = s.replace('<title>P4-CAN</title>', '<title>P4CAN-MY</title>')
+    s = s.replace('<meta name="apple-mobile-web-app-title" content="P4-CAN"/>', '<meta name="apple-mobile-web-app-title" content="P4CAN-MY"/>')
     path.write_text(s, encoding='utf-8', newline='\n')
     print('themed', path.name, len(s))
 
