@@ -7452,7 +7452,7 @@ static String p4BleUiJson() {
   }
   const char *gStr = "-";
   if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
-  char buf[768];
+  char buf[1024];
   snprintf(buf, sizeof(buf),
     "{\"c\":1,\"fw\":\"%s\",\"pn\":\"%s\",\"tp\":\"%s\","
     "\"soc\":%.1f,\"socOk\":%d,\"rng\":%.1f,\"rngOk\":%d,\"gr\":\"%s\",\"grOk\":%d,"
@@ -7464,7 +7464,7 @@ static String p4BleUiJson() {
     FW_VERSION, vehicleProfileName(activeVehicleProfile), vehicleProfileTopologyName(activeVehicleTopology),
     socX10 / 10.0, socOk ? 1 : 0, rngX10 / 10.0, rngOk ? 1 : 0, gStr, fresh(gearMs, 5000UL) ? 1 : 0,
     amb / 10.0, ambOk ? 1 : 0, tAvg / 10.0, tpOk ? 1 : 0,
-    tNow / 10.0, tv ? 1 : 0, tPeak / 10.0, (tv && tNow >= 650) ? 1 : 0, (tv && tNow >= 780) ? 1 : 0,
+    tNow / 10.0, tv ? 1 : 0, (tv && tPeak != -32768) ? (tPeak / 10.0) : 0.0, (tv && tNow >= 650) ? 1 : 0, (tv && tNow >= 780) ? 1 : 0,
     (unsigned)(ESP.getFreeHeap() / 1024u), (unsigned long)(now / 1000u),
     tlssNrEnabled ? 1 : 0, blinkAEnabled ? 1 : 0, preheatEnabled ? 1 : 0, lightingBrakeMode ? 1 : 0,
     lightingHornFlash ? 1 : 0, lightingReverseRearFog ? 1 : 0, gearAuto ? 1 : 0, nagOn ? 1 : 0,

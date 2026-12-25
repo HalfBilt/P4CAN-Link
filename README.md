@@ -3,7 +3,7 @@
 2022 款 Model Y（Model Y Legacy）用的特斯拉 CAN 固件，带网页控制台和 Android / iOS 蓝牙 App。
 硬件是 ESP32-P4 + ESP32-C6，32 MB Flash，板卡 v3.2，三路 CAN：`BODY`、`CHASSIS`、`PARTY`。
 
-- 当前版本：`v2.5.2-Link`（固件，内部测试）、`2.5.2`（App，Shell 9）、界面包 v9
+- 当前版本：`v2.5.5-Link`（固件，内部测试）、`2.5.4`（App，Shell 10）、界面包 v10
 - 仓库：`https://github.com/HalfBilt/P4CAN-Link`（公开，App 内在线更新不需要 Token）
 - 协议：GPL-3.0-or-later，见 [LICENSE](LICENSE)
 - 适用车型：2022 款 Model Y（Profile 3，怀挡拨杆，HW3，热泵）
@@ -184,7 +184,7 @@ App 不直接实现业务逻辑。它把板子的 HTTP API 通过 GATT 隧道转
 
 App 界面是 `apps/app_ui.html`，一个 5-Tab 的单页：总览 / 控制 / 车况 / 自动化 / 设备。原生壳只做三件事：WebView 容器、蓝牙、更新。Android 通过 `P4AppNative.invoke(method, argsJson, cbId)` 调原生，iOS 通过 `window.webkit.messageHandlers.p4app.postMessage`，回调统一走 `window.__p4AppResolve` / `window.__p4AppEvent`。
 
-界面热更新：`p4-ui-update.json` 里带版本号、`minShell`、SHA-256 和整份 HTML。App 启动或手动检查时下载，校验通过就替换本地页面，下次启动生效，不用重装。当前 Shell 9，界面包 v9。
+界面热更新：`p4-ui-update.json` 里带版本号、`minShell`、SHA-256 和整份 HTML。App 启动或手动检查时下载，校验通过就替换本地页面，下次启动生效，不用重装。当前 Shell 10，界面包 v10。
 
 ### 3.12 在线更新
 
@@ -264,19 +264,19 @@ v2.5 把设置页收了一下，原来一长串卡片现在是三个入口：
 
 ### 6.1 烧录固件
 
-1. **网页 OTA（保留配置）**：连 `P4-CAN` 热点 → 打开 `http://192.168.4.1` → 设置 → 在线刷机 → 选 `Final-Build/P4CAN-Link.C6.zh-CN.OTA.v2.5.2.bin`（英文用 `en`）→ 开始刷机 → 等板子重启。
+1. **网页 OTA（保留配置）**：连 `P4-CAN` 热点 → 打开 `http://192.168.4.1` → 设置 → 在线刷机 → 选 `Final-Build/P4CAN-Link.C6.zh-CN.OTA.v2.5.5.bin`（英文用 `en`）→ 开始刷机 → 等板子重启。
 2. **USB 整包（首次烧录或救砖）**：
 
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.2.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.5.5.merged.bin
    ```
 
 3. 首次启动后连热点，在网页里选车型 **Model Y Legacy**，确认三路 CAN 状态都是在线。
 
 ### 6.2 手机 App
 
-- **Android**：装 `Final-Build/P4CAN-Link.Android.v2.5.2.apk`（已签名）。首次要允许安装未知来源应用，打开后授权蓝牙，App 会引导扫描并连接 `P4CAN Link`。
-- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.5.2.unsigned.ipa` 没有签名，用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签完再装。免费账号 7 天过期，到期重签。
+- **Android**：装 `Final-Build/P4CAN-Link.Android.v2.5.4.apk`（已签名）。首次要允许安装未知来源应用，打开后授权蓝牙，App 会引导扫描并连接 `P4CAN Link`。
+- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.5.4.unsigned.ipa` 没有签名，用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签完再装。免费账号 7 天过期，到期重签。
 - 连上之后不需要 Wi-Fi，所有 `/api/*` 都走蓝牙隧道。
 
 ### 6.3 在线更新
@@ -335,8 +335,8 @@ P4CAN-Fusion/
 ├── web/                        # 电脑浏览器可直接打开的演示页
 ├── apps/
 │   ├── app_ui.html             # 5-Tab 界面（Android/iOS 共用）
-│   ├── android/                # Android 原生壳（Shell 9）
-│   └── ios/                    # iOS 原生壳（Shell 9）
+│   ├── android/                # Android 原生壳（Shell 10）
+│   └── ios/                    # iOS 原生壳（Shell 10）
 ├── docs/                       # 协议说明、界面 JSON 格式、截图
 ├── tools/                      # build_release.py / build_dashboard.py / make_ui_update.py
 └── keystore/fusion.p12         # Android 发布签名

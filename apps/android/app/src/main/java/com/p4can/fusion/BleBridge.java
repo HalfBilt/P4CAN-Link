@@ -433,7 +433,14 @@ public class BleBridge {
                         : BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
                 ch.setValue(part);
                 writeLatch = new CountDownLatch(1);
-                if (!gatt.writeCharacteristic(ch)) return false;
+                boolean sent = false;
+                for (int tries = 0; tries < 80 && !sent; tries++) {
+                    sent = gatt.writeCharacteristic(ch);
+                    if (!sent) {
+                        try { Thread.sleep(3); } catch (InterruptedException e) { return false; }
+                    }
+                }
+                if (!sent) return false;
                 if (withResponse) {
                     try {
                         if (!writeLatch.await(2, TimeUnit.SECONDS)) return false;
@@ -663,7 +670,7 @@ public class BleBridge {
                 sendCmd("ota begin size=" + firmware.length + " crc=" + hex);
                 String r = otaEvents.poll(12, TimeUnit.SECONDS);
                 if (r == null || !r.startsWith("ok ota begin")) {
-                    msg = r == null ? "开始超时" : r;
+                    msg = r == null ? "开始超时" : (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（4MB），请确认选的是 OTA .bin 而不是 merged 整包" : r);
                     final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
                     return;
                 }
@@ -680,17 +687,20 @@ public class BleBridge {
                     frame[2] = (byte) ((offset >> 16) & 0xFF);
                     frame[3] = (byte) ((offset >> 24) & 0xFF);
                     System.arraycopy(firmware, offset, frame, 4, n);
-                    if (!writeRaw(otaChar, frame, true)) {
+                    // OTA 数据帧用无应答写入 + 固件 err ota expect 纠偏，速度比逐帧等 ACK 快数倍。
+                    if (!writeRaw(otaChar, frame, false)) {
                         msg = "写入失败 @" + offset;
                         aborted = true;
                         break;
                     }
                     offset += n;
                     framesSinceEvent++;
+                    lastProgressAt = System.currentTimeMillis();
                     String ev = otaEvents.poll();
                     while (ev != null) {
                         if (ev.startsWith("err ota expect=")) {
                             offset = Integer.parseInt(ev.substring("err ota expect=".length()).trim());
+                            lastProgressAt = System.currentTimeMillis();
                         } else if (ev.startsWith("err ota ")) {
                             msg = ev;
                             aborted = true;
@@ -702,7 +712,9 @@ public class BleBridge {
                             final int done = offset;
                             main.post(() -> l.onOtaProgress(done, firmware.length));
                         }
-                        Thread.sleep(8);
+                        Thread.sleep(6);
+                    } else {
+                        Thread.sleep(3);
                     }
                     if (System.currentTimeMillis() - lastProgressAt > 20000) {
                         msg = "进度停滞超时";

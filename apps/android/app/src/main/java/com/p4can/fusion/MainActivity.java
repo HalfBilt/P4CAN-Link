@@ -1217,6 +1217,10 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 toast("首字节不是 0xE9，请确认选择的是 OTA 固件 .bin（非 merged 整包）");
                 return;
             }
+            if (data.length > 4 * 1024 * 1024) {
+                toast("固件超过 4MB，看起来是 merged 整包；蓝牙 OTA 请选择 OTA .bin");
+                return;
+            }
             new AlertDialog.Builder(this)
                     .setTitle("蓝牙刷写固件")
                     .setMessage("固件大小: " + data.length + " 字节\n\n" +
