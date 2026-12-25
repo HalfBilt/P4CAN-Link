@@ -76,7 +76,11 @@ P4CAN-Fusion/
 | `P4CAN-Fusion.C6.en.OTA.v2.0.0.bin` | 同上，**英文版界面**。 |
 | `P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.0.0.merged.bin` | **USB 整包（中文版）**，从地址 `0x0` 刷入。用于全新板子首次烧录或恢复。 |
 | `P4CAN-Fusion.C6.en.FULLFLASH.v2.0.0.merged.bin` | 同上，英文版界面。 |
-| `manifest.json` | 各固件文件大小与 SHA-256 校验值。 |
+| `P4CAN-Fusion.Android.v2.0.0.apk` | **已编译并签名的安卓安装包**，可直接安装（或到私有仓库的 Pre-release 页下载）。 |
+| `P4CAN-Fusion.iOS.v2.0.0.unsigned.ipa` | **已编译的 iOS 安装包（未签名，ARM64）**，需用 AltStore / Sideloadly / 爱思助手签名后安装。 |
+| `manifest.json` | 固件与 App 安装包的文件大小与 SHA-256 校验值。 |
+
+以上全部文件也已打包上传到本仓库的私有 Pre-release（测试预发布）页面：**`Releases → v2.0.0-test`**（仓库保持私有，发布页仅你和受邀协作者可见，不会对外公开）。
 
 - **Wi-Fi 网页升级方法**：手机/电脑连接板子 Wi-Fi 热点（默认 SSID 形如 `P4-CAN`，密码与基础固件一致），浏览器打开板子管理页面（默认 `http://192.168.4.1`），在系统/设置里的 OTA 上传处选择 `*.OTA.v2.0.0.bin` 上传。上传完成后板子自动重启。
 - **USB 整包烧录方法**（使用 esptool）：
@@ -118,12 +122,15 @@ P4CAN-Fusion/
 
 ### 5.2 怎么安装到手机
 
-当前仓库提供完整源码（构建机无 JDK/Android SDK 与 macOS，故未预编译 APK/IPA）：
+**云端已编译好的成品包已放在仓库里**（同时也可在仓库 `Releases` 的 `v2.0.0-test` 测试预发布页一键下载）：
 
-- **Android（最快 5 分钟出 APK）**：电脑安装 **Android Studio** 和 **JDK 17**，用 Android Studio 打开 `apps/android` 文件夹 → 点击 `Build > Build APK(s)`，把生成的 `app-debug.apk` 发到手机安装即可。也可以用命令行：`cd apps/android && ./gradlew assembleDebug`（Windows 用 `gradlew.bat assembleDebug`）。
-- **iOS**：需要一台 macOS + Xcode 15 及以上，打开 `apps/ios/P4CANFusion.xcodeproj`（已直接生成好，无需任何工具转换），在 `Signing & Capabilities` 勾选你的 Apple ID 团队（个人免费开发者账号即可），连接 iPhone 点击运行即可安装。手机端信任开发者证书后使用。
-
-> 如果你暂时没有电脑编译环境，也可以把 `apps/android` 或 `apps/ios` 放到 GitHub Actions（macOS / Ubuntu runner）在线编译。
+- **Android**：直接下载安装 `Final-Build/P4CAN-Fusion.Android.v2.0.0.apk`（已用固定证书签名，覆盖升级不会报签名冲突；首次安装需在手机系统弹窗允许「安装未知来源应用」）。
+  - 以后自己重新编译时，正式签名证书位于 `keystore/fusion.p12`（storeType `PKCS12`，密码 `p4canfusion`，别名 `fusion`），只要保持使用它签名就能一直覆盖升级。
+- **iOS**：下载 `Final-Build/P4CAN-Fusion.iOS.v2.0.0.unsigned.ipa`（Apple Silicon/Xcode 真机编译的 `arm64` 包，已去除调试动态库，**未签名**）。安装方法任选其一：
+  1. **Sideloadly / AltStore（Windows 可用，推荐）**：电脑装好 iTunes 与对应工具，用数据线连 iPhone，选择该 `.ipa`，登录你自己的 Apple ID 完成签名并安装（免费 Apple ID 7 天有效，到期用工具续签或重签即可）。
+  2. **爱思助手**：电脑打开爱思助手 →「IPA 签名」→ 选择此 `.ipa` 和你的 Apple ID 签名，然后连接手机安装。
+  3. **有 Mac + Xcode**：直接打开 `apps/ios/P4CANFusion.xcodeproj`（已生成好），选你的 Apple ID 团队，连手机 `Cmd+R` 安装。
+- **云端重新编译（GitHub Actions）**：仓库已内置 `.github/workflows/build-apps.yml`，修改 `apps/` 下代码推送到 `main` 会自动重新编译 APK 和 IPA；也可在 GitHub 仓库网页点 `Actions → Build Android APK & iOS IPA → Run workflow` 手动触发，编译产物在运行结果的 Artifacts 里下载。
 
 ---
 

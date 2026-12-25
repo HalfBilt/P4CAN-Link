@@ -10,6 +10,13 @@
 - 支持 **蓝牙 OTA 固件升级**（独立 OTA 特征，支持偏移校验与 CRC32）。网页自带的「Wi-Fi OTA 上传」在蓝牙模式下会被自动拦截并跳转到 App 的蓝牙升级按钮。
 - 支持 **JSON 界面热更新**：远程 URL 检查更新 / 本地 JSON 文件导入 / 恢复内置界面；内置 `version`、`minShell` 与 `sha256` 三重校验。格式详见 [../docs/UI_UPDATE_JSON.md](../docs/UI_UPDATE_JSON.md)。
 
+## 直接安装云端已编译的安装包（最快）
+
+GitHub Actions 已编译好两个安装包，存放在仓库 `Final-Build/` 目录以及私有 Pre-release `v2.0.0-test` 中：
+
+- `P4CAN-Fusion.Android.v2.0.0.apk`：已签名，直接发到安卓手机安装即可。
+- `P4CAN-Fusion.iOS.v2.0.0.unsigned.ipa`：未签名真机包，用 Sideloadly / AltStore 或爱思助手配合你的 Apple ID 签名后安装。
+
 ## Android（`android/`）
 
 ### 用 Android Studio 构建（推荐，零命令行配置）

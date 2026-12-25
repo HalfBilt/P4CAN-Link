@@ -14,5 +14,13 @@
   "P4CAN-Fusion.C6.zh-CN.OTA.v2.0.0.bin": {
     "sha256": "1221d607476332d60c33826394bd2f578acc3e56ae349887e02720c494fff17c",
     "size": 1651936
+  },
+  "P4CAN-Fusion.Android.v2.0.0.apk": {
+    "size": 208604,
+    "sha256": "364c261543e7c837f50984562f81b52fced0ef0b4aa3d7d504025e05964be65e"
+  },
+  "P4CAN-Fusion.iOS.v2.0.0.unsigned.ipa": {
+    "size": 357060,
+    "sha256": "b4262192d530765024f0f143b30cb798c37ee48a1d640a55b00b1994be87b6d6"
   }
 }
