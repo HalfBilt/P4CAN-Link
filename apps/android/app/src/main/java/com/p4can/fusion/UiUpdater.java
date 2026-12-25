@@ -28,7 +28,8 @@ import java.util.Locale;
  * - 随时可以「恢复内置界面」。
  */
 public class UiUpdater {
-    public static final int SHELL_VERSION = 8;
+    public static final int SHELL_VERSION = 11;
+    public static final int BUILTIN_UI_VERSION = 12;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);
@@ -94,7 +95,7 @@ public class UiUpdater {
         if (cachedMeta != null) return cachedMeta;
         JSONObject m = new JSONObject();
         try {
-            m.put("version", 1);
+            m.put("version", BUILTIN_UI_VERSION);
             m.put("logTitle", "内置默认界面");
         } catch (Exception ignored) {
         }

@@ -1,10 +1,21 @@
 # 更新日志 / Changelog
 
+## v2.5.7-Link（内部测试：网页 UI 换回自有 v2.5 版本 + 全链路审查修复）
+
+- **网页 UI 换回以前的版本**：中英文 `dashboard_source` 恢复为我们自己的 v2.5 Tesla 风格界面（设置页 4 个合并入口：无线与网络 / 在线刷机 / 抓包与诊断 / 关于与致谢 + 车控总开关 + 板卡健康卡片），不再使用原作者基线页面。
+- **修复蓝牙 `set` 驼峰键失效**：BLE 桥把键名转小写，导致 App 的 `blinkA` / `doorHz` / `contAp` / `doorCancel` / `apDrive` 全部返回 `err set`；改为保留原始键名。
+- **修复 Android 快路径未启用**：`injectGlue` 的 `window.P4BLE` 缺少 `state` / `cmd` 方法，导致 App 仍在走 HTTP 隧道；补齐后 `/api/state` 与 `/api/cmd` 真正走原生 `ui` / `set` 单包快路径。
+- **修复 App 紧凑状态覆盖详情字段**：`compactToState` 改为合并进现有状态对象，不再把 TLSSC 缓存/发送计数、灯光模板、预热目标温度、双闪参数等冲成默认值；补齐中继连接中 / NAPT / 网段冲突 / 延迟字段与刹车灯 0/1/2 档位。
+- **iOS 快路径与 OTA**：`fastState` / `fastSet` 先清理过期缓冲行并只匹配 `ui ` / `ok set` 前缀；OTA 数据帧改为无应答写入（帧间 4 ms，保留 `err ota expect` 纠偏）；在线固件检查改读 `ota/manifest.json`，与 Android 一致。
+- **OTA / 下载鉴权**：GitHub Token 只发给 `api.github.com`，不再附带在 `raw.githubusercontent.com` 固件下载请求上，避免旧 Token 导致在线更新失败。
+- **BLE 队列与响应**：命令队列 8→16、OTA 帧队列 16→24，入队改为最多等待 12 ms 而非直接丢弃分片；OTA 期间桥任务轮询间隔缩短到 1 ms。
+- **版本**：固件 `v2.5.7-Link`，Android/iOS `2.5.6`（versionCode/build 13），Shell 11，界面包 v12（`minShell=11`）。仅内部测试，不发布公开 Release。
+
 ## v2.5.5-Link（内部测试：蓝牙快路径 ui/set + 网页端恢复 VictorHall6055 基线）
 
 - **蓝牙快路径（参考 baicyber）**：新增 BLE `ui` 命令，单包（约 400 字节，MTU 517 时一个通知）返回 App 首页/快捷开关所需的全部状态；`set k=v` 直接进程内执行。App 原生层新增 `P4BLE.state()` / `P4BLE.cmd()`，`/api/state`（非 full）与 `/api/cmd` 不再经过 HTTP 隧道，高频轮询不再占用 WebServer。
 - **App 侧可靠性**：原生桥所有请求加 try/catch 兜底，JS 侧加 7 秒超时，避免原生回调丢失时轮询卡死；`ui` 失败时自动回退 HTTP `/api/state`。
-- **网页仪表盘恢复基线**：v2.5 的网页改写隐藏了设置页除两张卡片外的全部基线面板（诊断、CAN GPIO、灯光、座椅等状态入口），导致系统状态显示异常。中英文 `dashboard_source` 已恢复为 `VictorHall6055` 基线版本，功能与状态显示重新与基线一致。
+- **网页仪表盘（已回退）**：v2.5.5 曾临时把网页仪表盘换回 `VictorHall6055` 基线版；v2.5.7 已换回我们自己的 v2.5 界面。
 - **版本**：固件 `v2.5.5-Link`，Android/iOS `2.5.4`（versionCode/build 11），Shell 10，界面包 v10（`minShell=10`）。仅内部测试，不发布公开 Release。
 
 ## v2.5.4-Link（内部测试：修复 BLE 通知丢包 / MTU 过小 / 过期响应串包）

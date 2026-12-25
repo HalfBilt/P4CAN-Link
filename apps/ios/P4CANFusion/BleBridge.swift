@@ -278,6 +278,23 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         return true
     }
 
+    /// 无应答写入（OTA 数据帧专用）：按 withoutResponse 上限分片，帧间留出 TX 排空时间。
+    private func writeRawNoResp(_ char: CBCharacteristic, _ data: Data) -> Bool {
+        guard let p = peripheral else { return false }
+        writeLock.lock()
+        defer { writeLock.unlock() }
+        let chunk = maxWriteLength(false)
+        var offset = 0
+        while offset < data.count {
+            let n = min(chunk, data.count - offset)
+            let part = data.subdata(in: offset..<(offset + n))
+            p.writeValue(part, for: char, type: .withoutResponse)
+            offset += n
+            if offset < data.count { Thread.sleep(forTimeInterval: 0.004) }
+        }
+        return true
+    }
+
     private func sendCmd(_ cmd: String) -> Bool {
         guard let c = cmdChar else { return false }
         return writeRaw(c, (cmd + "\n").data(using: .utf8)!)
@@ -409,7 +426,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     // MARK: - 同步命令
 
-    func exec(_ cmd: String, timeout: TimeInterval) throws -> String? {
+    private func nextLine(timeout: TimeInterval) -> String? {
         lineLock.lock()
         if !bufferedLines.isEmpty {
             let l = bufferedLines.removeFirst()
@@ -425,17 +442,28 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             sem.signal()
         }
         lineLock.unlock()
-        guard sendCmd(cmd) else { throw BridgeError.writeFailed }
         if sem.wait(timeout: .now() + timeout) == .timedOut { return nil }
         return box.value
+    }
+
+    func exec(_ cmd: String, timeout: TimeInterval) throws -> String? {
+        guard sendCmd(cmd) else { throw BridgeError.writeFailed }
+        return nextLine(timeout: timeout)
     }
 
     /// 蓝牙快路径：单条 `ui` 命令取回单包紧凑状态。
     func fastState() -> String? {
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
-        guard let s = try? exec("ui", timeout: 4.0) else { return nil }
-        if s.hasPrefix("ui ") { return String(s.dropFirst(3)) }
+        lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+        guard sendCmd("ui") else { return nil }
+        let deadline = Date().addingTimeInterval(4.0)
+        while Date() < deadline {
+            let left = max(0.05, deadline.timeIntervalSinceNow)
+            guard let s = nextLine(timeout: left) else { return nil }
+            if s.hasPrefix("ui ") { return String(s.dropFirst(3)) }
+            if s.hasPrefix("err ") { return nil }
+        }
         return nil
     }
 
@@ -443,8 +471,16 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func fastSet(_ line: String) -> Bool {
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
-        guard let s = try? exec(line, timeout: 4.0) else { return false }
-        return s.hasPrefix("ok set")
+        lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+        guard sendCmd(line) else { return false }
+        let deadline = Date().addingTimeInterval(4.0)
+        while Date() < deadline {
+            let left = max(0.05, deadline.timeIntervalSinceNow)
+            guard let s = nextLine(timeout: left) else { return false }
+            if s.hasPrefix("ok set") { return true }
+            if s.hasPrefix("err set") { return false }
+        }
+        return false
     }
 
     /// HTTP-over-BLE 隧道。path 必须以 "/" 开头。
@@ -540,10 +576,11 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 self.post { self.onOtaDone?(false, msg) }
                 return
             }
-            let payloadMax = min(480, max(16, self.maxWriteLength(true) - 4))
+            let payloadMax = min(480, max(16, self.maxWriteLength(false) - 4))
             var offset = 0
             var aborted = false
             var failMsg = ""
+            var lastProgress = Date()
             while offset < firmware.count && !aborted {
                 let n = min(payloadMax, firmware.count - offset)
                 var frame = Data(count: 4 + n)
@@ -553,23 +590,30 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 frame[2] = UInt8((off >> 16) & 0xFF)
                 frame[3] = UInt8((off >> 24) & 0xFF)
                 frame.replaceSubrange(4..<(4 + n), with: firmware.subdata(in: offset..<(offset + n)))
-                if !self.writeRaw(ota, frame) {
+                if !self.writeRawNoResp(ota, frame) {
                     failMsg = "写入失败 @\(offset)"
                     aborted = true
                     break
                 }
                 offset += n
+                lastProgress = Date()
                 while let ev = self.nextOtaEvent(0.0) {
                     if ev.hasPrefix("err ota expect=") {
                         offset = Int(ev.replacingOccurrences(of: "err ota expect=", with: "").trimmingCharacters(in: .whitespaces)) ?? offset
+                        lastProgress = Date()
                     } else if ev.hasPrefix("err ota ") {
                         failMsg = ev
                         aborted = true
                     }
                 }
-                if offset % (payloadMax * 16) < payloadMax {
+                if Date().timeIntervalSince(lastProgress) > 20 {
+                    failMsg = "进度停滞超时"
+                    aborted = true
+                    break
+                }
+                if (offset / max(1, payloadMax)) % 16 == 0 {
                     self.post { self.onOtaProgress?(offset, firmware.count) }
-                    Thread.sleep(forTimeInterval: 0.008)
+                    Thread.sleep(forTimeInterval: 0.006)
                 }
             }
             if aborted {

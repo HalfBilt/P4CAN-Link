@@ -560,8 +560,8 @@ static void p4BleHandleLine(String line) {
       if (kv.length() == 0) continue;
       const int eq = kv.indexOf('=');
       if (eq <= 0) { allOk = false; bad = kv; break; }
-      String k = kv.substring(0, eq);
-      k.toLowerCase();
+      // 保留键名大小写：p4ApplyQuickSet 使用 blinkA / doorHz / contAp 等驼峰键。
+      const String k = kv.substring(0, eq);
       const String v = kv.substring(eq + 1);
       const bool on = (v == "1" || v == "true" || v == "on");
       String err;
@@ -742,7 +742,8 @@ static void p4BleOnCmdWrite(BLECharacteristic *c) {
     msg.len = (uint16_t)n;
     memcpy(msg.data, v.c_str() + off, n);
     off += n;
-    if (xQueueSend(p4BleCmdQueue, &msg, 0) != pdTRUE) break;
+    // 队列短暂等待而不是直接丢弃，避免长请求（如 apib 分片）被截断。
+    if (xQueueSend(p4BleCmdQueue, &msg, pdMS_TO_TICKS(12)) != pdTRUE) break;
   }
 }
 
@@ -957,14 +958,14 @@ static void p4BleBridgeTask(void *) {
       p4BleNotifyLine("err api timeout\n");
     }
 
-    if (!gotAny) vTaskDelay(pdMS_TO_TICKS(4));
+    if (!gotAny) vTaskDelay(pdMS_TO_TICKS(p4BleOtaActive ? 1 : 4));
   }
 }
 
 static void p4BleBridgeStartTask() {
   if (p4BleBridgeTaskHandle) return;
-  if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(8, sizeof(P4BleCmdMsg));
-  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(16, sizeof(P4BleOtaMsg));
+  if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(16, sizeof(P4BleCmdMsg));
+  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(24, sizeof(P4BleOtaMsg));
   if (!p4BleCmdQueue || !p4BleOtaQueue) {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;

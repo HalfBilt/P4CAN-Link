@@ -812,7 +812,7 @@ function errText(e) {
    预览模式模拟后端
    ══════════════════════════════════════════════════════════════════════════ */
 const DEMO = {
-  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.6-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
+  profile: { ok: true, setupMode: false, profile: 3, profileName: 'Model Y Legacy', topologyName: 'BODY + CHASSIS + PARTY', fwVersion: 'v2.5.7-Link', bodyControlsSupported: true, advancedEapSupported: true, nagSupported: true, nagTorqueSupported: true, nagTsl9Supported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, euUnlockSupported: true, canA: 'BODY', canB: 'CHASSIS', canExtra: 'PARTY', turnName: 'STALK' },
   tlssc: { enabled: true, banned: true, restore: true, profileOk: true, prereq: true, cacheValid: true, stockRx: 12, replayOk: 48, replayFail: 0, windowLeft: 0, windowMs: 60000, echoOk: 48, echoFail: 0, wakeRearms: 2, burst: 0, lastErrName: 'OK' },
   blinkA: { enabled: true, delayMs: 1200, noaStabilizationSeconds: 10, cancelPauseSeconds: 20, dasStateValid: true, dasState: 3, autoArmed: false, autoRemainMs: 0, autoRetryCount: 0, txOk: 7, txFail: 0, cancelPaused: false, behaviorType: 'NOA' },
   lighting: { ok: true, apForcedHighBeam: false, dynamicBrakeMode: 1, running: false, apActive: false, stalkSupported: true, bodyTxSupported: true, strobeGesture: false, strobeActive: false, hornFlash: true, hornActive: false, pilotMode: 0, reverseRearFog: true, rearFogBurstActive: false, rearFogLampOn: false, rearFogTemplateReady: true, highBeamTemplateReady: true, txOk: 25, txFail: 0 },
@@ -825,7 +825,7 @@ const DEMO = {
     right: { action: 0, result: 0, posFresh: true, txOk: 5, txFail: 0, yields: 0, lumbarMask: 0, massage: 0, massageStep: 0, massageCycles: 0, pos: { valid: true, track: 120, back: 860, lift: 210, tilt: 420 }, occSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 }, unoccSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 } } },
   features: { ok: true, lab: false, preheat: true, doorCancel: true, bodyControlsSupported: true, advancedEapSupported: true, nagTorqueSupported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, s3xy: false },
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
-  wifi: { ok: true, fwVersion: 'v2.5.6-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
+  wifi: { ok: true, fwVersion: 'v2.5.7-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
@@ -1090,8 +1090,8 @@ function updateConnUI() {
   $('devBlePill').textContent = connected ? '● 蓝牙' : '○ 未连接';
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '未连接 · 点击扫描设备');
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.5') + ' · 界面 v' + (nat.uiVersion || 10) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.5');
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.5.6') + ' · 界面 v' + (nat.uiVersion || 12) + (nat.uiCustom ? '（JSON）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.5.6');
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1875,17 +1875,17 @@ function openOtaSheet() {
     + '<div class="progress" id="otaProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="otaProgressBar"></div></div>'
     + '<div class="status-line" id="otaStatus">支持蓝牙 OTA；请选择 C6 OTA 固件（.bin，非 merged 整包），刷写期间保持手机亮屏并靠近板子。</div>'
     + '<div class="list-box" id="otaAssets" style="display:none;margin:0 16px 12px"></div>'
-    + '<div class="mini-note" id="otaMsg">在线检查会读取 GitHub Release 中的固件清单；公开仓库无需填写 Token，可直接在线检查与升级。</div></div>';
+    + '<div class="mini-note" id="otaMsg">在线检查会读取仓库 ota/manifest.json 固件清单；无需填写 Token，可直接在线检查与升级。</div></div>';
   openSheet('ota', '固件升级', html, () => { const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--'; $('otaCur').textContent = '当前固件：' + fw + ' · 板载 ESP32-C6 无线协处理器'; $('otaCheck').onclick = checkFirmwareOnline; $('otaPick').onclick = pickFirmwareLocal; });
 }
 async function checkFirmwareOnline() {
-  const btn = $('otaCheck'); btn.disabled = true; $('otaMsg').textContent = '正在检查最新 Release…';
+  const btn = $('otaCheck'); btn.disabled = true; $('otaMsg').textContent = '正在检查最新固件清单…';
   try {
     const res = Native.available ? await Native.invoke('checkFirmwareUpdate') : await browserCheckFirmware();
     if (!res || !res.ok) throw new Error((res && res.error) || '检查失败');
     const assets = (res.assets || []).filter(a => /\.bin$/i.test(a.name) && /\.OTA\./i.test(a.name));
-    if (!assets.length) { $('otaMsg').textContent = '最新 Release（' + (res.tag || '--') + '）中未找到 C6 OTA 固件'; return; }
-    $('otaMsg').textContent = '最新 Release：' + (res.tag || '--') + ' · 找到 ' + assets.length + ' 个 OTA 固件，点击对应版本开始下载并刷写';
+    if (!assets.length) { $('otaMsg').textContent = '最新清单（' + (res.tag || '--') + '）中未找到 C6 OTA 固件'; return; }
+    $('otaMsg').textContent = '最新固件：' + (res.tag || '--') + ' · 找到 ' + assets.length + ' 个 OTA 固件，点击对应版本开始下载并刷写';
     const box = $('otaAssets'); box.style.display = 'block'; box.innerHTML = '';
     assets.forEach(a => { const b = document.createElement('button'); b.className = 'list-item'; b.innerHTML = '<span>' + esc(a.name) + '<br><span style="color:var(--muted);font-size:11px">' + (a.size ? (a.size + ' 字节') : '') + '</span></span><span class="r" style="color:var(--blue);font-weight:700">下载并升级</span>'; b.onclick = () => startFirmwareOta(a, res.tag); box.appendChild(b); });
   } catch (e) { $('otaMsg').textContent = '检查失败：' + errText(e); toast('检查失败：' + errText(e), true); }
@@ -1936,8 +1936,8 @@ function openUpdateSheet() {
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.5.5') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 10);
-    const uiCur = '界面 v' + (st.uiVersion || 10) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.5.6') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 11);
+    const uiCur = '界面 v' + (st.uiVersion || 12) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2154,6 +2154,7 @@ function switchTab(tab) {
 const STATE_POLL_MS = 1500;
 const FULL_POLL_MS = 12000;
 function compactToState(d) {
+  const upEn = !!d.upEn, upCn = !!d.upCn;
   return {
     ok: true, fwVersion: d.fw, profileName: d.pn, topologyName: d.tp,
     profile: { fwVersion: d.fw, profileName: d.pn, topologyName: d.tp },
@@ -2162,13 +2163,18 @@ function compactToState(d) {
     tlssc: { enabled: !!d.tl },
     blinkA: { enabled: !!d.ba },
     preheat: { enabled: !!d.ph },
-    lighting: { dynamicBrakeMode: d.br ? 1 : 0, hornFlash: !!d.hn, reverseRearFog: !!d.rf, apForcedHighBeam: !!d.perm, strobeGesture: !!d.sg, strobeActive: !!d.sa, pilotMode: d.pil || 0 },
+    lighting: { dynamicBrakeMode: Number(d.br) || 0, hornFlash: !!d.hn, reverseRearFog: !!d.rf, apForcedHighBeam: !!d.perm, strobeGesture: !!d.sg, strobeActive: !!d.sa, pilotMode: d.pil || 0 },
     smartshift: { gearAutomationEnabled: !!d.ss },
     nagCfg: { enabled: !!d.ng },
     doorHz: { enabled: !!d.dh },
     moduleSwitch: { ok: true, enabled: !!d.ms },
-    uplink: { enabled: !!d.upEn, connected: !!d.upCn, gatewayOk: !!d.upGw, internetOk: !!d.upNet, ssid: d.upSsid || '', channel: d.ch || 0 },
-    wifi: { ssid: d.apSsid || '', ip: d.apIp || '', bandModeActive: d.bm || '', fwVersion: d.fw }
+    uplink: {
+      enabled: upEn, haveCfg: upEn, connected: upCn, connecting: !!d.upCg,
+      gatewayOk: !!d.upGw, internetOk: !!d.upNet, napt: !!d.upNapt,
+      subnetConflict: !!d.upCf, gatewayRttMs: Number(d.upRtt) || 0,
+      ssid: d.upSsid || '', channel: d.ch || 0
+    },
+    wifi: { ssid: d.apSsid || '', ip: d.apIp || '', apIpTarget: d.apIp || '', actualChannel: d.ch || 0, effectiveChannel: d.ch || 0, bandModeActive: d.bm || '', fwVersion: d.fw }
   };
 }
 function applyState(d, full) {
@@ -2179,15 +2185,16 @@ function applyState(d, full) {
   if (d.board) S.board = Object.assign(S.board || {}, d.board);
   if (d.wifi) S.wifi = Object.assign(S.wifi || {}, d.wifi);
   if (d.uplink) S.uplink = Object.assign(S.uplink || {}, d.uplink);
-  if (d.tlssc) S.tlssc = d.tlssc.state ? d.tlssc.state : d.tlssc;
-  if (d.blinkA) S.blinkA = d.blinkA;
-  if (d.lighting) S.lighting = d.lighting;
-  if (d.preheat) S.preheat = d.preheat;
-  if (d.doorHz) S.doorHz = d.doorHz;
-  if (d.smartshift) S.smartshift = d.smartshift;
-  if (d.nag) S.nag = d.nag;
-  if (d.nagCfg) S.nagCfg = d.nagCfg;
-  if (d.moduleSwitch) S.moduleSwitch = d.moduleSwitch;
+  // 紧凑包（c:1）只带开关量；合并而不是整体替换，避免把全量包里的详情字段冲掉。
+  if (d.tlssc) { const t = d.tlssc.state ? d.tlssc.state : d.tlssc; S.tlssc = Object.assign({}, S.tlssc || {}, t); }
+  if (d.blinkA) S.blinkA = Object.assign({}, S.blinkA || {}, d.blinkA);
+  if (d.lighting) S.lighting = Object.assign({}, S.lighting || {}, d.lighting);
+  if (d.preheat) S.preheat = Object.assign({}, S.preheat || {}, d.preheat);
+  if (d.doorHz) S.doorHz = Object.assign({}, S.doorHz || {}, d.doorHz);
+  if (d.smartshift) S.smartshift = Object.assign({}, S.smartshift || {}, d.smartshift);
+  if (d.nag) S.nag = Object.assign({}, S.nag || {}, d.nag);
+  if (d.nagCfg) S.nagCfg = Object.assign({}, S.nagCfg || {}, d.nagCfg);
+  if (d.moduleSwitch) S.moduleSwitch = Object.assign({}, S.moduleSwitch || {}, d.moduleSwitch);
   if (d.features) S.features = d.features;
   if (d.seat) S.seat = d.seat;
   if (d.capture) S.capture = d.capture;

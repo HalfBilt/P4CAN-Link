@@ -708,7 +708,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         req.timeoutInterval = 25
         req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         if let accept = accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
-        if !token.isEmpty, let host = url.host, host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {
+        if !token.isEmpty, let host = url.host, host.lowercased() == "api.github.com" {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         URLSession.shared.dataTask(with: req) { data, resp, err in
@@ -742,6 +742,43 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             "prerelease": rel["prerelease"] as? Bool ?? false,
             "assets": list
         ]
+    }
+
+    private func fetchFirmwareManifest(completion: @escaping ([String: Any]) -> Void) {
+        let url = "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/manifest.json"
+        httpGetText(url, token: "", accept: nil) { [weak self] result in
+            guard let self = self else { return }
+            switch result {
+            case .failure:
+                self.fetchLatestRelease(completion: completion)
+            case .success(let text):
+                guard let data = text.data(using: .utf8),
+                      let mo = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                      let src = mo["assets"] as? [[String: Any]] else {
+                    self.fetchLatestRelease(completion: completion)
+                    return
+                }
+                var list: [[String: Any]] = []
+                for a in src {
+                    list.append([
+                        "name": a["name"] as? String ?? "",
+                        "size": a["size"] as? Int ?? 0,
+                        "url": a["url"] as? String ?? "",
+                        "sha256": a["sha256"] as? String ?? ""
+                    ])
+                }
+                let ver = mo["version"] as? String ?? ""
+                completion([
+                    "ok": true,
+                    "tag": ver,
+                    "name": ver,
+                    "notes": mo["notes"] as? String ?? "",
+                    "htmlUrl": "",
+                    "prerelease": false,
+                    "assets": list
+                ])
+            }
+        }
     }
 
     private func fetchLatestRelease(completion: @escaping ([String: Any]) -> Void) {
@@ -792,7 +829,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         req.timeoutInterval = 60
         req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         if let accept = accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
-        if !token.isEmpty, let host = url.host, host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {
+        if !token.isEmpty, let host = url.host, host.lowercased() == "api.github.com" {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         let dl = P4Downloader(request: req, expectedSize: expectedSize, onProgress: onProgress, completion: completion)
@@ -909,7 +946,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.loadDashboard() }
         case "checkFirmwareUpdate":
-            fetchLatestRelease { [weak self] rel in
+            fetchFirmwareManifest { [weak self] rel in
                 self?.resolveApp(cbId: cbId, ok: true, payload: rel)
             }
         case "checkAppUpdate":

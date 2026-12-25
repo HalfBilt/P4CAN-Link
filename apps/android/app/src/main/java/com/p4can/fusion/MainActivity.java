@@ -256,6 +256,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         String glue = "<script>" +
                 "window.P4BLE={" +
                 "request:function(id,m,p,b,c){window.P4BLENative.request(id,m,p,b||'',c||'');}," +
+                "state:function(id){window.P4BLENative.state(id);}," +
+                "cmd:function(id,line){window.P4BLENative.cmd(id,line||'');}," +
                 "otaBlocked:function(){window.P4BLENative.otaBlocked();}" +
                 "};" +
                 "</script><script>" + shimJs + "</script>";
@@ -529,13 +531,24 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         return 0;
     }
 
+    private static boolean isApiGithub(String url) {
+        try {
+            String host = new URL(url).getHost();
+            return host != null && host.equalsIgnoreCase("api.github.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private String httpGetText(String url, String token, String accept) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(25000);
         c.setRequestProperty("User-Agent", "P4CAN-Link-App/" + appVersionName());
         if (accept != null) c.setRequestProperty("Accept", accept);
-        if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+        if (token != null && !token.isEmpty() && isApiGithub(url)) {
+            c.setRequestProperty("Authorization", "Bearer " + token);
+        }
         int code = c.getResponseCode();
         InputStream in = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -556,7 +569,9 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         c.setReadTimeout(60000);
         c.setRequestProperty("User-Agent", "P4CAN-Link-App/" + appVersionName());
         if (accept != null) c.setRequestProperty("Accept", accept);
-        if (token != null && !token.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token);
+        if (token != null && !token.isEmpty() && isApiGithub(url)) {
+            c.setRequestProperty("Authorization", "Bearer " + token);
+        }
         c.setInstanceFollowRedirects(true);
         int code = c.getResponseCode();
         if (code < 200 || code >= 300) {

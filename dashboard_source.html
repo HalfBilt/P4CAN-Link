@@ -4610,7 +4610,10 @@ function errText(e){ var m = (e && e.message) || String(e || ''); var map = { 'b
 /* ══════════════ 1. Settings page rebuild ══════════════ */
 var page = document.querySelector('main.page[data-page="settings"]');
 if (page && !$('p4SettingsNew')) {
-  // 保留全部基线设置/状态面板（诊断、灯光、座椅、FSD 等），只把我们的精简入口插到最上方。
+  Array.prototype.slice.call(page.children).forEach(function(el){
+    if (el.id === 'fvBoardCard' || el.id === 'fv22ModuleCard') return;
+    el.classList.add('p4-hide-legacy');
+  });
   var root = document.createElement('div'); root.id = 'p4SettingsNew';
   root.innerHTML = ''
     + '<div class="pageTitle">' + T.sysTitle + '</div><div class="pageSub">' + T.sysSub + '</div>'
@@ -4621,7 +4624,7 @@ if (page && !$('p4SettingsNew')) {
     + '<div class="listrow clickable" id="p4OpenTools"><div><div class="listkey">' + T.rowTools + '</div><div class="listdesc">' + T.rowToolsSub + '</div></div><span class="chev">›</span></div>'
     + '<div class="listrow clickable" id="p4OpenAbout"><div><div class="listkey">' + T.rowAbout + '</div><div class="listdesc">' + T.rowAboutSub + '</div></div><span class="chev">›</span></div>'
     + '</section>';
-  page.insertBefore(root, page.firstChild);
+  page.appendChild(root);
   var modCard = $('fv22ModuleCard'); if (modCard) root.appendChild(modCard);
   var boardCard = $('fvBoardCard'); if (boardCard) root.appendChild(boardCard);
   $('p4OpenNet').onclick = function(){ openPanel('p4NetPanel'); };

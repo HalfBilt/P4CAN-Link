@@ -1,19 +1,19 @@
 {
-  "version": "v2.5.6",
-  "fwVersion": "v2.5.6-Link",
-  "notes": "P4CAN Link v2.5.6：恢复自有网页 UI 并保留全部基线状态面板；蓝牙快路径 ui/set；OTA 修复。",
+  "version": "v2.5.7",
+  "fwVersion": "v2.5.7-Link",
+  "notes": "P4CAN Link v2.5.7：网页 UI 换回自有 v2.5 版本；修复蓝牙 set 驼峰键、Android 原生快路径注入、紧凑状态覆盖详情字段、iOS 快路径与 OTA、下载鉴权。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.6.bin",
-      "size": 1780176,
-      "sha256": "dce99dc0e14f9554b676a406ecd6b6817bb9795e7e4df37b6bc26b503d52dbba",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.6.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.7.bin",
+      "size": 1780272,
+      "sha256": "eedb01f9ac9276b83a0e2fef4131a5efbf37d45fa04f5524957ccd9ad05611c7",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.7.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.5.6.bin",
-      "size": 1774288,
-      "sha256": "5736d2ad744ed5fefd37d0c488fbfc73823a473b5ae12377cebcae72240f6ad0",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.6.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.5.7.bin",
+      "size": 1774384,
+      "sha256": "f1301700100a53e966097252b75a892ec99b7c684af6e9c187858b63b977fbd7",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.7.bin"
     }
   ]
 }

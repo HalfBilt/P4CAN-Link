@@ -7452,26 +7452,29 @@ static String p4BleUiJson() {
   }
   const char *gStr = "-";
   if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
-  char buf[1024];
+  char buf[1280];
+  const bool upCg = p4UpConnecting || p4UpProbeActive || p4UpBgScanning;
   snprintf(buf, sizeof(buf),
     "{\"c\":1,\"fw\":\"%s\",\"pn\":\"%s\",\"tp\":\"%s\","
     "\"soc\":%.1f,\"socOk\":%d,\"rng\":%.1f,\"rngOk\":%d,\"gr\":\"%s\",\"grOk\":%d,"
     "\"amb\":%.1f,\"ambOk\":%d,\"pt\":%.1f,\"ptOk\":%d,"
     "\"chip\":%.1f,\"chipOk\":%d,\"peak\":%.1f,\"warn\":%d,\"hot\":%d,\"heap\":%u,\"up\":%lu,"
-    "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%d,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,"
+    "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%u,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,"
     "\"perm\":%d,\"sg\":%d,\"sa\":%d,\"pil\":%d,"
-    "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"ch\":%u,\"bm\":\"%s\"}",
+    "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upCg\":%d,\"upNapt\":%d,\"upCf\":%d,\"upRtt\":%lu,"
+    "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"ch\":%u,\"bm\":\"%s\"}",
     FW_VERSION, vehicleProfileName(activeVehicleProfile), vehicleProfileTopologyName(activeVehicleTopology),
     socX10 / 10.0, socOk ? 1 : 0, rngX10 / 10.0, rngOk ? 1 : 0, gStr, fresh(gearMs, 5000UL) ? 1 : 0,
     amb / 10.0, ambOk ? 1 : 0, tAvg / 10.0, tpOk ? 1 : 0,
     tNow / 10.0, tv ? 1 : 0, (tv && tPeak != -32768) ? (tPeak / 10.0) : 0.0, (tv && tNow >= 650) ? 1 : 0, (tv && tNow >= 780) ? 1 : 0,
     (unsigned)(ESP.getFreeHeap() / 1024u), (unsigned long)(now / 1000u),
-    tlssNrEnabled ? 1 : 0, blinkAEnabled ? 1 : 0, preheatEnabled ? 1 : 0, lightingBrakeMode ? 1 : 0,
+    tlssNrEnabled ? 1 : 0, blinkAEnabled ? 1 : 0, preheatEnabled ? 1 : 0, (unsigned)lightingBrakeMode,
     lightingHornFlash ? 1 : 0, lightingReverseRearFog ? 1 : 0, gearAuto ? 1 : 0, nagOn ? 1 : 0,
     doorHzCfg.enabled ? 1 : 0, moduleControlEnabled ? 1 : 0,
     lightingPermission ? 1 : 0, lightingStrobeGesture ? 1 : 0, lightingState.hs2.armed ? 1 : 0,
     (unsigned)lightingPilotMode,
     p4UpEnabled ? 1 : 0, p4UpConnected ? 1 : 0, p4UpGwOk ? 1 : 0, p4UpNetOk ? 1 : 0,
+    upCg ? 1 : 0, p4UpNapt ? 1 : 0, p4UpSubnetConflictFlag ? 1 : 0, (unsigned long)p4UpLastGwRttMs,
     p4UpJsonEscape(p4UpSsid).c_str(), wifiApJsonEscape(wifiApActiveSsid).c_str(),
     WiFi.softAPIP().toString().c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName());
   return String(buf);
