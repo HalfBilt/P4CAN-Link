@@ -1,0 +1,589 @@
+import Foundation
+import CoreBluetooth
+import Dispatch
+
+/// BLE 直连桥：对应固件 p4_ble_bridge.h 的 PCAN GATT 服务。
+/// 手机自己充当网关，把 HTTP 请求经 CMD/RSP 特征隧道到板子本机 Web API；
+/// 固件升级走独立的 OTA 特征（绝对偏移 + CRC32）。
+final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+
+    static let svcUUID = CBUUID(string: "5043414e-0001-1000-8000-00805f9b34fb")
+    static let cmdUUID = CBUUID(string: "5043414e-0002-1000-8000-00805f9b34fb")
+    static let rspUUID = CBUUID(string: "5043414e-0003-1000-8000-00805f9b34fb")
+    static let otaUUID = CBUUID(string: "5043414e-0004-1000-8000-00805f9b34fb")
+    static let infoUUID = CBUUID(string: "5043414e-0005-1000-8000-00805f9b34fb")
+
+    struct HttpResult {
+        let code: Int
+        let body: Data
+    }
+
+    enum BridgeError: Error {
+        case notReady
+        case timeout
+        case writeFailed
+        case tunnelFailed
+    }
+
+    // 回调（主线程）
+    var onState: ((String) -> Void)?
+    var onReady: ((String) -> Void)?
+    var onDisconnected: (() -> Void)?
+    var onOtaProgress: ((Int, Int) -> Void)?
+    var onOtaDone: ((Bool, String) -> Void)?
+    var onFound: ((String, UUID, Int) -> Void)?
+
+    private let bleQueue = DispatchQueue(label: "p4can.ble")
+    private let apiQueue = DispatchQueue(label: "p4can.api")
+    private var central: CBCentralManager!
+    private var peripheral: CBPeripheral?
+    private var discoveredPeripherals: [UUID: CBPeripheral] = [:]
+    private var cmdChar: CBCharacteristic?
+    private var rspChar: CBCharacteristic?
+    private var otaChar: CBCharacteristic?
+    private var infoChar: CBCharacteristic?
+
+    private(set) var ready = false
+    private var scanning = false
+
+    // 同步原语
+    private let writeLock = NSLock()
+    private var writeSem: DispatchSemaphore?
+    private var discoverSem: DispatchSemaphore?
+    private var notifySem: DispatchSemaphore?
+    private var handshakeSem: DispatchSemaphore?
+
+    // 接收状态
+    private let rxLock = NSLock()
+    private var rxLine = Data()
+    private var inBody = false
+    private var bodyRemaining = 0
+    private var bodyId = 0
+    private var bodyCode = 0
+    private var bodyBuf = Data()
+
+    private let lineLock = NSLock()
+    private var lineWaiters: [(String) -> Void] = []
+    private var bufferedLines: [String] = []
+
+    private let httpLock = NSLock()
+    private let httpSerialLock = NSLock()
+    private var httpWaiters: [Int: (HttpResult) -> Void] = [:]
+
+    private let otaLock = NSLock()
+    private var otaEvents: [String] = []
+    private var otaWaiters: [(String) -> Void] = []
+
+    private var nextTxnId = 1
+    private var chunkSize: Int { 20 }
+
+    // MARK: - 生命周期
+
+    override init() {
+        super.init()
+        central = CBCentralManager(delegate: self, queue: bleQueue, options: [CBCentralManagerOptionShowPowerAlertKey: true])
+    }
+
+    private func post(_ block: @escaping () -> Void) {
+        DispatchQueue.main.async(execute: block)
+    }
+
+    private func state(_ s: String) {
+        post { [weak self] in self?.onState?(s) }
+    }
+
+    var isBluetoothOn: Bool { central.state == .poweredOn }
+
+    // MARK: - 扫描 / 连接
+
+    func startScan() {
+        bleQueue.async { [weak self] in
+            guard let self = self, self.central.state == .poweredOn, !self.scanning else { return }
+            self.scanning = true
+            self.central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.stopScan() }
+        }
+    }
+
+    func stopScan() {
+        bleQueue.async { [weak self] in
+            guard let self = self, self.scanning else { return }
+            self.scanning = false
+            self.central.stopScan()
+        }
+    }
+
+    func connect(_ peripheral: CBPeripheral) {
+        bleQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.resetRx()
+            self.ready = false
+            self.peripheral = peripheral
+            peripheral.delegate = self
+            self.central.connect(peripheral, options: nil)
+            self.state("正在连接 \(peripheral.identifier.uuidString.prefix(8)) …")
+        }
+    }
+
+    /// 用扫描阶段记录的 identifier 连接设备。
+    func connectByIdentifier(_ uuid: UUID) {
+        bleQueue.async { [weak self] in
+            guard let self = self, let p = self.discoveredPeripherals[uuid] else {
+                self?.state("设备已失效，请重新扫描")
+                return
+            }
+            self.resetRx()
+            self.ready = false
+            self.peripheral = p
+            p.delegate = self
+            self.central.connect(p, options: nil)
+            self.state("正在连接 \(uuid.uuidString.prefix(8)) …")
+        }
+    }
+
+    func disconnect() {
+        bleQueue.async { [weak self] in
+            guard let self = self else { return }
+            if let p = self.peripheral {
+                self.central.cancelPeripheralConnection(p)
+            }
+            self.ready = false
+            self.peripheral = nil
+            self.cmdChar = nil; self.rspChar = nil; self.otaChar = nil; self.infoChar = nil
+        }
+    }
+
+    // MARK: - CBCentralManagerDelegate
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        if central.state != .poweredOn {
+            state("蓝牙不可用（状态 \(central.state.rawValue)）")
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
+                        advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name
+        let services = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
+        let match = services.contains(BleBridge.svcUUID) || (name?.contains("P4CAN") ?? false) || (name?.contains("P4-CAN") ?? false)
+        if !match { return }
+        let shown = (name?.isEmpty == false) ? name! : "P4CAN-Fusion"
+        let uuid = peripheral.identifier
+        let rssi = RSSI.intValue
+        discoveredPeripherals[uuid] = peripheral
+        post { [weak self] in self?.onFound?(shown, uuid, rssi) }
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        state("已连接，发现服务…")
+        discoverSem = DispatchSemaphore(value: 0)
+        peripheral.discoverServices([BleBridge.svcUUID])
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        state("连接失败：\(error?.localizedDescription ?? "未知错误")")
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        ready = false
+        state("已断开")
+        post { [weak self] in self?.onDisconnected?() }
+    }
+
+    // MARK: - CBPeripheralDelegate
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard error == nil, let svc = peripheral.services?.first(where: { $0.uuid == BleBridge.svcUUID }) else {
+            state("未找到 PCAN 服务（固件是否为 P4CAN-Fusion？）")
+            discoverSem?.signal()
+            return
+        }
+        peripheral.discoverCharacteristics([BleBridge.cmdUUID, BleBridge.rspUUID, BleBridge.otaUUID, BleBridge.infoUUID], for: svc)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard error == nil, let chars = service.characteristics else {
+            discoverSem?.signal()
+            return
+        }
+        for c in chars {
+            switch c.uuid {
+            case BleBridge.cmdUUID: cmdChar = c
+            case BleBridge.rspUUID: rspChar = c
+            case BleBridge.otaUUID: otaChar = c
+            case BleBridge.infoUUID: infoChar = c
+            default: break
+            }
+        }
+        guard let rsp = rspChar, cmdChar != nil else {
+            state("PCAN 特征不完整")
+            discoverSem?.signal()
+            return
+        }
+        notifySem = DispatchSemaphore(value: 0)
+        peripheral.setNotifyValue(true, for: rsp)
+        // 等通知订阅完成（didUpdateNotificationStateFor），最多 2 秒
+        _ = notifySem?.wait(timeout: .now() + 2)
+        discoverSem?.signal()
+        // 握手
+        handshakeSem = DispatchSemaphore(value: 0)
+        apiQueue.async { [weak self] in
+            guard let self = self else { return }
+            if let who = try? self.exec("who", timeout: 4.0), who.hasPrefix("ok who") {
+                self.ready = true
+                self.state("已就绪")
+                self.post { self.onReady?(who) }
+            } else {
+                self.state("握手失败")
+            }
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        notifySem?.signal()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        writeSem?.signal()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard let value = characteristic.value, !value.isEmpty else { return }
+        feed(value)
+    }
+
+    // MARK: - 写特征
+
+    private func maxWriteLength(_ withResponse: Bool) -> Int {
+        guard let p = peripheral else { return 20 }
+        let len = p.maximumWriteValueLength(for: withResponse ? .withResponse : .withoutResponse)
+        return max(20, len)
+    }
+
+    private func writeRaw(_ char: CBCharacteristic, _ data: Data) -> Bool {
+        guard let p = peripheral else { return false }
+        writeLock.lock()
+        defer { writeLock.unlock() }
+        let chunk = maxWriteLength(true)
+        var offset = 0
+        while offset < data.count {
+            let n = min(chunk, data.count - offset)
+            let part = data.subdata(in: offset..<(offset + n))
+            let sem = DispatchSemaphore(value: 0)
+            writeSem = sem
+            p.writeValue(part, for: char, type: .withResponse)
+            if sem.wait(timeout: .now() + 2.0) == .timedOut { return false }
+            offset += n
+        }
+        return true
+    }
+
+    private func sendCmd(_ cmd: String) -> Bool {
+        guard let c = cmdChar else { return false }
+        return writeRaw(c, (cmd + "\n").data(using: .utf8)!)
+    }
+
+    // MARK: - 接收解析
+
+    private func resetRx() {
+        rxLock.lock()
+        rxLine.removeAll(); bodyBuf.removeAll(); inBody = false; bodyRemaining = 0
+        rxLock.unlock()
+        lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+        httpLock.lock(); httpWaiters.removeAll(); httpLock.unlock()
+        otaLock.lock(); otaEvents.removeAll(); otaLock.unlock()
+    }
+
+    private func feed(_ data: Data) {
+        rxLock.lock()
+        for byte in data {
+            let b = Int(byte)
+            if inBody {
+                bodyBuf.append(byte)
+                bodyRemaining -= 1
+                if bodyRemaining <= 0 {
+                    inBody = false
+                    let id = bodyId, code = bodyCode, body = bodyBuf
+                    bodyBuf.removeAll()
+                    rxLock.unlock()
+                    deliverHttp(id: id, result: HttpResult(code: code, body: body))
+                    rxLock.lock()
+                }
+                continue
+            }
+            if b == 0x0A {
+                let line = String(data: rxLine, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                rxLine.removeAll()
+                if !line.isEmpty {
+                    rxLock.unlock()
+                    handleLine(line)
+                    rxLock.lock()
+                }
+            } else if b != 0x0D {
+                rxLine.append(byte)
+            }
+        }
+        rxLock.unlock()
+    }
+
+    private func handleLine(_ line: String) {
+        if line.hasPrefix("j ") {
+            let t = line.split(separator: " ").map(String.init)
+            if t.count >= 4, let id = Int(t[1]), let code = Int(t[2]), let len = Int(t[3]) {
+                rxLock.lock()
+                bodyId = id; bodyCode = code; bodyRemaining = len; bodyBuf.removeAll(); inBody = true
+                if len <= 0 {
+                    inBody = false
+                    rxLock.unlock()
+                    deliverHttp(id: id, result: HttpResult(code: code, body: Data()))
+                    return
+                }
+                rxLock.unlock()
+            }
+            return
+        }
+        if line.hasPrefix("p ota ") {
+            let t = line.split(separator: " ").map(String.init)
+            if t.count >= 4, let w = Int(t[2]), let total = Int(t[3]) {
+                post { [weak self] in self?.onOtaProgress?(w, total) }
+            }
+            return
+        }
+        if line.hasPrefix("ok ota ") || line.hasPrefix("err ota ") {
+            otaLock.lock()
+            if let w = otaWaiters.first {
+                otaWaiters.removeFirst()
+                otaLock.unlock()
+                w(line)
+            } else {
+                otaEvents.append(line)
+                otaLock.unlock()
+            }
+            return
+        }
+        lineLock.lock()
+        if let w = lineWaiters.first {
+            lineWaiters.removeFirst()
+            lineLock.unlock()
+            w(line)
+        } else {
+            bufferedLines.append(line)
+            lineLock.unlock()
+        }
+    }
+
+    private func deliverHttp(id: Int, result: HttpResult) {
+        httpLock.lock()
+        let waiter = httpWaiters.removeValue(forKey: id)
+        httpLock.unlock()
+        waiter?(result)
+    }
+
+    private func nextOtaEvent(_ timeout: TimeInterval) -> String? {
+        otaLock.lock()
+        if !otaEvents.isEmpty {
+            let e = otaEvents.removeFirst()
+            otaLock.unlock()
+            return e
+        }
+        otaLock.unlock()
+        let sem = DispatchSemaphore(value: 0)
+        var result: String?
+        let box = OtaWaiterBox()
+        otaLock.lock()
+        otaWaiters.append { line in
+            box.value = line
+            sem.signal()
+        }
+        otaLock.unlock()
+        if sem.wait(timeout: .now() + timeout) == .timedOut {
+            otaLock.lock()
+            // 超时：清除未触发的 waiter（用值比较不可行，这里按 box 是否已有值处理）
+            otaWaiters.removeAll { _ in box.value == nil }
+            otaLock.unlock()
+            return nil
+        }
+        result = box.value
+        return result
+    }
+
+    // MARK: - 同步命令
+
+    func exec(_ cmd: String, timeout: TimeInterval) throws -> String? {
+        lineLock.lock()
+        if !bufferedLines.isEmpty {
+            let l = bufferedLines.removeFirst()
+            lineLock.unlock()
+            return l
+        }
+        lineLock.unlock()
+        let sem = DispatchSemaphore(value: 0)
+        let box = LineBox()
+        lineLock.lock()
+        lineWaiters.append { line in
+            box.value = line
+            sem.signal()
+        }
+        lineLock.unlock()
+        guard sendCmd(cmd) else { throw BridgeError.writeFailed }
+        if sem.wait(timeout: .now() + timeout) == .timedOut { return nil }
+        return box.value
+    }
+
+    /// HTTP-over-BLE 隧道。path 必须以 "/" 开头。
+    func http(_ method: String, _ path: String, body: String?, timeout: TimeInterval = 15.0) -> HttpResult? {
+        httpSerialLock.lock()
+        defer { httpSerialLock.unlock() }
+
+        httpLock.lock()
+        let id = nextTxnId
+        nextTxnId += 1
+        httpLock.unlock()
+
+        // 先注册回调再发命令，避免响应先于 waiter 注册到达而被丢弃。
+        let sem = DispatchSemaphore(value: 0)
+        let box = HttpBox()
+        httpLock.lock()
+        httpWaiters[id] = { result in
+            box.value = result
+            sem.signal()
+        }
+        httpLock.unlock()
+
+        var command = "api \(id) \(method) \(path)"
+        let bodyStr = (body == nil) ? "" : body!
+        let bodyData = bodyStr.data(using: .utf8) ?? Data()
+        if bodyData.count > 8192 {
+            httpLock.lock(); httpWaiters.removeValue(forKey: id); httpLock.unlock()
+            return nil
+        }
+        if !bodyData.isEmpty { command += " \(bodyData.count)" }
+        guard sendCmd(command) else {
+            httpLock.lock(); httpWaiters.removeValue(forKey: id); httpLock.unlock()
+            return nil
+        }
+        if !bodyStr.isEmpty {
+            // 固件在收满 bodyLen 字节后会立即执行，不需要再发 apie。
+            // 按完整 Unicode 标量切分，保证多字节 UTF-8 不被截断，并剔除原始换行符。
+            let budget = max(48, min(240, maxWriteLength(true) - 24))
+            var chunk = ""
+            var chunkBytes = 0
+            for ch in bodyStr {
+                if ch == "\n" || ch == "\r" { continue }
+                let s = String(ch)
+                let n = s.utf8.count
+                if chunkBytes + n > budget && !chunk.isEmpty {
+                    _ = sendCmd("apib \(id) \(chunk)")
+                    chunk = ""
+                    chunkBytes = 0
+                }
+                chunk.append(ch)
+                chunkBytes += n
+            }
+            if !chunk.isEmpty {
+                _ = sendCmd("apib \(id) \(chunk)")
+            }
+        }
+        if sem.wait(timeout: .now() + timeout) == .timedOut {
+            httpLock.lock()
+            httpWaiters.removeValue(forKey: id)
+            httpLock.unlock()
+            _ = sendCmd("apic \(id)")
+            lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+            return nil
+        }
+        return box.value
+    }
+
+    // MARK: - OTA
+
+    func otaStart(_ firmware: Data) {
+        apiQueue.async { [weak self] in
+            guard let self = self else { return }
+            guard self.ready, firmware.count > 1024, let ota = self.otaChar else {
+                self.post { self.onOtaDone?(false, "未连接或文件无效") }
+                return
+            }
+            self.otaLock.lock(); self.otaEvents.removeAll(); self.otaLock.unlock()
+            // CRC32 (IEEE)
+            var crc: UInt32 = 0xFFFFFFFF
+            firmware.withUnsafeBytes { (ptr: UnsafeRawBufferPointer) in
+                for byte in ptr {
+                    crc ^= UInt32(byte)
+                    for _ in 0..<8 {
+                        crc = (crc >> 1) ^ (0xEDB88320 & (0 &- (crc & 1)))
+                    }
+                }
+            }
+            crc ^= 0xFFFFFFFF
+            let hex = String(format: "%08x", crc)
+            _ = self.sendCmd("ota begin size=\(firmware.count) crc=\(hex)")
+            guard let begin = self.nextOtaEvent(12.0), begin.hasPrefix("ok ota begin") else {
+                let msg = self.nextOtaEvent(0.1) ?? "开始超时"
+                self.post { self.onOtaDone?(false, msg) }
+                return
+            }
+            let payloadMax = min(480, max(16, self.maxWriteLength(true) - 4))
+            var offset = 0
+            var aborted = false
+            var failMsg = ""
+            while offset < firmware.count && !aborted {
+                let n = min(payloadMax, firmware.count - offset)
+                var frame = Data(count: 4 + n)
+                let off = UInt32(offset)
+                frame[0] = UInt8(off & 0xFF)
+                frame[1] = UInt8((off >> 8) & 0xFF)
+                frame[2] = UInt8((off >> 16) & 0xFF)
+                frame[3] = UInt8((off >> 24) & 0xFF)
+                frame.replaceSubrange(4..<(4 + n), with: firmware.subdata(in: offset..<(offset + n)))
+                if !self.writeRaw(ota, frame) {
+                    failMsg = "写入失败 @\(offset)"
+                    aborted = true
+                    break
+                }
+                offset += n
+                while let ev = self.nextOtaEvent(0.0) {
+                    if ev.hasPrefix("err ota expect=") {
+                        offset = Int(ev.replacingOccurrences(of: "err ota expect=", with: "").trimmingCharacters(in: .whitespaces)) ?? offset
+                    } else if ev.hasPrefix("err ota ") {
+                        failMsg = ev
+                        aborted = true
+                    }
+                }
+                if offset % (payloadMax * 16) < payloadMax {
+                    self.post { self.onOtaProgress?(offset, firmware.count) }
+                    Thread.sleep(forTimeInterval: 0.008)
+                }
+            }
+            if aborted {
+                _ = self.sendCmd("ota abort")
+                self.post { self.onOtaDone?(false, failMsg) }
+                return
+            }
+            self.otaLock.lock(); self.otaEvents.removeAll(); self.otaLock.unlock()
+            _ = self.sendCmd("ota done")
+            let done = self.nextOtaEvent(45.0)
+            if let d = done, d.hasPrefix("ok ota done") {
+                self.post { self.onOtaDone?(true, "升级完成，设备重启中") }
+            } else {
+                self.post { self.onOtaDone?(false, done ?? "完成确认超时") }
+            }
+        }
+    }
+
+    static func gunzip(_ data: Data) -> Data {
+        guard !data.isEmpty else { return data }
+        // 使用 Compression 框架的 zlib 解码（gzip 封装：跳过 10 字节头 + 8 字节尾）
+        guard data.count > 18, data[0] == 0x1F, data[1] == 0x8B else { return data }
+        let payload = data.subdata(in: 10..<(data.count - 8))
+        do {
+            return try (payload as NSData).decompressed(using: .zlib) as Data
+        } catch {
+            return data
+        }
+    }
+}
+
+private final class LineBox { var value: String? }
+private final class OtaWaiterBox { var value: String? }
+private final class HttpBox { var value: BleBridge.HttpResult? }

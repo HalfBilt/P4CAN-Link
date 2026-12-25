@@ -1,0 +1,18 @@
+{
+  "P4CAN-Fusion.C6.en.FULLFLASH.v2.0.0.merged.bin": {
+    "sha256": "9c99c5548ba31f3648d65c17070446f6806118af73e9c500ea08e18ab305b906",
+    "size": 33554432
+  },
+  "P4CAN-Fusion.C6.en.OTA.v2.0.0.bin": {
+    "sha256": "078d4f65fea41d9cf0a688d41934e0120604ab6be76bd754eca29075b7f5d23f",
+    "size": 1646064
+  },
+  "P4CAN-Fusion.C6.zh-CN.FULLFLASH.v2.0.0.merged.bin": {
+    "sha256": "35382af2944003614448f2846fa2328639566157a3942b12d884804d282cee59",
+    "size": 33554432
+  },
+  "P4CAN-Fusion.C6.zh-CN.OTA.v2.0.0.bin": {
+    "sha256": "1221d607476332d60c33826394bd2f578acc3e56ae349887e02720c494fff17c",
+    "size": 1651936
+  }
+}

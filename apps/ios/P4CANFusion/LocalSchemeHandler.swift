@@ -1,0 +1,105 @@
+import Foundation
+import WebKit
+
+/// 自定义 scheme (p4can://app/...) 本地资源处理器：
+/// 页面本体、字体直接从本地返回，/api/* 兜底请求经蓝牙 HTTP 隧道转发。
+/// 无需联网即可加载完整仪表盘，实现「只更新 JSON 就更新界面」。
+final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let lock = NSLock()
+    private var stoppedTasks = Set<ObjectIdentifier>()
+    private let apiQueue = DispatchQueue(label: "p4can.scheme.api")
+
+    var htmlProvider: () -> String = { "" }
+    weak var bridge: BleBridge?
+
+    private func isStopped(_ task: WKURLSchemeTask) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return stoppedTasks.contains(ObjectIdentifier(task))
+    }
+
+    private func respond(_ task: WKURLSchemeTask, status: Int, mime: String, data: Data, cacheControl: String) {
+        DispatchQueue.main.async {
+            guard !self.isStopped(task) else { return }
+            let url = task.request.url ?? URL(string: "p4can://app/")!
+            let resp = HTTPURLResponse(
+                url: url,
+                statusCode: status,
+                httpVersion: "HTTP/1.1",
+                headerFields: [
+                    "Content-Type": mime,
+                    "Content-Length": String(data.count),
+                    "Cache-Control": cacheControl,
+                    "Access-Control-Allow-Origin": "*",
+                ]
+            )!
+            task.didReceive(resp)
+            if !data.isEmpty { task.didReceive(data) }
+            task.didFinish()
+        }
+    }
+
+    private func injectGlue(_ html: String) -> String {
+        guard let shimUrl = Bundle.main.url(forResource: "ble-shim", withExtension: "js"),
+              let shim = try? String(contentsOf: shimUrl, encoding: .utf8) else { return html }
+        let glue = "<script>window.P4BLE={request:function(id,m,p,b,c){window.webkit.messageHandlers.p4ble.postMessage({id:id,method:m,path:p,body:b||'',ct:c||''});},otaBlocked:function(){window.webkit.messageHandlers.p4ble.postMessage({otaBlocked:true});}};</script><script>\(shim)</script>"
+        if let range = html.range(of: "<head>") {
+            var copy = html
+            copy.insert(contentsOf: glue, at: range.upperBound)
+            return copy
+        }
+        return glue + html
+    }
+
+    // MARK: - WKURLSchemeHandler
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        lock.lock()
+        stoppedTasks.remove(ObjectIdentifier(urlSchemeTask))
+        lock.unlock()
+
+        guard let url = urlSchemeTask.request.url else {
+            respond(urlSchemeTask, status: 400, mime: "text/plain", data: Data(), cacheControl: "no-store")
+            return
+        }
+        let path = url.path.isEmpty ? "/" : url.path
+
+        if path == "/" || path == "/index.html" {
+            let data = injectGlue(htmlProvider()).data(using: .utf8) ?? Data()
+            respond(urlSchemeTask, status: 200, mime: "text/html; charset=utf-8", data: data, cacheControl: "no-store")
+            return
+        }
+        if path.hasPrefix("/fonts/") {
+            let name = String(path.dropFirst("/fonts/".count))
+            let base = (name as NSString).deletingPathExtension
+            let fileUrl = Bundle.main.url(forResource: base, withExtension: "woff2") ?? Bundle.main.url(forResource: base, withExtension: "woff2", subdirectory: "fonts")
+            if let fileUrl = fileUrl,
+               let data = try? Data(contentsOf: fileUrl) {
+                respond(urlSchemeTask, status: 200, mime: "font/woff2", data: data, cacheControl: "public, max-age=86400")
+                return
+            }
+        }
+        if path.hasPrefix("/api/"), let bridge = bridge, bridge.ready {
+            let method = urlSchemeTask.request.httpMethod ?? "GET"
+            var pathAndQuery = path
+            if let q = url.query, !q.isEmpty { pathAndQuery += "?" + q }
+            apiQueue.async { [weak self] in
+                guard let self = self else { return }
+                if let r = bridge.http(method, pathAndQuery, body: nil, timeout: 20.0) {
+                    let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
+                    self.respond(urlSchemeTask, status: r.code, mime: mime, data: r.body, cacheControl: "no-store")
+                } else {
+                    let errData = "{\"ok\":false,\"error\":\"ble-timeout\"}".data(using: .utf8) ?? Data()
+                    self.respond(urlSchemeTask, status: 504, mime: "application/json", data: errData, cacheControl: "no-store")
+                }
+            }
+            return
+        }
+        respond(urlSchemeTask, status: 204, mime: "text/plain", data: Data(), cacheControl: "no-store")
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
+        lock.lock()
+        stoppedTasks.insert(ObjectIdentifier(urlSchemeTask))
+        lock.unlock()
+    }
+}

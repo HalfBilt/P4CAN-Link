@@ -1,0 +1,27 @@
+name: P4CANFusion
+options:
+  bundleIdPrefix: com.p4can
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  P4CANFusion:
+    type: application
+    platform: iOS
+    sources:
+      - path: P4CANFusion
+        excludes:
+          - Info.plist
+          - "fonts/**"
+    resources:
+      - path: P4CANFusion/Resources/index.html
+      - path: P4CANFusion/Resources/ble-shim.js
+      - path: P4CANFusion/Resources/fonts
+        buildPhase: resources
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.p4can.fusion
+        INFOPLIST_FILE: P4CANFusion/Info.plist
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        DEVELOPMENT_TEAM: ""

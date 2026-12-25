@@ -1,0 +1,283 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F6750BB1FBEE5BC90DD6BDBC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207CA4381D0CFEC95263A2DE /* AppDelegate.swift */; };
+		13890C9E99C64C471FB341FE /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E63BC8B948A5BBC74EBCAB /* SceneDelegate.swift */; };
+		8F85CF17C799F3AC6015D9CF /* BleBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1686CDEF4D06AB48CB87CA0C /* BleBridge.swift */; };
+		1AC73974B13F465E91696B0E /* BridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8886F5E446651A50173FD9 /* BridgeViewController.swift */; };
+		ABE977F261B31032066E2F0D /* LocalSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278D48C7E9648BBA44A5EF76 /* LocalSchemeHandler.swift */; };
+		BF03F2341AA85D12802096EA /* UiUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4352991D319A6F87338532A /* UiUpdater.swift */; };
+		29001BCC593E316394D1C346 /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = 31A41A92DC556FECEB777732 /* index.html */; };
+		D994C0C6E2824958E0375C45 /* ble-shim.js in Resources */ = {isa = PBXBuildFile; fileRef = F06410D7C4B10EE0D1CF81A5 /* ble-shim.js */; };
+		DC0C7AF9B71BBB1C2C6E9B0C /* geist-lab.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 4058D8AF5C19F583E0CD34F2 /* geist-lab.woff2 */; };
+		A2C29E4B7962D2C7F99CAA12 /* geist-mono-lab.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = A8FE122AD3A5E1D4213989CE /* geist-mono-lab.woff2 */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		9BEA67B55B075C309D863486 /* P4CANFusion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = P4CANFusion.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		207CA4381D0CFEC95263A2DE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		61E63BC8B948A5BBC74EBCAB /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		1686CDEF4D06AB48CB87CA0C /* BleBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BleBridge.swift; sourceTree = "<group>"; };
+		3C8886F5E446651A50173FD9 /* BridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeViewController.swift; sourceTree = "<group>"; };
+		278D48C7E9648BBA44A5EF76 /* LocalSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSchemeHandler.swift; sourceTree = "<group>"; };
+		F4352991D319A6F87338532A /* UiUpdater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UiUpdater.swift; sourceTree = "<group>"; };
+		D80B0F04555611D3FFDCE40B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		31A41A92DC556FECEB777732 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
+		F06410D7C4B10EE0D1CF81A5 /* ble-shim.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = ble-shim.js; sourceTree = "<group>"; };
+		4058D8AF5C19F583E0CD34F2 /* geist-lab.woff2 */ = {isa = PBXFileReference; lastKnownFileType = wrapper.ios-font; path = geist-lab.woff2; sourceTree = "<group>"; };
+		A8FE122AD3A5E1D4213989CE /* geist-mono-lab.woff2 */ = {isa = PBXFileReference; lastKnownFileType = wrapper.ios-font; path = geist-mono-lab.woff2; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		B39C039D5EF79C37F66767C6 = {
+			isa = PBXGroup;
+			children = (
+				7963A2A48711CF1676082FDB /* P4CANFusion */,
+				898F9455F9A6F12ACA981C87 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		898F9455F9A6F12ACA981C87 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9BEA67B55B075C309D863486 /* P4CANFusion.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7963A2A48711CF1676082FDB /* P4CANFusion */ = {
+			isa = PBXGroup;
+			children = (
+				207CA4381D0CFEC95263A2DE /* AppDelegate.swift */,
+				61E63BC8B948A5BBC74EBCAB /* SceneDelegate.swift */,
+				1686CDEF4D06AB48CB87CA0C /* BleBridge.swift */,
+				3C8886F5E446651A50173FD9 /* BridgeViewController.swift */,
+				278D48C7E9648BBA44A5EF76 /* LocalSchemeHandler.swift */,
+				F4352991D319A6F87338532A /* UiUpdater.swift */,
+				D80B0F04555611D3FFDCE40B /* Info.plist */,
+				7366317C7F277D475357D61C /* Resources */,
+			);
+			path = P4CANFusion;
+			sourceTree = "<group>";
+		};
+		7366317C7F277D475357D61C /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				31A41A92DC556FECEB777732 /* index.html */,
+				F06410D7C4B10EE0D1CF81A5 /* ble-shim.js */,
+				F2DE730B657624A333921542 /* fonts */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		F2DE730B657624A333921542 /* fonts */ = {
+			isa = PBXGroup;
+			children = (
+				4058D8AF5C19F583E0CD34F2 /* geist-lab.woff2 */,
+				A8FE122AD3A5E1D4213989CE /* geist-mono-lab.woff2 */,
+			);
+			path = fonts;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8FD712CB9DF176001FAF75A5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		80AC1B9B294EAEA0EE94013F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				29001BCC593E316394D1C346 /* index.html in Resources */,
+				D994C0C6E2824958E0375C45 /* ble-shim.js in Resources */,
+				DC0C7AF9B71BBB1C2C6E9B0C /* geist-lab.woff2 in Resources */,
+				A2C29E4B7962D2C7F99CAA12 /* geist-mono-lab.woff2 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		47FB6E1697AB2EF2F3DBAD46 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F6750BB1FBEE5BC90DD6BDBC /* AppDelegate.swift in Sources */,
+				13890C9E99C64C471FB341FE /* SceneDelegate.swift in Sources */,
+				8F85CF17C799F3AC6015D9CF /* BleBridge.swift in Sources */,
+				1AC73974B13F465E91696B0E /* BridgeViewController.swift in Sources */,
+				ABE977F261B31032066E2F0D /* LocalSchemeHandler.swift in Sources */,
+				BF03F2341AA85D12802096EA /* UiUpdater.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* P4CANFusion */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9CB938BFDD04126E260AD355 /* Build configuration list for PBXNativeTarget "P4CANFusion" */;
+			buildPhases = (
+				47FB6E1697AB2EF2F3DBAD46 /* Sources */,
+				8FD712CB9DF176001FAF75A5 /* Frameworks */,
+				80AC1B9B294EAEA0EE94013F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = P4CANFusion;
+			productName = P4CANFusion;
+			productReference = 9BEA67B55B075C309D863486 /* P4CANFusion.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					42AEFBAE01D2DFD981F7DA7D = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = C65C31100E411CC42337DAE2 /* Build configuration list for PBXProject "P4CANFusion" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = B39C039D5EF79C37F66767C6;
+			productRefGroup = 898F9455F9A6F12ACA981C87 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42AEFBAE01D2DFD981F7DA7D /* P4CANFusion */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin XCBuildConfiguration section */
+		BC0C578A78F9474E0CDA87FE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		16293A186ADCFC3F9F536A65 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		3E6CC2D2D3A97FCF27D88019 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = P4CANFusion/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.p4can.fusion;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BDE758A73F0CBF0CA1A45823 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = P4CANFusion/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.p4can.fusion;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C65C31100E411CC42337DAE2 /* Build configuration list for PBXProject "P4CANFusion" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC0C578A78F9474E0CDA87FE /* Debug */,
+				16293A186ADCFC3F9F536A65 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9CB938BFDD04126E260AD355 /* Build configuration list for PBXNativeTarget "P4CANFusion" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3E6CC2D2D3A97FCF27D88019 /* Debug */,
+				BDE758A73F0CBF0CA1A45823 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

@@ -1,0 +1,995 @@
+#pragma once
+// ═══════════════════════════════════════════════════════════════════════════
+// P4CAN-Fusion BLE 控制桥（PCAN GATT 外设服务）
+// ═══════════════════════════════════════════════════════════════════════════
+// 协议参考：baicyber/P4can-Bluetooth（GATT 服务前缀 5043414e "PCAN"）
+//
+//   Service 5043414e-0001-…  CMD(写) 5043414e-0002-…  RSP(通知) 5043414e-0003-…
+//   OTA(写无响应) 5043414e-0004-…  INFO(读) 5043414e-0005-…
+//
+// 设计要点：
+//   · 与原有 BLE central（S3XY 按键 / 氛围灯扫描）共用同一套 BLEDevice 主机；
+//     只有 AP 首次起来后（p4NetworkAllowsBle()）才允许启动，避免抢 ESP-Hosted。
+//   · 文本命令（每行一条，'\n' 结尾）：
+//       ping / who / st / set k=v … / reboot
+//       api <id> <METHOD> <path> [<bodyLen>] / apib <id> <chunk> / apie <id> / apic <id>
+//       ota begin size=<n> crc=<hex> / ota status / ota done / ota abort
+//   · HTTP-over-BLE 隧道：把 GATT 请求转发到板子自己的 127.0.0.1:80 Web API，
+//     应答按 `j <id> <code> <len>` + 原始 body + `j <id> end` 分片回传。
+//   · OTA 特征：绝对偏移帧 [offset u32 LE][payload ≤ 480B]，CRC32 增量校验。
+// ═══════════════════════════════════════════════════════════════════════════
+
+#include <Arduino.h>
+#include <BLEDevice.h>
+#include <BLEUtils.h>
+#include <BLEServer.h>
+#include <BLE2902.h>
+#include <Update.h>
+#include <WiFi.h>
+#include <WiFiClient.h>
+#include <esp_heap_caps.h>
+
+#define P4BLE_SVC_UUID    "5043414e-0001-1000-8000-00805f9b34fb"
+#define P4BLE_CMD_UUID    "5043414e-0002-1000-8000-00805f9b34fb"
+#define P4BLE_RSP_UUID    "5043414e-0003-1000-8000-00805f9b34fb"
+#define P4BLE_OTA_UUID    "5043414e-0004-1000-8000-00805f9b34fb"
+#define P4BLE_INFO_UUID   "5043414e-0005-1000-8000-00805f9b34fb"
+#define P4BLE_DEVICE_NAME "P4CAN-Fusion"
+#define P4BLE_PROTO_VER   1
+#define P4BLE_OTA_MAX_PAYLOAD 480u
+#define P4BLE_OTA_MAX_SIZE (4u * 1024u * 1024u)
+#define P4BLE_API_MAX_BODY (448u * 1024u)
+#define P4BLE_CMD_MAX_LINE 640u
+
+// ── 状态 ────────────────────────────────────────────────────────────────────
+static BLEServer *p4BleServer = nullptr;
+static BLECharacteristic *p4BleCmdChar = nullptr;
+static BLECharacteristic *p4BleRspChar = nullptr;
+static BLECharacteristic *p4BleOtaChar = nullptr;
+static BLECharacteristic *p4BleInfoChar = nullptr;
+static volatile uint16_t p4BleMtu = 23;
+static volatile bool p4BleConnected = false;
+static volatile bool p4BleBridgeStarted = false;
+static TaskHandle_t p4BleBridgeTaskHandle = nullptr;
+static uint32_t p4BleCmdCount = 0, p4BleApiCount = 0, p4BleApiFail = 0;
+
+// ── 命令队列（BLE 回调 → 桥任务）────────────────────────────────────────────
+struct P4BleCmdMsg {
+  uint16_t len;
+  uint8_t data[P4BLE_CMD_MAX_LINE];
+};
+static QueueHandle_t p4BleCmdQueue = nullptr;
+
+// ── OTA 帧队列 ──────────────────────────────────────────────────────────────
+struct P4BleOtaMsg {
+  uint32_t offset;
+  uint16_t len;
+  uint8_t data[P4BLE_OTA_MAX_PAYLOAD];
+};
+static QueueHandle_t p4BleOtaQueue = nullptr;
+static volatile bool p4BleOtaActive = false;
+static uint32_t p4BleOtaSize = 0, p4BleOtaWritten = 0, p4BleOtaCrc = 0, p4BleOtaCrcExpected = 0;
+static uint32_t p4BleOtaLastNotify = 0, p4BleOtaStartMs = 0;
+
+static inline size_t p4BleChunkSize() {
+  const uint16_t mtu = p4BleMtu;
+  size_t chunk = (mtu > 23) ? (size_t)(mtu - 3) : 20u;
+  if (chunk > 500u) chunk = 500u;
+  return chunk;
+}
+
+static uint32_t p4BleCrc32Update(uint32_t crc, const uint8_t *d, size_t n) {
+  crc = ~crc;
+  while (n--) {
+    crc ^= *d++;
+    for (uint8_t i = 0; i < 8; i++)
+      crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(crc & 1u)));
+  }
+  return ~crc;
+}
+
+// ── RSP 通知（按 MTU 分片）──────────────────────────────────────────────────
+static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
+  if (!p4BleRspChar || !p4BleConnected) return;
+  const size_t chunk = p4BleChunkSize();
+  size_t off = 0;
+  while (off < len) {
+    size_t n = len - off;
+    if (n > chunk) n = chunk;
+    p4BleRspChar->setValue((uint8_t *)(data + off), n);
+    p4BleRspChar->notify();
+    off += n;
+    // 给 NimBLE 主机栈留出把通知塞进 mbuf 的时间，避免连续写把缓冲打满后静默丢包。
+    vTaskDelay(1);
+  }
+}
+
+static void p4BleNotifyLine(const char *line) {
+  if (!line) return;
+  p4BleNotifyRaw((const uint8_t *)line, strlen(line));
+}
+
+static void p4BleNotifyFmt(const char *fmt, ...) {
+  char buf[192];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(buf, sizeof(buf), fmt, ap);
+  va_end(ap);
+  p4BleNotifyLine(buf);
+}
+
+// ── 本地回环 HTTP 客户端（127.0.0.1:80 → 本机 WebServer）────────────────────
+struct P4BleHttpResult {
+  int code = 0;
+  uint8_t *body = nullptr;
+  size_t len = 0;
+};
+
+static void p4BleHttpFree(P4BleHttpResult &r) {
+  if (r.body) {
+    free(r.body);
+    r.body = nullptr;
+  }
+  r.len = 0;
+  r.code = 0;
+}
+
+static bool p4BleHttpReadLine(WiFiClient &c, String &line, uint32_t deadlineMs) {
+  line = "";
+  while ((int32_t)(millis() - deadlineMs) < 0) {
+    while (c.available()) {
+      const int ch = c.read();
+      if (ch < 0) break;
+      if (ch == '\n') return true;
+      if (ch != '\r') {
+        line += (char)ch;
+        if (line.length() > 512) return false;
+      }
+    }
+    if (!c.connected()) return line.length() > 0;
+    vTaskDelay(1);
+  }
+  return false;
+}
+
+static bool p4BleHttpRequest(const char *method, const String &path,
+                             const uint8_t *body, size_t bodyLen,
+                             P4BleHttpResult &out, uint32_t timeoutMs = 12000u) {
+  out.code = 0;
+  out.body = nullptr;
+  out.len = 0;
+  WiFiClient client;
+  if (!client.connect(IPAddress(127, 0, 0, 1), 80, 1500)) return false;
+  String req;
+  req.reserve(128 + path.length() + bodyLen);
+  req += method;
+  req += ' ';
+  req += path;
+  req += " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n";
+  if (bodyLen > 0) {
+    req += "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: ";
+    req += String((unsigned long)bodyLen);
+    req += "\r\n";
+  }
+  req += "\r\n";
+  client.write((const uint8_t *)req.c_str(), req.length());
+  if (bodyLen > 0 && body) client.write(body, bodyLen);
+  client.setTimeout(timeoutMs);
+
+  const uint32_t deadline = millis() + timeoutMs;
+  String statusLine;
+  if (!p4BleHttpReadLine(client, statusLine, deadline)) {
+    client.stop();
+    return false;
+  }
+  // "HTTP/1.1 200 OK"
+  const int sp1 = statusLine.indexOf(' ');
+  if (sp1 < 0) {
+    client.stop();
+    return false;
+  }
+  out.code = statusLine.substring(sp1 + 1).toInt();
+  if (out.code <= 0) out.code = 200;
+
+  long contentLength = -1;
+  bool chunked = false;
+  for (;;) {
+    String h;
+    if (!p4BleHttpReadLine(client, h, deadline)) break;
+    if (h.length() == 0) break;
+    String hl = h;
+    hl.toLowerCase();
+    if (hl.startsWith("content-length:")) {
+      contentLength = hl.substring(15).toInt();
+    } else if (hl.startsWith("transfer-encoding:") && hl.indexOf("chunked") >= 0) {
+      chunked = true;
+    }
+  }
+
+  if (chunked) {
+    // 本项目 WebServer 仅对不定长流使用分块传输；这里做保守解码并限制体积。
+    String decoded;
+    decoded.reserve(1024);
+    for (;;) {
+      String sz;
+      if (!p4BleHttpReadLine(client, sz, deadline)) break;
+      const long n = strtol(sz.c_str(), nullptr, 16);
+      if (n <= 0) break;
+      if (decoded.length() + (size_t)n > P4BLE_API_MAX_BODY) {
+        client.stop();
+        return false;
+      }
+      uint8_t buf[256];
+      long left = n;
+      while (left > 0) {
+        const int want = left > (long)sizeof(buf) ? (int)sizeof(buf) : (int)left;
+        const int got = client.read(buf, want);
+        if (got <= 0) {
+          if ((int32_t)(millis() - deadline) >= 0) break;
+          vTaskDelay(1);
+          continue;
+        }
+        decoded.concat((const char *)buf, got);
+        left -= got;
+      }
+      String crlf;
+      p4BleHttpReadLine(client, crlf, deadline);
+    }
+    client.stop();
+    out.len = decoded.length();
+    out.body = (uint8_t *)heap_caps_malloc(out.len ? out.len : 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!out.body) out.body = (uint8_t *)malloc(out.len ? out.len : 1);
+    if (!out.body) return false;
+    if (out.len) memcpy(out.body, decoded.c_str(), out.len);
+    return true;
+  }
+
+  if (contentLength >= 0) {
+    if ((size_t)contentLength > P4BLE_API_MAX_BODY) {
+      client.stop();
+      return false;
+    }
+    out.body = (uint8_t *)heap_caps_malloc(contentLength ? (size_t)contentLength : 1,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!out.body) out.body = (uint8_t *)malloc(contentLength ? (size_t)contentLength : 1);
+    if (!out.body) {
+      client.stop();
+      return false;
+    }
+    size_t got = 0;
+    const size_t want = (size_t)contentLength;
+    while (got < want) {
+      const int avail = client.available();
+      if (avail > 0) {
+        const int n = client.read(out.body + got, want - got);
+        if (n > 0) got += (size_t)n;
+      } else if (!client.connected()) {
+        break;
+      } else {
+        if ((int32_t)(millis() - deadline) >= 0) break;
+        vTaskDelay(1);
+      }
+    }
+    client.stop();
+    out.len = got;
+    return true;
+  }
+
+  // 无 Content-Length：读到连接关闭（限制最大体积）。
+  size_t cap = 4096;
+  uint8_t *buf = (uint8_t *)heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!buf) buf = (uint8_t *)malloc(cap);
+  if (!buf) {
+    client.stop();
+    return false;
+  }
+  size_t got = 0;
+  for (;;) {
+    const int avail = client.available();
+    if (avail > 0) {
+      if (got + (size_t)avail > P4BLE_API_MAX_BODY) break;
+      if (got + (size_t)avail > cap) {
+        size_t ncap = cap;
+        while (ncap < got + (size_t)avail) ncap *= 2;
+        if (ncap > P4BLE_API_MAX_BODY) ncap = P4BLE_API_MAX_BODY;
+        uint8_t *nb = (uint8_t *)heap_caps_realloc(buf, ncap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!nb) nb = (uint8_t *)realloc(buf, ncap);
+        if (!nb) break;
+        buf = nb;
+        cap = ncap;
+      }
+      const int n = client.read(buf + got, cap - got);
+      if (n > 0) got += (size_t)n;
+    } else if (!client.connected()) {
+      break;
+    } else {
+      if ((int32_t)(millis() - deadline) >= 0) break;
+      vTaskDelay(1);
+    }
+  }
+  client.stop();
+  out.body = buf;
+  out.len = got;
+  return true;
+}
+
+// ── HTTP-over-BLE 隧道事务状态 ──────────────────────────────────────────────
+struct P4BleTxn {
+  bool active = false;
+  uint32_t id = 0;
+  char method[8] = {0};
+  String path;
+  size_t bodyLen = 0;
+  size_t bodyGot = 0;
+  uint8_t *body = nullptr;
+  uint32_t startedMs = 0;
+};
+static P4BleTxn p4BleTxn;
+
+static void p4BleTxnReset(bool notifyCancel) {
+  if (p4BleTxn.body) {
+    free(p4BleTxn.body);
+    p4BleTxn.body = nullptr;
+  }
+  p4BleTxn.active = false;
+  p4BleTxn.path = "";
+  p4BleTxn.bodyLen = 0;
+  p4BleTxn.bodyGot = 0;
+  if (notifyCancel) p4BleNotifyLine("ok api cancel\n");
+}
+
+static void p4BleTxnExecute() {
+  if (!p4BleTxn.active) return;
+  const uint32_t id = p4BleTxn.id;
+  String method(p4BleTxn.method);
+  String path = p4BleTxn.path;
+  uint8_t *body = p4BleTxn.body;
+  const size_t bodyLen = p4BleTxn.bodyGot;
+  // 先把事务状态摘下来，避免执行 HTTP 期间被超时/新命令踩到。
+  p4BleTxn.body = nullptr;
+  p4BleTxn.active = false;
+  p4BleTxn.path = "";
+
+  P4BleHttpResult res;
+  const bool ok = p4BleHttpRequest(method.c_str(), path, body, bodyLen, res);
+  if (body) free(body);
+  p4BleApiCount++;
+  if (!ok) {
+    p4BleApiFail++;
+    p4BleNotifyFmt("err api begin id=%lu\n", (unsigned long)id);
+    p4BleHttpFree(res);
+    return;
+  }
+  char hdr[64];
+  snprintf(hdr, sizeof(hdr), "j %lu %d %lu\n", (unsigned long)id, res.code, (unsigned long)res.len);
+  p4BleNotifyRaw((const uint8_t *)hdr, strlen(hdr));
+  if (res.len && res.body) p4BleNotifyRaw(res.body, res.len);
+  p4BleNotifyFmt("j %lu end\n", (unsigned long)id);
+  p4BleHttpFree(res);
+}
+
+// ── `set k=v` 快捷控制（复用本机 Web API，行为与网页端完全一致）──────────────
+static bool p4BleSetQuick(const String &key, bool on, String &errOut) {
+  String path;
+  if (key == "perm") {
+    path = String("/api/lighting/update?apForcedHighBeam=") + (on ? "1" : "0");
+  } else if (key == "ab" || key == "blink") {
+    path = on ? "/api/blinkA/enable" : "/api/blinkA/disable";
+  } else if (key == "tlssc") {
+    path = String("/api/tlssc-nr/set?key=on&enabled=") + (on ? "1" : "0");
+  } else if (key == "nag") {
+    path = String("/api/nag/update?enabled=") + (on ? "1" : "0");
+  } else if (key == "ash") {
+    path = String("/api/smartshift/update?enabled=") + (on ? "1" : "0");
+  } else if (key == "preheat") {
+    path = String("/api/features/preheat?enabled=") + (on ? "1" : "0");
+  } else {
+    errOut = key;
+    return false;
+  }
+  P4BleHttpResult res;
+  if (!p4BleHttpRequest("POST", path, nullptr, 0, res, 6000u)) {
+    errOut = "begin";
+    return false;
+  }
+  const bool ok = (res.code >= 200 && res.code < 300);
+  p4BleHttpFree(res);
+  if (!ok) errOut = "http";
+  return ok;
+}
+
+// ── OTA 控制 ────────────────────────────────────────────────────────────────
+static void p4BleOtaDrainQueue(bool notifyProgress) {
+  if (!p4BleOtaQueue) return;
+  P4BleOtaMsg msg;
+  while (p4BleOtaActive && xQueueReceive(p4BleOtaQueue, &msg, 0) == pdTRUE) {
+    if (msg.offset != p4BleOtaWritten) {
+      p4BleNotifyFmt("err ota expect=%lu\n", (unsigned long)p4BleOtaWritten);
+      continue;
+    }
+    if ((size_t)p4BleOtaWritten + msg.len > p4BleOtaSize) {
+      p4BleNotifyLine("err ota overflow\n");
+      p4BleOtaActive = false;
+      Update.abort();
+      otaInProgress = false;
+      return;
+    }
+    const size_t w = Update.write(msg.data, msg.len);
+    if (w != msg.len) {
+      p4BleNotifyLine("err ota write\n");
+      p4BleOtaActive = false;
+      Update.abort();
+      otaInProgress = false;
+      return;
+    }
+    p4BleOtaCrc = p4BleCrc32Update(p4BleOtaCrc, msg.data, msg.len);
+    p4BleOtaWritten += (uint32_t)msg.len;
+    if (notifyProgress && (p4BleOtaWritten - p4BleOtaLastNotify >= 4096u || p4BleOtaWritten == p4BleOtaSize)) {
+      p4BleOtaLastNotify = p4BleOtaWritten;
+      p4BleNotifyFmt("p ota %lu %lu\n", (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
+    }
+  }
+}
+
+static void p4BleOtaBegin(const String &args) {
+  if (otaInProgress || p4BleOtaActive) {
+    p4BleNotifyLine("err ota busy\n");
+    return;
+  }
+  uint32_t size = 0, crc = 0;
+  bool hasSize = false, hasCrc = false;
+  int i = 0;
+  while (i < (int)args.length()) {
+    while (i < (int)args.length() && args[i] == ' ') i++;
+    int s = i;
+    while (i < (int)args.length() && args[i] != ' ') i++;
+    String kv = args.substring(s, i);
+    const int eq = kv.indexOf('=');
+    if (eq <= 0) continue;
+    String k = kv.substring(0, eq);
+    String v = kv.substring(eq + 1);
+    if (k == "size") { size = (uint32_t)strtoul(v.c_str(), nullptr, 10); hasSize = true; }
+    else if (k == "crc") { crc = (uint32_t)strtoul(v.c_str(), nullptr, 16); hasCrc = true; }
+  }
+  if (!hasSize || !hasCrc || size == 0 || size > P4BLE_OTA_MAX_SIZE) {
+    p4BleNotifyLine("err ota args\n");
+    return;
+  }
+  if (!prepareCanForMaintenance()) {
+    p4BleNotifyLine("err ota maintenance\n");
+    return;
+  }
+  otaInProgress = true;
+  if (!Update.begin(size, U_FLASH)) {
+    otaInProgress = false;
+    p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
+    return;
+  }
+  if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
+  p4BleOtaSize = size;
+  p4BleOtaWritten = 0;
+  p4BleOtaCrc = 0;
+  p4BleOtaCrcExpected = crc;
+  p4BleOtaLastNotify = 0;
+  p4BleOtaStartMs = millis();
+  p4BleOtaActive = true;
+  p4BleNotifyFmt("ok ota begin size=%lu\n", (unsigned long)size);
+}
+
+static void p4BleOtaHandle(const String &rest) {
+  String args = rest;
+  args.trim();
+  String cmd = args;
+  const int sp = args.indexOf(' ');
+  if (sp > 0) {
+    cmd = args.substring(0, sp);
+    args = args.substring(sp + 1);
+  } else {
+    args = "";
+  }
+  if (cmd == "begin") {
+    p4BleOtaBegin(args);
+  } else if (cmd == "status") {
+    p4BleNotifyFmt("ok ota state=%s written=%lu size=%lu crc=%08lx\n",
+                   p4BleOtaActive ? "active" : "idle", (unsigned long)p4BleOtaWritten,
+                   (unsigned long)p4BleOtaSize, (unsigned long)p4BleOtaCrc);
+  } else if (cmd == "done") {
+    if (!p4BleOtaActive) {
+      p4BleNotifyLine("err ota idle\n");
+      return;
+    }
+    p4BleOtaDrainQueue(false);
+    if (!p4BleOtaActive) return; // drain 内已报错并中止
+    if (p4BleOtaWritten != p4BleOtaSize) {
+      p4BleNotifyFmt("err ota short written=%lu expect=%lu\n",
+                     (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
+      return;
+    }
+    if (p4BleOtaCrc != p4BleOtaCrcExpected) {
+      p4BleNotifyFmt("err ota crc got=%08lx expect=%08lx\n",
+                     (unsigned long)p4BleOtaCrc, (unsigned long)p4BleOtaCrcExpected);
+      p4BleOtaActive = false;
+      Update.abort();
+      otaInProgress = false;
+      return;
+    }
+    if (!Update.end(true)) {
+      p4BleNotifyFmt("err ota end code=%d\n", (int)Update.getError());
+      p4BleOtaActive = false;
+      otaInProgress = false;
+      return;
+    }
+    p4BleOtaActive = false;
+    p4BleNotifyFmt("ok ota done bytes=%lu ms=%lu\n",
+                   (unsigned long)p4BleOtaWritten, (unsigned long)(millis() - p4BleOtaStartMs));
+    vTaskDelay(pdMS_TO_TICKS(600));
+    restartP4CanSafely();
+  } else if (cmd == "abort") {
+    if (p4BleOtaActive) {
+      p4BleOtaActive = false;
+      Update.abort();
+      otaInProgress = false;
+    }
+    if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
+    p4BleNotifyLine("ok ota abort\n");
+  } else {
+    p4BleNotifyLine("err ota cmd\n");
+  }
+}
+
+// ── 命令分发 ────────────────────────────────────────────────────────────────
+static void p4BleHandleLine(String line) {
+  line.trim();
+  if (line.length() == 0) return;
+  p4BleCmdCount++;
+
+  if (line == "ping") {
+    p4BleNotifyLine("ok pong\n");
+    return;
+  }
+  if (line == "who") {
+    p4BleNotifyFmt("ok who name=%s ver=%s proto=%d mtu=%u chunk=%u api=1 ota=1\n",
+                   P4BLE_DEVICE_NAME, FW_VERSION, P4BLE_PROTO_VER,
+                   (unsigned)p4BleMtu, (unsigned)p4BleChunkSize());
+    return;
+  }
+  if (line == "st") {
+    const uint32_t up = millis() / 1000u;
+    p4BleNotifyFmt("ok st up=%lu heap=%lu psram=%lu canA=%d canB=%d canC=%d ota=%d txn=%d\n",
+                   (unsigned long)up, (unsigned long)ESP.getFreeHeap(),
+                   (unsigned long)ESP.getFreePsram(),
+                   (int)p4CanOnline[p4CanBusA()], (int)p4CanOnline[p4CanBusB()],
+                   (int)p4CanOnline[p4CanBusExtra()], otaInProgress ? 1 : 0,
+                   p4BleTxn.active ? 1 : 0);
+    return;
+  }
+  if (line.startsWith("set ")) {
+    String rest = line.substring(4);
+    rest.trim();
+    String bad;
+    bool allOk = true;
+    int i = 0;
+    while (i < (int)rest.length()) {
+      while (i < (int)rest.length() && rest[i] == ' ') i++;
+      int s = i;
+      while (i < (int)rest.length() && rest[i] != ' ') i++;
+      String kv = rest.substring(s, i);
+      if (kv.length() == 0) continue;
+      const int eq = kv.indexOf('=');
+      if (eq <= 0) { allOk = false; bad = kv; break; }
+      String k = kv.substring(0, eq);
+      k.toLowerCase();
+      const String v = kv.substring(eq + 1);
+      const bool on = (v == "1" || v == "true" || v == "on");
+      String err;
+      if (!p4BleSetQuick(k, on, err)) {
+        allOk = false;
+        bad = err;
+        break;
+      }
+    }
+    if (allOk) p4BleNotifyLine("ok set\n");
+    else p4BleNotifyFmt("err set %s\n", bad.c_str());
+    return;
+  }
+  if (line == "reboot") {
+    if (otaInProgress || p4BleTxn.active) {
+      p4BleNotifyLine("err reboot busy\n");
+      return;
+    }
+    p4BleNotifyLine("ok reboot\n");
+    vTaskDelay(pdMS_TO_TICKS(250));
+    restartP4CanSafely();
+    return;
+  }
+  if (line.startsWith("ota")) {
+    p4BleOtaHandle(line.substring(3));
+    return;
+  }
+  if (line.startsWith("api ")) {
+    // api <id> <METHOD> <path> [<bodyLen>]
+    if (p4BleTxn.active) {
+      p4BleNotifyLine("err api busy\n");
+      return;
+    }
+    if (otaInProgress) {
+      p4BleNotifyLine("err api ota-active\n");
+      return;
+    }
+    String rest = line.substring(4);
+    rest.trim();
+    const int sp1 = rest.indexOf(' ');
+    if (sp1 <= 0) {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    const uint32_t id = (uint32_t)strtoul(rest.substring(0, sp1).c_str(), nullptr, 10);
+    String tail = rest.substring(sp1 + 1);
+    tail.trim();
+    const int sp2 = tail.indexOf(' ');
+    String method = (sp2 > 0) ? tail.substring(0, sp2) : tail;
+    String pathAndLen = (sp2 > 0) ? tail.substring(sp2 + 1) : String("");
+    pathAndLen.trim();
+    method.toUpperCase();
+    if (method != "GET" && method != "POST") {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    size_t bodyLen = 0;
+    String path = pathAndLen;
+    const int sp3 = pathAndLen.lastIndexOf(' ');
+    if (sp3 > 0) {
+      const String maybeLen = pathAndLen.substring(sp3 + 1);
+      bool digits = maybeLen.length() > 0 && maybeLen.length() <= 7;
+      for (size_t k = 0; k < maybeLen.length() && digits; k++)
+        if (maybeLen[k] < '0' || maybeLen[k] > '9') digits = false;
+      if (digits) {
+        bodyLen = (size_t)strtoul(maybeLen.c_str(), nullptr, 10);
+        path = pathAndLen.substring(0, sp3);
+      }
+    }
+    if (path.length() == 0 || path.length() > 512 || path[0] != '/' || bodyLen > 8192u) {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    p4BleTxn.active = true;
+    p4BleTxn.id = id;
+    strncpy(p4BleTxn.method, method.c_str(), sizeof(p4BleTxn.method) - 1);
+    p4BleTxn.path = path;
+    p4BleTxn.bodyLen = bodyLen;
+    p4BleTxn.bodyGot = 0;
+    p4BleTxn.body = nullptr;
+    p4BleTxn.startedMs = millis();
+    if (bodyLen > 0) {
+      p4BleTxn.body = (uint8_t *)malloc(bodyLen);
+      if (!p4BleTxn.body) {
+        p4BleTxn.active = false;
+        p4BleNotifyLine("err api begin\n");
+      }
+    }
+    if (bodyLen == 0) p4BleTxnExecute();
+    return;
+  }
+  if (line.startsWith("apib ")) {
+    if (!p4BleTxn.active || !p4BleTxn.body) {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    const int sp = line.indexOf(' ', 5);
+    const uint32_t id = (uint32_t)strtoul(line.substring(5, sp > 0 ? sp : line.length()).c_str(), nullptr, 10);
+    if (id != p4BleTxn.id) {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    String chunk = (sp > 0) ? line.substring(sp + 1) : String("");
+    const size_t n = chunk.length();
+    if (p4BleTxn.bodyGot + n > p4BleTxn.bodyLen) {
+      p4BleTxnReset(false);
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    memcpy(p4BleTxn.body + p4BleTxn.bodyGot, chunk.c_str(), n);
+    p4BleTxn.bodyGot += n;
+    if (p4BleTxn.bodyGot >= p4BleTxn.bodyLen) p4BleTxnExecute();
+    return;
+  }
+  if (line.startsWith("apie ")) {
+    if (!p4BleTxn.active) {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    const uint32_t id = (uint32_t)strtoul(line.substring(5).c_str(), nullptr, 10);
+    if (id != p4BleTxn.id) {
+      p4BleNotifyLine("err api bad-txn\n");
+      return;
+    }
+    p4BleTxnExecute();
+    return;
+  }
+  if (line.startsWith("apic ")) {
+    if (p4BleTxn.active) p4BleTxnReset(true);
+    else p4BleNotifyLine("err api bad-txn\n");
+    return;
+  }
+  p4BleNotifyLine("err cmd unknown\n");
+}
+
+// ── 回调公共实现（与协议栈无关）──────────────────────────────────────────────
+static void p4BleOnLinkDown() {
+  p4BleConnected = false;
+  // 断链即回收未完成事务，避免通道被半截请求占住。
+  if (p4BleTxn.active) p4BleTxnReset(false);
+  if (p4BleOtaActive) {
+    p4BleOtaActive = false;
+    Update.abort();
+    otaInProgress = false;
+  }
+  // 重新广播，等待下一次连接。
+  if (BLEDevice::getInitialized()) BLEDevice::startAdvertising();
+}
+
+static void p4BleOnCmdWrite(BLECharacteristic *c) {
+  if (!c || !p4BleCmdQueue) return;
+  const String v = c->getValue();
+  if (v.length() == 0) return;
+  // 单次写入可能超过一个队列槽；按 480B 切片入队，桥任务侧按 '\n' 拼行。
+  size_t off = 0;
+  const size_t total = v.length();
+  while (off < total) {
+    P4BleCmdMsg msg;
+    size_t n = total - off;
+    if (n > 480u) n = 480u;
+    msg.len = (uint16_t)n;
+    memcpy(msg.data, v.c_str() + off, n);
+    off += n;
+    if (xQueueSend(p4BleCmdQueue, &msg, 0) != pdTRUE) break;
+  }
+}
+
+static void p4BleOnOtaWrite(BLECharacteristic *c) {
+  if (!c || !p4BleOtaQueue || !p4BleOtaActive) return;
+  const String v = c->getValue();
+  if (v.length() <= 4 || v.length() > 4u + P4BLE_OTA_MAX_PAYLOAD) return;
+  P4BleOtaMsg msg;
+  memcpy(&msg.offset, v.c_str(), 4); // 小端（ESP32 与 Android/iOS 均为 LE）
+  msg.len = (uint16_t)(v.length() - 4u);
+  memcpy(msg.data, v.c_str() + 4, msg.len);
+  // 队列满时丢弃该帧：设备侧会在下一帧报 err ota expect=<n> 让 App 从 n 续传。
+  (void)xQueueSend(p4BleOtaQueue, &msg, 0);
+}
+
+// ── GATT 回调 ───────────────────────────────────────────────────────────────
+class P4BleServerCallbacks : public BLEServerCallbacks {
+ public:
+#if defined(CONFIG_NIMBLE_ENABLED)
+  void onConnect(BLEServer *srv, ble_gap_conn_desc *desc) override {
+    (void)srv; (void)desc;
+    p4BleConnected = true;
+  }
+  void onDisconnect(BLEServer *srv, ble_gap_conn_desc *desc) override {
+    (void)srv; (void)desc;
+    p4BleOnLinkDown();
+  }
+  void onMtuChanged(BLEServer *srv, ble_gap_conn_desc *desc, uint16_t mtu) override {
+    (void)srv; (void)desc;
+    if (mtu > 0) p4BleMtu = mtu;
+  }
+#elif defined(CONFIG_BLUEDROID_ENABLED)
+  void onConnect(BLEServer *srv, esp_ble_gatts_cb_param_t *param) override {
+    (void)srv; (void)param;
+    p4BleConnected = true;
+  }
+  void onDisconnect(BLEServer *srv, esp_ble_gatts_cb_param_t *param) override {
+    (void)srv; (void)param;
+    p4BleOnLinkDown();
+  }
+  void onMtuChanged(BLEServer *srv, esp_ble_gatts_cb_param_t *param) override {
+    (void)srv;
+    if (param && param->mtu.mtu > 0) p4BleMtu = param->mtu.mtu;
+  }
+#endif
+};
+
+class P4BleCmdCallbacks : public BLECharacteristicCallbacks {
+ public:
+#if defined(CONFIG_NIMBLE_ENABLED)
+  void onWrite(BLECharacteristic *c, ble_gap_conn_desc *desc) override {
+    (void)desc;
+    p4BleOnCmdWrite(c);
+  }
+#elif defined(CONFIG_BLUEDROID_ENABLED)
+  void onWrite(BLECharacteristic *c, esp_ble_gatts_cb_param_t *param) override {
+    (void)param;
+    p4BleOnCmdWrite(c);
+  }
+#endif
+};
+
+class P4BleOtaCallbacks : public BLECharacteristicCallbacks {
+ public:
+#if defined(CONFIG_NIMBLE_ENABLED)
+  void onWrite(BLECharacteristic *c, ble_gap_conn_desc *desc) override {
+    (void)desc;
+    p4BleOnOtaWrite(c);
+  }
+#elif defined(CONFIG_BLUEDROID_ENABLED)
+  void onWrite(BLECharacteristic *c, esp_ble_gatts_cb_param_t *param) override {
+    (void)param;
+    p4BleOnOtaWrite(c);
+  }
+#endif
+};
+
+// ── 服务生命周期 ────────────────────────────────────────────────────────────
+static void p4BleBridgeTeardown() {
+  p4BleServer = nullptr;
+  p4BleCmdChar = nullptr;
+  p4BleRspChar = nullptr;
+  p4BleOtaChar = nullptr;
+  p4BleInfoChar = nullptr;
+  p4BleConnected = false;
+  p4BleBridgeStarted = false;
+  p4BleMtu = 23;
+  if (p4BleTxn.active) p4BleTxnReset(false);
+  if (p4BleOtaActive) {
+    p4BleOtaActive = false;
+    Update.abort();
+    otaInProgress = false;
+  }
+}
+
+// s3xy 在关闭蓝牙主机（BLEDevice::deinit）前回调：先摘掉桥的 GATT 指针并中止在飞事务/OTA。
+static void p4BleBridgeBeforeHostDeinit() {
+  if (p4BleBridgeStarted || p4BleServer || p4BleRspChar) p4BleBridgeTeardown();
+}
+
+static bool p4BleBridgeStartServer() {
+  if (p4BleServer) return true;
+  if (!p4NetworkAllowsBle()) return false;
+  if (otaInProgress) return false;
+  BLEServer *srv = BLEDevice::createServer();
+  if (!srv) return false;
+  srv->setCallbacks(new P4BleServerCallbacks());
+  BLEService *svc = srv->createService(P4BLE_SVC_UUID);
+  if (!svc) return false;
+
+  p4BleCmdChar = svc->createCharacteristic(P4BLE_CMD_UUID,
+      BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+  p4BleCmdChar->setCallbacks(new P4BleCmdCallbacks());
+
+  p4BleRspChar = svc->createCharacteristic(P4BLE_RSP_UUID,
+      BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
+  p4BleRspChar->addDescriptor(new BLE2902());
+
+  p4BleOtaChar = svc->createCharacteristic(P4BLE_OTA_UUID,
+      BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+  p4BleOtaChar->setCallbacks(new P4BleOtaCallbacks());
+
+  p4BleInfoChar = svc->createCharacteristic(P4BLE_INFO_UUID,
+      BLECharacteristic::PROPERTY_READ);
+  const String info = String("P4CAN-Fusion|") + FW_VERSION + "|proto=1";
+  p4BleInfoChar->setValue(info);
+
+  svc->start();
+
+  BLEAdvertising *adv = BLEDevice::getAdvertising();
+  if (adv) {
+    adv->addServiceUUID(P4BLE_SVC_UUID);
+    adv->setScanResponse(true);
+    adv->setMinPreferred(0x06);
+    adv->setMaxPreferred(0x12);
+  }
+  BLEDevice::startAdvertising();
+  p4BleServer = srv;
+  p4BleBridgeStarted = true;
+  return true;
+}
+
+// ── 桥任务（Core 0）─────────────────────────────────────────────────────────
+static char p4BleLineBuf[P4BLE_CMD_MAX_LINE + 8];
+static size_t p4BleLineLen = 0;
+
+static void p4BleBridgeTask(void *) {
+  p4BleLineLen = 0;
+  uint32_t lastHostCheckMs = 0;
+  for (;;) {
+    const uint32_t now = millis();
+    // 主机生命周期跟随 BLEDevice：s3xy 关闭蓝牙或重配时主机会 deinit，这里必须放弃旧指针。
+    if (now - lastHostCheckMs >= 200u) {
+      lastHostCheckMs = now;
+      const bool hostUp = BLEDevice::getInitialized();
+      if (!hostUp && p4BleBridgeStarted) p4BleBridgeTeardown();
+    }
+    if (!p4BleBridgeStarted) {
+      if (p4NetworkAllowsBle() && !otaInProgress) {
+        if (BLEDevice::getInitialized() || BLEDevice::init(P4BLE_DEVICE_NAME)) {
+          p4BleBridgeStartServer();
+        }
+      }
+      if (!p4BleBridgeStarted) {
+        vTaskDelay(pdMS_TO_TICKS(250));
+        continue;
+      }
+    }
+
+    // 1) OTA 帧优先处理（刷写期间不让 HTTP 隧道插队）
+    if (p4BleOtaActive) {
+      p4BleOtaDrainQueue(true);
+      // 30 秒没有任何进度 → 自动放弃，避免半截固件占住 OTA 状态。
+      if (p4BleOtaActive && (uint32_t)(now - p4BleOtaStartMs) > 600000u) {
+        p4BleOtaActive = false;
+        Update.abort();
+        otaInProgress = false;
+        p4BleNotifyLine("err ota timeout\n");
+      }
+    }
+
+    // 2) 命令队列
+    P4BleCmdMsg msg;
+    bool gotAny = false;
+    while (xQueueReceive(p4BleCmdQueue, &msg, 0) == pdTRUE) {
+      gotAny = true;
+      for (uint16_t i = 0; i < msg.len; i++) {
+        const char ch = (char)msg.data[i];
+        if (ch == '\n' || ch == '\r') {
+          if (p4BleLineLen > 0) {
+            p4BleLineBuf[p4BleLineLen] = '\0';
+            p4BleLineLen = 0;
+            p4BleHandleLine(String(p4BleLineBuf));
+          }
+          continue;
+        }
+        if (p4BleLineLen >= P4BLE_CMD_MAX_LINE) {
+          p4BleLineLen = 0;
+          p4BleNotifyLine("err cmd too-long\n");
+          continue;
+        }
+        p4BleLineBuf[p4BleLineLen++] = ch;
+      }
+    }
+
+    // 3) HTTP 隧道 15 秒无 end 自动回收
+    if (p4BleTxn.active && (uint32_t)(now - p4BleTxn.startedMs) > 15000u) {
+      p4BleTxnReset(false);
+      p4BleNotifyLine("err api timeout\n");
+    }
+
+    if (!gotAny) vTaskDelay(pdMS_TO_TICKS(4));
+  }
+}
+
+static void p4BleBridgeStartTask() {
+  if (p4BleBridgeTaskHandle) return;
+  if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(8, sizeof(P4BleCmdMsg));
+  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(16, sizeof(P4BleOtaMsg));
+  if (!p4BleCmdQueue || !p4BleOtaQueue) {
+    P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
+    return;
+  }
+  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 1,
+                              &p4BleBridgeTaskHandle, 0) != pdPASS) {
+    p4BleBridgeTaskHandle = nullptr;
+    P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] task create failed");
+  }
+}
+
+static String p4BleBridgeStatsJson() {
+  String j = "{";
+  j += "\"started\":"; j += p4BleBridgeStarted ? "true" : "false";
+  j += ",\"connected\":"; j += p4BleConnected ? "true" : "false";
+  j += ",\"mtu\":"; j += String((unsigned)p4BleMtu);
+  j += ",\"chunk\":"; j += String((unsigned)p4BleChunkSize());
+  j += ",\"cmds\":"; j += String((unsigned long)p4BleCmdCount);
+  j += ",\"apiOk\":"; j += String((unsigned long)(p4BleApiCount - p4BleApiFail));
+  j += ",\"apiFail\":"; j += String((unsigned long)p4BleApiFail);
+  j += ",\"otaActive\":"; j += p4BleOtaActive ? "true" : "false";
+  j += ",\"otaWritten\":"; j += String((unsigned long)p4BleOtaWritten);
+  j += ",\"otaSize\":"; j += String((unsigned long)p4BleOtaSize);
+  j += "}";
+  return j;
+}
+
+static void httpBleBridgeStats() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", p4BleBridgeStatsJson());
+}

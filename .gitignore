@@ -1,0 +1,23 @@
+# Arduino / esp32 构建中间产物（Final-Build 需提交发布，不要忽略）
+build_variants/
+build/
+__pycache__/
+*.pyc
+
+# Android 构建产物与本地配置
+apps/android/.gradle/
+apps/android/local.properties
+apps/android/app/build/
+*.idsig
+*.keystore
+*.jks
+
+# iOS / Xcode 本地状态
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
