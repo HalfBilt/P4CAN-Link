@@ -114,6 +114,7 @@ public class BleBridge {
     private boolean inBody = false;
     private long bodyRemaining = 0;
     private long bodyId = 0;
+    private volatile long awaitingId = -1;
     private int bodyCode = 0;
 
     private long nextTxnId = 1;
@@ -262,6 +263,7 @@ public class BleBridge {
             inBody = false;
             bodyRemaining = 0;
         }
+        awaitingId = -1;
         lines.clear();
         httpQueue.clear();
         otaEvents.clear();
@@ -357,6 +359,15 @@ public class BleBridge {
             // 握手确认固件协议
             new Thread(() -> {
                 try {
+                    if (mtu <= 23 && gatt != null) {
+                        mtuLatch = new CountDownLatch(1);
+                        if (gatt.requestMtu(517)) {
+                            try {
+                                mtuLatch.await(1500, TimeUnit.MILLISECONDS);
+                            } catch (InterruptedException ignored) {
+                            }
+                        }
+                    }
                     String who = exec("who", 4000);
                     if (who != null && who.startsWith("ok who")) {
                         ready = true;
@@ -452,11 +463,13 @@ public class BleBridge {
             for (byte raw : data) {
                 int b = raw & 0xFF;
                 if (inBody) {
-                    bodyBuf.write(b);
+                    if (bodyId == awaitingId) bodyBuf.write(b);
                     bodyRemaining--;
                     if (bodyRemaining <= 0) {
                         inBody = false;
-                        httpQueue.offer(new HttpTxn(bodyId, bodyCode, bodyBuf.toByteArray()));
+                        if (bodyId == awaitingId) {
+                            httpQueue.offer(new HttpTxn(bodyId, bodyCode, bodyBuf.toByteArray()));
+                        }
                         bodyBuf.reset();
                     }
                     continue;
@@ -487,7 +500,9 @@ public class BleBridge {
                 inBody = true;
                 if (bodyRemaining <= 0) {
                     inBody = false;
-                    httpQueue.offer(new HttpTxn(bodyId, bodyCode, new byte[0]));
+                    if (bodyId == awaitingId) {
+                        httpQueue.offer(new HttpTxn(bodyId, bodyCode, new byte[0]));
+                    }
                 }
             }
             // "j <id> end" 只是结束标记，无需处理
@@ -529,6 +544,7 @@ public class BleBridge {
             if (!ready) return null;
             long id = nextTxnId++;
             httpQueue.clear();
+            awaitingId = id;
             StringBuilder cmd = new StringBuilder();
             cmd.append("api ").append(id).append(' ').append(method).append(' ').append(path);
             byte[] bodyBytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
@@ -569,11 +585,15 @@ public class BleBridge {
                 try {
                     HttpTxn t = httpQueue.poll(Math.max(10, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
                     if (t == null) break;
-                    if (t.id == id) return new HttpResult(t.code, t.body);
+                    if (t.id == id) {
+                        awaitingId = -1;
+                        return new HttpResult(t.code, t.body);
+                    }
                 } catch (InterruptedException e) {
                     break;
                 }
             }
+            awaitingId = -1;
             sendCmd("apic " + id);
             lines.clear();
             return null;

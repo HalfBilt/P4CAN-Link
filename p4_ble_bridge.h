@@ -93,14 +93,21 @@ static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
   if (!p4BleRspChar || !p4BleConnected) return;
   const size_t chunk = p4BleChunkSize();
   size_t off = 0;
-  while (off < len) {
+  uint32_t fails = 0;
+  while (off < len && p4BleConnected) {
     size_t n = len - off;
     if (n > chunk) n = chunk;
     p4BleRspChar->setValue((uint8_t *)(data + off), n);
-    p4BleRspChar->notify();
+    if (!p4BleRspChar->notify()) {
+      if (++fails >= 40u) break;  // ~600 ms 仍发不出去：放弃本次响应
+      vTaskDelay(pdMS_TO_TICKS(15));
+      continue;
+    }
+    fails = 0;
     off += n;
-    // 给 NimBLE 主机栈留出把通知塞进 mbuf 的时间，避免连续写把缓冲打满后静默丢包。
-    vTaskDelay(1);
+    // 按 BLE 连接间隔留出控制器 TX 队列排空时间；连续 1 ms 连发会被丢包，
+    // 手机端收不齐 body 只能等满 9 秒超时，表现为整体卡死。
+    vTaskDelay(pdMS_TO_TICKS(25));
   }
 }
 
@@ -896,6 +903,9 @@ static void p4BleBridgeTask(void *) {
     if (!p4BleBridgeStarted) {
       if (p4NetworkAllowsBle() && !otaInProgress) {
         if (BLEDevice::getInitialized() || BLEDevice::init(P4BLE_DEVICE_NAME)) {
+          // 主动把本地 MTU 提到 517，避免部分手机 requestMtu 失败后退回 23 字节，
+          // 导致 3 KB 状态要拆 150 个通知包、整体卡死。
+          BLEDevice::setMTU(517);
           p4BleBridgeStartServer();
         }
       }
