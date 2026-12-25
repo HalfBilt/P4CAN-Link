@@ -6,8 +6,8 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" name="viewport"/>
 <meta content="#e3e3e0" name="theme-color"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
-<meta name="apple-mobile-web-app-title" content="P4CAN-MY"/>
-<title>P4CAN-MY</title>
+<meta name="apple-mobile-web-app-title" content="P4CAN Link"/>
+<title>P4CAN Link</title>
 <script>if('scrollRestoration' in history)history.scrollRestoration='manual';(()=>{const stop=e=>e.preventDefault();for(const name of['gesturestart','gesturechange','gestureend'])window.addEventListener(name,stop,{passive:false});document.addEventListener('touchmove',e=>{if(e.touches?.length>1)e.preventDefault()},{passive:false})})();</script>
 <script>(()=>{
   const key='p4canDashboardTheme',media=window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -723,7 +723,7 @@ body.p4-2027 .bottomnav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px
 </style>
 <style id="fusionTheme">
 /* ==========================================================================
-   P4CAN-MY theme layer
+   P4CAN Link theme layer
    Card-based light/dark visual language (blue accent, soft surfaces, floating nav).
    Applied on top of the base dashboard; all behaviour stays in the original JS.
    ========================================================================== */
@@ -1138,7 +1138,7 @@ body.p4-2027 .sheetback{background:rgba(15,23,42,.32)!important}
 <div class="body"><div class="r"><span class="rk2">Template / age / RX</span><span id="countryR79StockMeta">WAITING FOR 0x3FD MUX1</span></div><div class="r"><span class="rk2">Stock raw</span><span class="labRaw" id="countryR79StockRaw">—</span></div></div>
 <div class="softNote">Monitoring only. Values are sampled before the R79 overlay applies bit19=0 and the selected bit47 policy.</div></section>
 </div></section>
-<section class="panel" id="panelAbout"><div class="panelin"><div class="paneltop"><button aria-label="Back" class="backbtn">‹</button><div class="paneltitle">System</div></div><div class="panelHero">About</div><section class="card"><div class="body" style="padding:20px"><div class="sectiontitle">Firmware Version</div><div id="aboutFirmwareVersion" style="font-size:28px;font-weight:800;margin-top:10px;letter-spacing:-.02em"></div><div class="sectiontitle" style="margin-top:24px">Credits</div><div class="softNote" style="font-size:14px;line-height:1.7">P4CAN-MY builds on open-source work. Thanks to the original authors:</div><div class="softNote" style="font-size:13px;line-height:1.8;margin-top:10px">· Core firmware: P4can-universal-noreboot-plus (VictorHall6055) and upstream contributors Yilu Weiguang, LP_YL, XBmod, Frizull, 3dfx, SupXL, CARyanChan<br/>· Web UI visual style reference: Tesla-P4CAN-Ultra (lipanlp)<br/>· BLE bridge &amp; JSON UI update concept: P4can-No-Reboot / P4can-Bluetooth (baicyber)</div><div class="sectiontitle" style="margin-top:22px">Upstream Firmware</div><a href="https://github.com/VictorHall6055/P4can-universal-noreboot-plus" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px;overflow-wrap:anywhere;color:var(--accent);font-size:13px">github.com/VictorHall6055/P4can-universal-noreboot-plus</a></div></section></div></section>
+<section class="panel" id="panelAbout"><div class="panelin"><div class="paneltop"><button aria-label="Back" class="backbtn">‹</button><div class="paneltitle">System</div></div><div class="panelHero">About</div><section class="card"><div class="body" style="padding:20px"><div class="sectiontitle">Firmware Version</div><div id="aboutFirmwareVersion" style="font-size:28px;font-weight:800;margin-top:10px;letter-spacing:-.02em"></div><div class="sectiontitle" style="margin-top:24px">Credits</div><div class="softNote" style="font-size:14px;line-height:1.7">P4CAN Link builds on open-source work. Thanks to the original authors:</div><div class="softNote" style="font-size:13px;line-height:1.8;margin-top:10px">· Core firmware: P4can-universal-noreboot-plus (VictorHall6055) and upstream contributors Yilu Weiguang, LP_YL, XBmod, Frizull, 3dfx, SupXL, CARyanChan<br/>· Web UI visual style reference: Tesla-P4CAN-Ultra (lipanlp)<br/>· BLE bridge &amp; JSON UI update concept: P4can-No-Reboot / P4can-Bluetooth (baicyber)</div><div class="sectiontitle" style="margin-top:22px">Upstream Firmware</div><a href="https://github.com/VictorHall6055/P4can-universal-noreboot-plus" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px;overflow-wrap:anywhere;color:var(--accent);font-size:13px">github.com/VictorHall6055/P4can-universal-noreboot-plus</a></div></section></div></section>
 <section class="panel" id="panelLighting"><div class="panelin"><div class="paneltop"><button aria-label="Back" class="backbtn">‹</button><div class="paneltitle">Features</div></div><div class="panelHero">Lighting Features</div><div class="panelSub">High Beam, Strobe &amp; Rear Fog Pilot Mode</div><section class="card"><div class="labControlRow"><div><div class="labControlTitle">AP Forced High Beam</div><div class="labControlSub">Enable during Autopilot, then push the stalk away to force high beam. Push again to stop and restore adaptive high beam.</div></div><label class="toggle"><input aria-label="AP Forced High Beam" id="lightingAp" type="checkbox" disabled/><span class="track"></span></label></div><div class="labControlRow"><div><div class="labControlTitle">High-Beam Strobe Gesture (3x Pull)</div><div class="labControlSub">Pull the left stalk 3 times within 3s to start 70ms high-beam strobe (0x249); pull once to stop.</div></div><label class="toggle"><input aria-label="High-Beam Strobe Gesture" id="lightingStrobeGesture" type="checkbox" disabled/><span class="track"></span></label></div><div class="labControlRow"><div><div class="labControlTitle">High-Beam Strobe (Immediate)</div><div class="labControlSub">Manually toggle 70ms high-beam strobe (session-only, never auto-starts on boot).</div></div><label class="toggle"><input aria-label="High-Beam Strobe" id="lightingStrobeActive" type="checkbox" disabled/><span class="track"></span></label></div><div class="labControlRow"><div><div class="labControlTitle">Horn-to-High-Beam Flash</div><div class="labControlSub">Reads horn button (0x3C2 MUX0): tap for 2 quick flashes; hold horn for continuous strobe until released.</div></div><label class="toggle"><input aria-label="Horn-to-High-Beam Flash" id="lightingHornFlash" type="checkbox" disabled/><span class="track"></span></label></div><div class="labControlRow"><div><div class="labControlTitle">Dynamic Brake Light</div><div class="labControlSub">Strobe Brake Light when pressing pedal (0x3E9).</div></div><select aria-label="Dynamic Brake Light" class="selectArrow labSelect" id="lightingBrake" disabled><option value="0">Off</option><option value="1">Light press</option><option value="2">Hard press</option></select></div><div class="labControlRow"><div><div class="labControlTitle">Rear Fog Pilot Mode</div><div class="labControlSub">Controls BODY 0x273 rear fog bit; Gesture mode supports Right Wheel Hold + Left Wheel Down for 20 flashes.</div></div><select aria-label="Rear Fog Pilot Mode" class="selectArrow labSelect" id="lightingPilot" disabled><option value="0">Off</option><option value="1">Gesture / 20x Burst</option><option value="2">Pilot Pulse (1Hz)</option><option value="3">Pilot Steady</option></select></div><div class="labControlRow"><div><div class="labControlTitle">Reverse Gear Rear Fog Assist</div><div class="labControlSub">Automatically illuminates Rear Fog (0x273) while in Reverse gear (0x118=R).</div></div><label class="toggle"><input aria-label="Reverse Gear Rear Fog Assist" id="lightingRevFog" type="checkbox" disabled/><span class="track"></span></label></div><div class="controlgrid"><button class="btn primary" id="lightingFogBurstBtn" style="grid-column:1/-1" disabled>Trigger Rear Fog Burst (20x)</button></div><div class="body"><div class="r"><span>Rear Fog Lamp Feedback (0x3E3)</span><span id="lightingFogState">—</span></div><div class="r"><span>Templates Ready (Stalk / Body)</span><span id="lightingTemplates">—</span></div><div class="r"><span>Lighting TX OK / Fail</span><span id="lightingTxCounts">—</span></div></div></section><div class="softNote" id="lightingStatus" role="status">Loading…</div><div class="softNote">Note: Unverified TSL BLE items (ambient/HVAC) are not fabricated on CAN; Passenger Seat Memory is in Features → Passenger Seat Memory. Anti-reboot 0x331 always keeps highest TX priority.</div></div></section>
 <section class="panel" id="panelSmartShift"><div class="panelin"><div class="paneltop"><button aria-label="Back" class="backbtn">‹</button><div class="paneltitle">Features</div></div><div class="panelHero">Auto Shift</div><div class="panelSub">Scroll wheel, brake steering, and V12/V13/V14 obstacle shifting</div><div class="settingsSaveState" id="ssSaveState" role="status" aria-live="polite"></div>
 <section class="card">
@@ -3848,7 +3848,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
 </script>
 
 <script id="fusionV21">
-/* ── P4CAN-MY v2.1：车辆 CAN 状态 + 板卡健康/启动黑匣子（只读，不改动原页面逻辑）── */
+/* ── P4CAN Link v2.1：车辆 CAN 状态 + 板卡健康/启动黑匣子（只读，不改动原页面逻辑）── */
 (function(){
   if (window.__fusionV21) return; window.__fusionV21 = true;
   var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
@@ -4125,7 +4125,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
 
 
 <script id="fusionV22">
-/* ── P4CAN-MY v2.2：清理无效入口 + 新座椅面板 + 开门双闪 + 车控总开关 + 能耗/加速 ── */
+/* ── P4CAN Link v2.2：清理无效入口 + 新座椅面板 + 开门双闪 + 车控总开关 + 能耗/加速 ── */
 (function(){
   if (window.__fusionV22) return; window.__fusionV22 = true;
   var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
@@ -4405,7 +4405,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
 
 
 <script id="fusionV23">
-/* ── P4CAN-MY v2.3：网页车辆卡片加入 2022 款白色 Model Y 侧视插画 ── */
+/* ── P4CAN Link v2.3：网页车辆卡片加入 2022 款白色 Model Y 侧视插画 ── */
 (function(){
   if (window.__fusionV23) return; window.__fusionV23 = true;
   var st = document.createElement('style'); st.id = 'fusionV23Css';

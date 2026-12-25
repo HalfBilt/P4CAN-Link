@@ -5,7 +5,7 @@ import CryptoKit
 /// 文件格式：{"version": Int, "minShell": Int, "logTitle": String, "html": Base64(String), "sha256": Hex}
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
-    static let shellVersion = 5
+    static let shellVersion = 6
 
     struct BundleInfo {
         let version: Int
@@ -200,7 +200,7 @@ final class UiUpdater {
         var req = URLRequest(url: apiUrl)
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("P4CAN-MY-App", forHTTPHeaderField: "User-Agent")
+        req.setValue("P4CAN-Link-App", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: req) { data, _, _ in
             guard let data,
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -223,7 +223,7 @@ final class UiUpdater {
         }
         var req = URLRequest(url: url)
         req.timeoutInterval = 30
-        req.setValue("P4CAN-MY-App/\(UiUpdater.shellVersion)", forHTTPHeaderField: "User-Agent")
+        req.setValue("P4CAN-Link-App/\(UiUpdater.shellVersion)", forHTTPHeaderField: "User-Agent")
         if let extraAccept = extraAccept { req.setValue(extraAccept, forHTTPHeaderField: "Accept") }
         if !token.isEmpty, let host = url.host,
            host.hasSuffix("github.com") || host.hasSuffix("githubusercontent.com") {

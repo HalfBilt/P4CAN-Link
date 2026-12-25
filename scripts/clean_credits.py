@@ -1,4 +1,4 @@
-"""Replace the upstream About block with a clean P4CAN-MY credit card (idempotent)."""
+"""Replace the upstream About block with a clean P4CAN Link credit card (idempotent)."""
 import re
 from pathlib import Path
 
@@ -15,7 +15,7 @@ ZH_BODY = (
     '<div class="sectiontitle">固件版本</div>'
     '<div id="aboutFirmwareVersion" style="font-size:28px;font-weight:800;margin-top:10px;letter-spacing:-.02em"></div>'
     '<div class="sectiontitle" style="margin-top:24px">项目与致谢</div>'
-    '<div class="softNote" style="font-size:14px;line-height:1.7">P4CAN-MY 基于开源社区成果构建，感谢以下原作者与贡献者：</div>'
+    '<div class="softNote" style="font-size:14px;line-height:1.7">P4CAN Link 基于开源社区成果构建，感谢以下原作者与贡献者：</div>'
     '<div class="softNote" style="font-size:13px;line-height:1.8;margin-top:10px">'
     '· 核心固件功能：P4can-universal-noreboot-plus（VictorHall6055）及上游贡献者 一缕微光、LP_YL、XBmod、Frizull、3dfx、SupXL、CARyanChan 等<br/>'
     '· 网页视觉风格参考：Tesla-P4CAN-Ultra（lipanlp）<br/>'
@@ -31,7 +31,7 @@ EN_BODY = (
     '<div class="sectiontitle">Firmware Version</div>'
     '<div id="aboutFirmwareVersion" style="font-size:28px;font-weight:800;margin-top:10px;letter-spacing:-.02em"></div>'
     '<div class="sectiontitle" style="margin-top:24px">Credits</div>'
-    '<div class="softNote" style="font-size:14px;line-height:1.7">P4CAN-MY builds on open-source work. Thanks to the original authors:</div>'
+    '<div class="softNote" style="font-size:14px;line-height:1.7">P4CAN Link builds on open-source work. Thanks to the original authors:</div>'
     '<div class="softNote" style="font-size:13px;line-height:1.8;margin-top:10px">'
     '· Core firmware: P4can-universal-noreboot-plus (VictorHall6055) and upstream contributors Yilu Weiguang, LP_YL, XBmod, Frizull, 3dfx, SupXL, CARyanChan<br/>'
     '· Web UI visual style reference: Tesla-P4CAN-Ultra (lipanlp)<br/>'

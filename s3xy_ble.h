@@ -72,7 +72,7 @@ static volatile uint8_t ulcSnoozeLastDir = 0;
 static char ulcSnoozeLastResult[64] = "never";
 
 static void handleS3xySingleAction();
-// P4CAN-MY: 蓝牙控制桥在 BLE 主机关闭前必须先释放自己的 GATT 服务/指针。
+// P4CAN Link: 蓝牙控制桥在 BLE 主机关闭前必须先释放自己的 GATT 服务/指针。
 static void p4BleBridgeBeforeHostDeinit();
 static void requestPedalMapToggleFromButton();
 

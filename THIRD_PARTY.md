@@ -1,6 +1,6 @@
 # 第三方代码与致谢 / Third-party code & attribution
 
-P4CAN-MY 基于开源社区的多个项目构建。所有原始版权与许可证归各自作者所有；在按要求致谢的同时，我们尽量不在产品界面、功能命名与外部宣传中保留非必要的外部品牌痕迹。
+P4CAN Link 基于开源社区的多个项目构建。所有原始版权与许可证归各自作者所有；在按要求致谢的同时，我们尽量不在产品界面、功能命名与外部宣传中保留非必要的外部品牌痕迹。
 
 
 ## 0. 指定致谢名单（v2.1 起）
@@ -30,12 +30,12 @@ flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。
 4. **[kl79613/P4Can-automatic-shifting](https://github.com/kl79613/P4Can-automatic-shifting)**
    - SmartShift 自动换挡逻辑来源（经上游固件引入）。
 5. **i520e3e4/p4can-unlock-more**（上游 README 中声明的新增部分参考规格 / 功能灵感来源）
-   - 部分灯光交互（喇叭联动远光等概念）在早期上游固件中的参考来源。P4CAN-MY 仅沿用基线固件自身已实现并开放的功能。
+   - 部分灯光交互（喇叭联动远光等概念）在早期上游固件中的参考来源。P4CAN Link 仅沿用基线固件自身已实现并开放的功能。
 
 ## 2. 视觉风格参考（仅界面视觉，不含功能代码）
 
 - **[lipanlp/Tesla-P4CAN-Ultra](https://github.com/lipanlp/Tesla-P4CAN-Ultra)**
-  - P4CAN-MY 仅借鉴其网页端的视觉风格与配色语言（蓝白渐变、圆角白卡片、大号标题字、胶囊底部导航与蓝色选中态），并重新实现于独立 CSS 主题层 `fusionTheme`（见 `scripts` 主题生成记录与各 HTML 内 `<style id="fusionTheme">`）。
+  - P4CAN Link 仅借鉴其网页端的视觉风格与配色语言（蓝白渐变、圆角白卡片、大号标题字、胶囊底部导航与蓝色选中态），并重新实现于独立 CSS 主题层 `fusionTheme`（见 `scripts` 主题生成记录与各 HTML 内 `<style id="fusionTheme">`）。
   - **未复制、未合并**该项目的任何功能模块、CAN 注入逻辑、额外接口（如 `/api/ultra/...`）或页面脚本。
 
 ## 3. App 架构与蓝牙控制参考

@@ -1,4 +1,4 @@
-# PCAN GATT 蓝牙桥协议（P4CAN-MY）
+# PCAN GATT 蓝牙桥协议（P4CAN Link）
 
 固件端实现在 `p4_ble_bridge.h`。蓝牙外设在板子热点首次启动（满足网络许可条件）后自动开启，手机端无需连接 Wi-Fi 即可通过蓝牙调用板子本机全部 Web API，并可走独立通道刷写固件。
 

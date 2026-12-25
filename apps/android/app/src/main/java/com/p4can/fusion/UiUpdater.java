@@ -28,7 +28,7 @@ import java.util.Locale;
  * - 随时可以「恢复内置界面」。
  */
 public class UiUpdater {
-    public static final int SHELL_VERSION = 5;
+    public static final int SHELL_VERSION = 6;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);
@@ -249,7 +249,7 @@ public class UiUpdater {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(12000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", "P4CAN-MY-App/" + SHELL_VERSION);
+            conn.setRequestProperty("User-Agent", "P4CAN-Link-App/" + SHELL_VERSION);
             if (accept != null) conn.setRequestProperty("Accept", accept);
             boolean githubHost = u.getHost() != null &&
                     (u.getHost().endsWith("github.com") || u.getHost().endsWith("githubusercontent.com"));

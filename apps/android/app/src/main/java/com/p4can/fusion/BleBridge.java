@@ -186,7 +186,7 @@ public class BleBridge {
                 }
                 if (name != null && (name.contains("P4CAN") || name.contains("P4-CAN"))) match = true;
                 if (!match) return;
-                String shown = (name == null || name.isEmpty()) ? "P4CAN-MY" : name;
+                String shown = (name == null || name.isEmpty()) ? "P4CAN Link" : name;
                 l.onFound(shown, d.getAddress(), result.getRssi());
             }
 
@@ -331,7 +331,7 @@ public class BleBridge {
             BluetoothGattService svc = g.getService(SVC);
             if (svc == null) {
                 connecting = false;
-                state("未找到 PCAN 服务（固件是否为 P4CAN-MY？）");
+                state("未找到 PCAN 服务（固件是否为 P4CAN Link？）");
                 return;
             }
             cmdChar = svc.getCharacteristic(CMD);

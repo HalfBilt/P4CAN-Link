@@ -1,13 +1,13 @@
-# P4CAN-MY
+# P4CAN Link
 
-> **为 2022 款 Model Y（Model Y Legacy）定制的特斯拉 CAN 固件 + 网页端 + 原生蓝牙 App**  
+> **P4CAN Link — 为 2022 款 Model Y（Model Y Legacy）定制的特斯拉 CAN 固件 + 网页端 + 原生蓝牙 App**  
 > 硬件平台：ESP32-P4 + ESP32-C6（32MB Flash，板卡 v3.2）
 
-- 固件版本：`v2.3.0-MY`
+- 固件版本：`v2.4.0-Link`
 - 目标车型：**2022 款 Model Y（Model Y Legacy，车辆配置 Profile 3）**，三路 CAN：`BODY + CHASSIS + PARTY`，怀挡拨杆，HW3，热泵空调
 - 硬件：ESP32-P4 + ESP32-C6，32MB，板卡 v3.2（`ChipVariant=postv3`）
 - 开源协议：GPL-3.0-or-later（延续上游固件协议，见 [LICENSE](LICENSE)）
-- 公开仓库：`https://github.com/HalfBilt/P4CAN-MY`（公开开源，App 在线更新无需填写 Token）
+- 公开仓库：`https://github.com/HalfBilt/P4CAN-Link`（公开开源，App 在线更新无需填写 Token）
 
 > ⚠️ **安全提示**：本固件及实验性车控功能仅供封闭场地与台架研究测试。任何涉及辅助驾驶、召唤、换挡、座椅、灯光与车身控制的功能都要求驾驶员全程保持专注并随时接管；请勿在公共道路使用爆闪、强制远光、后雾灯领航等可能影响其他交通参与者的功能。使用即代表自行承担全部风险，详见文末免责声明。
 
@@ -15,7 +15,7 @@
 
 ## 1. 项目定位
 
-P4CAN-MY 不是功能大杂烩，而是**面向 2022 款 Model Y 的实用定制固件**：
+P4CAN Link 不是功能大杂烩，而是**面向 2022 款 Model Y 的实用定制固件**：
 
 | 部分 | 说明 |
 | --- | --- |
@@ -115,17 +115,17 @@ P4CAN-MY 不是功能大杂烩，而是**面向 2022 款 Model Y 的实用定制
 - 状态字段：`gatewayOk / internetOk / gatewayRttMs / netRttMs / channel / autoHeals / nextRetryInSec / lastDropReason / subnetConflict` 等；
 - 中继域名过滤（DNS 层黑/白名单、联网检测伪装），状态存 NVS。
 
-### 2.8 手机 App（v2.3 / Shell v5）
+### 2.8 手机 App（v2.4 / Shell v6）
 
 - 专用 5-Tab 界面（`apps/app_ui.html`）：**总览 / 控制 / 车况 / 自动化 / 设备**，仅保留 2022 Model Y 适用功能。
 - **全新蓝牙连接页**：渐变雷达扫描动画、信号强度条设备卡片、上次设备一键连接、连接成功状态卡、断开/重扫；首次无保存设备时不再自动连接陌生设备，而是由 App 引导扫描连接。
 - **全部控制闭环**：每个开关/按钮调用真实板端 API，失败回滚并提示，成功后回读状态再渲染。
 - **在线更新**：
-  - 界面包：`p4-ui-update.json`（v5，`minShell=5`），校验版本 / `minShell` / SHA-256；
+  - 界面包：`p4-ui-update.json`（v6，`minShell=6`），校验版本 / `minShell` / SHA-256；
   - 固件：读取 GitHub Release 的 C6 OTA `.bin` → 下载 → 校验首字节 `0xE9` 与 SHA-256 → 蓝牙 OTA 写入；
   - App：Android 下载 APK 并调起系统安装器（`ApkProvider` + 未知来源权限引导）；iOS 打开 Release 页面由用户签名安装。
 - **App 图标**：Android 自适应图标（mipmap + `mipmap-anydpi-v26`）与 iOS `Assets.xcassets/AppIcon` 已内置。
-- 版本：Android `2.3.0`（versionCode 5），iOS `2.3.0`（build 5），原生壳 `SHELL_VERSION = 5`。
+- 版本：Android `2.4.0`（versionCode 6），iOS `2.4.0`（build 6），原生壳 `SHELL_VERSION = 6`。
 
 ### 2.9 网页端（v2.2 优化）
 
@@ -155,23 +155,23 @@ P4CAN-MY 不是功能大杂烩，而是**面向 2022 款 Model Y 的实用定制
 
 ### 4.1 烧录固件
 
-1. **网页 OTA（推荐，保留配置）**：连接板子热点 `P4-CAN` → 打开 `http://192.168.4.1` → 系统/设置 → 固件升级 → 选择 `Final-Build/P4CAN-MY.C6.zh-CN.OTA.v2.3.0.bin`（或 `en`）上传。
+1. **网页 OTA（推荐，保留配置）**：连接板子热点 `P4-CAN` → 打开 `http://192.168.4.1` → 系统/设置 → 固件升级 → 选择 `Final-Build/P4CAN-Link.C6.zh-CN.OTA.v2.4.0.bin`（或 `en`）上传。
 2. **USB 整包（首次烧录 / 救砖）**：
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-MY.C6.zh-CN.FULLFLASH.v2.3.0.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v2.4.0.merged.bin
    ```
 3. 首次启动后连接热点，在网页端选择车型 **Model Y Legacy** 并确认 CAN 接线与总线状态。
 
 ### 4.2 手机 App
 
-- **Android**：安装 `Final-Build/P4CAN-MY.Android.v2.3.0.apk`（已签名）。首次安装需允许「安装未知来源应用」；打开后按引导授权蓝牙 → App 自动弹出扫描连接页 → 选择 `P4CAN-MY` 连接。
-- **iOS**：`Final-Build/P4CAN-MY.iOS.v2.3.0.unsigned.ipa` 未签名，需用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签名后安装（免费 Apple ID 签名 7 天有效，到期需重签）。
+- **Android**：安装 `Final-Build/P4CAN-Link.Android.v2.4.0.apk`（已签名）。首次安装需允许「安装未知来源应用」；打开后按引导授权蓝牙 → App 自动弹出扫描连接页 → 选择 `P4CAN Link` 连接。
+- **iOS**：`Final-Build/P4CAN-Link.iOS.v2.4.0.unsigned.ipa` 未签名，需用 Sideloadly / AltStore / 爱思助手配合 Apple ID 签名后安装（免费 Apple ID 签名 7 天有效，到期需重签）。
 - App 连接后无需 Wi-Fi；所有 `/api/*` 通过 PCAN GATT 蓝牙隧道转发到板子本机 Web 服务。
 
 ### 4.3 在线更新
 
-- **界面包**：`p4-ui-update.json`（当前 v5，`minShell=5`）随仓库与 Release 发布；App「设备 → 界面包更新」可在线检查（公开仓库无需 Token）或导入本地 JSON；应用后自动刷新，无需重装 App。
-- **固件**：App「设备 → 固件升级 → 在线检查新固件」会读取 `HalfBilt/P4CAN-MY` 最新 Release 中的 `.OTA.` 固件，下载校验后通过蓝牙 OTA 写入。
+- **界面包**：`p4-ui-update.json`（当前 v6，`minShell=6`）随仓库与 Release 发布；App「设备 → 界面包更新」可在线检查（公开仓库无需 Token）或导入本地 JSON；应用后自动刷新，无需重装 App。
+- **固件**：App「设备 → 固件升级 → 在线检查新固件」会读取 `HalfBilt/P4CAN-Link` 最新 Release 中的 `.OTA.` 固件，下载校验后通过蓝牙 OTA 写入。
 - **App 自更新**：App「设备 → App 更新」比较 Release 版本号；Android 下载 APK 并调起系统安装器，iOS 打开下载页。
 - 重新生成界面包：`python tools/make_ui_update.py --version 5 --min-shell 4 --log "更新说明"`。
 
@@ -180,8 +180,8 @@ P4CAN-MY 不是功能大杂烩，而是**面向 2022 款 Model Y 的实用定制
 ## 5. 目录结构
 
 ```text
-P4CAN-MY/
-├── P4CAN-MY.ino              # 固件主程序（setup/loop、任务启动）
+P4CAN Link/
+├── P4CAN-Link.ino              # 固件主程序（setup/loop、任务启动）
 ├── vehicle_profile.h             # 车型/拓扑/能力定义（Model Y Legacy = 3）
 ├── seat_control.h / _pure.h      # 主副驾座椅控制、记忆、腰托、按摩（上游修复版）
 ├── seat_lumbar_pure.h            # 腰托与 5 种按摩曲线

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 P4CAN-MY App 界面热更新文件 p4-ui-update.json。
+"""生成 P4CAN Link App 界面热更新文件 p4-ui-update.json。
 
 App 安装一次后，只需替换/导入这个 JSON 文件即可更新手机端界面，无需重新编译或安装 APK/IPA。
 
@@ -23,7 +23,7 @@ def main() -> None:
                     help='用作手机端界面的 HTML 文件（默认使用 5-Tab 专用 App 界面）')
     ap.add_argument('--version', type=int, default=None,
                     help='界面版本号（正整数，需大于手机当前版本才会提示更新；缺省自动递增）')
-    ap.add_argument('--min-shell', type=int, default=5,
+    ap.add_argument('--min-shell', type=int, default=6,
                     help='要求的最低原生壳版本（默认 5，即 v2.3 原生壳）')
     ap.add_argument('--log', '--log-title', dest='log_title', default='',
                     help='更新说明（App 弹窗中展示）')
@@ -39,7 +39,7 @@ def main() -> None:
     out_path = args.out.resolve()
     version = args.version
     if version is None:
-        version = 5
+        version = 6
         if out_path.is_file():
             try:
                 prev = json.loads(out_path.read_text(encoding='utf-8'))
@@ -51,7 +51,7 @@ def main() -> None:
     doc = {
         'version': version,
         'minShell': args.min_shell,
-        'logTitle': args.log_title or f'P4CAN-MY UI v{version}',
+        'logTitle': args.log_title or f'P4CAN Link UI v{version}',
         'html': base64.b64encode(html_bytes).decode('ascii'),
         'sha256': sha256,
     }

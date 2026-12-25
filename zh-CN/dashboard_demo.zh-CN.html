@@ -6,8 +6,8 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" name="viewport"/>
 <meta content="#e3e3e0" name="theme-color"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
-<meta name="apple-mobile-web-app-title" content="P4CAN-MY"/>
-<title>P4CAN-MY</title>
+<meta name="apple-mobile-web-app-title" content="P4CAN Link"/>
+<title>P4CAN Link</title>
 <script>if('scrollRestoration' in history)history.scrollRestoration='manual';(()=>{const stop=e=>e.preventDefault();for(const name of['gesturestart','gesturechange','gestureend'])window.addEventListener(name,stop,{passive:false});document.addEventListener('touchmove',e=>{if(e.touches?.length>1)e.preventDefault()},{passive:false})})();</script>
 <script>(()=>{
   const key='p4canDashboardTheme',media=window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -932,7 +932,7 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
 </script>
 <style id="fusionTheme">
 /* ==========================================================================
-   P4CAN-MY theme layer
+   P4CAN Link theme layer
    Card-based light/dark visual language (blue accent, soft surfaces, floating nav).
    Applied on top of the base dashboard; all behaviour stays in the original JS.
    ========================================================================== */
@@ -1361,7 +1361,7 @@ body.p4-2027 .sheetback{background:rgba(15,23,42,.32)!important}
 <div class="body"><div class="r"><span class="rk2">模板 / 时效 / RX</span><span id="countryR79StockMeta">等待 0x3FD MUX1</span></div><div class="r"><span class="rk2">原始值</span><span class="labRaw" id="countryR79StockRaw">—</span></div></div>
 <div class="softNote">仅供监控。数值采样发生在 R79 覆盖 bit19=0 和所选 bit47 策略之前。</div></section>
 </div></section>
-<section class="panel" id="panelAbout"><div class="panelin"><div class="paneltop"><button aria-label="返回" class="backbtn">‹</button><div class="paneltitle">设置</div></div><div class="panelHero">关于</div><section class="card"><div class="body" style="padding:20px"><div class="sectiontitle">固件版本</div><div id="aboutFirmwareVersion" style="font-size:28px;font-weight:800;margin-top:10px;letter-spacing:-.02em"></div><div class="sectiontitle" style="margin-top:24px">项目与致谢</div><div class="softNote" style="font-size:14px;line-height:1.7">P4CAN-MY 基于开源社区成果构建，感谢以下原作者与贡献者：</div><div class="softNote" style="font-size:13px;line-height:1.8;margin-top:10px">· 核心固件功能：P4can-universal-noreboot-plus（VictorHall6055）及上游贡献者 一缕微光、LP_YL、XBmod、Frizull、3dfx、SupXL、CARyanChan 等<br/>· 网页视觉风格参考：Tesla-P4CAN-Ultra（lipanlp）<br/>· 蓝牙连接与 App 界面 JSON 更新思路参考：P4can-No-Reboot / P4can-Bluetooth（baicyber）</div><div class="sectiontitle" style="margin-top:22px">固件上游项目</div><a href="https://github.com/VictorHall6055/P4can-universal-noreboot-plus" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px;overflow-wrap:anywhere;color:var(--accent);font-size:13px">github.com/VictorHall6055/P4can-universal-noreboot-plus</a></div></section></div></section>
+<section class="panel" id="panelAbout"><div class="panelin"><div class="paneltop"><button aria-label="返回" class="backbtn">‹</button><div class="paneltitle">设置</div></div><div class="panelHero">关于</div><section class="card"><div class="body" style="padding:20px"><div class="sectiontitle">固件版本</div><div id="aboutFirmwareVersion" style="font-size:28px;font-weight:800;margin-top:10px;letter-spacing:-.02em"></div><div class="sectiontitle" style="margin-top:24px">项目与致谢</div><div class="softNote" style="font-size:14px;line-height:1.7">P4CAN Link 基于开源社区成果构建，感谢以下原作者与贡献者：</div><div class="softNote" style="font-size:13px;line-height:1.8;margin-top:10px">· 核心固件功能：P4can-universal-noreboot-plus（VictorHall6055）及上游贡献者 一缕微光、LP_YL、XBmod、Frizull、3dfx、SupXL、CARyanChan 等<br/>· 网页视觉风格参考：Tesla-P4CAN-Ultra（lipanlp）<br/>· 蓝牙连接与 App 界面 JSON 更新思路参考：P4can-No-Reboot / P4can-Bluetooth（baicyber）</div><div class="sectiontitle" style="margin-top:22px">固件上游项目</div><a href="https://github.com/VictorHall6055/P4can-universal-noreboot-plus" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px;overflow-wrap:anywhere;color:var(--accent);font-size:13px">github.com/VictorHall6055/P4can-universal-noreboot-plus</a></div></section></div></section>
 <section class="panel" id="panelLighting"><div class="panelin"><div class="paneltop"><button aria-label="返回" class="backbtn">‹</button><div class="paneltitle">设置</div></div><div class="panelHero">灯光功能</div><div class="panelSub">远光灯和灯光设置</div><section class="card"><div class="labControlRow"><div><div class="labControlTitle">AP 强制远光</div><div class="labControlSub">启用后，在 Autopilot 内向前推一次拨杆即可强制远光。再推一次停止并恢复自适应远光。</div></div><label class="toggle"><input aria-label="AP 强制远光" id="lightingAp" type="checkbox" disabled/><span class="track"></span></label></div><div class="labControlRow"><div><div class="labControlTitle">动态刹车灯</div><div class="labControlSub">踩下刹车踏板时闪烁刹车灯。</div></div><select aria-label="动态刹车灯" class="selectArrow labSelect" id="lightingBrake" disabled><option value="0">关闭</option><option value="1">轻踩</option><option value="2">深踩</option></select></div></section><div class="softNote" id="lightingStatus" role="status">加载中…</div></div></section>
 <section class="panel" id="panelSmartShift"><div class="panelin"><div class="paneltop"><button aria-label="返回" class="backbtn">‹</button><div class="paneltitle">设置</div></div><div class="panelHero">SmartShift</div><div class="panelSub">支持滚轮、刹车方向盘和 V12/V13/V14 障碍物换挡</div><div class="settingsSaveState" id="ssSaveState" role="status" aria-live="polite"></div>
 <section class="card">
@@ -3325,7 +3325,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="使
 </script>
 
 <script id="fusionV21">
-/* ── P4CAN-MY v2.1：车辆 CAN 状态 + 板卡健康/启动黑匣子（只读，不改动原页面逻辑）── */
+/* ── P4CAN Link v2.1：车辆 CAN 状态 + 板卡健康/启动黑匣子（只读，不改动原页面逻辑）── */
 (function(){
   if (window.__fusionV21) return; window.__fusionV21 = true;
   var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
@@ -3602,7 +3602,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="使
 
 
 <script id="fusionV22">
-/* ── P4CAN-MY v2.2：清理无效入口 + 新座椅面板 + 开门双闪 + 车控总开关 + 能耗/加速 ── */
+/* ── P4CAN Link v2.2：清理无效入口 + 新座椅面板 + 开门双闪 + 车控总开关 + 能耗/加速 ── */
 (function(){
   if (window.__fusionV22) return; window.__fusionV22 = true;
   var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
@@ -3882,7 +3882,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="使
 
 
 <script id="fusionV23">
-/* ── P4CAN-MY v2.3：网页车辆卡片加入 2022 款白色 Model Y 侧视插画 ── */
+/* ── P4CAN Link v2.3：网页车辆卡片加入 2022 款白色 Model Y 侧视插画 ── */
 (function(){
   if (window.__fusionV23) return; window.__fusionV23 = true;
   var st = document.createElement('style'); st.id = 'fusionV23Css';

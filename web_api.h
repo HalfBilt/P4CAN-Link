@@ -2367,7 +2367,7 @@ static void httpWifiStatus() {
   server.send(200, "application/json", wifiApStatusJson());
 }
 
-// ── P4CAN-MY v2.1：车辆 CAN 只读状态 + 板卡诊断 ──────────────────────
+// ── P4CAN Link v2.1：车辆 CAN 只读状态 + 板卡诊断 ──────────────────────
 static void httpVehicleStatus() {
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", vehicleTelemetryJson());
@@ -2441,7 +2441,7 @@ static void httpBoardStatus() {
   server.send(200, "application/json", j);
 }
 
-// ── P4CAN-MY v2.2：模块总开关 / 开门双闪 / 座椅控制（主副驾+腰托+按摩）──
+// ── P4CAN Link v2.2：模块总开关 / 开门双闪 / 座椅控制（主副驾+腰托+按摩）──
 static bool httpBoolArg(const char *name, bool &out);
 
 static void httpModuleSwitch() {

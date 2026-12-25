@@ -1,4 +1,4 @@
-// P4CAN-MY App 蓝牙隧道脚本（原生壳注入）。
+// P4CAN Link App 蓝牙隧道脚本（原生壳注入）。
 // 页面中的 fetch('/api/...') 通过原生 BLE HTTP 隧道转发到板子（127.0.0.1:80）。
 // 原生侧回调：window.__p4bleResolve(id, status, bodyBase64, contentType)
 (() => {

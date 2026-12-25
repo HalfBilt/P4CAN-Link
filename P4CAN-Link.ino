@@ -1,4 +1,4 @@
-// P4CAN-MY - ESP32-P4 Tesla CAN gateway (base: P4can-universal-noreboot-plus + PCAN BLE bridge)
+// P4CAN Link - ESP32-P4 Tesla CAN gateway (base: P4can-universal-noreboot-plus + PCAN BLE bridge)
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -80,7 +80,7 @@
 #include "json_writer_arduino.h"
 
 // 上游 v3.35.3 基线 + P4can-No-Reboot 免重启 + 灯光/领航/副驾座椅记忆 + Wi-Fi 稳定性增强
-#define FW_VERSION "v2.3.0-MY"
+#define FW_VERSION "v2.4.0-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
