@@ -1,4 +1,4 @@
-# P4CAN Link 手机 App（v2.5 · Shell 8）
+# P4CAN Link 手机 App（v2.5.2 · Shell 9）
 
 Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`），通过蓝牙直连 P4CAN Link 板子，无需连接 Wi-Fi。
 
