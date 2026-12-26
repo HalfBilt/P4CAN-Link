@@ -53,16 +53,10 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self = self else { return }
             let saved = UserDefaults.standard.string(forKey: "lastBleUuid") ?? ""
-            if !saved.isEmpty && !self.ready {
-                self.jsScanning = true
-                self.jsDevices.removeAll()
-                self.emitDevices()
-                self.bridge.startScan()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
-                    guard let self = self, self.jsScanning else { return }
-                    self.jsScanning = false
-                    self.bridge.stopScan()
-                }
+            if let uuid = UUID(uuidString: saved), !self.ready {
+                self.lastStateText = "正在自动重连上次设备 …"
+                self.emitBleState()
+                self.bridge.connectByIdentifier(uuid, fallbackToScan: true)
             } else {
                 self.emitBleState()
             }
@@ -284,8 +278,8 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                 self.bleReconnectFailures += 1
                 DispatchQueue.main.asyncAfter(deadline: .now() + delaySec) { [weak self] in
                     guard let self = self, !self.ready && !self.userDisconnected && !self.otaRunning else { return }
-                    if let s = UserDefaults.standard.string(forKey: "lastBleUuid"), !s.isEmpty, UUID(uuidString: s) != nil {
-                        self.bridge.startScan()
+                    if let s = UserDefaults.standard.string(forKey: "lastBleUuid"), let uuid = UUID(uuidString: s) {
+                        self.bridge.connectByIdentifier(uuid, fallbackToScan: true)
                     }
                 }
             }
@@ -491,6 +485,16 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         present(a, animated: true)
     }
 
+    private func resolveOtaWifiHost() -> String? {
+        let primary = wifiHost()
+        if wifiProbe(primary) { return primary }
+        if primary != "192.168.4.1" && wifiProbe("192.168.4.1") { return "192.168.4.1" }
+        Thread.sleep(forTimeInterval: 0.6)
+        if wifiProbe(primary) { return primary }
+        if primary != "192.168.4.1" && wifiProbe("192.168.4.1") { return "192.168.4.1" }
+        return nil
+    }
+
     private func startFirmwareUpload(_ data: Data) {
         otaRunning = true
         otaFromJs = true
@@ -500,33 +504,42 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         emitOta("write", 0, data.count)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let wok = self.wifiProbe()
+            let otaHost = self.resolveOtaWifiHost()
             DispatchQueue.main.async {
-                if wok {
-                    self.statusLabel.text = "Wi-Fi OTA 上传中…"
-                    self.wifiOtaUpload(data) { [weak self] ok, msg in
-                        guard let self = self else { return }
-                        if ok {
-                            self.otaRunning = false
-                            self.progressView.progress = 1
-                            self.statusLabel.text = "OTA 完成，设备重启中…"
-                            self.emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启")
-                            self.emitNativeNotifyUI("升级成功", "Wi-Fi 刷写完成，板子正在重启。")
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 9.0) { [weak self] in
-                                self?.loadDashboard()
+                if let host = otaHost {
+                    self.statusLabel.text = "Wi-Fi OTA 上传中（\(host)）…"
+                    self.wifiOtaUpload(data, host: host) { [weak self] ok, msg in
+                        DispatchQueue.main.async {
+                            guard let self = self else { return }
+                            if ok {
+                                self.otaRunning = false
+                                self.progressView.progress = 1
+                                self.statusLabel.text = "OTA 完成，设备重启中…"
+                                self.emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启")
+                                self.emitNativeNotifyUI("升级成功", "Wi-Fi 刷写完成，板子正在重启。")
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 9.0) { [weak self] in
+                                    self?.loadDashboard()
+                                }
+                            } else if self.ready && msg.contains("连接失败(0B)") {
+                                self.statusLabel.text = "Wi-Fi 不可达，尝试蓝牙 OTA…"
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                                    guard let self = self else { return }
+                                    if self.ready {
+                                        self.bridge.otaStart(data)
+                                    } else {
+                                        self.otaRunning = false
+                                        self.progressView.isHidden = true
+                                        self.statusLabel.text = "OTA 失败：蓝牙已断开"
+                                        self.emitOtaDone(false, "Wi-Fi 不可达且蓝牙已断开")
+                                    }
+                                }
+                            } else {
+                                self.otaRunning = false
+                                self.progressView.isHidden = true
+                                self.statusLabel.text = "OTA 失败：\(msg)"
+                                self.emitOtaDone(false, msg)
+                                self.emitNativeNotifyUI("升级失败", msg)
                             }
-                        } else if self.ready && msg.contains("连接失败") {
-                            self.statusLabel.text = "Wi-Fi 不可达，尝试蓝牙 OTA…"
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                                guard let self = self, self.ready else { return }
-                                self.bridge.otaStart(data)
-                            }
-                        } else {
-                            self.otaRunning = false
-                            self.progressView.isHidden = true
-                            self.statusLabel.text = "OTA 失败：\(msg)"
-                            self.emitOtaDone(false, msg)
-                            self.emitNativeNotifyUI("升级失败", msg)
                         }
                     }
                 } else if self.ready {
@@ -548,40 +561,34 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         present(a, animated: true)
     }
 
-    private func wifiOtaUpload(_ data: Data, completion: @escaping (Bool, String) -> Void) {
+    private func wifiOtaUpload(_ data: Data, host: String, completion: @escaping (Bool, String) -> Void) {
         let boundary = "P4CANOTA"
         let head = "--\(boundary)\r\nContent-Disposition: form-data; name=\"update\"; filename=\"firmware.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!
         let tail = "\r\n--\(boundary)--\r\n".data(using: .utf8)!
         var body = Data(); body.append(head); body.append(data); body.append(tail)
-        guard let url = URL(string: "http://\(wifiHost())/update") else {
+        guard let url = URL(string: "http://\(host)/update") else {
             completion(false, "无效的板子 Wi-Fi 地址"); return
         }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 180
+        req.timeoutInterval = 240
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         req.setValue("\(body.count)", forHTTPHeaderField: "Content-Length")
         req.setValue("close", forHTTPHeaderField: "Connection")
-        let delegate = WifiOtaProgressDelegate { [weak self] sent, total in
-            DispatchQueue.main.async { self?.emitOta("wifi", Int(sent), Int(total)); if total > 0 { self?.progressView.progress = Float(sent) / Float(total) } }
-        }
+        let delegate = WifiOtaProgressDelegate(body: body, onProgress: { [weak self] sent, total in
+            DispatchQueue.main.async {
+                self?.emitOta("wifi", Int(sent), Int(total))
+                if total > 0 { self?.progressView.progress = Float(sent) / Float(total) }
+            }
+        }, onComplete: completion)
         let cfg = URLSessionConfiguration.default
         cfg.allowsCellularAccess = false
-        cfg.timeoutIntervalForResource = 200
+        cfg.waitsForConnectivity = false
+        cfg.timeoutIntervalForRequest = 60
+        cfg.timeoutIntervalForResource = 260
         let sess = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
-        let task = sess.uploadTask(with: req, from: body) { data, resp, err in
-            defer { sess.finishTasksAndInvalidate() }
-            if let err = err { completion(false, "Wi-Fi OTA 连接失败：\(err.localizedDescription)"); return }
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            if code == 200, let data = data,
-               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-               (obj["ok"] as? Bool) == true {
-                completion(true, "")
-            } else {
-                let txt = data.flatMap { String(data: $0, encoding: .utf8) } ?? "HTTP \(code)"
-                completion(false, "Wi-Fi OTA 未成功（HTTP \(code)）：\(txt.prefix(120))")
-            }
-        }
+        delegate.session = sess
+        let task = sess.uploadTask(withStreamedRequest: req)
         task.resume()
     }
 
@@ -1564,10 +1571,91 @@ final class P4Downloader: NSObject, URLSessionDownloadDelegate {
 
 
 private final class WifiOtaProgressDelegate: NSObject, URLSessionDataDelegate {
+    private let body: Data
     private let onProgress: (Int64, Int64) -> Void
-    init(onProgress: @escaping (Int64, Int64) -> Void) { self.onProgress = onProgress }
+    private let onComplete: (Bool, String) -> Void
+    private var responseData = Data()
+    private var statusCode = 0
+    private var totalSent: Int64 = 0
+    private var cancelled = false
+    weak var session: URLSession?
+
+    init(body: Data, onProgress: @escaping (Int64, Int64) -> Void, onComplete: @escaping (Bool, String) -> Void) {
+        self.body = body
+        self.onProgress = onProgress
+        self.onComplete = onComplete
+    }
+
+    // 关键优化：使用 4KB 限速流式喂入（每块 6ms），防止 iOS 全速突发把 ESP-Hosted C6 SDIO 接收缓冲打爆。
+    func urlSession(_ session: URLSession, task: URLSessionTask, needNewBodyStream completionHandler: @escaping (InputStream?) -> Void) {
+        var inStream: InputStream?
+        var outStream: OutputStream?
+        Stream.getBoundStreams(withBufferSize: 16384, inputStream: &inStream, outputStream: &outStream)
+        guard let input = inStream, let output = outStream else {
+            completionHandler(InputStream(data: body))
+            return
+        }
+        completionHandler(input)
+        DispatchQueue.global(qos: .userInitiated).async {
+            output.open()
+            defer { output.close() }
+            let chunkSize = 4096
+            var offset = 0
+            let total = self.body.count
+            self.body.withUnsafeBytes { rawBuf in
+                guard let base = rawBuf.bindMemory(to: UInt8.self).baseAddress else { return }
+                while offset < total && !self.cancelled {
+                    let n = min(chunkSize, total - offset)
+                    var written = 0
+                    while written < n && !self.cancelled {
+                        if !output.hasSpaceAvailable {
+                            Thread.sleep(forTimeInterval: 0.002)
+                            continue
+                        }
+                        let w = output.write(base.advanced(by: offset + written), maxLength: n - written)
+                        if w <= 0 { self.cancelled = true; break }
+                        written += w
+                    }
+                    offset += written
+                    self.totalSent = Int64(offset)
+                    Thread.sleep(forTimeInterval: 0.006)
+                }
+            }
+        }
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
                     totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
-        onProgress(totalBytesSent, totalBytesExpectedToSend)
+        totalSent = max(totalSent, totalBytesSent)
+        let expected = totalBytesExpectedToSend > 0 ? totalBytesExpectedToSend : Int64(body.count)
+        onProgress(totalSent, expected)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        if responseData.count < 8192 { responseData.append(data) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        cancelled = true
+        defer { session.finishTasksAndInvalidate() }
+        if let err = error {
+            let tag = totalSent == 0 ? "(0B)" : "（传输中断）"
+            onComplete(false, "Wi-Fi OTA 连接失败\(tag)：\(err.localizedDescription)")
+            return
+        }
+        if statusCode == 200,
+           let obj = (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any],
+           (obj["ok"] as? Bool) == true {
+            onComplete(true, "")
+        } else {
+            let txt = String(data: responseData, encoding: .utf8) ?? "HTTP \(statusCode)"
+            onComplete(false, "Wi-Fi OTA 未成功（HTTP \(statusCode)）：\(txt.prefix(120))")
+        }
     }
 }

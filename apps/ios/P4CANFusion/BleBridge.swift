@@ -79,7 +79,6 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     private var nextOtaWaiterId = 1
 
     private var nextTxnId = 1
-    private var chunkSize: Int { 20 }
     private var lastWriteError: Error?
     private var cachedUiJson: String?
     private var lastUiOkAt: TimeInterval = 0
@@ -136,12 +135,29 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         }
     }
 
-    /// 用扫描阶段记录的 identifier 连接设备。
-    func connectByIdentifier(_ uuid: UUID) {
+    /// 用 identifier 直接重连（优先缓存，否则通过 CoreBluetooth retrievePeripherals 恢复）。
+    func connectByIdentifier(_ uuid: UUID, fallbackToScan: Bool = false) {
         bleQueue.async { [weak self] in
-            guard let self = self, let p = self.discoveredPeripherals[uuid] else {
-                self?.state("设备已失效，请重新扫描")
+            guard let self = self else { return }
+            guard self.central.state == .poweredOn else {
+                self.state("请先开启手机蓝牙")
                 return
+            }
+            let target: CBPeripheral? = self.discoveredPeripherals[uuid]
+                ?? self.central.retrievePeripherals(withIdentifiers: [uuid]).first
+            guard let p = target else {
+                if fallbackToScan {
+                    self.state("未命中缓存，正在扫描设备 …")
+                    self.startScan()
+                } else {
+                    self.state("设备已失效，请重新扫描")
+                }
+                return
+            }
+            self.discoveredPeripherals[uuid] = p
+            if self.scanning {
+                self.scanning = false
+                self.central.stopScan()
             }
             if let old = self.peripheral, old.identifier != p.identifier {
                 self.central.cancelPeripheralConnection(old)
@@ -249,13 +265,17 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 Thread.sleep(forTimeInterval: 0.3)
                 who = try? self.waitLine("who", prefix: "ok who", timeout: 4.0)
             }
-            if let w = who, w.hasPrefix("ok who") {
+            if let w = who, w.hasPrefix("ok who"), w.contains("api=1") {
                 self.ready = true
                 self.state("已就绪")
                 self.post { self.onReady?(w) }
             } else {
                 self.ready = false
-                self.state("握手失败")
+                if let w = who, w.hasPrefix("ok who") {
+                    self.state("固件不支持蓝牙控制通道 (缺少 api=1)")
+                } else {
+                    self.state("握手失败（若持续失败请在系统蓝牙中忽略 P4-CAN 后重试）")
+                }
                 if peripheral.state == .connected || peripheral.state == .connecting {
                     self.central.cancelPeripheralConnection(peripheral)
                 } else {
@@ -756,10 +776,18 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             crc ^= 0xFFFFFFFF
             let hex = String(format: "%08x", crc)
             _ = self.sendCmd("ota begin size=\(firmware.count) crc=\(hex)")
-            var beginLine: String? = self.nextOtaEvent(15.0)
-            while let l = beginLine, l.hasPrefix("ok ota state=") { beginLine = self.nextOtaEvent(15.0) }
+            var beginLine: String? = self.nextOtaEvent(20.0)
+            while let l = beginLine, l.hasPrefix("ok ota state=") { beginLine = self.nextOtaEvent(20.0) }
             guard let begin = beginLine, begin.hasPrefix("ok ota begin") else {
-                self.post { self.onOtaDone?(false, beginLine ?? "开始超时") }
+                let errText: String
+                if beginLine == "err ota maintenance" {
+                    errText = "CAN 停机未确认，请先重启板子后再重试 OTA"
+                } else if beginLine == "err ota args" {
+                    errText = "固件大小超出蓝牙 OTA 限制（5MB），请选 OTA .bin 而非 merged 整包"
+                } else {
+                    errText = beginLine ?? "OTA 开始超时（板子未确认 ota begin）"
+                }
+                self.post { self.onOtaDone?(false, errText) }
                 return
             }
             // 借鉴 P4can-Bluetooth：首包写入后立即查 ota status 确认推进，若底层静默丢大包则自动减半 payloadMax

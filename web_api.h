@@ -2680,38 +2680,7 @@ static void httpWifiFilter() {
     server.send(200, "application/json", p4DnsFilterStatusJson());
     return;
   }
-  p4DnsFilterLoad();
-  uint8_t nextMode = p4DnsModeCfg;
-  bool nextSpoof = p4DnsProbeSpoofCfg;
-  if (server.hasArg("mode")) {
-    const String m = server.arg("mode");
-    if (m != "0" && m != "1" && m != "2") {
-      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid mode\"}");
-      return;
-    }
-    nextMode = (uint8_t)m.toInt();
-  }
-  if (server.hasArg("probeSpoof")) {
-    if (!httpBoolArg("probeSpoof", nextSpoof)) {
-      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid probeSpoof\"}");
-      return;
-    }
-  }
-  const bool hasBl = server.hasArg("blacklist");
-  const bool hasWl = server.hasArg("whitelist");
-  const String bl = hasBl ? server.arg("blacklist") : String();
-  const String wl = hasWl ? server.arg("whitelist") : String();
-  if (!p4DnsFilterSave(nextMode, nextSpoof, hasBl, bl, hasWl, wl)) {
-    server.send(500, "application/json", "{\"ok\":false,\"error\":\"nvs-write\"}");
-    return;
-  }
-  if (p4UpConnected) {
-    p4UpDnsNeedResync = true;
-    p4UpSyncDns();
-    p4UpDnsOk = true;
-    p4UpDnsNeedResync = false;
-  }
-  server.send(200, "application/json", p4DnsFilterStatusJson());
+  server.send(409, "application/json", "{\"ok\":false,\"supported\":false,\"error\":\"dns-filter-removed\"}");
 }
 
 static void httpWifiRadio() {
@@ -2928,7 +2897,12 @@ static void httpOtaUpload() {
         // 对齐 No-Reboot 基线：OTA 期间不碰 Wi-Fi 接口（不 setSleep、不 enableNAPT、
         // 不 disconnect）。esp-hosted 单射频下这些调用会重置 SoftAP/STA 链路，
         // 正是「上传中卡死然后 Wi-Fi 断开」的直接原因。
-        if (!prepareCanForMaintenance()) {
+        bool maintOk = false;
+        for (int attempt = 0; attempt < 3 && !maintOk; attempt++) {
+            maintOk = prepareCanForMaintenance();
+            if (!maintOk) vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        if (!maintOk) {
             otaRecordFailure("maintenance", "CAN stop not confirmed; OTA refused. Reboot required.", 0);
             otaInProgress = false;
             return;
@@ -2947,9 +2921,11 @@ static void httpOtaUpload() {
                 P4CAN_SERIAL_PRINTF("[OTA] write() failed: %s\n", otaErrMsg);
             }
         }
-        if ((otaBytes - otaLastYieldBytes) >= 16384u) {
+        // 每写满 4KB（1 个 Flash 扇区擦写边界）让出 2ms 给 ESP-Hosted C6 SDIO 与 LwIP 任务，
+        // 防止连续擦写阻塞 Flash cache 导致 TCP 断流。
+        if ((otaBytes - otaLastYieldBytes) >= 4096u) {
             otaLastYieldBytes = otaBytes;
-            vTaskDelay(pdMS_TO_TICKS(1));
+            vTaskDelay(pdMS_TO_TICKS(2));
         }
     } else if (up.status == UPLOAD_FILE_END) {
         otaUploadEnded = true;
@@ -2984,10 +2960,11 @@ static void httpOtaFinish() {
     bool ok = otaSuccess && !otaError;
     server.sendHeader("Connection", "close");
     server.send(200, "application/json", otaStatusJson());
+    server.client().flush();
     // 对齐 No-Reboot：只有确认刷写成功才重启。失败时保持 SoftAP 在线、允许直接
     // 重试 OTA 或手动重启恢复 CAN，绝不出现「失败后 Wi-Fi 自动断开」。
     if (ok) {
-        delay(700);
+        vTaskDelay(pdMS_TO_TICKS(900));
         restartP4CanSafely();
     } else {
         otaInProgress = false;
@@ -3804,10 +3781,17 @@ static String isaSuppressionControlJson() {
 }
 
 static void httpIsaSuppressionControlConfig() {
+#if P4_MY22_LEAN
+  server.send(200, "application/json", "{\"ok\":true,\"supported\":false,\"enabled\":false,\"note\":\"disabled-in-my22-lean\"}");
+#else
   server.send(200, "application/json", isaSuppressionControlJson());
+#endif
 }
 
 static void httpIsaSuppressionControlUpdate() {
+#if P4_MY22_LEAN
+  server.send(409, "application/json", "{\"ok\":false,\"supported\":false,\"error\":\"disabled-in-my22-lean\"}");
+#else
   bool enabled;
   if (server.args() != 1 || !httpBoolArg("enabled", enabled)) {
     server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid enabled\"}");
@@ -3822,6 +3806,7 @@ static void httpIsaSuppressionControlUpdate() {
     return;
   }
   server.send(200, "application/json", isaSuppressionControlJson());
+#endif
 }
 
 static String continuousApControlJson(){
@@ -5162,6 +5147,9 @@ static void httpServiceSettingsRestore(){bool enabled;if(!httpBoolArg("enabled",
 #include "compat_diag.h"
 
 static void httpFsdSettingsStats() {
+#if P4_MY22_LEAN
+  server.send(200, "application/json", "{\"ok\":true,\"supported\":false,\"enabled\":false,\"values\":0,\"suspendDuringAp\":false,\"apBlocked\":false,\"note\":\"disabled-in-my22-lean\"}");
+#else
   const uint32_t epoch=canTxEpochSnapshot(), now=(uint32_t)millis();
   String json; JsonWriterArduino jw(json);
   portENTER_CRITICAL(&fsdSettingsMux);
@@ -5174,8 +5162,12 @@ static void httpFsdSettingsStats() {
   for(uint8_t i=0;i<8;i++){String key="stock";key+=i;jw.u32(key.c_str(),stock[i]);}
   jw.boolean("mux0Fresh",fresh[0]);jw.boolean("mux2Fresh",fresh[1]);jw.u32("txOk",ok);jw.u32("txFail",fail);
   jw.finish();server.send(200,"application/json",json);
+#endif
 }
 static void httpFsdSettingsUpdate() {
+#if P4_MY22_LEAN
+  server.send(409, "application/json", "{\"ok\":false,\"supported\":false,\"error\":\"disabled-in-my22-lean\"}");
+#else
   bool enabled;
   portENTER_CRITICAL(&fsdSettingsMux);bool suspendAp=fsdSettingsSuspendAp;portEXIT_CRITICAL(&fsdSettingsMux);
   if(server.hasArg("suspendDuringAp") && !httpBoolArg("suspendDuringAp",suspendAp)){server.send(400,"application/json","{\"error\":\"invalid-suspendDuringAp\"}");return;}
@@ -5188,6 +5180,7 @@ static void httpFsdSettingsUpdate() {
   if(!fsdSettingsSave(enabled,(uint8_t)values,suspendAp)){xSemaphoreGive(canTxBarrierMutex);server.send(503,"application/json","{\"error\":\"save-failed\"}");return;}
   portENTER_CRITICAL(&fsdSettingsMux);fsdSettingsEnabled=enabled;fsdSettingsSuspendAp=suspendAp;fsdSettingsValues=(uint8_t)values;portEXIT_CRITICAL(&fsdSettingsMux);
   xSemaphoreGive(canTxBarrierMutex);httpFsdSettingsStats();
+#endif
 }
 
 static bool httpRequireLab() {
@@ -6182,10 +6175,17 @@ static String countryOverrideStatsToJson() {
 }
 
 static void httpCountryOverrideStats() {
+#if P4_MY22_LEAN
+  server.send(200, "application/json", "{\"ok\":true,\"supported\":false,\"countryMode\":0,\"mapMode\":0,\"note\":\"disabled-in-my22-lean\"}");
+#else
   server.send(200, "application/json", countryOverrideStatsToJson());
+#endif
 }
 
 static void httpCountryOverrideUpdate() {
+#if P4_MY22_LEAN
+  server.send(409, "application/json", "{\"ok\":false,\"supported\":false,\"error\":\"disabled-in-my22-lean\"}");
+#else
   if (!vehicleProfileTopologyValid(activeVehicleProfile, activeVehicleTopology)) {
     server.send(409, "application/json", "{\"ok\":false,\"error\":\"Invalid vehicle topology\"}"); return;
   }
@@ -6213,6 +6213,7 @@ static void httpCountryOverrideUpdate() {
     server.send(503, "application/json", "{\"ok\":false,\"error\":\"settings save failed\"}"); return;
   }
   server.send(200, "application/json", countryOverrideStatsToJson());
+#endif
 }
 
 static void httpBlinkAStats() {

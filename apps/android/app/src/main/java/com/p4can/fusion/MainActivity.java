@@ -1535,20 +1535,48 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         mainHandler.post(() -> { if (statusView != null && !isFinishing()) statusView.setText(text); });
     }
 
+    private String resolveOtaWifiHost() {
+        String primary = wifiHost();
+        if (wifiProbe(primary)) return primary;
+        if (!"192.168.4.1".equals(primary) && wifiProbe("192.168.4.1")) return "192.168.4.1";
+        try { Thread.sleep(600); } catch (InterruptedException ignored) { }
+        if (wifiProbe(primary)) return primary;
+        if (!"192.168.4.1".equals(primary) && wifiProbe("192.168.4.1")) return "192.168.4.1";
+        return null;
+    }
+
+    private String queryOtaStatusDiag(String host) {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = wifiConnectionTo(host, "/api/ota/status", "GET", null, null, 2000, 3000);
+            if (c == null || c.getResponseCode() != 200) return "";
+            try (InputStream is = c.getInputStream()) {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[1024]; int n;
+                while ((n = is.read(buf)) > 0 && bo.size() < 4096) bo.write(buf, 0, n);
+                JSONObject o = new JSONObject(new String(bo.toByteArray(), StandardCharsets.UTF_8));
+                String err = o.optString("error", "");
+                String stg = o.optString("stage", "");
+                long rx = o.optLong("receivedBytes", 0);
+                if (!err.isEmpty()) return " [板端诊断: " + err + (stg.isEmpty() ? "" : " / 阶段 " + stg) + " / 已收 " + rx + "B]";
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        return "";
+    }
+
     private void startFirmwareUpload(byte[] data, String name) {
         otaRunning = true;
         setStatusSafe("OTA 准备中…");
         emitOta("write", 0, data.length);
         new Thread(() -> {
-            boolean tryWifi = wifiProbe(wifiHost());
-            if (!tryWifi) {
-                try { Thread.sleep(700); } catch (InterruptedException ignored) { }
-                tryWifi = wifiProbe(wifiHost());
-            }
-            if (tryWifi) {
+            final String otaHost = resolveOtaWifiHost();
+            if (otaHost != null) {
                 try {
-                    setStatusSafe("Wi-Fi OTA 上传中…");
-                    final String err = uploadViaHttpAndGetError(wifiHost(), data);
+                    setStatusSafe("Wi-Fi OTA 上传中（" + otaHost + "）…");
+                    final String err = uploadViaHttpAndGetError(otaHost, data);
                     if (err == null) {
                         otaRunning = false;
                         setStatusSafe("OTA 完成，设备重启中");
@@ -1559,7 +1587,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     }
                     if (!bleReady || !err.contains("连接失败(0B)")) {
                         otaRunning = false;
-                        final String full = err + (err.contains("maintenance") || err.contains("abort") || err.contains("write") ? "（板子仍在热点上，可直接重试或手动重启恢复 CAN）" : "");
+                        final String diag = err.contains("传输中断") ? queryOtaStatusDiag(otaHost) : "";
+                        final String full = err + diag + (err.contains("maintenance") || err.contains("abort") || err.contains("write") ? "（板子仍在热点上，可直接重试或手动重启恢复 CAN）" : "");
                         setStatusSafe("OTA 失败: " + full);
                         emitOtaDone(false, full);
                         return;
@@ -1594,25 +1623,32 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
             String tail = "\r\n--P4CANOTA--\r\n";
             byte[] h = head.getBytes(StandardCharsets.UTF_8), t = tail.getBytes(StandardCharsets.UTF_8);
             final long total = h.length + data.length + t.length;
-            java.net.HttpURLConnection c = wifiConnectionTo(host, "/update", "POST", null, null, 6000, 240000);
+            java.net.HttpURLConnection c = wifiConnectionTo(host, "/update", "POST", null, null, 8000, 240000);
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=P4CANOTA");
             c.setRequestProperty("Connection", "close");
             c.setFixedLengthStreamingMode((int) total);
             c.setDoOutput(true);
             java.io.OutputStream os = c.getOutputStream();
             os.write(h);
-            final int chunk = 8192;
+            os.flush();
+            // 关键优化：按 4KB（ESP32-P4 单 Flash 扇区大小）限速流式发送（每块 6ms），
+            // 防止手机全速突发把 ESP-Hosted C6 SDIO 接收队列打爆导致传输中断。
+            final int chunk = 4096;
             long written = 0, lastEmit = 0;
             for (int off = 0; off < data.length; off += chunk) {
                 int n = Math.min(chunk, data.length - off);
                 os.write(data, off, n);
                 payloadStarted[0] = true;
                 written += n;
+                if ((written & 0x3FFF) == 0 || written == data.length) {
+                    os.flush();
+                }
                 if (written - lastEmit >= 32768 || written == data.length) {
                     lastEmit = written;
                     final long fw = written;
                     mainHandler.post(() -> { emitOta("wifi", fw, data.length); statusView.setText("Wi-Fi OTA: " + (fw * 100 / data.length) + "%"); });
                 }
+                try { Thread.sleep(6); } catch (InterruptedException ignored) { }
             }
             os.write(t);
             os.flush();

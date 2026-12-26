@@ -140,7 +140,7 @@
       const id = probeSeq++;
       const timer = setTimeout(() => {
         if (probePending.delete(id)) resolve(false);
-      }, 3200);
+      }, 2200);
       probePending.set(id, { timer, resolve });
       try { window.P4NET.probe(id, host); }
       catch (e) { clearTimeout(timer); probePending.delete(id); resolve(false); }
@@ -156,28 +156,42 @@
     wifi.probing = true;
     wifi.lastProbe = now;
     const list = candidates();
-    const step = (i) => {
-      if (i >= list.length) {
-        wifi.probing = false;
-        setReachable(false);
-        // 蓝牙已在线时不扫 /24 局域网（254 个 IP 并发探测只会挤占 Wi-Fi 射频与 CPU）。
-        if (!window.__p4bleConnected) maybeScan(now);
-        return Promise.resolve(false);
-      }
-      return probeHost(list[i]).then((ok) => {
-        if (ok) {
-          wifi.probing = false;
-          wifi.host = list[i];
-          syncNativeHost(list[i]);
-          setReachable(true);
-          // 官方规则：探测到 Wi-Fi 恢复后立即清除跳窗，下一次请求直接回 Wi-Fi
-          wifi.failUntil = 0;
-          return true;
-        }
-        return step(i + 1);
-      });
+    const finishOk = (host) => {
+      wifi.probing = false;
+      wifi.host = host;
+      syncNativeHost(host);
+      setReachable(true);
+      // 官方规则：探测到 Wi-Fi 恢复后立即清除跳窗，下一次请求直接回 Wi-Fi
+      wifi.failUntil = 0;
+      return true;
     };
-    return step(0);
+    const probeAll = (targets) => new Promise((resolve) => {
+      if (!targets.length) { resolve(''); return; }
+      let left = targets.length;
+      let done = false;
+      targets.forEach((h) => {
+        probeHost(h).then((ok) => {
+          if (done) return;
+          if (ok) { done = true; resolve(h); return; }
+          left -= 1;
+          if (left <= 0) { done = true; resolve(''); }
+        });
+      });
+    });
+    // 已在线时先探测当前 host，避免无谓并发；不可达或当前 host 失联时并发探测其余候选，大幅缩短恢复耗时
+    const first = wifi.reachable && wifi.host ? wifi.host : '';
+    const rest = first ? list.filter((h) => h !== first) : list;
+    const run = first
+      ? probeHost(first).then((ok) => (ok ? first : probeAll(rest)))
+      : probeAll(rest);
+    return run.then((hit) => {
+      if (hit) return finishOk(hit);
+      wifi.probing = false;
+      setReachable(false);
+      // 蓝牙已在线时不扫 /24 局域网（254 个 IP 并发探测只会挤占 Wi-Fi 射频与 CPU）。
+      if (!window.__p4bleConnected) maybeScan(now);
+      return false;
+    });
   }
 
   // 没有 BLE 提供 IP 且所有候选都不可达时，扫描当前局域网 /24 段
@@ -305,8 +319,8 @@
         throw new Error('wifi-unavailable');
       });
     }
-    // 2) 12s 跳窗内或 Wi-Fi 不可达时走蓝牙（state/cmd 走原生缓存/快路径，其余走 BLE HTTP 隧道）
-    if (window.P4BLE) return bleCall(method, path, body, contentType, timeoutMs);
+    // 2) 12s 跳窗内或 Wi-Fi 不可达时走蓝牙（必须确认蓝牙已连接就绪，避免未连时盲目排队超时）
+    if (bleReady() && window.__p4bleConnected) return bleCall(method, path, body, contentType, timeoutMs);
     return Promise.reject(new Error('not-connected'));
   };
 
@@ -401,6 +415,7 @@
       wifi.host = v;
       nativeHost = v;
       try { if (window.P4NET && window.P4NET.setHost) window.P4NET.setHost(v); } catch (e) { /* ignore */ }
+      wifi.failUntil = 0;
       wifi.lastProbe = 0;
       setReachable(false);
       probeWifi(true);
@@ -409,6 +424,7 @@
     resetHost: () => {
       wifi.manualHost = '';
       wifi.host = wifi.autoIps[0] || initialHost;
+      wifi.failUntil = 0;
       wifi.lastProbe = 0;
       wifi.lastScanAt = 0;
       setReachable(false);
@@ -445,6 +461,12 @@
     scanning: () => wifi.scanning,
     candidates: () => candidates(),
     lastOkAt: () => wifi.lastOkAt,
+    failRemainingMs: () => Math.max(0, wifi.failUntil - Date.now()),
+    mode: () => {
+      const w = wifi.reachable && Date.now() >= wifi.failUntil;
+      const b = !!window.__p4bleConnected;
+      return w ? (b ? 'both' : 'wifi') : (b ? 'ble' : 'none');
+    },
   };
 
   // 定期探测板子 HTTP 服务（仅原生壳内可用）

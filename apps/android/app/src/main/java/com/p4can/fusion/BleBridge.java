@@ -420,15 +420,21 @@ public class BleBridge {
                         }
                         who = waitLine("who", "ok who", 4000);
                     }
-                    if (who != null) {
+                    if (who != null && who.contains("api=1")) {
                         ready = true;
                         connecting = false;
                         final String msg = who;
                         if (listener != null) main.post(() -> listener.onReady(msg));
+                    } else if (who != null) {
+                        connecting = false;
+                        ready = false;
+                        state("固件不支持蓝牙控制通道 (缺少 api=1)");
+                        closeGattQuietly();
+                        if (listener != null) main.post(() -> listener.onDisconnected());
                     } else {
                         connecting = false;
                         ready = false;
-                        state("握手失败");
+                        state("握手失败（若持续失败请在系统蓝牙中忽略 P4-CAN 后重试）");
                         closeGattQuietly();
                         if (listener != null) main.post(() -> listener.onDisconnected());
                     }
@@ -879,13 +885,14 @@ public class BleBridge {
                 otaEvents.clear();
                 otaConfirmed.set(0);
                 sendCmd("ota begin size=" + totalSize + " crc=" + hex);
-                String r = otaEvents.poll(15, TimeUnit.SECONDS);
+                String r = otaEvents.poll(20, TimeUnit.SECONDS);
                 while (r != null && r.startsWith("ok ota state=")) {
-                    r = otaEvents.poll(15, TimeUnit.SECONDS);
+                    r = otaEvents.poll(20, TimeUnit.SECONDS);
                 }
                 if (r == null || !r.startsWith("ok ota begin")) {
-                    msg = r == null ? "OTA 开始超时（板子未确认 ota begin）" :
-                            (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（5MB），请确认选的是 OTA .bin 而不是 merged 整包" : r);
+                    msg = r == null ? "OTA 开始超时（板子未确认 ota begin，请确认固件已更新并靠近板子）" :
+                            (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（5MB），请确认选的是 OTA .bin 而不是 merged 整包" :
+                            (r.equals("err ota maintenance") ? "CAN 停机未确认，请先重启板子后再重试 OTA" : r));
                     final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
                     return;
                 }

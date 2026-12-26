@@ -212,7 +212,7 @@ static String p4UpStatusJson() {
   String j = "{";
   j += "\"enabled\":"; j += p4UpEnabled ? "true" : "false";
   j += ",\"haveCfg\":"; j += p4UpHaveCfg ? "true" : "false";
-  j += ",\"ssid\":\""; j += p4UpSsid; j += "\"";
+  j += ",\"ssid\":\""; j += p4UpJsonEscape(p4UpSsid); j += "\"";
   j += ",\"connected\":"; j += p4UpConnected ? "true" : "false";
   j += ",\"napt\":"; j += p4UpNapt ? "true" : "false";
   j += ",\"ip\":\""; j += p4UpConnected ? WiFi.localIP().toString() : String(""); j += "\"";
@@ -228,14 +228,14 @@ static String p4UpStatusJson() {
 // ── 只读兼容 shim（no-op，不引入任何探测/扫描/DNS 代理任务）──────────────────
 // 稳定基线不提供主动 Wi-Fi 扫描：扫描会切 WIFI_AP_STA 并惊动 esp-hosted SoftAP。
 static String p4UpScanJson() {
-  return String("{\"ok\":true,\"scanning\":false,\"networks\":[],\"apList\":[],\"note\":\"stable-ap-mode\"}");
+  return String("{\"ok\":true,\"supported\":false,\"scanning\":false,\"networks\":[],\"apList\":[],\"note\":\"stable-ap-mode\"}");
 }
 
 // 稳定基线不启动独立 DNS 代理任务：DNS 由 p4UpSyncDns() 直接下发上游。
 static void p4DnsFilterLoad() {}
-static bool p4DnsFilterSave(uint8_t, bool, bool, const String &, bool, const String &) { return true; }
+static bool p4DnsFilterSave(uint8_t, bool, bool, const String &, bool, const String &) { return false; }
 static String p4DnsFilterStatusJson() {
-  return String("{\"ok\":true,\"mode\":0,\"probeSpoof\":false,\"blacklist\":\"\",\"whitelist\":\"\"}");
+  return String("{\"ok\":true,\"supported\":false,\"mode\":0,\"probeSpoof\":false,\"blacklist\":\"\",\"whitelist\":\"\"}");
 }
 static void p4DnsProxyStartTask() {}
 static uint32_t p4UpBackoffDelayMs(uint32_t) { return P4_UP_RETRY_MS; }

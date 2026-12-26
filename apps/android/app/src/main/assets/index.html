@@ -8,9 +8,9 @@
 <title>P4CAN Link</title>
 <style>
 :root{
-  --bg:#f4f5f7;--card:#ffffff;--ink:#171a20;--muted:#5c5e66;--muted2:#8e9099;--line:#e8e9ed;--line2:#f0f1f4;
-  --blue:#3457dc;--blue2:#4f7cff;--green:#12a150;--amber:#e08a00;--red:#d93025;
-  --field:#f2f3f5;--radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04);
+  --bg:#f2f2f7;--card:#ffffff;--ink:#111318;--muted:#63666f;--muted2:#8e9099;--line:rgba(60,60,67,.10);--line2:rgba(60,60,67,.06);
+  --blue:#007aff;--blue2:#3b82f6;--green:#16a34a;--amber:#d97706;--red:#dc2626;
+  --field:#f2f3f7;--radius:18px;--shadow:0 2px 10px rgba(15,23,42,.04);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -29,7 +29,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 @keyframes fade{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
 
 /* bars */
-.conn-bar{position:sticky;top:0;z-index:60;margin:0;padding:calc(7px + env(safe-area-inset-top)) 14px 7px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink)}
+.conn-bar{position:sticky;top:0;z-index:60;margin:0;padding:calc(7px + env(safe-area-inset-top)) 14px 7px;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink)}
 .conn-bar .conn-dot{width:7px;height:7px;border-radius:50%;background:#c7c9cf;flex:0 0 auto}
 .conn-bar .conn-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conn-bar button{background:var(--field);color:var(--ink);border-radius:999px;padding:4px 11px;font-size:11px;font-weight:650;flex:0 0 auto}
@@ -100,7 +100,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .hero-stats{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-top:1px solid var(--line)}
 .hero-stat{padding:13px 6px;text-align:center}
 .hero-stat + .hero-stat{border-left:1px solid var(--line2)}
-.hero-stat .v{font-size:22px;font-weight:700;letter-spacing:-.025em;line-height:1.15;white-space:nowrap}
+.hero-stat .v{font-size:22px;font-weight:700;letter-spacing:-.025em;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
 .hero-stat .v small{font-size:11px;font-weight:600;color:var(--muted);margin-left:1px}
 .hero-stat .k{font-size:11.5px;color:var(--muted);margin-top:3px;font-weight:500}
 .banner{display:flex;align-items:center;gap:12px;margin-top:10px;padding:13px 14px;border-radius:var(--radius);color:var(--ink);background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);width:100%;text-align:left}
@@ -237,14 +237,18 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .dev-bus .s.on i{background:#22c55e}
 .dev-bus .s.wait i{background:#f59e0b}
 .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;padding:12px 0 4px}
-.stat-cell{text-align:center;min-width:0;padding:6px 2px;border-radius:10px;transition:background .12s ease}
+.stat-cell{text-align:center;min-width:0;padding:7px 3px;border-radius:12px;background:rgba(242,243,247,.62);transition:background .12s ease,transform .1s ease}
 .stat-cell.tap{cursor:pointer}
-.stat-cell.tap:active{background:var(--field)}
-.stat-cell .v{font-size:14px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-cell.tap:active{background:var(--field);transform:scale(.97)}
+.stat-cell .v{font-size:13.5px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .stat-cell .k{font-size:10.5px;color:var(--muted);margin-top:2px}
 .stat-cell .v.ok{color:var(--green)}
 .stat-cell .v.warn{color:var(--amber)}
 .stat-cell .v.off{color:var(--muted)}
+.ota-chan-pill{display:inline-flex;align-items:center;gap:6px;margin:0 16px 10px;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:650;background:var(--field);color:var(--ink)}
+.ota-chan-pill.wifi{background:#eaf3ff;color:#0062cc}
+.ota-chan-pill.ble{background:#e9f7ef;color:#15803d}
+.ota-chan-pill.off{background:#fff4e0;color:#b45309}
 .repo-foot{display:flex;align-items:center;justify-content:center;gap:6px;margin:18px auto 4px;padding:8px 14px;border:0;background:transparent;color:var(--muted);font-size:11.5px;font-weight:600;cursor:pointer;border-radius:999px}
 .repo-foot:active{background:var(--field);color:var(--ink)}
 .repo-foot svg{width:14px;height:14px;flex:0 0 auto}
@@ -317,10 +321,10 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .check-row input{width:17px;height:17px;accent-color:#171a20}
 
 /* tabbar */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:stretch;justify-content:space-around;background:rgba(255,255,255,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:7px 6px calc(6px + env(safe-area-inset-bottom))}
-.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border-radius:12px;color:var(--muted2);font-size:10.5px;font-weight:550;transition:.15s}
-.tab svg{width:23px;height:23px;display:block}
-.tab.active{color:var(--ink);font-weight:700}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:stretch;justify-content:space-around;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);border-top:1px solid var(--line);padding:7px 8px calc(6px + env(safe-area-inset-bottom))}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:14px;color:var(--muted2);font-size:10.5px;font-weight:550;transition:color .15s,background .15s}
+.tab svg{width:22px;height:22px;display:block}
+.tab.active{color:var(--blue);font-weight:700;background:rgba(0,122,255,.08)}
 
 /* sheet / modal */
 .sheet-mask,.confirm-mask{position:fixed;inset:0;background:rgba(20,22,28,.42);z-index:80;backdrop-filter:blur(2px)}
@@ -401,7 +405,6 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 .hero-stats{border-top:1px solid var(--line)}
 
 </style>
-<style>[data-open-detail="s3xy"]{display:none!important}</style>
 </head>
 <body>
 <div class="conn-bar" id="offlineBar">
@@ -450,7 +453,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsBlink">--</div><div class="k">转向灯</div></div>
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsTlssc">--</div><div class="k">TLSSC</div></div>
       <div class="stat-cell tap" data-open-detail="lane"><div class="v" id="hsAlc">--</div><div class="k">越野 ALC</div></div>
-      <div class="stat-cell tap" data-open-detail="s3xy"><div class="v" id="hsS3xy">--</div><div class="k">S3XY 蓝牙</div></div>
+      <div class="stat-cell tap" data-open-detail="sru"><div class="v" id="hsSru">--</div><div class="k">无限召唤</div></div>
       <div class="stat-cell tap" data-open-detail="r79"><div class="v" id="hsR79">--</div><div class="k">R79 注入</div></div>
     </div>
     <div class="kv" style="padding:8px 0 10px"><b>R79 最近发送</b><span id="hsR79Tx">--</span></div>
@@ -567,10 +570,6 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
       <div class="row"><div class="row-main"><div class="row-title">电池预热</div><div class="row-sub" id="autoPreheatState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoPreheat"><span></span></label></div>
       <div class="field"><label>目标温度（20.0 ~ 50.0 °C）</label><div style="display:flex;gap:8px"><input class="input" id="autoPreheatTarget" type="number" min="20" max="50" step="0.5"><button class="btn sm" id="autoPreheatSave">保存目标</button></div></div>
       <div class="row clickable" data-open-detail="preheat"><div class="row-main"><div class="row-title">预热状态与发送统计</div><div class="row-sub">电池均温 · 加热功率 · 冷却液流量</div></div><span class="row-val">详情 ›</span></div>
-    </div>
-    <div class="card">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">蓝牙外设</div><div class="card-sub">蓝牙扩展按键管理</div></div>
-      <div class="row clickable" data-open-detail="s3xy"><div class="row-main"><div class="row-title">S3XY 蓝牙按钮</div><div class="row-sub">蓝牙主机开关 · 自动回连 · 配对状态 · 扫描/清除</div></div><span class="row-val">设置 ›</span></div>
     </div>
   </div>
 </main>
@@ -727,10 +726,9 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="dev-fw"><span id="devFw">固件 --</span><span id="devUptimeTop">--</span></div>
   </div>
 
-  <div class="sec-head"><div class="sec-title">手机连板子</div><span class="sec-note">App 通信通道</span></div>
+  <div class="sec-head"><div class="sec-title">设备连接</div><span class="sec-note">Wi-Fi 优先 · 蓝牙兜底</span></div>
   <div class="card">
-    <div class="row clickable" data-sheet="ble"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div><div class="row-main"><div class="row-title">蓝牙连接</div><div class="row-sub" id="rowBleSub">读取中…</div></div><span class="row-val blue">管理 ›</span></div>
-    <div class="row clickable" data-sheet="net"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.4 4.5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.42-1.42"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 直连通道</div><div class="row-sub" id="rowNetSub">检测中…</div></div><span class="row-val blue">设置 ›</span></div>
+    <div class="row clickable" data-sheet="conn"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div><div class="row-main"><div class="row-title">设备连接（Wi-Fi + 蓝牙）</div><div class="row-sub" id="rowConnSub">检测中…</div></div><span class="row-val blue">管理 ›</span></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">板子网络设置</div><span class="sec-note">上游联网与热点</span></div>
@@ -817,7 +815,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.0.4（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.0.5（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -1197,8 +1195,6 @@ function demoFetch(path, opts) {
     if (p.endsWith('/stop')) DEMO.r79Timing = false;
     return ok({ schema: 2, active: !!DEMO.r79Timing, session: 1, count: DEMO.r79Timing ? 240 : 120, capacity: 8192, dropped: 0, elapsedMs: 45000, exporting: false });
   }
-  if (p === '/api/s3xy/stats') return ok({ ok: true, bluetoothEnabled: false, bleInitialized: false, cryptoSelfTestChecked: true, cryptoSelfTestOk: true, autoEnabled: true, diagnosticsEnabled: true, pairedCount: 1, connectedCount: 0, scanning: false, discoveryError: '', devices: [{ id: 1, name: 'S3XY Button', address: 'AA:BB:CC:DD:EE:FF', state: 'IDLE', connected: false, rssi: -62, error: '', singleLabel: '前备箱', doubleLabel: '手套箱', longLabel: '充电口', singleAction: 'FRUNK', doubleAction: 'GLOVEBOX', longAction: 'CHARGE_PORT' }] });
-  if (p === '/api/s3xy/clear') return ok({ ok: true });
   if (p === '/api/das/stats') return ok({ behaviorType: 0, ulcBlindSpotConfig: 1, visualDebugRx: 12, visualDebugStaleMs: 340 });
   return ok({ ok: true });
 }
@@ -1303,22 +1299,21 @@ function updateConnUI() {
   if (S.demo) { connected = true; text = '预览模式'; }
   else if (nat.available) {
     connected = !!nat.connected || wifiOn;
-    text = connected ? (nat.connected ? (wifiOn ? 'Wi-Fi + 蓝牙' : '蓝牙直连') : 'Wi-Fi 直连') : '未连接 · 点击连接';
+    text = connected ? (wifiOn ? (nat.connected ? '在线 · Wi-Fi + 蓝牙备用' : '在线 · Wi-Fi 直连') : '在线 · 蓝牙') : '未连接 · 点击连接';
   } else { connected = !S.offline; text = connected ? '网页直连' : '未连接 · 点击重试'; }
   $('homeBleDot').className = 'ble-dot' + (connected ? ' on' : (nat.available && nat.state ? ' warn' : ''));
   $('homeBleText').textContent = text;
   {
     const connecting = nat.available && !connected && /连接|握手|MTU|服务|扫描/.test(nat.state || '');
     const pill = $('devBlePill');
-    if (pill) pill.innerHTML = '<i class="ble-dot' + (connected ? ' on' : (connecting ? ' warn' : '')) + '"></i>' + (connected ? (wifiOn ? (nat.connected ? 'Wi-Fi+蓝牙' : 'Wi-Fi 直连') : '蓝牙已连') : (nat.available ? (connecting ? '连接中' : '未连接') : '网页直连'));
+    if (pill) pill.innerHTML = '<i class="ble-dot' + (connected ? ' on' : (connecting ? ' warn' : '')) + '"></i>' + (connected ? (wifiOn ? (nat.connected ? 'Wi-Fi+蓝牙' : 'Wi-Fi 直连') : '蓝牙在线') : (nat.available ? (connecting ? '连接中' : '未连接') : '网页直连'));
   }
-  $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (wifiOn ? ('Wi-Fi 优先 · ' + wifiHostNow() + (nat.connected ? ' · 蓝牙在线' : '')) : ('蓝牙通道' + (nat.device ? ' · ' + nat.device : ''))) : '网页直连模式') : (nat.state || '未连接'));
-  if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '蓝牙未连接 · 当前使用 Wi-Fi 直连') : '未连接 · 点击扫描设备');
-  if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 自动回退蓝牙 · ' + wifiHostNow())));
+  $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (wifiOn ? ('Wi-Fi 优先 · ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用就绪' : '')) : ('蓝牙通道' + (nat.device ? ' · ' + nat.device : ''))) : '网页直连模式') : (nat.state || '未连接'));
+  if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.4') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.4') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.5') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.5') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1404,7 +1399,7 @@ async function loadDoorHz() { S.doorHz = await apiJson('/api/door-hazard/stats')
 async function loadModuleSwitch() { S.moduleSwitch = await apiJson('/api/system/module-switch'); renderModuleSwitch(); }
 async function loadUplink() { const d = await apiJson('/api/wifi/uplink'); S.uplink = d.uplink || d; renderUplink(); if (S.sheet === 'wifi') renderWifiSheet(); }
 async function loadWifi() { S.wifi = await apiJson('/api/wifi/status'); renderWifiRow(); if (S.sheet === 'ap') renderApSheet(); }
-async function loadFilter() { S.filter = await apiJson('/api/wifi/filter'); if (S.sheet === 'wifi') renderFilterSheet(); }
+
 async function loadCapture() {
   S.capture = await apiJson('/api/capture/status');
   if (S.capture.on) { try { const f = await apiJson('/api/capture/frames?limit=20'); S.capFrames = f.rows || []; } catch (e) {} } else S.capFrames = [];
@@ -1556,7 +1551,7 @@ function renderHomeStatus() {
   setV('hsBlink', (S.blinkA && S.blinkA.enabled) ? '开启' : '关闭', (S.blinkA && S.blinkA.enabled) ? 'ok' : 'off');
   setV('hsTlssc', (S.tlssc && S.tlssc.enabled) ? '开启' : '关闭', (S.tlssc && S.tlssc.enabled) ? 'ok' : 'off');
   setV('hsAlc', a.alc ? '开启' : '关闭', a.alc ? 'ok' : 'off');
-  setV('hsS3xy', a.sx ? ((a.sxc || 0) + '/' + (a.sxp || 0)) : '未开启', a.sx ? ((a.sxp && a.sxc >= a.sxp) ? 'ok' : 'warn') : 'off');
+  setV('hsSru', (S.sru && S.sru.enabled) ? '开启' : '关闭', (S.sru && S.sru.enabled) ? 'ok' : 'off');
   const r79Map = { ACTIVE: '生效中', STANDBY: '待命', OFF: '关闭', READY: '就绪' };
   const r79Raw = String(a.r79s || '').toUpperCase();
   const r79ok = r79Raw === 'ACTIVE';
@@ -1983,35 +1978,102 @@ function bleSigBars(rssi) {
   const r = Number(rssi) || -99; const n = r >= -55 ? 4 : (r >= -65 ? 3 : (r >= -75 ? 2 : 1));
   return '<span class="sigbars">' + [1,2,3,4].map(i => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</span>';
 }
-function openBleSheet(autoScan) {
+/* ── 统一设备连接 sheet（Wi-Fi 优先 + 蓝牙兜底，单入口管理） ── */
+let netMsgHoldUntil = 0;
+function setNetMsg(text, holdMs) {
+  const m = $('netMsg');
+  if (m) m.textContent = text;
+  netMsgHoldUntil = Date.now() + (holdMs || 0);
+}
+function openConnSheet(autoScan) {
+  const host = wifiHostNow();
   const html = '<div class="ble-wrap">'
+    + '<div class="card" style="margin-bottom:12px"><div class="card-pad" style="padding-bottom:6px"><div class="card-title" id="connModeTitle">检测中…</div><div class="card-sub" id="connModeSub">Wi-Fi 可达时优先走高速直连，不可达时自动秒级回退蓝牙隧道</div></div>'
+    + '<div class="kv"><b>Wi-Fi 通道</b><span id="netState">检测中…</span></div>'
+    + '<div class="kv"><b>当前地址</b><span id="netCur">' + esc(host) + '</span></div>'
+    + '<div class="kv"><b>蓝牙通道</b><span id="connBleKv">未连接</span></div></div>'
     + '<div class="ble-hero"><div class="ble-radar" id="bleRadar"><i></i><i></i><i></i><div class="ble-radar-core" id="bleRadarCore">' + BLE_ICON + '</div></div>'
     + '<div class="ble-hero-title" id="bleHeroTitle">连接车辆</div><div class="ble-hero-sub" id="bleHeroSub">确保板子已通电并靠近手机，点击下方按钮扫描</div></div>'
     + '<div class="ble-actions" id="bleActions"></div>'
     + '<div class="ble-status" id="bleMsg"></div>'
     + '<div class="ble-list" id="bleList"></div>'
-    + '<div class="ble-tips"><b>连接提示：</b>首次连接请在系统弹窗中允许蓝牙权限；板子同一时间只能被一台手机连接，如搜索不到请确认板子已通电且未被其他设备占用。连接成功后本 App 会自动通过蓝牙隧道读取车辆状态并控制。</div>'
+    + '<div class="card" style="margin-top:14px"><div class="card-pad" style="padding-bottom:4px"><div class="card-title">Wi-Fi 直连地址</div><div class="card-sub">留空恢复自动发现（蓝牙在线时会自动同步板子新 IP）</div></div>'
+    + '<div class="card-pad" style="padding-top:8px"><input class="field" id="netHost" value="' + esc(host) + '" placeholder="192.168.4.1" inputmode="url" autocomplete="off">'
+    + '<div class="ble-actions" style="margin-top:10px"><button class="btn primary" id="netSave">保存并检测</button><button class="btn" id="netProbe">重新检测</button><button class="btn" id="netScan">扫描局域网</button></div>'
+    + '<div class="ble-status" id="netMsg"></div></div></div>'
+    + '<div class="ble-tips"><b>双通道说明：</b>手机连上板子热点（192.168.4.1 / 100.100.1.1）或同一局域网时自动优先使用 Wi-Fi；Wi-Fi 断开自动回退蓝牙，12 秒内免等待超时并每 4 秒后台探测恢复。板子蓝牙同一时间仅支持一台手机连接。</div>'
     + '</div>';
-  openSheet('ble', '蓝牙连接', html, () => { renderBleSheet(); if (autoScan) startBleScan(); });
+  openSheet('conn', '设备连接', html, () => {
+    $('netSave').onclick = () => {
+      const v = ($('netHost').value || '').trim();
+      if (window.P4NET_JS && window.P4NET_JS.setHost) {
+        if (v) window.P4NET_JS.setHost(v);
+        else if (window.P4NET_JS.resetHost) window.P4NET_JS.resetHost();
+      }
+      setNetMsg(v ? ('正在检测 ' + v + ' …') : '已恢复自动发现，正在检测…', 2600);
+      logEvent(v ? ('手动设置板卡地址 ' + v) : '恢复自动发现板卡地址');
+      setTimeout(() => { renderConnSheet(); updateConnUI(); }, 1400);
+    };
+    $('netProbe').onclick = () => {
+      setNetMsg('正在检测…', 2000);
+      logEvent('重新检测 Wi-Fi 数据通道');
+      if (window.P4NET_JS && window.P4NET_JS.probe) window.P4NET_JS.probe();
+      setTimeout(() => { renderConnSheet(); updateConnUI(); }, 1400);
+    };
+    $('netScan').onclick = async () => {
+      const btn = $('netScan');
+      if (!window.P4NET_JS || !window.P4NET_JS.scan) { setNetMsg('当前环境不支持局域网扫描', 3000); return; }
+      btn.disabled = true; setNetMsg('正在扫描当前局域网（约需数秒）…', 12000); updateConnUI();
+      logEvent('开始扫描当前局域网 /24 网段');
+      let ip = '';
+      try { ip = await window.P4NET_JS.scan(); } catch (e) { ip = ''; }
+      btn.disabled = false;
+      if (ip) {
+        setNetMsg('已发现板卡：' + ip + '，正在切换…', 2500);
+        logEvent('局域网扫描发现板卡：' + ip);
+        if ($('netHost')) $('netHost').value = ip;
+        updateConnUI();
+        setTimeout(() => { renderConnSheet(); updateConnUI(); }, 1500);
+      } else {
+        setNetMsg('未在局域网中发现板卡：请确认手机与板子连在同一个 Wi-Fi，或板子已连上当前热点。', 4000);
+        logEvent('局域网扫描未发现板卡', 'err');
+        updateConnUI();
+      }
+    };
+    renderConnSheet();
+    if (autoScan && Native.available && !S.native.connected) startBleScan();
+  });
 }
-function renderBleSheet() {
-  if (S.sheet !== 'ble' || !$('bleRadar')) return;
-  const nat = S.native, connected = nat.available && nat.connected;
+function openBleSheet(autoScan) { openConnSheet(autoScan); }
+function openNetSheet() { openConnSheet(false); }
+function renderConnSheet() {
+  if (S.sheet !== 'conn' || !$('bleRadar')) return;
+  const nat = S.native, connected = nat.available && nat.connected, on = wifiReachable(), host = wifiHostNow();
+  if ($('connModeTitle')) {
+    $('connModeTitle').textContent = !nat.available ? (S.offline ? '网页未连接' : '在线 · 网页直连') : (on ? (connected ? '在线 · Wi-Fi + 蓝牙备用' : '在线 · Wi-Fi 直连') : (connected ? '在线 · 蓝牙' : '未连接'));
+  }
+  if ($('netState')) $('netState').textContent = on ? '可用（优先 Wi-Fi）' : (wifiScanning() ? '扫描中…' : '不可用（回退蓝牙）');
+  if ($('netCur')) $('netCur').textContent = host;
+  if ($('connBleKv')) $('connBleKv').textContent = !nat.available ? '仅 App 可用' : (connected ? ('已连接 · ' + (nat.device || 'P4CAN-Link')) : (S.bleScanning ? '扫描中…' : '未连接'));
+  const inp = $('netHost');
+  if (inp && document.activeElement !== inp && on) inp.value = host;
+  const nmsg = $('netMsg');
+  if (nmsg && Date.now() > netMsgHoldUntil) nmsg.textContent = on ? ('Wi-Fi 直连正常：' + host + '，状态与控制已走 Wi-Fi。') : (wifiScanning() ? '正在扫描局域网…' : '未检测到板卡 HTTP 服务，当前使用蓝牙隧道。');
   const radar = $('bleRadar'), core = $('bleRadarCore'), title = $('bleHeroTitle'), sub = $('bleHeroSub'), actions = $('bleActions'), list = $('bleList'), msg = $('bleMsg');
-  radar.classList.toggle('connected', connected);
+  radar.classList.toggle('connected', connected || on);
   radar.classList.toggle('scanning', !connected && S.bleScanning);
-  core.innerHTML = connected ? CHECK_ICON : BLE_ICON;
+  core.innerHTML = (connected || on) ? CHECK_ICON : BLE_ICON;
   if (!nat.available) {
     title.textContent = '浏览器直连模式';
-    sub.textContent = '当前页面由浏览器直接打开，无需蓝牙；请在手机 App 内使用蓝牙直连，或直接访问板子热点网页。';
+    sub.textContent = '当前页面由浏览器直接打开，无需蓝牙；请在手机 App 内使用蓝牙直连。';
     actions.innerHTML = '<button class="btn primary lg block" id="bleBrowserOk">我知道了</button>';
     $('bleBrowserOk').onclick = closeSheet; list.innerHTML = ''; msg.textContent = ''; return;
   }
   if (connected) {
-    title.textContent = '已连接车辆';
-    sub.textContent = '蓝牙隧道已就绪，可以开始控制与查看车况';
+    title.textContent = on ? '双通道已就绪' : '蓝牙已连接';
+    sub.textContent = on ? ('当前优先 Wi-Fi（' + host + '），蓝牙作为备用随时接管') : '蓝牙隧道已就绪，连上板子热点后自动切回高速 Wi-Fi';
     const name = nat.device || 'P4CAN-Link';
-    actions.innerHTML = '<button class="btn ghost block" id="bleDisconnectBtn">断开连接</button><button class="btn block" id="bleRescanBtn">扫描其他设备</button>';
+    actions.innerHTML = '<button class="btn ghost block" id="bleDisconnectBtn">断开蓝牙</button><button class="btn block" id="bleRescanBtn">扫描其他设备</button>';
     $('bleDisconnectBtn').onclick = disconnectBle;
     $('bleRescanBtn').onclick = () => { disconnectBle(); setTimeout(() => startBleScan(), 700); };
     list.innerHTML = '<div class="ble-connected-card"><div class="icon">' + CHECK_ICON + '</div><div style="min-width:0;flex:1"><div class="ble-device-name">' + esc(name) + '</div><div class="ble-device-id">已连接 · 蓝牙隧道就绪</div></div><span class="tag ok">在线</span></div>';
@@ -2029,10 +2091,10 @@ function renderBleSheet() {
     }
     return;
   }
-  title.textContent = '连接车辆';
-  sub.textContent = S.bleDevices.length ? '选择要连接的 P4CAN Link 设备' : '确保板子已通电并靠近手机，点击下方按钮开始扫描';
+  title.textContent = on ? 'Wi-Fi 已直连（可选绑定蓝牙）' : '连接车辆';
+  sub.textContent = on ? '可顺便连接蓝牙作为断网备用通道，或直接使用当前 Wi-Fi' : (S.bleDevices.length ? '选择要连接的 P4CAN Link 设备' : '确保板子已通电并靠近手机，点击下方按钮开始扫描');
   const saved = nat.savedDevice || '';
-  actions.innerHTML = '<button class="btn primary lg block" id="bleScanBtn">' + (S.bleDevices.length ? '重新扫描' : '扫描附近设备') + '</button>'
+  actions.innerHTML = '<button class="btn primary lg block" id="bleScanBtn">' + (S.bleDevices.length ? '重新扫描' : '扫描附近蓝牙设备') + '</button>'
     + (saved ? '<button class="btn ghost block" id="bleSavedBtn">直接连接上次设备</button>' : '');
   $('bleScanBtn').onclick = startBleScan;
   if ($('bleSavedBtn')) $('bleSavedBtn').onclick = () => connectBleDevice(saved);
@@ -2046,6 +2108,8 @@ function renderBleSheet() {
   list.innerHTML = S.bleDevices.length ? S.bleDevices.map(d => bleDeviceHtml(d)).join('') : '';
   bindBleDevices();
 }
+function renderBleSheet() { renderConnSheet(); }
+function renderNetSheet() { renderConnSheet(); }
 function bleDeviceHtml(d) {
   const connecting = S.bleConnectId && S.bleConnectId === d.id;
   return '<button class="ble-device' + (connecting ? ' connecting' : '') + '" data-ble-id="' + esc(d.id) + '"><div class="ble-device-icon">' + BLE_ICON + '</div>'
@@ -2056,112 +2120,36 @@ function bindBleDevices() { qsa('[data-ble-id]', $('bleList')).forEach(b => { b.
 function startBleScan() {
   if (!Native.available) { toast('蓝牙仅在 App 内可用', true); return; }
   clearTimeout(S.bleTimer);
-  S.bleScanning = true; S.bleDevices = []; S.bleConnectId = ''; renderBleSheet();
-  Native.invoke('scan').catch(e => { S.bleScanning = false; renderBleSheet(); toast('扫描失败：' + errText(e), true); });
-  S.bleTimer = setTimeout(() => { if (S.bleScanning) { S.bleScanning = false; S.native.state = 'scanned'; renderBleSheet(); } }, 12500);
+  S.bleScanning = true; S.bleDevices = []; S.bleConnectId = ''; renderConnSheet();
+  Native.invoke('scan').catch(e => { S.bleScanning = false; renderConnSheet(); toast('扫描失败：' + errText(e), true); });
+  S.bleTimer = setTimeout(() => { if (S.bleScanning) { S.bleScanning = false; S.native.state = 'scanned'; renderConnSheet(); } }, 12500);
 }
 function connectBleDevice(id) {
   if (!Native.available || !id) return;
-  clearTimeout(S.bleTimer); S.bleScanning = false; S.bleConnectId = id; renderBleSheet();
-  Native.invoke('connect', { id: id }).catch(e => { S.bleConnectId = ''; renderBleSheet(); toast('连接失败：' + errText(e), true); });
-  setTimeout(() => { if (S.bleConnectId === id && !S.native.connected) { S.bleConnectId = ''; renderBleSheet(); toast('连接超时，请靠近板子后重试', true); } }, 10000);
+  clearTimeout(S.bleTimer); S.bleScanning = false; S.bleConnectId = id; renderConnSheet();
+  Native.invoke('connect', { id: id }).catch(e => { S.bleConnectId = ''; renderConnSheet(); toast('连接失败：' + errText(e), true); });
+  setTimeout(() => { if (S.bleConnectId === id && !S.native.connected) { S.bleConnectId = ''; renderConnSheet(); toast('连接超时，请靠近板子后重试', true); } }, 10000);
 }
 function disconnectBle() { if (!Native.available) return; Native.invoke('disconnect').catch(() => {}); }
-function renderBleDevices(devices) { S.bleDevices = Array.isArray(devices) ? devices : []; if (S.sheet === 'ble') renderBleSheet(); }
-
-/* ── Wi-Fi 中继 sheet ── */
-let netMsgHoldUntil = 0;
-function setNetMsg(text, holdMs) {
-  const m = $('netMsg');
-  if (m) m.textContent = text;
-  netMsgHoldUntil = Date.now() + (holdMs || 0);
-}
-function openNetSheet() {
-  const host = wifiHostNow();
-  const on = wifiReachable();
-  const html = '<div class="ble-wrap">'
-    + '<div class="card-pad" style="font-size:13px;line-height:1.65;color:var(--muted)">手机连上板子热点（默认 192.168.4.1）或与板子处于同一局域网时，App 会自动改用 <b>Wi-Fi 直连</b> 读写状态与控制指令，速度比蓝牙隧道快一个数量级；Wi-Fi 不可用时自动回退蓝牙，两条链路可同时在线。<br><b>自动跟随板子 IP：</b>蓝牙连接时固件会把板子在热点里的新 IP 随状态上报，App 自动切换；没有蓝牙时也会自动扫描当前 Wi-Fi 的 /24 网段找到板子。</div>'
-    + '<div class="kv"><b>当前状态</b><span id="netState">' + (on ? '可用（优先 Wi-Fi）' : '不可用（使用蓝牙）') + '</span></div>'
-    + '<div class="kv"><b>当前地址</b><span id="netCur">' + esc(host) + '</span></div>'
-    + '<div class="card-pad"><div class="lab-control-title">板卡地址（host 或 host:port，留空恢复自动发现）</div>'
-    + '<input class="field" id="netHost" value="' + esc(host) + '" placeholder="192.168.4.1" inputmode="url" autocomplete="off">'
-    + '<div class="ble-actions" style="margin-top:10px"><button class="btn primary" id="netSave">保存并检测</button><button class="btn" id="netProbe">重新检测</button><button class="btn" id="netScan">扫描局域网</button></div>'
-    + '<div class="ble-status" id="netMsg"></div></div></div>';
-  openSheet('net', 'Wi-Fi 数据通道', html, () => {
-    $('netSave').onclick = () => {
-      const v = ($('netHost').value || '').trim();
-      if (window.P4NET_JS && window.P4NET_JS.setHost) {
-        if (v) window.P4NET_JS.setHost(v);
-        else if (window.P4NET_JS.resetHost) window.P4NET_JS.resetHost();
-      }
-      setNetMsg(v ? ('正在检测 ' + v + ' …') : '已恢复自动发现，正在检测…', 2600);
-      logEvent(v ? ('手动设置板卡地址 ' + v) : '恢复自动发现板卡地址');
-      setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
-    };
-    $('netProbe').onclick = () => {
-      setNetMsg('正在检测…', 2000);
-      logEvent('重新检测 Wi-Fi 数据通道');
-      if (window.P4NET_JS && window.P4NET_JS.probe) window.P4NET_JS.probe();
-      setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1400);
-    };
-    $('netScan').onclick = async () => {
-      const btn = $('netScan');
-      if (!window.P4NET_JS || !window.P4NET_JS.scan) { setNetMsg('当前环境不支持局域网扫描', 3000); return; }
-      btn.disabled = true; setNetMsg('正在扫描当前局域网（约需数秒）…', 12000); updateConnUI();
-      logEvent('开始扫描当前局域网 /24 网段');
-      let ip = '';
-      try { ip = await window.P4NET_JS.scan(); } catch (e) { ip = ''; }
-      btn.disabled = false;
-      if (ip) {
-        setNetMsg('已发现板卡：' + ip + '，正在切换…', 2500);
-        logEvent('局域网扫描发现板卡：' + ip);
-        if ($('netHost')) $('netHost').value = ip;
-        updateConnUI();
-        setTimeout(() => { renderNetSheet(); updateConnUI(); }, 1500);
-      } else {
-        setNetMsg('未在局域网中发现板卡：请确认手机与板子连在同一个 Wi-Fi，或板子已连上当前热点。', 4000);
-        logEvent('局域网扫描未发现板卡', 'err');
-        updateConnUI();
-      }
-    };
-  });
-}
-function renderNetSheet() {
-  if (S.sheet !== 'net') return;
-  const on = wifiReachable();
-  const host = wifiHostNow();
-  const st = $('netState');
-  if (st) st.textContent = on ? '可用（优先 Wi-Fi）' : '不可用（使用蓝牙）';
-  if ($('netCur')) $('netCur').textContent = host;
-  const inp = $('netHost');
-  if (inp && document.activeElement !== inp && on) inp.value = host;
-  const msg = $('netMsg');
-  if (msg && Date.now() > netMsgHoldUntil) msg.textContent = on ? ('Wi-Fi 直连正常：' + host + '，状态与控制已走 Wi-Fi。') : (wifiScanning() ? '正在扫描局域网…' : '未检测到板卡 HTTP 服务，继续使用蓝牙隧道。');
-}
+function renderBleDevices(devices) { S.bleDevices = Array.isArray(devices) ? devices : []; if (S.sheet === 'conn') renderConnSheet(); }
 function openWifiSheet() {
   const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">中继状态</div><div class="card-sub" id="wsState">读取中…</div></div>'
-    + '<div class="kv"><b>网关连通</b><span id="wsGw">--</span></div><div class="kv"><b>外网连通</b><span id="wsNet">--</span></div>'
-    + '<div class="kv"><b>探测延迟（网关 / 外网）</b><span id="wsRtt">--</span></div><div class="kv"><b>信道 / 热点 IP</b><span id="wsChan">--</span></div>'
-    + '<div class="kv"><b>自动自愈 / 下次重试</b><span id="wsHeals">--</span></div><div class="kv"><b>最近掉线原因</b><span id="wsReason">--</span></div>'
+    + '<div class="kv"><b>上游 IP / NAPT</b><span id="wsIp">--</span></div><div class="kv"><b>信号强度（RSSI）</b><span id="wsRssi">--</span></div>'
+    + '<div class="kv"><b>热点客户端数</b><span id="wsSta">--</span></div><div class="kv"><b>在线时长 / 重连次数</b><span id="wsUp">--</span></div>'
+    + '<div class="kv"><b>状态说明</b><span id="wsErr">--</span></div>'
     + '<div id="wsConflict" style="display:none;margin:12px 16px 4px;padding:11px 12px;border-radius:14px;background:#fff5e6;border:1px solid #ffd9a8;font-size:12px;line-height:1.5;color:#8a4b00">热点网段与上游路由器冲突，NAPT 无法工作。<button class="btn sm primary" id="wsFixIp" style="width:100%;margin-top:8px">把热点 IP 切换为 100.100.1.1 并重启热点</button></div>'
     + '<div class="status-line" id="wsMsg"></div></div>'
-    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">连接上游 Wi-Fi</div><div class="card-sub">扫描后点选，或手动输入名称与密码（密码留空=沿用已保存密码）</div></div>'
-    + '<div class="btn-row" style="padding-top:4px"><button class="btn" id="wsScanBtn">扫描附近 Wi-Fi</button></div><div class="list-box" id="wsScanList" style="display:none;margin:0 16px 12px"></div>'
+    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">连接上游 Wi-Fi</div><div class="card-sub">直接输入上游热点名称与密码（密码留空=沿用已保存密码；稳定 AP 模式下固件不主动扫描）</div></div>'
     + '<div class="field"><label>上游 SSID</label><input class="input" id="wsSsid" maxlength="32" autocomplete="off" placeholder="路由器或手机热点名称"></div>'
     + '<div class="field"><label>密码（开放热点留空）</label><input class="input" id="wsPass" type="password" maxlength="63" autocomplete="off" placeholder="留空 = 沿用已存密码"></div>'
-    + '<div class="btn-row"><button class="btn primary" id="wsConnect">连接并开启中继</button><button class="btn" id="wsReconnect">立即重连</button><button class="btn danger" id="wsStop">停止中继</button></div></div>'
-    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">中继域名过滤（DNS 层）</div><div class="card-sub" id="wsFltState">读取中…</div></div>'
-    + '<div class="field"><label>模式</label><div class="seg" id="wsFltMode"><button data-fltmode="0">关闭</button><button data-fltmode="1">黑名单</button><button data-fltmode="2">白名单</button></div></div>'
-    + '<div class="row"><div class="row-main"><div class="row-title">联网检测返回成功</div><div class="row-sub">检测域名解析到 P4，按平台回 200 / 204</div></div><label class="switch"><input type="checkbox" id="wsFltSpoof"><span></span></label></div>'
+    + '<div class="btn-row"><button class="btn primary" id="wsConnect">连接并开启中继</button><button class="btn" id="wsReconnect">立即重连</button><button class="btn danger" id="wsStop">停止中继</button></div></div>'; /*
     + '<div class="field" style="padding-top:12px"><label id="wsFltLabel">域名列表（每行一个，含子域）</label><textarea class="input" id="wsFltDomains" rows="4" spellcheck="false" placeholder="example.com&#10;telemetry.vendor.com"></textarea></div>'
-    + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="wsFltSave">保存过滤设置</button></div></div>';
-  openSheet('wifi', 'Wi-Fi 中继', html, () => {
-    S.wsSsidDirty = false; S.wsOpenFlag = false; S.wsFltDirty = false;
-    renderWifiSheet(); renderFilterSheet();
-    loadUplink().catch(handleApiError); loadFilter().catch(handleApiError);
+  */ openSheet('wifi', 'Wi-Fi 中继', html, () => {
+    S.wsSsidDirty = false; S.wsOpenFlag = false;
+    renderWifiSheet();
+    loadUplink().catch(handleApiError);
     $('wsSsid').oninput = () => { S.wsSsidDirty = true; S.wsOpenFlag = false; };
-    $('wsFltDomains').oninput = () => { S.wsFltDirty = true; };
-    $('wsScanBtn').onclick = startWifiScan; $('wsConnect').onclick = wifiConnect;
+    $('wsConnect').onclick = wifiConnect;
     $('wsStop').onclick = () => wifiPost('off=1', '已停止中继'); $('wsReconnect').onclick = () => wifiPost('reconnect=1', '已触发立即重连');
     $('wsFixIp').onclick = async () => {
       const yes = await confirmDialog('切换热点 IP', '将把 P4 热点 IP 改为 100.100.1.1 并重启热点，当前连接会短暂断开。\n之后请重新连接 P4-CAN 热点，并访问 http://100.100.1.1 。\n确定继续？', '切换并重启');
@@ -2169,25 +2157,22 @@ function openWifiSheet() {
       try { await apiPost('/api/wifi/radio?apIpMode=1'); $('wsMsg').textContent = '已下发切换，热点重启中…请重新连接 P4-CAN 后访问 http://100.100.1.1'; toast('热点 IP 已切换为 100.100.1.1'); }
       catch (e) { $('wsMsg').textContent = '切换失败：' + errText(e); toast('切换失败', true); handleApiError(e); }
     };
-    qsa('#wsFltMode button').forEach(b => { b.onclick = () => saveFilter({ mode: Number(b.dataset.fltmode) }); });
-    $('wsFltSpoof').onchange = () => saveFilter({ probeSpoof: $('wsFltSpoof').checked ? 1 : 0 });
-    $('wsFltSave').onclick = () => saveFilter({ domains: true });
   });
 }
 function renderWifiSheet() {
   if (S.sheet !== 'wifi') return; const u = S.uplink; if (!u || !$('wsState')) return;
-  let state = !u.enabled ? '未开启（热点纯 AP 模式）' : (u.connecting ? '连接中…' : (!u.connected ? ('等待连接' + (u.nextRetryInSec ? (' · ' + u.nextRetryInSec + ' 秒后重试') : '')) : (u.napt ? '已连上 · NAPT 转发就绪' : '已连上 · 转发未开启')));
+  let state = !u.enabled ? '未开启（热点纯 AP 模式）' : (!u.connected ? '等待连接上游热点' : (u.napt ? '已连上 · NAPT 转发就绪' : '已连上 · 转发未开启'));
   if (u.error) state += ' · ' + u.error;
   $('wsState').textContent = state + (u.ssid ? (' · ' + u.ssid) : '');
-  $('wsGw').textContent = u.connected ? (u.gatewayOk ? ('正常' + (u.gatewayRttMs ? ' · ' + u.gatewayRttMs + ' ms' : '')) : '不可达') : '--'; $('wsGw').style.color = u.connected ? (u.gatewayOk ? 'var(--green)' : 'var(--amber)') : '';
-  $('wsNet').textContent = u.connected ? (u.internetOk ? ('正常' + (u.netRttMs ? ' · ' + u.netRttMs + ' ms' : '')) : '受限 / 未知') : '--'; $('wsNet').style.color = u.connected ? (u.internetOk ? 'var(--green)' : 'var(--amber)') : '';
-  $('wsRtt').textContent = (u.gatewayRttMs ? (u.gatewayRttMs + ' ms') : '--') + ' / ' + (u.netRttMs ? (u.netRttMs + ' ms') : '--');
-  $('wsChan').textContent = 'Ch ' + (u.channel || '--') + ' · ' + (u.apIp || '--');
-  $('wsHeals').textContent = '自愈 ' + (u.autoHeals || 0) + ' 次' + (u.nextRetryInSec ? (' · ' + u.nextRetryInSec + 's 后重试') : (u.connecting ? ' · 连接中…' : ''));
-  $('wsReason').textContent = (u.lastDropReason || '--') + (u.gatewayFails ? (' · 网关失败 ' + u.gatewayFails + '/3') : '');
+  $('wsIp').textContent = u.connected ? ((u.ip || '--') + ' · ' + (u.napt ? 'NAPT 正常' : '未转发')) : '--';
+  $('wsIp').style.color = u.connected ? (u.napt ? 'var(--green)' : 'var(--amber)') : '';
+  $('wsRssi').textContent = u.connected && u.rssi ? (u.rssi + ' dBm') : '--';
+  $('wsSta').textContent = (u.stations != null ? (u.stations + ' 台') : '--');
+  $('wsUp').textContent = (u.connected && u.upSec != null ? secText(u.upSec) : '--') + ' / ' + (u.attempts || 0) + ' 次';
+  $('wsErr').textContent = u.error || (u.connected ? '正常' : (u.haveCfg ? '已保存配置' : '未配置'));
   $('wsConflict').style.display = (u.subnetConflict || u.error === 'subnet-conflict') ? 'block' : 'none';
   if (!S.wsSsidDirty && document.activeElement !== $('wsSsid')) $('wsSsid').value = u.ssid || '';
-  $('wsReconnect').disabled = !!u.connecting || !u.enabled; $('wsStop').disabled = !u.enabled;
+  $('wsReconnect').disabled = !u.enabled; $('wsStop').disabled = !u.enabled;
 }
 async function wifiPost(query, okMsg) {
   try { const d = await apiPost('/api/wifi/uplink?' + query); if (d && d.uplink) S.uplink = d.uplink; renderUplink(); renderWifiSheet(); if (okMsg) toast(okMsg); setOffline(false); }
@@ -2203,44 +2188,7 @@ async function wifiConnect() {
   } catch (e) { $('wsMsg').textContent = '连接失败：' + errText(e); toast('连接失败：' + errText(e), true); handleApiError(e); }
   finally { $('wsConnect').disabled = false; }
 }
-let wsScanTimer = null, wsScanActive = false;
-async function startWifiScan() {
-  const btn = $('wsScanBtn'), box = $('wsScanList'); btn.disabled = true; btn.textContent = '正在扫描附近 Wi-Fi…';
-  wsScanActive = true;
-  box.style.display = 'block'; box.innerHTML = '<div class="list-item"><span>正在扫描…</span><span class="r">请稍候</span></div>';
-  const poll = async () => {
-    try {
-      const d = await apiJson('/api/wifi/uplink/scan');
-      if (d && d.scanning) { wsScanTimer = setTimeout(poll, 1000); return; }
-      wsScanActive = false;
-      btn.disabled = false; btn.textContent = '扫描附近 Wi-Fi'; const nets = (d && d.networks) || [];
-      if (!nets.length) { box.innerHTML = '<div class="list-item"><span>未扫描到可用 Wi-Fi</span><span class="r">可重试</span></div>'; return; }
-      box.innerHTML = '';
-      nets.forEach(n => {
-        const b = document.createElement('button'); b.className = 'list-item';
-        b.innerHTML = '<span>' + esc(n.ssid) + '</span><span class="r">' + (n.band ? (esc(n.band) + ' Ch' + n.ch + ' · ') : '') + (n.open ? '开放' : '加密') + ' · ' + n.rssi + ' dBm</span>';
-        b.onclick = () => { $('wsSsid').value = n.ssid; S.wsSsidDirty = true; S.wsOpenFlag = !!n.open; if (n.open) $('wsPass').value = ''; else $('wsPass').focus(); box.style.display = 'none'; };
-        box.appendChild(b);
-      });
-    } catch (e) { wsScanActive = false; btn.disabled = false; btn.textContent = '扫描附近 Wi-Fi'; box.innerHTML = '<div class="list-item"><span>扫描失败：' + esc(errText(e)) + '</span></div>'; handleApiError(e); }
-  };
-  clearTimeout(wsScanTimer); poll();
-}
-function renderFilterSheet() {
-  if (S.sheet !== 'wifi' || !$('wsFltState')) return; const f = S.filter; if (!f) return;
-  const mode = Number(f.mode) || 0; setSeg('wsFltMode', mode, 'fltmode'); $('wsFltSpoof').checked = f.probeSpoof !== false;
-  $('wsFltLabel').textContent = mode === 2 ? '白名单（每行一个域名，含子域）' : '黑名单（每行一个域名，含子域）';
-  if (!S.wsFltDirty) $('wsFltDomains').value = mode === 2 ? (f.whitelist || '') : (f.blacklist || '');
-  $('wsFltState').textContent = ['已关闭', '黑名单', '白名单'][mode] + (f.active ? ' · 生效中' : ' · 待中继在线') + ' · ' + (f.ruleCount || 0) + ' 条规则 · 已拦截 ' + (f.blockedCount || 0) + ' · 检测响应 ' + (f.probeCount || 0);
-}
-async function saveFilter(change) {
-  const mode = change.mode != null ? change.mode : (S.filter ? Number(S.filter.mode) : 0);
-  const spoof = change.probeSpoof != null ? change.probeSpoof : ($('wsFltSpoof').checked ? 1 : 0);
-  let q = 'mode=' + mode + '&probeSpoof=' + spoof;
-  if (change.domains) q += (mode === 2 ? '&whitelist=' : '&blacklist=') + encodeURIComponent($('wsFltDomains').value);
-  try { S.filter = await apiPost('/api/wifi/filter?' + q); S.wsFltDirty = false; renderFilterSheet(); toast(change.domains ? '域名列表已保存' : '过滤模式已更新'); }
-  catch (e) { toast('保存失败：' + errText(e), true); handleApiError(e); }
-}
+
 
 /* ── 热点与射频 sheet ── */
 function openApSheet() {
@@ -2287,15 +2235,40 @@ async function saveApWifi() {
 }
 
 /* ── 固件升级 sheet ── */
+let otaStartAt = 0, otaLastPhase = '';
 function openOtaSheet() {
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">板载固件（OTA）</div><div class="card-sub" id="otaCur">读取中…</div></div>'
-    + '<div class="btn-row"><button class="btn primary" id="otaCheck">在线检查新固件</button><button class="btn" id="otaPick">选择本地 .bin</button></div>'
-    + '<div class="progress" id="otaProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="otaProgressBar"></div></div>'
-    + '<div class="status-line" id="otaStatus">支持蓝牙与 Wi-Fi OTA；请选择 C6 OTA 固件（.bin，非 merged 整包），刷写期间请保持亮屏并靠近板子。</div>'
+  const wifiOn = wifiReachable(), bleOn = !!(S.native.available && S.native.connected);
+  const chanCls = wifiOn ? 'wifi' : (bleOn ? 'ble' : 'off');
+  const chanText = wifiOn ? ('当前通道：Wi-Fi 高速直连（' + wifiHostNow() + '，约 10 秒）') : (bleOn ? '当前通道：蓝牙 BLE（自动延迟擦除，约 1~2 分钟）' : '未连接设备：请先连上板子热点或蓝牙');
+  const html = '<div class="card"><div class="card-pad" style="padding-bottom:8px"><div class="card-title">板载固件（OTA）</div><div class="card-sub" id="otaCur">读取中…</div></div>'
+    + '<div class="ota-chan-pill ' + chanCls + '" id="otaChanPill">' + esc(chanText) + '</div>'
+    + '<div class="btn-row"><button class="btn primary" id="otaPick">选择本地 .bin</button><button class="btn" id="otaCheck">在线检查新固件</button></div>'
+    + '<div class="progress" id="otaProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#007aff,#38bdf8);border-radius:999px;transition:width .2s" id="otaProgressBar"></div></div>'
+    + '<div class="status-line" id="otaStatus">自动优先走 Wi-Fi 高速限速流式刷写，Wi-Fi 不可达时自动回退蓝牙；请选择 OTA .bin（首字节 0xE9，非 merged 整包）。</div>'
     + '<div class="list-box" id="otaAssets" style="display:none;margin:0 16px 12px"></div>'
+    + '<div class="btn-row" style="padding-top:0"><button class="btn ghost" id="otaDiagBtn" style="grid-column:1/-1">读取板端 OTA 诊断状态</button></div>'
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">查看 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
-    + '<div class="mini-note" id="otaMsg">后续固件更新直接在本页点击「在线检查新固件」即可一键刷写，无需连接电脑。</div></div>';
-  openSheet('ota', '固件升级', html, () => { const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--'; $('otaCur').textContent = '当前固件：' + fw + ' · 2022 Model Y 专版'; $('otaCheck').onclick = checkFirmwareOnline; $('otaPick').onclick = pickFirmwareLocal; });
+    + '<div class="mini-note" id="otaMsg">刷写期间请保持手机亮屏并靠近板子；若中途失败，可点「读取板端 OTA 诊断状态」查看具体阶段与错误码。</div></div>';
+  openSheet('ota', '固件升级', html, () => {
+    const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--';
+    $('otaCur').textContent = '当前固件：' + fw + ' · 2022 Model Y 专版';
+    $('otaCheck').onclick = checkFirmwareOnline;
+    $('otaPick').onclick = pickFirmwareLocal;
+    $('otaDiagBtn').onclick = readBoardOtaDiag;
+  });
+}
+async function readBoardOtaDiag() {
+  const btn = $('otaDiagBtn'); if (btn) btn.disabled = true;
+  try {
+    const d = await apiJson('/api/ota/status');
+    if (!d) throw new Error('无返回');
+    const txt = '板端 OTA 状态：' + (d.inProgress ? '刷写中' : (d.ok ? '上次成功' : (d.error ? '上次失败' : '空闲'))) + ' · 阶段 ' + (d.stage || '--') + ' · 已收 ' + (d.receivedBytes || 0) + ' B' + (d.error ? (' · 错误：' + d.error + (d.updateError ? (' (code ' + d.updateError + ')') : '')) : '');
+    if ($('otaMsg')) $('otaMsg').textContent = txt;
+    toast('已读取板端 OTA 诊断');
+  } catch (e) {
+    if ($('otaMsg')) $('otaMsg').textContent = '读取板端诊断失败：' + errText(e);
+    toast('读取失败：' + errText(e), true);
+  } finally { if (btn) btn.disabled = false; }
 }
 async function checkFirmwareOnline() {
   const btn = $('otaCheck'); btn.disabled = true; $('otaMsg').textContent = '正在检查最新固件清单…';
@@ -2320,9 +2293,10 @@ async function browserCheckFirmware() {
 async function pickFirmwareLocal() { if (!Native.available) { toast('选择本地固件仅 App 内可用', true); return; } try { const r = await Native.invoke('pickFirmwareAndOta'); if (r && r.ok === false) $('otaMsg').textContent = '已取消或读取失败：' + (r.error || ''); } catch (e) { $('otaMsg').textContent = '无法打开文件选择器：' + errText(e); } }
 async function startFirmwareOta(asset, tag) {
   if (S.ota.running) { toast('固件升级进行中'); return; }
-  if (!Native.available) { toast('在线刷写需在 App 内进行（通过蓝牙 OTA）', true); return; }
-  const yes = await confirmDialog('下载并蓝牙升级固件', '文件：' + asset.name + '\nRelease：' + (tag || '--') + '\n\n将通过手机网络下载固件，再经蓝牙写入板子。刷写期间请保持亮屏并靠近板子，完成后板子自动重启、配置保留。', '开始升级');
+  if (!Native.available) { toast('在线刷写需在 App 内进行', true); return; }
+  const yes = await confirmDialog('下载并升级固件', '文件：' + asset.name + '\nRelease：' + (tag || '--') + '\n\n下载完成后将自动优先走 Wi-Fi 高速通道刷写，Wi-Fi 不可达时自动回退蓝牙 OTA。刷写期间请保持亮屏并靠近板子，完成后板子自动重启、配置保留。', '开始升级');
   if (!yes) return;
+  otaStartAt = Date.now(); otaLastPhase = 'download';
   S.ota.running = true; window.__p4OtaRunning = true; $('otaStatus').textContent = '准备下载 ' + asset.name + '…'; $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = '0%';
   logEvent('开始固件 OTA：' + asset.name + '（' + (tag || '--') + '）');
   try { await Native.invoke('downloadAndOta', { url: asset.url, name: asset.name, sha256: asset.sha256 || '', size: asset.size || 0 }); }
@@ -2332,12 +2306,17 @@ function renderOtaEvent(d) {
   if (d.type === 'ota') {
     S.ota.running = true;
     window.__p4OtaRunning = true;
-    const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); const ph = d.phase === 'download' ? '下载固件' : (d.phase === 'wifi' ? 'Wi-Fi 写入' : '蓝牙写入');
-    if ($('otaStatus')) { $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = pct + '%'; $('otaStatus').textContent = ph + ' ' + pct + '%' + (d.total ? ('（' + d.written + ' / ' + d.total + '）') : ''); }
+    if (d.phase !== otaLastPhase || !otaStartAt) { otaLastPhase = d.phase || ''; otaStartAt = Date.now(); }
+    const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0);
+    const ph = d.phase === 'download' ? '下载固件' : (d.phase === 'wifi' ? 'Wi-Fi 写入' : '蓝牙写入');
+    const sec = Math.max(0.5, (Date.now() - otaStartAt) / 1000);
+    const spd = d.written > 4096 ? (' · ' + (d.written / 1024 / sec).toFixed(1) + ' KB/s') : '';
+    if ($('otaStatus')) { $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = pct + '%'; $('otaStatus').textContent = ph + ' ' + pct + '%' + spd + (d.total ? ('（' + Math.round(d.written / 1024) + ' / ' + Math.round(d.total / 1024) + ' KB）') : ''); }
   } else if (d.type === 'otaDone') {
     S.ota.running = false;
     window.__p4OtaRunning = false;
-    if ($('otaStatus')) { $('otaStatus').textContent = d.ok ? '升级完成，板子正在重启并自动重连蓝牙…' : ('升级失败：' + (d.message || '未知错误')); $('otaProgressBar').style.width = d.ok ? '100%' : '0%'; }
+    otaStartAt = 0; otaLastPhase = '';
+    if ($('otaStatus')) { $('otaStatus').textContent = d.ok ? '升级完成，板子正在重启并自动重连…' : ('升级失败：' + (d.message || '未知错误')); $('otaProgressBar').style.width = d.ok ? '100%' : '0%'; }
     toast(d.ok ? '固件升级完成，板子重启中' : ('固件升级失败：' + (d.message || '')), !d.ok);
     logEvent(d.ok ? '固件 OTA 升级完成，板子重启中' : ('固件 OTA 失败：' + (d.message || '未知错误')), d.ok ? 'info' : 'err');
   }
@@ -2361,7 +2340,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.4') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '3.0.5') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -2841,37 +2820,7 @@ function openServiceDetail() {
 }
 
 
-function openS3xyDetail() {
-  const html = '<div class="card" id="dtSxCard"><div class="status-line">读取 S3XY 蓝牙状态…</div></div>';
-  openSheet('detail', 'S3XY 蓝牙按钮', html, async () => {
-    let s = {};
-    try { s = await apiJson('/api/s3xy/stats'); } catch (e) { handleApiError(e); }
-    const h = '<div class="card">'
-      + dRow('蓝牙主机（外接按钮通道）', '开启后板子作为 BLE 主机连接 S3XY 按钮；关闭可释放 BLE 给手机 App', dSw('dtSxEn', s.bluetoothEnabled))
-      + dRow('自动回连', '上车后自动重连已配对按钮', dSw('dtSxAuto', s.autoEnabled))
-      + '<div class="btn-row" style="padding-top:0"><button class="btn" id="dtSxScan">扫描附近按钮</button><button class="btn danger" id="dtSxReset">清除全部配对</button></div>'
-      + dInfo('dtSxCnt', '已配对 / 已连接', (s.pairedCount || 0) + ' / ' + (s.connectedCount || 0))
-      + dInfo('dtSxInit', 'BLE 初始化 / 加密自检', (s.bleInitialized ? '是' : '否') + ' / ' + (s.cryptoSelfTestOk ? '通过' : '未通过'))
-      + dInfo('dtSxErr', '最近错误', s.discoveryError || s.probeError || '无')
-      + '</div>'
-      + '<div class="sec-head"><div class="sec-title">已配对按钮</div><span class="sec-note">单 / 双 / 长按动作</span></div><div class="card">'
-      + (Array.isArray(s.devices) && s.devices.length
-        ? s.devices.map(d => '<div class="row"><div class="row-main"><div class="row-title">' + esc(d.name || d.address || ('#' + d.id)) + (d.connected ? ' <span class="tag ok">已连接</span>' : '') + '</div><div class="row-sub">' + esc((d.address || '') + ' · ' + (d.state || '--') + (d.rssi ? (' · ' + d.rssi + ' dBm') : '') + (d.error ? (' · ' + d.error) : '')) + '</div></div><span class="row-val">' + esc((d.singleLabel || d.singleAction || '--')) + ' / ' + esc((d.doubleLabel || d.doubleAction || '--')) + ' / ' + esc((d.longLabel || d.longAction || '--')) + '</span></div>').join('')
-        : '<div class="status-line">暂无已配对按钮</div>')
-      + '</div>'
-      + '<div class="sec-head"><div class="sec-title">蓝牙日志</div><span class="sec-note">固件环形缓冲</span></div><div class="card">'
-      + '<div class="btn-row" style="padding:12px 16px 4px"><button class="btn ghost" id="dtSxLog" style="grid-column:1/-1">导出蓝牙日志 CSV</button><button class="btn" id="dtSxLogClear" style="grid-column:1/-1">清空蓝牙日志</button></div>'
-      + '<div class="mini-note" style="padding-top:6px">日志记录 seq / ms / slot / type / rssi / len / data / detail，需固件开启 S3XY 诊断。</div>'
-      + '</div><div class="mini-note">S3XY 蓝牙主机与手机 App 共用板载 BLE，同时使用时连接可能互相影响。</div>';
-    $('dtSxCard').outerHTML = h;
-    dToggle('dtSxEn', v => v ? '/api/s3xy/bluetooth-enable' : '/api/s3xy/bluetooth-disable', '蓝牙主机已开启', '蓝牙主机已关闭');
-    dToggle('dtSxAuto', v => v ? '/api/s3xy/auto-enable' : '/api/s3xy/auto-disable', '自动回连已开启', '自动回连已关闭');
-    $('dtSxScan').onclick = () => dPost('/api/s3xy/scan', '已开始扫描 S3XY 按钮');
-    $('dtSxReset').onclick = async () => { const yes = await confirmDialog('清除全部 S3XY 配对', '将删除全部已配对的 S3XY 按钮，需要重新配对。确定？', '清除'); if (yes) dPost('/api/s3xy/reset-all', '已清除全部配对'); };
-    $('dtSxLog').onclick = () => downloadFromBoard('/api/s3xy/log.csv', 'P4-CAN_S3XY-' + stamp() + '.csv', 'S3XY 蓝牙日志 CSV');
-    $('dtSxLogClear').onclick = async () => { const yes = await confirmDialog('清空 S3XY 蓝牙日志', '将清空固件内的 S3XY 蓝牙日志缓冲，不影响配对信息。确定？', '清空'); if (yes) dPost('/api/s3xy/clear', 'S3XY 蓝牙日志已清空'); };
-  });
-}
+
 
 function openNagHDetail() {
   const html = '<div class="card" id="dtNagHCard"><div class="status-line">读取 Mode H 人工接管参数…</div></div>';
@@ -2908,7 +2857,7 @@ const DIAG_LABELS = {
   fwVersion: '固件版本', chipModel: '芯片型号', cpuFreqMHz: 'CPU 频率 (MHz)', cpuCores: 'CPU 核心',
   uptimeS: '运行时长', chipTempValid: '温度有效', chipTempC: '芯片温度 (°C)',
   stackCanA: 'CAN A 任务栈余量', stackCanB: 'CAN B 任务栈余量', stackCanSup: 'CAN 监督任务栈余量',
-  stackWeb: 'Web 任务栈余量', stackS3xy: 'S3XY 任务栈余量',
+  stackWeb: 'Web 任务栈余量', stackS3xy: 'BLE 桥接任务栈余量',
   otaInProgress: 'OTA 进行中', otaSuccess: 'OTA 成功', otaError: 'OTA 错误', otaErrMsg: 'OTA 错误信息',
   otaStage: 'OTA 阶段', otaUpdateError: 'OTA 错误码', otaAttempt: 'OTA 尝试次数', otaBytes: 'OTA 已写字节', otaTotal: 'OTA 总字节',
   freeHeap: '空闲堆 (字节)', minFreeHeap: '最小空闲堆 (字节)', largestHeapBlock: '最大可分配块',
@@ -3019,7 +2968,7 @@ function openDiagDetail() {
       + dInfo('dtDgPs', 'PSRAM 空闲 / 最小', kb(mem.psramFreeBytes) + ' / ' + kb(mem.psramMinFreeBytes))
       + dInfo('dtDgTemp', '芯片温度 / 峰值', (b.chipTempSeen ? n1(b.chipTempC, 1) + ' °C' : '--') + ' / ' + (b.chipPeakC != null ? n1(b.chipPeakC, 1) + ' °C' : '--') + (b.chipTempHot ? ' · 高温' : (b.chipTempWarn ? ' · 偏热' : '')))
       + dInfo('dtDgCpu', '芯片 / CPU', (sys.chipModel || '--') + ' · ' + (sys.cpuFreqMHz || '--') + ' MHz × ' + (sys.cpuCores || '--'))
-      + dInfo('dtDgStack', '任务栈余量（CAN A / B / 监督 / Web / S3XY）', [sys.stackCanA, sys.stackCanB, sys.stackCanSup, sys.stackWeb, sys.stackS3xy].map(x => x != null ? x : '--').join(' / '))
+      + dInfo('dtDgStack', '任务栈余量（CAN A / B / 监督 / Web）', [sys.stackCanA, sys.stackCanB, sys.stackCanSup, sys.stackWeb].map(x => x != null ? x : '--').join(' / '))
       + dInfo('dtDgRst', '本次复位 / 启动序号', (b.resetReasonText || '--') + ' · #' + (b.bootSeq || 0))
       + dInfo('dtDgCan', 'CAN 总线', buses.length ? buses.map(x => x.name + ' ' + (x.online ? '在线' : (x.ready ? '等待' : '离线')) + ' RX ' + (x.rxCount || 0)).join(' · ') : '--')
       + dInfo('dtDgR79', 'R79 状态 / 发送成功失败 / 快速回显', (r79.runtimeState || '--') + ' · ' + (r79.txOk || 0) + '/' + (r79.txFail || 0) + ' · ' + (r79.fastTxOk || 0) + '/' + (r79.fastTxFail || 0))
@@ -3037,7 +2986,6 @@ function openDiagDetail() {
       + expRow('上电后 30 秒 CSV', 'BOOT/CAN/WiFi/首帧时间线', 'dtDgExpBoot')
       + expRow('CAN A TX 轨迹 CSV', '发送门控与原因（最多 64 行）', 'dtDgExpCanA')
       + expRow('CAN B TX 轨迹 CSV', '发送门控与原因（最多 64 行）', 'dtDgExpCanB')
-      + expRow('S3XY 蓝牙日志 CSV', '配对/连接/按键事件（需诊断开启）', 'dtDgExpS3xy')
       + '</div>'
       + '<div class="sec-head"><div class="sec-title">恢复动作</div></div><div class="card">'
       + '<div class="export-row"><div class="row-main"><div class="row-title">重新初始化 CAN</div><div class="row-sub">硬重初始化三路 CAN 控制器，车控发送短暂暂停</div></div><button class="btn ghost mini" id="dtDgReinit">执行</button></div>'
@@ -3055,7 +3003,6 @@ function openDiagDetail() {
     $('dtDgExpBoot').onclick = () => downloadFromBoard('/api/system/boot-capture.csv', 'P4-CAN_boot_capture-' + stampStr + '.csv', '上电 30 秒 CSV');
     $('dtDgExpCanA').onclick = () => downloadFromBoard('/api/system/cana-tx.csv', 'P4-CAN_canA_tx-' + stampStr + '.csv', 'CAN A TX 轨迹 CSV');
     $('dtDgExpCanB').onclick = () => downloadFromBoard('/api/system/canb-tx.csv', 'P4-CAN_canB_tx-' + stampStr + '.csv', 'CAN B TX 轨迹 CSV');
-    $('dtDgExpS3xy').onclick = () => downloadFromBoard('/api/s3xy/log.csv', 'P4-CAN_S3XY-' + stampStr + '.csv', 'S3XY 蓝牙日志 CSV');
     $('dtDgReinit').onclick = async () => {
       const yes = await confirmDialog('重新初始化 CAN', '将请求板子对三路 CAN 控制器执行硬重初始化，期间车控发送会短暂暂停。\n\n确定执行？', '执行');
       if (yes) dPost('/api/system/reinit-can', '已请求重新初始化 CAN');
@@ -3085,7 +3032,7 @@ function openDiagDetailSheet() {
 function openMaintSheet() {
   const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">维护与恢复</div><div class="card-sub">以下操作会写入 NVS 并让板子自动重启，请确认车辆处于安全状态（建议 P 挡）。</div></div>'
     + '<div class="row clickable" id="mtResetSettings"><div class="row-main"><div class="row-title">恢复默认设置</div><div class="row-sub">车控 / 功能设置恢复默认值；保留车型配置与蓝牙配对</div></div><span class="row-val">恢复 ›</span></div>'
-    + '<div class="row clickable" id="mtResetNvs"><div class="row-main"><div class="row-title">重置 NVS（保留蓝牙）</div><div class="row-sub">清空 NVS 配置并进入初始配置流程；保留 S3XY 蓝牙配对</div></div><span class="row-val">重置 ›</span></div>'
+    + '<div class="row clickable" id="mtResetNvs"><div class="row-main"><div class="row-title">重置 NVS（保留蓝牙）</div><div class="row-sub">清空 NVS 配置并进入初始配置流程；保留手机蓝牙配对信息</div></div><span class="row-val">重置 ›</span></div>'
     + '<div class="row clickable" id="mtFactory"><div class="row-main"><div class="row-title">恢复出厂设置</div><div class="row-sub">清空全部 NVS（车型配置、设置、配对信息），板子重启进入初始配置</div></div><span class="row-val" style="color:var(--red)">恢复 ›</span></div>'
     + '</div>'
     + '<div class="mini-note">恢复类操作不可撤销：如需保留当前数据，请先在「诊断与恢复 → 导出记录」保存诊断文件。操作执行后蓝牙会断开，板子重启完成后需重新连接。</div>';
@@ -3104,7 +3051,7 @@ function openMaintSheet() {
       }
     };
     $('mtResetSettings').onclick = () => run('恢复默认设置', '将把车控与功能设置恢复为默认值（保留车型配置与蓝牙配对），随后板子自动重启。\n\n确定恢复默认设置？', '/api/system/reset-settings', '已恢复默认设置，板子重启中…');
-    $('mtResetNvs').onclick = () => run('重置 NVS（保留蓝牙）', '将清空 NVS 配置并进入初始配置流程，仅保留 S3XY 蓝牙配对信息，随后板子自动重启。\n\n确定重置？', '/api/system/reset-nvs-keep-ble', '已重置 NVS（保留蓝牙），板子重启中…');
+    $('mtResetNvs').onclick = () => run('重置 NVS（保留蓝牙）', '将清空 NVS 配置并进入初始配置流程，保留手机蓝牙配对信息，随后板子自动重启。\n\n确定重置？', '/api/system/reset-nvs-keep-ble', '已重置 NVS（保留蓝牙），板子重启中…');
     $('mtFactory').onclick = () => run('恢复出厂设置', '将清空全部 NVS 数据（含车型配置、所有设置与配对信息），板子自动重启并进入初始配置。此操作不可撤销！\n\n确定恢复出厂设置？', '/api/system/factory-reset', '已恢复出厂设置，板子重启中…');
   });
 }
@@ -3179,7 +3126,6 @@ function openDetail(name) {
     case 'vision': return openVisionDetail();
     case 'lane': return openLaneDetail();
     case 'service': return openServiceDetail();
-    case 's3xy': return openS3xyDetail();
     case 'nagh': return openNagHDetail();
     case 'dms': return openDmsDetail();
     case 'diag': return openDiagDetail();
@@ -3194,22 +3140,19 @@ function bindStatic() {
   qsa('#tabbar .tab').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
   qsa('#catPills button').forEach(b => { b.onclick = () => { S.cat = b.dataset.cat; qsa('#catPills button').forEach(x => x.classList.toggle('on', x === b)); qsa('.cat-panel').forEach(p => { p.hidden = p.dataset.catPanel !== S.cat; }); refresh(true); }; });
   $('quickEditBtn').onclick = openQuickEdit;
-  $('homeBlePill').onclick = () => { if (Native.available) openBleSheet(!S.native.connected); else if (S.offline) { setOffline(false); refresh(true); } else openBleSheet(false); };
-  $('devBlePill').onclick = () => openBleSheet(!S.native.connected);
-  $('connectHeroScan').onclick = () => { if (Native.available) openBleSheet(true); else { setOffline(false); refresh(true); } };
+  $('homeBlePill').onclick = () => { if (Native.available) openConnSheet(!S.native.connected && !wifiReachable()); else if (S.offline) { setOffline(false); refresh(true); } else openConnSheet(false); };
+  $('devBlePill').onclick = () => openConnSheet(!S.native.connected && !wifiReachable());
+  $('connectHeroScan').onclick = () => { if (Native.available) openConnSheet(true); else { setOffline(false); refresh(true); } };
   $('connectHeroSaved').onclick = () => { if (Native.available && S.native.savedDevice) connectBleDevice(S.native.savedDevice); };
   $('offlineBtn').onclick = () => {
-    const info = connModeInfo();
     if (!Native.available) { setOffline(false); refresh(true); return; }
-    if (info.kind === 'both' || info.kind === 'wifi') openNetSheet();
-    else if (info.kind === 'ble') openBleSheet(false);
-    else openBleSheet(true);
+    openConnSheet(!S.native.connected && !wifiReachable());
   };
   $('homeDevDetail').onclick = () => switchTab('device');
   if ($('homeBusCard')) $('homeBusCard').onclick = () => switchTab('device');
   $('homeUplinkBanner').onclick = () => { switchTab('device'); openWifiSheet(); };
   qsa('[data-detail]').forEach(r => { r.onclick = () => openDetail(r.dataset.detail); });
-  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'net') openNetSheet(); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); else if (n === 'log') openLogSheet(); else if (n === 'maint') openMaintSheet(); }; });
+  qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'conn' || n === 'ble' || n === 'net') openConnSheet(n === 'ble' && !S.native.connected); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); else if (n === 'log') openLogSheet(); else if (n === 'maint') openMaintSheet(); }; });
   // car page
   $('carRefresh').onclick = () => { refresh(true); toast('已刷新'); };
   $('carTireUnit').onclick = () => { S.tireKpa = !S.tireKpa; renderCar(); };
@@ -3400,7 +3343,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.4') + ' · UI v' + (S.native.uiVersion || 30004);
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.5') + ' · UI v' + (S.native.uiVersion || 30005);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
@@ -3439,7 +3382,7 @@ async function refresh(force) {
     if (d && (S.cmdEpoch || 0) === startEpoch) applyState(d, false);
     const needFull = ['control', 'auto', 'car', 'device'].includes(S.tab) || S.sheet === 'wifi' || S.sheet === 'ap';
     const fullMs = wifiOn ? FULL_POLL_MS : FULL_POLL_MS_BLE;
-    if (d && needFull && S.cmdBusy === 0 && !wsScanActive && (S.cmdEpoch || 0) === startEpoch &&
+    if (d && needFull && S.cmdBusy === 0 && (S.cmdEpoch || 0) === startEpoch &&
         (force || !S.poll.lastFull || (Date.now() - S.poll.lastFull >= fullMs))) {
       try { const fd = await apiJson('/api/state?full=1'); S.poll.lastFull = Date.now(); if ((S.cmdEpoch || 0) === startEpoch) applyState(fd, true); }
       catch (e) { S.poll.lastFull = Date.now() - Math.max(0, fullMs - 15000); if (!firstErr) firstErr = e; }
@@ -3459,8 +3402,8 @@ function initNativeEvents() {
       const was = S.native.connected;
       S.native.connected = !!d.connected; window.__p4bleConnected = !!d.connected; if (d.state) S.native.state = d.state; if (d.device != null) S.native.device = d.device || '';
       if (!S.native.connected) { S.bleScanning = false; S.bleConnectId = ''; }
-      updateConnUI(); if (S.sheet === 'ble') renderBleSheet();
-      if (S.native.connected && !was) { lastBleErrToast = ''; S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); logEvent('蓝牙已连接' + (S.native.device ? (' · ' + S.native.device) : '')); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
+      updateConnUI(); if (S.sheet === 'conn') renderConnSheet();
+      if (S.native.connected && !was) { lastBleErrToast = ''; S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); logEvent('蓝牙已连接' + (S.native.device ? (' · ' + S.native.device) : '')); if (S.sheet === 'conn') { toast('蓝牙已连接'); closeSheet(); } }
       if (!S.native.connected && was) { if (!wifiReachable()) setOffline(true, '蓝牙连接已断开'); logEvent('蓝牙连接已断开', 'err'); }
       if (!S.native.connected && d.state && /失败|错误|异常|超时|未找到|不完整|失效/.test(d.state)) {
         if (d.state !== lastBleStateLog) { lastBleStateLog = d.state; logEvent('蓝牙：' + d.state, 'err'); }
@@ -3469,7 +3412,7 @@ function initNativeEvents() {
           lastBleErrToast = d.state; lastBleErrToastAt = now;
           toast(d.state, true);
         }
-        if (S.sheet === 'ble') { const m = $('bleMsg'); if (m) m.textContent = '上次连接：' + d.state; }
+        if (S.sheet === 'conn') { const m = $('bleMsg'); if (m) m.textContent = '上次连接：' + d.state; }
       }
     } else if (d.type === 'devices') { renderBleDevices(d.devices || []); }
     else if (d.type === 'ota' || d.type === 'otaDone') { renderOtaEvent(d); }
@@ -3543,16 +3486,16 @@ async function init() {
         lastNetOk = ok;
       }
       updateConnUI();
-      if (S.sheet === 'net') renderNetSheet();
-      if (ok) { S.poll.last = {}; S.poll.lastFull = 0; setOffline(false); if (S.sheet === 'ble' && !S.native.connected) closeSheet(); refresh(true); }
+      if (S.sheet === 'conn') renderConnSheet();
+      if (ok) { S.poll.last = {}; S.poll.lastFull = 0; setOffline(false); refresh(true); }
     };
     try { const st = await Native.invoke('getState'); Object.assign(S.native, st || {}); S.native.available = true; window.__p4bleConnected = !!S.native.connected; updateConnUI(); } catch (e) {}
     refresh(true);
     // 界面 JSON 自动热更新：启动后自动检查 p4-ui-update.json，有新版就自动应用并刷新页面
     setTimeout(() => { autoUiHotUpdate(); }, 1800);
     if (!S.native.connected && !S.demo && !wifiReachable()) {
-      if (!S.native.savedDevice) setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'ble') openBleSheet(true); }, 450);
-      else setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'ble') openBleSheet(false); }, 450);
+      if (!S.native.savedDevice) setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'conn') openConnSheet(true); }, 450);
+      else setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'conn') openConnSheet(false); }, 450);
     }
   } else { refresh(true); }
   setInterval(() => { refresh(false); }, STATE_POLL_MS);

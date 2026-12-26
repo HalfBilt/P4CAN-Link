@@ -530,10 +530,6 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
   P4BleOtaMsg msg;
   uint32_t writtenFrames = 0;
   while (p4BleOtaActive && xQueueReceive(p4BleOtaQueue, &msg, 0) == pdTRUE) {
-    // ESP32-P4 擦一个 4KB Flash 扇区需 30~100 ms。连续排空 64 帧会占死 Core 0，
-    // 饿死 esp-hosted Wi-Fi / SoftAP 任务，导致「OTA 卡住 -> Wi-Fi 断开」。
-    // 每 2 帧让出 1 tick，保证 Wi-Fi 信标与 BLE 主机任务始终有调度窗口。
-    if ((++writtenFrames % 2u) == 0u) vTaskDelay(1);
     if (msg.offset != p4BleOtaWritten) {
       // 限速发送 expect，避免重传风暴占满通知通道；App 收到后会回退到该偏移重发。
       const uint32_t ms = (uint32_t)millis();
@@ -547,9 +543,11 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
       p4BleOtaAbortAndRecover("err ota overflow\n");
       return;
     }
+    const uint32_t prevSector = p4BleOtaWritten >> 12;
     const size_t w = Update.write(msg.data, msg.len);
     if (w != msg.len) {
-      p4BleOtaAbortAndRecover("err ota write\n");
+      p4BleNotifyFmt("err ota write code=%d\n", (int)Update.getError());
+      p4BleOtaAbortAndRecover(nullptr);
       return;
     }
     p4BleOtaCrc = p4BleCrc32Update(p4BleOtaCrc, msg.data, msg.len);
@@ -558,6 +556,12 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
     if (notifyProgress && (p4BleOtaWritten - p4BleOtaLastNotify >= 2048u || p4BleOtaWritten == p4BleOtaSize)) {
       p4BleOtaLastNotify = p4BleOtaWritten;
       p4BleNotifyFmt("p ota %lu %lu\n", (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
+    }
+    // 跨 4KB Flash 扇区（触发延迟擦除）或每 2 帧主动让出 CPU，防止饿死 esp-hosted / BLE 主机任务。
+    if ((p4BleOtaWritten >> 12) != prevSector) {
+      vTaskDelay(pdMS_TO_TICKS(2));
+    } else if ((++writtenFrames % 2u) == 0u) {
+      vTaskDelay(1);
     }
   }
 }
@@ -587,9 +591,12 @@ static void p4BleOtaBegin(const String &args) {
     return;
   }
   if (p4BleTxn.active) p4BleTxnReset(false);
-  // 对齐 No-Reboot 基线：维护态只请求一次，避免多次重试在 GATT 回调路径上
-  // 长时间阻塞 BLE 主机任务（prepareCanForMaintenance 内部最长可等 4 秒）。
-  const bool maintOk = prepareCanForMaintenance();
+  // p4BleOtaBegin 运行在 p4BleBridgeTask（非 GATT 回调线程），允许最多 3 次短间隔重试停机。
+  bool maintOk = false;
+  for (int attempt = 0; attempt < 3 && !maintOk; attempt++) {
+    maintOk = prepareCanForMaintenance();
+    if (!maintOk) vTaskDelay(pdMS_TO_TICKS(80));
+  }
   if (!maintOk) {
     p4BleNotifyLine("err ota maintenance\n");
     return;
@@ -598,7 +605,11 @@ static void p4BleOtaBegin(const String &args) {
   otaSuccess = false;
   otaError = false;
   otaStage = "begin";
-  if (!Update.begin(size, U_FLASH)) {
+  // 关键修复：必须使用 UPDATE_SIZE_UNKNOWN（延迟逐扇区擦除），
+  // 传入具体 size 会在 Update.begin() 内同步整块擦除 1.6MB（阻塞 16~32 秒），
+  // 直接导致 BLE 监督超时断连及 App 端 ota begin 15 秒超时。
+  // 精确长度与溢出/短写校验仍由 p4BleOtaSize 与 CRC32 严格保证。
+  if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
     p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
     p4BleOtaAbortAndRecover(nullptr);
     return;
@@ -1066,6 +1077,11 @@ static void p4BleBridgeTask(void *) {
   String lastReportedApIp;
   String lastReportedStaIp;
   for (;;) {
+    // Wi-Fi HTTP OTA 期间让出 Core 0 与 ESP-Hosted C6 SDIO 通道，避免 BLE 轮询争抢。
+    if (otaInProgress && !p4BleOtaActive) {
+      vTaskDelay(pdMS_TO_TICKS(50));
+      continue;
+    }
     const uint32_t now = millis();
     // 主机生命周期跟随 BLEDevice：若系统层关闭蓝牙导致 host deinit，这里放弃旧指针。
     if (now - lastHostCheckMs >= 200u) {
