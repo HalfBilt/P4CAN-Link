@@ -1,19 +1,13 @@
 {
-  "version": "v3.0.5",
-  "fwVersion": "v3.0.5-Link",
-  "notes": "3.0.5: 蓝牙 OTA 改 UPDATE_SIZE_UNKNOWN 延迟逐扇区擦除（避免整块擦除卡 16-32s），扇区边界让出 CPU；Wi-Fi OTA 4KB 扇区限速上传与停机重试，修复上传中断与断连。",
+  "version": "v3.0.7",
+  "fwVersion": "v3.0.7-Link",
+  "notes": "3.0.7：固件改为 PSRAM 两阶段 OTA（先在 PSRAM 收满整包，再离线写 Flash，解决 Wi-Fi/蓝牙 OTA 卡 10%）；上传 100% 后需等待约 15–20 秒板端离线写 Flash 并自动重启。首次升级务必先用 USB 线刷本版 FULLFLASH 固件，之后无线 OTA 才会走新逻辑。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.5.bin",
-      "size": 1704752,
-      "sha256": "fb4b00a3c85eddb5d4e890aa291e1e1abb31975b14a43be202899cbdbf523eb6",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.5.bin"
-    },
-    {
-      "name": "P4CAN-Link.C6.en.OTA.v3.0.5.bin",
-      "size": 1699056,
-      "sha256": "71891f3bcf55098862f7e9dc69d49b6f45006597a8836aa0baa4411310f53d66",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.5.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.7.bin",
+      "size": 1706576,
+      "sha256": "674feb0af44055df80db3c7b2ca68951e3d46d24e3423728bfad43f7de57d674",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.7.bin"
     }
   ]
 }

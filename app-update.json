@@ -1,20 +1,17 @@
 {
   "version": "3.0.7",
   "build": 30007,
-  "notes": "3.0.5：修复蓝牙 OTA 整块擦除卡死断连、Wi-Fi OTA 突发打爆 SDIO 传输中断（4KB 限速流式），增加 OTA 板端诊断与蓝牙 api=1 握手校验。首次请配合 3.0.5 固件升级。",
+  "notes": "3.0.7：固件改为 PSRAM 两阶段 OTA（先在 PSRAM 收满整包，再离线写 Flash，解决 Wi-Fi/蓝牙 OTA 卡 10%）；上传 100% 后需等待约 15–20 秒板端离线写 Flash 并自动重启。首次升级务必先用 USB 线刷本版 FULLFLASH 固件，之后无线 OTA 才会走新逻辑。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.0.5.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/946739756",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.5/P4CAN-Link.Android.v3.0.5.apk",
-    "sha256": "b525cf5bcc475e873c2336c7c251c545e0d35cfd03dccbca5fadb77d28ca85ab",
-    "size": 566256
+    "name": "P4CAN-Link.Android.v3.0.7.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/946951404",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.7/P4CAN-Link.Android.v3.0.7.apk",
+    "sha256": "f34b04984326318d95a51c2fd249df72ce67b31b9dd21f73d53fb57cfdb2ebbb",
+    "size": 567264
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.0.5-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/946739962",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.0.5",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.5/P4CAN-Link.iOS.v3.0.5-unsigned.ipa",
-    "sha256": "4c2eef4cdc4980d47fc107ce59a1c636cacbe4441e33bc9ea56ff7d31caf4a9b",
-    "size": 1731706
+    "name": "P4CAN-Link.iOS.v3.0.7-unsigned.ipa",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.0.7",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.7/P4CAN-Link.iOS.v3.0.7-unsigned.ipa"
   }
 }
