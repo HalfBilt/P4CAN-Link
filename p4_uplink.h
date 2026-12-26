@@ -29,8 +29,11 @@
 #define P4_UP_SSID "up_ssid"
 #define P4_UP_PASS "up_pass"
 #define P4_UP_ON "up_on"
-#define P4_UP_RETRY_MS 15000u
+#define P4_UP_RETRY_MS 20000u
 #define P4_UP_RELINK_DELAY_MS P4_UP_RETRY_MS
+#define P4_UP_SCAN_MAX 24u
+#define P4_UP_SCAN_TIMEOUT_MS 12000u
+#define P4_UP_SCAN_CACHE_TTL_MS 8000u
 
 static String p4UpSsid;
 static String p4UpPass;
@@ -40,11 +43,12 @@ static bool p4UpPending = false;      // 需要重新发起连接
 static bool p4UpConnected = false;
 static bool p4UpNapt = false;
 static uint32_t p4UpLastTryMs = 0;
+static uint32_t p4UpConnectStartMs = 0;
 static uint32_t p4UpAttempts = 0;
 static uint32_t p4UpConnectedMs = 0;
-static char p4UpLastErr[40] = "";
+static char p4UpLastErr[48] = "";
 
-// 只读兼容字段：供状态快照 / 页面展示，不引入任何探测或状态机。
+// 状态与诊断字段
 static bool p4UpConnecting = false;
 static bool p4UpProbeActive = false;
 static bool p4UpBgScanning = false;
@@ -60,6 +64,19 @@ static int32_t p4UpRealChannel = 0;
 static uint8_t p4DnsModeCfg = 0;
 static bool p4DnsProbeSpoofCfg = false;
 static uint32_t p4DnsProbeCount = 0;
+
+struct P4UpScanEntry {
+  String ssid;
+  int32_t rssi;
+  int32_t channel;
+  bool open;
+  uint8_t authMode;
+};
+static P4UpScanEntry p4UpScanCache[P4_UP_SCAN_MAX];
+static size_t p4UpScanCount = 0;
+static bool p4UpScanBusy = false;
+static uint32_t p4UpScanStartMs = 0;
+static uint32_t p4UpScanDoneMs = 0;
 
 static bool p4UplinkWanted() { return p4UpEnabled && p4UpHaveCfg; }
 
@@ -93,7 +110,12 @@ static bool p4UpApply(const String &ssid, const String &pass) {
   p4UpHaveCfg = true;
   p4UpEnabled = true;
   p4UpPending = true;
+  p4UpConnected = false;
+  p4UpNapt = false;
+  p4UpConnecting = true;
+  p4UpSubnetConflictFlag = false;
   p4UpConnectedMs = 0;
+  p4UpLastTryMs = 0;
   p4UpLastErr[0] = '\0';
   return p4UpSave();
 }
@@ -103,9 +125,12 @@ static bool p4UpApply(const String &ssid, const String &pass) {
 static void p4UpDisable() {
   p4UpEnabled = false;
   p4UpPending = false;
+  p4UpConnecting = false;
   p4UpConnected = false;
   p4UpNapt = false;
+  p4UpSubnetConflictFlag = false;
   p4UpConnectedMs = 0;
+  p4UpLastErr[0] = '\0';
   p4UpSave();
   WiFi.disconnect(false, false);
 }
@@ -113,6 +138,7 @@ static void p4UpDisable() {
 // 手动重连：仅把连接排进队列，由 p4UpLoop() 执行。
 static void p4UpReconnectManual() {
   p4UpPending = true;
+  p4UpConnecting = true;
   p4UpLastTryMs = 0;
   p4UpLastErr[0] = '\0';
 }
@@ -127,7 +153,7 @@ static void p4UpSyncDns() {
       dns.ip.type != ESP_IPADDR_TYPE_V4 || dns.ip.u_addr.ip4.addr == 0) {
     dns = {};
     dns.ip.type = ESP_IPADDR_TYPE_V4;
-    dns.ip.u_addr.ip4.addr = htonl(0x08080808u);  // 8.8.8.8 兜底
+    dns.ip.u_addr.ip4.addr = htonl(0xDF050505u);  // 223.5.5.5 兜底
   }
   esp_netif_dhcps_stop(ap);
   esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER,
@@ -141,17 +167,111 @@ static bool p4UpEnableNapt() {
   return esp_netif_napt_enable(ap) == ESP_OK;
 }
 
+static bool p4UpCheckSubnetConflict() {
+  const IPAddress staIp = WiFi.localIP();
+  const IPAddress apIp = WiFi.softAPIP();
+  if (staIp == IPAddress(0, 0, 0, 0) || apIp == IPAddress(0, 0, 0, 0)) return false;
+  return staIp[0] == apIp[0] && staIp[1] == apIp[1] && staIp[2] == apIp[2];
+}
+
+// 收获异步 Wi-Fi 扫描结果（按 SSID 去重并按信号强度降序排列）
+static void p4UpScanPoll() {
+  const int16_t st = WiFi.scanComplete();
+  if (st == WIFI_SCAN_RUNNING) {
+    p4UpScanBusy = true;
+    p4UpBgScanning = true;
+    if (p4UpScanStartMs != 0 && (uint32_t)(millis() - p4UpScanStartMs) > P4_UP_SCAN_TIMEOUT_MS) {
+      WiFi.scanDelete();
+      p4UpScanBusy = false;
+      p4UpBgScanning = false;
+    }
+    return;
+  }
+  if (st >= 0) {
+    p4UpScanCount = 0;
+    for (int16_t i = 0; i < st; ++i) {
+      String ssid = WiFi.SSID(i);
+      ssid.trim();
+      if (ssid.length() == 0) continue;
+      const int32_t rssi = WiFi.RSSI(i);
+      const int32_t ch = WiFi.channel(i);
+      const wifi_auth_mode_t enc = WiFi.encryptionType(i);
+      const bool isOpen = (enc == WIFI_AUTH_OPEN);
+      bool merged = false;
+      for (size_t k = 0; k < p4UpScanCount; ++k) {
+        if (p4UpScanCache[k].ssid == ssid) {
+          if (rssi > p4UpScanCache[k].rssi) {
+            p4UpScanCache[k].rssi = rssi;
+            p4UpScanCache[k].channel = ch;
+            p4UpScanCache[k].open = isOpen;
+            p4UpScanCache[k].authMode = (uint8_t)enc;
+          }
+          merged = true;
+          break;
+        }
+      }
+      if (!merged && p4UpScanCount < P4_UP_SCAN_MAX) {
+        p4UpScanCache[p4UpScanCount++] = {ssid, rssi, ch, isOpen, (uint8_t)enc};
+      }
+    }
+    // 按信号强度降序排序
+    for (size_t i = 0; i < p4UpScanCount; ++i) {
+      for (size_t j = i + 1; j < p4UpScanCount; ++j) {
+        if (p4UpScanCache[j].rssi > p4UpScanCache[i].rssi) {
+          P4UpScanEntry tmp = p4UpScanCache[i];
+          p4UpScanCache[i] = p4UpScanCache[j];
+          p4UpScanCache[j] = tmp;
+        }
+      }
+    }
+    WiFi.scanDelete();
+    p4UpScanBusy = false;
+    p4UpBgScanning = false;
+    p4UpScanDoneMs = (uint32_t)millis();
+    return;
+  }
+  // WIFI_SCAN_FAILED (-2)
+  p4UpScanBusy = false;
+  p4UpBgScanning = false;
+}
+
+static void p4UpBeginAttempt(uint32_t now) {
+  p4UpAttempts++;
+  p4UpLastTryMs = now;
+  p4UpConnectStartMs = now;
+  p4UpConnecting = true;
+  if (WiFi.getMode() != WIFI_AP_STA) {
+    if (!WiFi.mode(WIFI_AP_STA)) {
+      p4UpConnecting = false;
+      snprintf(p4UpLastErr, sizeof(p4UpLastErr), "mode-failed");
+      return;
+    }
+  }
+  // 先干净断开旧 STA 状态（不关 Wi-Fi、不擦 NVS），再以兼容加密级别发起连接。
+  WiFi.disconnect(false, false);
+  delay(20);
+  const bool hasPass = (p4UpPass.length() > 0);
+  WiFi.setMinSecurity(hasPass ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN);
+  WiFi.begin(p4UpSsid.c_str(), hasPass ? p4UpPass.c_str() : nullptr);
+  WiFi.setSleep(false);
+  (void)esp_wifi_set_ps(WIFI_PS_NONE);
+}
+
 // 每秒调一次（loop()）。
 static void p4UpLoop() {
-  // OTA / 维护停车期间冻结一切 STA 重连、Wi-Fi 模式切换与 NAPT/DNS 变更：
+  // OTA / 维护停车期间冻结一切 STA 扫描、重连与 NAPT/DNS 变更：
   // C6 单射频下 STA 发起扫描换信道会直接惊动 SoftAP，导致 OTA 中途「Wi-Fi 断开」。
   if (otaInProgress || canMaintenanceActive()) return;
   const uint32_t now = (uint32_t)millis();
   p4UpRealChannel = (int32_t)WiFi.channel();
+  p4UpScanPoll();
+  if (p4UpScanBusy) return;  // 扫描期间暂缓发起 STA 连接，避免驱动状态冲突
 
   if (!p4UplinkWanted()) {
     p4UpConnected = false;
+    p4UpConnecting = false;
     p4UpNapt = false;
+    p4UpSubnetConflictFlag = false;
     p4UpGwOk = false;
     p4UpNetOk = false;
     return;
@@ -159,30 +279,31 @@ static void p4UpLoop() {
 
   if (p4UpPending) {
     p4UpPending = false;
-    p4UpAttempts++;
-    p4UpLastTryMs = now;
-    if (WiFi.getMode() != WIFI_AP_STA) {
-      if (!WiFi.mode(WIFI_AP_STA)) {
-        snprintf(p4UpLastErr, sizeof(p4UpLastErr), "mode-failed");
-        return;
-      }
-    }
-    WiFi.begin(p4UpSsid.c_str(), p4UpPass.c_str());
+    p4UpBeginAttempt(now);
     return;
   }
 
-  const bool linked = (WiFi.status() == WL_CONNECTED);
+  const wl_status_t st = WiFi.status();
+  const bool linked = (st == WL_CONNECTED) && (WiFi.localIP() != IPAddress(0, 0, 0, 0));
   p4UpGwOk = linked;
   p4UpNetOk = linked;
   if (linked) {
+    p4UpConnecting = false;
+    const bool conflict = p4UpCheckSubnetConflict();
+    p4UpSubnetConflictFlag = conflict;
     if (!p4UpConnected) {
       p4UpConnected = true;
       p4UpConnectedMs = now;
-      p4UpLastErr[0] = '\0';
-      // 先开转发，再改 DHCP 的 DNS：顺序反了会让已连上的客户端拿到旧 DNS。
-      p4UpNapt = p4UpEnableNapt();
-      p4UpSyncDns();
-    } else if (!p4UpNapt) {
+      if (conflict) {
+        p4UpNapt = false;
+        snprintf(p4UpLastErr, sizeof(p4UpLastErr), "subnet-conflict");
+      } else {
+        p4UpLastErr[0] = '\0';
+        // 先开转发，再改 DHCP 的 DNS：顺序反了会让已连上的客户端拿到旧 DNS。
+        p4UpNapt = p4UpEnableNapt();
+        p4UpSyncDns();
+      }
+    } else if (!conflict && !p4UpNapt) {
       p4UpNapt = p4UpEnableNapt();
     }
     return;
@@ -190,10 +311,25 @@ static void p4UpLoop() {
 
   p4UpConnected = false;
   p4UpNapt = false;
-  if ((uint32_t)(now - p4UpLastTryMs) >= P4_UP_RETRY_MS) {
-    p4UpAttempts++;
-    p4UpLastTryMs = now;
-    WiFi.begin(p4UpSsid.c_str(), p4UpPass.c_str());
+  p4UpSubnetConflictFlag = false;
+
+  const uint32_t elapsed = (uint32_t)(now - p4UpLastTryMs);
+  if (st == WL_NO_SSID_AVAIL && elapsed >= 4000u) {
+    snprintf(p4UpLastErr, sizeof(p4UpLastErr), "ssid-not-found-2.4g");
+    p4UpLastDropReason = "ssid-not-found-2.4g";
+    p4UpConnecting = false;
+  } else if (st == WL_CONNECT_FAILED && elapsed >= 4000u) {
+    snprintf(p4UpLastErr, sizeof(p4UpLastErr), "auth-or-connect-failed");
+    p4UpLastDropReason = "auth-or-connect-failed";
+    p4UpConnecting = false;
+  } else if (p4UpConnecting && elapsed >= P4_UP_RETRY_MS) {
+    snprintf(p4UpLastErr, sizeof(p4UpLastErr), "connect-timeout");
+    p4UpLastDropReason = "connect-timeout";
+    p4UpConnecting = false;
+  }
+
+  if (elapsed >= P4_UP_RETRY_MS) {
+    p4UpBeginAttempt(now);
   }
 }
 
@@ -214,21 +350,70 @@ static String p4UpStatusJson() {
   j += ",\"haveCfg\":"; j += p4UpHaveCfg ? "true" : "false";
   j += ",\"ssid\":\""; j += p4UpJsonEscape(p4UpSsid); j += "\"";
   j += ",\"connected\":"; j += p4UpConnected ? "true" : "false";
+  j += ",\"connecting\":"; j += p4UpConnecting ? "true" : "false";
   j += ",\"napt\":"; j += p4UpNapt ? "true" : "false";
+  j += ",\"subnetConflict\":"; j += p4UpSubnetConflictFlag ? "true" : "false";
   j += ",\"ip\":\""; j += p4UpConnected ? WiFi.localIP().toString() : String(""); j += "\"";
+  j += ",\"gw\":\""; j += p4UpConnected ? WiFi.gatewayIP().toString() : String(""); j += "\"";
+  j += ",\"apIp\":\""; j += WiFi.softAPIP().toString(); j += "\"";
+  j += ",\"channel\":"; j += String((int)WiFi.channel());
   j += ",\"rssi\":"; j += p4UpConnected ? String((int)WiFi.RSSI()) : String("0");
   j += ",\"attempts\":"; j += (unsigned long)p4UpAttempts;
   j += ",\"upSec\":"; j += p4UpConnected ? (unsigned long)((millis() - p4UpConnectedMs) / 1000UL) : 0UL;
   j += ",\"stations\":"; j += String((int)WiFi.softAPgetStationNum());
+  j += ",\"scanning\":"; j += p4UpScanBusy ? "true" : "false";
   j += ",\"error\":\""; j += p4UpJsonEscape(String(p4UpLastErr)); j += "\"";
+  j += ",\"lastDropReason\":\""; j += p4UpJsonEscape(p4UpLastDropReason); j += "\"";
   j += "}";
   return j;
 }
 
-// ── 只读兼容 shim（no-op，不引入任何探测/扫描/DNS 代理任务）──────────────────
-// 稳定基线不提供主动 Wi-Fi 扫描：扫描会切 WIFI_AP_STA 并惊动 esp-hosted SoftAP。
-static String p4UpScanJson() {
-  return String("{\"ok\":true,\"supported\":false,\"scanning\":false,\"networks\":[],\"apList\":[],\"note\":\"stable-ap-mode\"}");
+// ── 异步安全 Wi-Fi 扫描（不阻塞 HTTP、不中断 SoftAP）────────────────────────
+static String p4UpScanJson(bool forceRefresh = false) {
+  if (otaInProgress || canMaintenanceActive()) {
+    return String("{\"ok\":false,\"supported\":true,\"scanning\":false,\"networks\":[],\"apList\":[],\"error\":\"ota-busy\"}");
+  }
+  p4UpScanPoll();
+  const uint32_t now = (uint32_t)millis();
+  const bool cacheFresh = (p4UpScanDoneMs != 0 && (uint32_t)(now - p4UpScanDoneMs) < P4_UP_SCAN_CACHE_TTL_MS);
+  if (!p4UpScanBusy && (forceRefresh || !cacheFresh)) {
+    if (WiFi.getMode() != WIFI_AP_STA) {
+      WiFi.mode(WIFI_AP_STA);
+    }
+    // 如果 STA 正在卡死连接中，先暂停本次连接避免 ESP_ERR_WIFI_STATE 拒绝扫描
+    if (!p4UpConnected && p4UpConnecting) {
+      WiFi.disconnect(false, false);
+      p4UpConnecting = false;
+      p4UpLastTryMs = now;
+    }
+    WiFi.scanDelete();
+    const int16_t ret = WiFi.scanNetworks(true, false, false, 120);
+    if (ret == WIFI_SCAN_RUNNING) {
+      p4UpScanBusy = true;
+      p4UpBgScanning = true;
+      p4UpScanStartMs = now;
+    } else if (ret >= 0) {
+      p4UpScanPoll();
+    }
+  }
+  String arr = "[";
+  for (size_t i = 0; i < p4UpScanCount; ++i) {
+    if (i > 0) arr += ",";
+    const P4UpScanEntry &e = p4UpScanCache[i];
+    arr += "{\"ssid\":\""; arr += p4UpJsonEscape(e.ssid);
+    arr += "\",\"rssi\":"; arr += String((int)e.rssi);
+    arr += ",\"channel\":"; arr += String((int)e.channel);
+    arr += ",\"open\":"; arr += e.open ? "true" : "false";
+    arr += ",\"band\":\""; arr += (e.channel > 14 ? "5G" : "2.4G"); arr += "\"}";
+  }
+  arr += "]";
+  String j = "{\"ok\":true,\"supported\":true,\"scanning\":";
+  j += p4UpScanBusy ? "true" : "false";
+  j += ",\"count\":"; j += String((unsigned long)p4UpScanCount);
+  j += ",\"networks\":"; j += arr;
+  j += ",\"apList\":"; j += arr;
+  j += "}";
+  return j;
 }
 
 // 稳定基线不启动独立 DNS 代理任务：DNS 由 p4UpSyncDns() 直接下发上游。

@@ -1,6 +1,6 @@
 {
-  "version": "3.0.7",
-  "build": 30007,
+  "version": "3.0.8",
+  "build": 30008,
   "notes": "3.0.7：固件改为 PSRAM 两阶段 OTA（先在 PSRAM 收满整包，再离线写 Flash，解决 Wi-Fi/蓝牙 OTA 卡 10%）；上传 100% 后需等待约 15–20 秒板端离线写 Flash 并自动重启。首次升级务必先用 USB 线刷本版 FULLFLASH 固件，之后无线 OTA 才会走新逻辑。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.7.apk",

@@ -2669,7 +2669,8 @@ static void httpWifiUplink() {
 
 static void httpWifiUplinkScan() {
   server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "application/json", p4UpScanJson());
+  const bool forceRefresh = server.hasArg("refresh") && server.arg("refresh") == "1";
+  server.send(200, "application/json", p4UpScanJson(forceRefresh));
 }
 
 static bool httpBoolArg(const char *name, bool &out);

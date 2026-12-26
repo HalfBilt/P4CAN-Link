@@ -235,8 +235,8 @@ static bool p4NetworkBeginWifi() {
   p4WifiRadioLoad();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
-  // 对齐 No-Reboot：开了中继就一次以 AP+STA 启动，避免先 AP 再切 AP_STA 多切一次。
-  const wifi_mode_t wantMode = p4UplinkWanted() ? WIFI_AP_STA : WIFI_AP;
+  // 始终以 WIFI_AP_STA 启动：避免开启中继或发起 Wi-Fi 扫描时中途切换模式导致 ESP-Hosted SoftAP 抖动或 STA 未初始化。
+  const wifi_mode_t wantMode = WIFI_AP_STA;
 #else
   const int wantMode = WIFI_AP;
 #endif
