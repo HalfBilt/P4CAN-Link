@@ -1,18 +1,18 @@
 {
-  "version": "3.0.3",
-  "build": 30003,
-  "notes": "3.0.3：修复蓝牙开关 cmd-failed 与卡顿（Indication 可靠通道+HTTP 隧道解耦），Wi-Fi OTA 对齐 No-Reboot（失败不自动重启、绑定 Wi-Fi 网卡上传）。",
+  "version": "3.0.4",
+  "build": 30004,
+  "notes": "3.0.4：蓝牙对齐官方 P4Link（普通 Notify 单通道、带响应写单帧在飞、ui 缓存与超时自愈），Wi-Fi 4.5s 合理超时 + 12s 跳窗恢复，移除 S3XY 外设对手机 BLE 的干扰。需配合 3.0.4 固件使用。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.0.2.apk",
-    "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.2/P4CAN-Link.Android.v3.0.2.apk",
-    "sha256": "58aa7de64cd8820a5e98fa474c38f387621db3116d9651262bcf978c743ece5b",
-    "size": 564988
+    "name": "P4CAN-Link.Android.v3.0.4.apk",
+    "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.4/P4CAN-Link.Android.v3.0.4.apk",
+    "sha256": "0b3b8f0099d1a45882547e8ad8fb9ae92288bddfc5b9e9ef2d92de711757ccf3",
+    "size": 567156
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.0.2-unsigned.ipa",
-    "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.2/P4CAN-Link.iOS.v3.0.2-unsigned.ipa",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.2/P4CAN-Link.iOS.v3.0.2-unsigned.ipa",
-    "sha256": "de38b16f2548f35d377be6a3bbd0bedd78f9346f0200970e2483718dbcd65d19",
-    "size": 1716378
+    "name": "P4CAN-Link.iOS.v3.0.4-unsigned.ipa",
+    "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.4/P4CAN-Link.iOS.v3.0.4-unsigned.ipa",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.4/P4CAN-Link.iOS.v3.0.4-unsigned.ipa",
+    "sha256": "1600abe05239c8fe32c89ecbed96b8a69150a4e930a042ef4b12c4f77780a329",
+    "size": 1726254
   }
 }
