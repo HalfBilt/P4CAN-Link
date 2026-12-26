@@ -2295,7 +2295,7 @@ async function startFirmwareOta(asset, tag) {
 }
 function renderOtaEvent(d) {
   if (d.type === 'ota') {
-    const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); const ph = d.phase === 'download' ? '下载固件' : '蓝牙写入';
+    const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); const ph = d.phase === 'download' ? '下载固件' : (d.phase === 'wifi' ? 'Wi-Fi 写入' : '蓝牙写入');
     if ($('otaStatus')) { $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = pct + '%'; $('otaStatus').textContent = ph + ' ' + pct + '%' + (d.total ? ('（' + d.written + ' / ' + d.total + '）') : ''); }
   } else if (d.type === 'otaDone') {
     S.ota.running = false;
