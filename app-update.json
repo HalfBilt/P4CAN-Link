@@ -1,6 +1,6 @@
 {
-  "version": "2.6.3",
-  "build": 20,
+  "version": "3.0.0",
+  "build": 30000,
   "notes": "App 2.6.3：OTA Wi-Fi 直连刷写+蓝牙 OTA 流控修复、顶部改为连接方式状态条（蓝牙/Wi-Fi/双通道）、控制/车况/自动化逻辑分组、新图标、界面 JSON 自动热更新。此后日常界面修改只需热更新 JSON，无需重装 IPA/APK。",
   "android": {
     "name": "P4CAN-Link.Android.v2.6.3.apk",

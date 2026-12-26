@@ -7,6 +7,7 @@ on:
     paths:
       - 'apps/**'
       - '.github/workflows/build-apps.yml'
+      - 'version.json'
 
 permissions:
   contents: read
@@ -30,13 +31,17 @@ jobs:
           cd apps/android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Read version
+        run: |
+          APP_VERSION=$(python3 -c 'import json;print(json.load(open("version.json"))["version"])')
+          echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
       - name: Rename APK
         run: |
-          cp apps/android/app/build/outputs/apk/release/app-release.apk P4CAN-Link.Android.v2.6.3.apk
+          cp apps/android/app/build/outputs/apk/release/app-release.apk P4CAN-Link.Android.v${APP_VERSION}.apk
       - uses: actions/upload-artifact@v4
         with:
           name: P4CAN-Link-Android-APK
-          path: P4CAN-Link.Android.v2.6.3.apk
+          path: P4CAN-Link.Android.v${APP_VERSION}.apk
           retention-days: 30
 
   ios:
@@ -58,14 +63,18 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             ENABLE_DEBUG_DYLIB=NO \
             build
+      - name: Read version
+        run: |
+          APP_VERSION=$(python3 -c 'import json;print(json.load(open("version.json"))["version"])')
+          echo "APP_VERSION=$APP_VERSION" >> $GITHUB_ENV
       - name: Package IPA
         run: |
           mkdir -p build/ipa/Payload
           cp -R build/ios-dd/Build/Products/Release-iphoneos/P4CANFusion.app build/ipa/Payload/
           cd build/ipa
-          zip -qr ../P4CAN-Link.iOS.v2.6.3-unsigned.ipa Payload
+          zip -qr ../P4CAN-Link.iOS.v${APP_VERSION}-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: P4CAN-Link-iOS-IPA
-          path: build/P4CAN-Link.iOS.v2.6.3-unsigned.ipa
+          path: build/P4CAN-Link.iOS.v${APP_VERSION}-unsigned.ipa
           retention-days: 30

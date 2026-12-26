@@ -29,7 +29,7 @@ import java.util.Locale;
  */
 public class UiUpdater {
     public static final int SHELL_VERSION = 18;
-    public static final int BUILTIN_UI_VERSION = 24;
+    public static final int BUILTIN_UI_VERSION = 30000;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);
