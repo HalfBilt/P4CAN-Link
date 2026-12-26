@@ -5846,6 +5846,34 @@ static String summonHeartbeatOverrideStatsToJson() {
   return json;
 }
 
+static void httpSummonRangeStats() {
+  server.send(200, "application/json", sruStatsJson());
+}
+
+static void httpSummonRangeUpdate() {
+  if (!server.hasArg("enabled")) {
+    server.send(400, "application/json", "{\"error\":\"invalid-enabled\"}");
+    return;
+  }
+  const String a = server.arg("enabled");
+  bool enabled = false;
+  if (a == "1" || a == "true" || a == "on") enabled = true;
+  else if (a == "0" || a == "false" || a == "off") enabled = false;
+  else {
+    server.send(400, "application/json", "{\"error\":\"invalid-enabled\"}");
+    return;
+  }
+  if (activeProfileIsYl()) {
+    server.send(409, "application/json", "{\"error\":\"unsupported-profile\"}");
+    return;
+  }
+  if (!sruSetEnabled(enabled)) {
+    server.send(503, "application/json", "{\"error\":\"save-failed-or-busy\"}");
+    return;
+  }
+  httpSummonRangeStats();
+}
+
 static void httpSummonHeartbeatOverrideStats() {
   server.send(200, "application/json", summonHeartbeatOverrideStatsToJson());
 }
@@ -7965,6 +7993,8 @@ static void webTask(void *arg) {
     server.on("/api/summon/tlssc-disable", HTTP_POST, httpSummonTlsscDisable);
     server.on("/api/summon/tlssc-highway-gate", HTTP_POST, httpSummonTlsscHighwayGate);
     server.on("/api/summon/tlssc-noa-block", HTTP_POST, httpSummonTlsscNoaBlock);
+    server.on("/api/summon-range/stats", HTTP_GET, httpSummonRangeStats);
+    server.on("/api/summon-range/update", HTTP_POST, httpSummonRangeUpdate);
     server.on("/api/blinkA/stats", HTTP_GET, httpBlinkAStats);
     server.on("/api/blinkA/enable", HTTP_POST, httpBlinkAEnable);
     server.on("/api/blinkA/disable", HTTP_POST, httpBlinkADisable);

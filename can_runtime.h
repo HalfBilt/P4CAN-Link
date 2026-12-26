@@ -758,6 +758,7 @@ static void canTaskTwai(void* arg) {
         vehicleTelemetryObservePhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
         doorHazardObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         seatObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
+        sruObserve(p4CanBusB(), f.identifier, f.data_length_code, f.data, countryRxEpoch, stockRxMs);
       }
       // Only standard 11-bit DATA frames may reach Tesla decoders or TX paths.
       if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff) {
@@ -894,6 +895,7 @@ static void canTaskTwai(void* arg) {
     p4PublishVehicleDiagnosticContext((uint32_t)millis());
     driverWindowLabServiceTick();
     preheatRuntimeTick();
+    sruTick();
     // R79 immediate/retry/periodic work always gets first access to the CAN-B
     // TX queue. TSL9 input assistance is intentionally lower priority.
     continuousApService(ContApRoute::ChassisB);

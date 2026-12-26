@@ -693,6 +693,8 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="card">
     <div class="row"><div class="row-main"><div class="row-title">TLSSC 免重启（0x331 缓存回放）</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
     <div class="row"><div class="row-main"><div class="row-title">召唤 TLSSC（红绿灯控制）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
+    <div class="row"><div class="row-main"><div class="row-title">无限距离召唤（0x3DB 定位同步）</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
+    <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
     <div class="btn-row" style="padding-top:0"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
     <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">TLSSC 高速门控与 NOA 屏蔽</div><div class="row-sub">0x331 回放策略与统计详情</div></div><span class="row-val">设置 ›</span></div>
   </div>
@@ -814,7 +816,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v2.6.4（2022 款 Model Y 专版）
+   P4CAN Link App UI v2.7.0（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -856,7 +858,7 @@ const S = {
   profile: null, vehicle: null, board: null, tlssc: null, blinkA: null, lighting: null,
   preheat: null, smartshift: null, nagCfg: null, nag: null, seat: null, features: null,
   uplink: null, wifi: null, filter: null, capture: null, capFrames: [],
-  summon: null, contAp: null, dms: null, isa: null, pedalmap: null, doorHz: null, moduleSwitch: null,
+  summon: null, sru: null, contAp: null, dms: null, isa: null, pedalmap: null, doorHz: null, moduleSwitch: null,
   histSpan: 30, tireKpa: false, sheet: null, seatSide: 'R',
   wsOpenFlag: false, wsSsidDirty: false, wsFltDirty: false,
   bleScanning: false, bleDevices: [], bleConnectId: '', bleTimer: null,
@@ -948,6 +950,7 @@ const DEMO = {
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
+  sru: { ok: true, supported: true, enabled: false, state: 'off', carFresh: true, stockFresh: false, rx309: 120, rx3db: 0, rx3dc: 0, modified: 0, hb: 0, skipped: 0, txFail: 0, stockM: 0, goalM: 0 },
   contAp: { enabled: false, supported: true, method: 1, methodName: 'StalkDouble', state: 'IDLE', txOk: 0, txFail: 0 },
   dms: { enabled: false, supported: true, active: false },
   isa: { enabled: false, supported: true, active: false, state: 'IDLE', route: 'CHASSIS_0x399', modified: 0, txOk: 0, txFail: 0 },
@@ -1099,6 +1102,8 @@ function demoFetch(path, opts) {
   if (p === '/api/summon/stats') return ok(DEMO.summon);
   if (p === '/api/summon/tlssc-enable') { DEMO.summon.tlssc = true; return ok(DEMO.summon); }
   if (p === '/api/summon/tlssc-disable') { DEMO.summon.tlssc = false; return ok(DEMO.summon); }
+  if (p === '/api/summon-range/stats') return ok(DEMO.sru);
+  if (p === '/api/summon-range/update') { DEMO.sru.enabled = bool(q.enabled, DEMO.sru.enabled); DEMO.sru.state = DEMO.sru.enabled ? 'standby' : 'off'; return ok(DEMO.sru); }
   if (p === '/api/pedalmap/stats') return ok(DEMO.pedalmap);
   if (p === '/api/pedalmap/set') { DEMO.pedalmap.targetName = String(q.mode || 'STOCK').toUpperCase(); DEMO.pedalmap.overrideActive = DEMO.pedalmap.targetName !== 'STOCK'; return ok(DEMO.pedalmap); }
   if (p === '/api/door-hazard/stats') return ok(DEMO.doorHz);
@@ -1303,8 +1308,8 @@ function updateConnUI() {
   if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 自动回退蓝牙 · ' + wifiHostNow())));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.4') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '2.6.4') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.7.0') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '2.7.0') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1397,11 +1402,11 @@ async function loadCapture() {
   renderCapture();
 }
 async function loadAux() {
-  const [contAp, dms, isa, summon] = await Promise.all([
+  const [contAp, dms, summon, sru] = await Promise.all([
     apiJson('/api/continuous-ap/config').catch(() => null), apiJson('/api/driver-monitoring/config').catch(() => null),
-    apiJson('/api/isa-suppression/config').catch(() => null), apiJson('/api/summon/stats').catch(() => null)
+    apiJson('/api/summon/stats').catch(() => null), apiJson('/api/summon-range/stats').catch(() => null)
   ]);
-  if (contAp) S.contAp = contAp; if (dms) S.dms = dms; if (isa) S.isa = isa; if (summon) S.summon = summon;
+  if (contAp) S.contAp = contAp; if (dms) S.dms = dms; if (summon) S.summon = summon; if (sru) S.sru = sru;
   renderAux();
 }
 async function loadDrive() {
@@ -1695,7 +1700,7 @@ function renderFeatures() {
   qsa('#ctlApRegenSeg button').forEach(b => { b.disabled = !apOk; });
 }
 function renderAux() {
-  const c = S.contAp, d = S.dms, i = S.isa, s = S.summon;
+  const c = S.contAp, d = S.dms, s = S.summon, r = S.sru;
   if (c) {
     setSwitch($('ctlContAp'), c.enabled, c.supported === false);
     setSeg('ctlContApMethod', c.method != null ? c.method : 1, 'val');
@@ -1703,8 +1708,12 @@ function renderAux() {
     $('ctlContApSub').textContent = c.supported === false ? '当前车型不支持' : ((c.enabled ? '已开启' : '已关闭') + ' · ' + (c.methodName || '未设置') + (c.state ? ' · ' + c.state : ''));
   }
   if (d) { setSwitch($('ctlDms'), d.enabled, d.supported === false); $('ctlDmsSub').textContent = d.supported === false ? '当前车型不支持' : ((d.enabled ? '已开启' : '已关闭') + (d.active ? ' · 生效中' : '')); }
-  if (i && $('ctlIsa')) { setSwitch($('ctlIsa'), i.enabled, i.supported === false); if ($('ctlIsaSub')) $('ctlIsaSub').textContent = i.supported === false ? '当前车型不支持' : ((i.enabled ? '已开启' : '已关闭') + (i.active ? ' · 生效中' : '')); }
   if (s) { setSwitch($('ctlSummonTlssc'), s.tlssc, false); $('ctlSummonSub').textContent = s.tlssc ? '已开启 · 召唤时保持 TLSSC' : '已关闭'; }
+  if (r && $('ctlSru')) {
+    setSwitch($('ctlSru'), r.enabled, r.supported === false);
+    const stTxt = r.supported === false ? '当前车型不支持' : (!r.enabled ? '已关闭 · 消除车端距离校验' : (r.state === 'active' ? ('生效中 · 手机距离 ' + (r.stockM || 0) + ' m' + (r.goalFresh ? (' · 目标 ' + (r.goalM || 0) + ' m') : '')) : '已开启 · 等待召唤信号'));
+    if ($('ctlSruSub')) $('ctlSruSub').textContent = stTxt;
+  }
 }
 function renderDrive() {
   const p = S.pedalmap, pr = S.profile || {}, pmOk = pr.pedalMapSupported !== false;
@@ -2338,7 +2347,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.6.4') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '2.7.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -3125,6 +3134,24 @@ function openCanGpioDetail() {
   });
 }
 
+function openSruDetail() {
+  const html = '<div class="card" id="dtSruCard"><div class="status-line">读取无限距离召唤状态…</div></div>';
+  openSheet('detail', '无限距离召唤', html, async () => {
+    let r = {};
+    try { r = await apiJson('/api/summon-range/stats'); S.sru = r; renderAux(); } catch (e) { handleApiError(e); }
+    const stMap = { active: '生效中（正在同步定位）', standby: '待命（等待召唤 0x3DB）', off: '已关闭', unsupported: '当前车型不支持' };
+    const h = '<div class="card">'
+      + dRow('启用无限距离召唤', '在底盘 CAN 将 0x309 车辆坐标镜像回发至 0x3DB（10 Hz 心跳），消除车端超距中断', dSw('dtSruEn', r.enabled, r.supported === false))
+      + dInfo('dtSruSt', '运行状态', stMap[r.state] || r.state || '--')
+      + dInfo('dtSruDist', '实测手机距离 / 目标点距离', (r.stockValid ? (r.stockM + ' m') : '--') + ' / ' + (r.goalValid ? (r.goalM + ' m') : '--'))
+      + dInfo('dtSruRx', '底盘接收 (0x309 / 0x3DB / 0x3DC)', (r.rx309 || 0) + ' / ' + (r.rx3db || 0) + ' / ' + (r.rx3dc || 0))
+      + dInfo('dtSruTx', '回显 / 心跳 / 跳过 / 失败', (r.modified || 0) + ' / ' + (r.hb || 0) + ' / ' + (r.skipped || 0) + ' / ' + (r.txFail || 0))
+      + '</div><div class="mini-note">说明：消除车端（DAS）距离校验，避免地库漂移或行进中超距中止，完整保留松手即停安全机制；手机端 Tesla App 地图上的 85 米蓝圈为 App 本地绘制。</div>';
+    $('dtSruCard').outerHTML = h;
+    dToggle('dtSruEn', v => '/api/summon-range/update?enabled=' + v, '无限距离召唤已开启', '无限距离召唤已关闭', d => { S.sru = d; renderAux(); });
+  });
+}
+
 function openDetail(name) {
   switch (name) {
     case 'lighting': return openLightingDetail();
@@ -3132,6 +3159,7 @@ function openDetail(name) {
     case 'smartshift': return openSmartShiftDetail();
     case 'blink': return openBlinkDetail();
     case 'tlssc': return openTlsscDetail();
+    case 'sru': return openSruDetail();
     case 'preheat': return openPreheatDetail();
     case 'r79': return openR79Detail();
     case 'vision': return openVisionDetail();
@@ -3215,6 +3243,7 @@ function bindStatic() {
   qsa('#ctlContApMethod button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/continuous-ap/config?enabled=' + (S.contAp && S.contAp.enabled ? 1 : 0) + '&method=' + b.dataset.val, d => { S.contAp = d; renderAux(); }); });
   $('ctlDms').onchange = (e) => fastToggleAction(e.target, 'dms', optField('dms', 'enabled'), renderAux);
   $('ctlSummonTlssc').onchange = (e) => toggleAction(e.target, '/api/summon/tlssc-' + (e.target.checked ? 'enable' : 'disable'), d => { S.summon = d; renderAux(); });
+  if ($('ctlSru')) $('ctlSru').onchange = (e) => toggleAction(e.target, '/api/summon-range/update?enabled=' + (e.target.checked ? 1 : 0), d => { S.sru = d; renderAux(); });
   // drive & smartshift
   const smartRender = () => { renderSmartShift(); renderDrive(); };
   $('autoSmartShift').onchange = (e) => fastToggleAction(e.target, 'smartshift', optField('smartshift', 'gearAutomationEnabled'), smartRender);
@@ -3354,7 +3383,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '2.6.4') + ' · UI v' + (S.native.uiVersion || 21);
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '2.7.0') + ' · UI v' + (S.native.uiVersion || 21);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

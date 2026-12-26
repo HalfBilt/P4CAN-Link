@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v2.6.0-Link"
+#define FW_VERSION "v2.7.0-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -105,6 +105,7 @@
 #include "seat_control.h"
 #include "door_hazard.h"
 #include "module_switch.h"
+#include "summon_range_unlock.h"
 // No-Reboot 侧独有、上游没有的两个模块：Wi-Fi 中继（AP+STA+NAPT+DNS过滤）与独立抓包
 #include "p4_dns_filter.h"
 #include "p4_uplink.h"
@@ -270,6 +271,7 @@ void setup() {
   continuousApControlLoad();
   nagCfgLoad();
   summonCfgLoad();
+  sruLoad();
   ulcCfgLoadAndMigrate();
   retiredLabSpeedSettingsCleanup();
   visionControlCfgLoad();

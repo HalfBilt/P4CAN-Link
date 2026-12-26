@@ -914,6 +914,7 @@ body.p4-2027 .sheetback{background:rgba(15,23,42,.32)!important}
 <section class="card" id="experimentalSettingsCard">
 <div class="listrow clickable" data-panel="panelR79"><div><div class="listkey">R79 模式</div><div class="listdesc">配置 R79 时序和位策略。</div></div><span class="chev">›</span></div>
 <div class="listrow clickable" data-panel="panelTlssc"><div><div class="listkey">TLSSC</div><div class="listdesc">请求在 AP 期间启用红绿灯和停车标志控制。</div></div><span class="chev">›</span></div>
+<div class="listrow" id="sruRow"><div><div class="listkey">无限距离召唤</div><div class="listdesc" id="sruDesc">底盘 CAN 同步 0x309→0x3DB（10Hz），消除车端超距中断。</div></div><label class="toggle"><input id="sruToggle" type="checkbox"/><span class="track"></span></label></div>
 <div class="listrow" id="isaSuppressionRow" hidden><div><div class="listkey">ISA 提醒抑制</div><div class="listdesc" id="isaSuppressionDesc">减少自动辅助驾驶期间的 ISA 警告音。</div><div class="listdesc" id="isaSuppressionSaveState" aria-live="polite"></div></div><label class="toggle"><input id="isaSuppressionToggle" type="checkbox" disabled/><span class="track"></span></label></div>
 <div class="listrow" id="driverMonitoringRow"><div><div class="listkey">关闭驾驶员监控</div><div class="listdesc" id="driverMonitoringDesc">请求在自动辅助驾驶期间关闭车内摄像头监控。</div><div class="listdesc" id="driverMonitoringSaveState" aria-live="polite"></div></div><label class="toggle"><input id="driverMonitoringToggle" type="checkbox" disabled/><span class="track"></span></label></div>
 <div class="listrow clickable" data-panel="panelVisionControl"><div><div class="listkey">视觉限速控制</div><div class="listdesc">请求关闭视觉限速控制。</div></div><div class="rowRight"><span class="value" id="visionControlRowState">关闭</span><span class="chev">›</span></div></div>
@@ -4675,6 +4676,7 @@ if (page && !$('p4SettingsNew')) {
   $('p4OpenOta').onclick = function(){ openPanel('p4OtaPanel'); loadOtaInfo(); };
   $('p4OpenTools').onclick = function(){ openPanel('p4ToolsPanel'); loadCapture(); };
   $('p4OpenAbout').onclick = function(){ if (typeof window.openPanel === 'function') { try { window.openPanel('panelAbout'); return; } catch (e) {} } toast(T.aboutTip); };
+  (function initSruRow(){ var sw=$('sruToggle'),ds=$('sruDesc'); if(!sw) return; function draw(r){ if(!r) return; sw.disabled=(r.supported===false); sw.checked=!!r.enabled; if(ds) ds.textContent=r.supported===false?'当前车型不支持':(!r.enabled?'底盘 CAN 同步 0x309→0x3DB（10Hz），消除车端超距中断。':(r.state==='active'?('生效中 · 手机 '+((r.stockM||0)+' m')+(r.goalFresh?(' · 目标 '+(r.goalM||0)+' m'):'')+' · 心跳 '+(r.hb||0)):'已开启 · 待命（等待召唤信号）')); } function poll(){ fetch('/api/summon-range/stats',{cache:'no-store'}).then(function(x){return x.ok?x.json():null;}).then(draw).catch(function(){}); } sw.onchange=function(){ var v=sw.checked?1:0; sw.disabled=true; fetch('/api/summon-range/update?enabled='+v,{method:'POST'}).then(function(x){return x.ok?x.json():null;}).then(function(r){ if(r) draw(r); else poll(); }).catch(poll); }; poll(); setInterval(poll, 3000); })();
 }
 
 /* ══════════════ 2. Panels ══════════════ */
