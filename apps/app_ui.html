@@ -3,204 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#f3f6fa">
+<meta name="theme-color" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>P4CAN Link</title>
 <style>
 :root{
-  --bg:#f3f6fa;--card:#ffffff;--surface:#edf1f6;--ink:#131c2b;--muted:#6d7b91;--muted2:#9ba7b9;
-  --line:#e6ebf2;--line2:#eff3f8;
-  --blue:#176bfa;--blue-hi:#2a7cff;--blue-soft:rgba(23,107,250,.10);
-  --green:#34c759;--green-deep:#0cad79;--amber:#f59e0b;--red:#e2454d;--purple:#7c3aed;
-  --field:#f3f6fa;--radius:20px;--shadow:0 2px 12px rgba(19,28,43,.045);
+  --bg:#f2f2f7;--card:#ffffff;--surface:rgba(118,118,128,.12);--ink:#1c1c1e;--muted:#6e6e73;--muted2:#aeaeb2;
+  --line:rgba(60,60,67,.12);--line2:rgba(60,60,67,.09);
+  --blue:#007aff;--blue-hi:#0a84ff;--blue-soft:rgba(0,122,255,.10);
+  --green:#34c759;--green-deep:#248a3d;--amber:#ff9500;--red:#ff3b30;--purple:#af52de;
+  --field:#f2f2f7;--radius:18px;--shadow:0 1px 4px rgba(0,0,0,.04);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
   min-height:100vh;color:var(--ink);background:var(--bg);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",sans-serif;
-  font-size:14px;line-height:1.45;padding-bottom:calc(82px + env(safe-area-inset-bottom));
+  font-size:14px;line-height:1.45;padding-bottom:calc(86px + env(safe-area-inset-bottom));
   -webkit-font-smoothing:antialiased;
 }
 body.sheet-open{overflow:hidden}
 button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit;font-size:inherit}
-input,select,textarea{font-family:inherit;font-size:14.5px;color:var(--ink)}
+input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 [hidden]{display:none!important}
-.page{display:none;max-width:520px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px 24px}
+.page{display:none;max-width:540px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px 24px}
 .page.active{display:block;animation:fade .18s ease}
 @keyframes fade{from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
 
-/* top status bar (iOS translucent) */
-.conn-bar{position:sticky;top:0;z-index:60;margin:0;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:rgba(243,246,250,.86);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);border-bottom:1px solid rgba(19,28,43,.07);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink)}
+/* top status bar (iOS 18 translucent) */
+.conn-bar{position:sticky;top:0;z-index:60;margin:0;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:rgba(242,242,247,.84);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);border-bottom:.5px solid rgba(60,60,67,.12);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink)}
 .conn-bar .conn-dot{width:8px;height:8px;border-radius:50%;background:var(--muted2);flex:0 0 auto}
 .conn-bar .conn-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conn-bar button{background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:700;flex:0 0 auto;transition:.15s}
+.conn-bar button{background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:650;flex:0 0 auto;transition:.15s}
 .conn-bar button:active{transform:scale(.95)}
-.conn-bar.mode-both .conn-dot{background:var(--green-deep);box-shadow:0 0 0 3px rgba(12,173,121,.18)}
-.conn-bar.mode-wifi .conn-dot{background:var(--blue);box-shadow:0 0 0 3px rgba(23,107,250,.18)}
+.conn-bar.mode-both .conn-dot{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.20)}
+.conn-bar.mode-wifi .conn-dot{background:var(--blue);box-shadow:0 0 0 3px rgba(0,122,255,.18)}
 .conn-bar.mode-ble .conn-dot{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.18)}
-.conn-bar.mode-off{background:rgba(255,247,235,.94);color:#9a5200;border-bottom-color:#f3dfc0}
-.conn-bar.mode-off .conn-dot{background:var(--amber);box-shadow:0 0 0 3px rgba(245,158,11,.18)}
+.conn-bar.mode-off{background:rgba(255,247,235,.94);color:#9a5200;border-bottom-color:rgba(255,149,0,.22)}
+.conn-bar.mode-off .conn-dot{background:var(--amber);box-shadow:0 0 0 3px rgba(255,149,0,.20)}
 .conn-bar.mode-off button{background:var(--blue);color:#fff}
-.demo-badge{display:none!important;position:fixed;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:70;background:rgba(19,28,43,.84);color:#fff;font-size:11px;font-weight:600;padding:5px 12px;border-radius:999px;letter-spacing:.02em;pointer-events:none;white-space:nowrap;backdrop-filter:blur(8px)}
+.demo-badge{display:none!important;position:fixed;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:70;background:rgba(28,28,30,.84);color:#fff;font-size:11px;font-weight:600;padding:5px 12px;border-radius:999px;letter-spacing:.02em;pointer-events:none;white-space:nowrap;backdrop-filter:blur(8px)}
 
-/* Signature P4CAN-Fusion Obsidian-Sapphire Model Y Showcase Card */
-.my-showcase{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 16px;margin-top:4px;color:#fff;background:linear-gradient(155deg,#0b1325 0%,#142544 50%,#0d172a 100%);border:1px solid rgba(255,255,255,.10);box-shadow:0 18px 38px rgba(11,19,37,.24),0 4px 12px rgba(11,19,37,.12),inset 0 1px 0 rgba(255,255,255,.14)}
-.my-showcase:before{content:"";position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:92%;height:190px;border-radius:50%;background:radial-gradient(ellipse,rgba(45,135,255,.32) 0%,rgba(16,185,129,.08) 46%,rgba(11,19,37,0) 74%);pointer-events:none}
+/* Luminous Apple/Tesla Studio Hero Card for Pearl White Model Y */
+.my-showcase{position:relative;overflow:hidden;border-radius:24px;padding:20px 18px 16px;margin-top:4px;color:var(--ink);background:linear-gradient(168deg,#ffffff 0%,#f5f7fb 56%,#e6edf7 100%);border:.5px solid rgba(60,60,67,.10);box-shadow:0 12px 32px rgba(15,23,42,.065),0 2px 6px rgba(15,23,42,.03)}
+.my-showcase:before{content:"";position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:88%;height:170px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,122,255,.09) 0%,rgba(255,255,255,0) 72%);pointer-events:none}
 .my-head{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .model-wrap{min-width:0}
-.my-brand-tag{display:inline-flex;align-items:center;gap:6px;margin-bottom:5px;font-size:10px;font-weight:800;letter-spacing:.12em;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.24);padding:2.5px 9px;border-radius:999px}
-.my-brand-tag .dot{width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8}
-.model-name{font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
-.model-sub{font-size:12px;color:rgba(226,232,240,.72);font-weight:550;margin-top:3px}
-.ble-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:650;color:#fff;flex:0 0 auto;margin-top:2px;transition:.15s}
-.ble-pill:active{transform:scale(.95);background:rgba(255,255,255,.20)}
-.ble-dot{width:8px;height:8px;border-radius:50%;background:#94a3b8;flex:0 0 auto}
-.ble-dot.on{background:#34eb95;box-shadow:0 0 0 3px rgba(52,235,149,.26)}
-.ble-dot.warn{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.26)}
-.my-energy{position:relative;margin-top:14px;padding:11px 13px;border-radius:16px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.10)}
-.my-energy-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px;font-variant-numeric:tabular-nums}
-.my-soc{font-size:24px;font-weight:800;letter-spacing:-.03em;color:#fff;line-height:1}
-.my-range{font-size:13.5px;font-weight:650;color:#93c5fd}
-.my-energy-track{height:7px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
-.my-energy-track i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#10b981 0%,#34d399 60%,#38bdf8 100%);box-shadow:0 0 12px rgba(52,211,153,.55);transition:width .35s cubic-bezier(.22,1,.36,1)}
-.my-stage{position:relative;margin:8px -4px 4px;padding:4px 0 0}
-.my-car-svg{display:block;width:100%;height:auto;max-height:152px;filter:drop-shadow(0 10px 18px rgba(2,6,23,.48))}
-.my-dock{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.my-dock-cell{background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.10);border-radius:15px;padding:10px 6px;text-align:center}
-.my-dock-cell .v{font-size:19px;font-weight:800;letter-spacing:-.025em;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums;color:#fff}
-.my-dock-cell .v small{font-size:11px;font-weight:600;color:rgba(226,232,240,.72);margin-left:1px}
-.my-dock-cell .k{font-size:11px;color:rgba(203,213,225,.76);margin-top:3px;font-weight:550}
+.model-name{font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111827}
+.model-sub{font-size:12.5px;color:var(--muted);font-weight:550;margin-top:3px}
+.ble-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(118,118,128,.10);border:.5px solid rgba(60,60,67,.08);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650;color:var(--ink);flex:0 0 auto;margin-top:2px;transition:.15s}
+.ble-pill:active{transform:scale(.95);background:rgba(118,118,128,.18)}
+.ble-dot{width:8px;height:8px;border-radius:50%;background:#aeaeb2;flex:0 0 auto}
+.ble-dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.24)}
+.ble-dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(255,149,0,.24)}
+.my-stage{position:relative;margin:10px -6px 6px;padding:4px 6px 8px;display:flex;align-items:center;justify-content:center}
+.my-floor-shadow{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:78%;height:16px;border-radius:50%;background:radial-gradient(ellipse,rgba(15,23,42,.20) 0%,rgba(15,23,42,.06) 52%,rgba(15,23,42,0) 76%);pointer-events:none}
+.my-car-img{position:relative;display:block;width:100%;max-width:340px;height:auto;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(15,23,42,.12))}
+.my-energy{position:relative;margin-top:4px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.78);border:.5px solid rgba(60,60,67,.08);backdrop-filter:blur(8px)}
+.my-energy-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.my-soc{font-size:24px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1}
+.my-range{font-size:13.5px;font-weight:650;color:var(--blue)}
+.my-energy-track{height:7px;border-radius:999px;background:rgba(118,118,128,.14);overflow:hidden}
+.my-energy-track i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#34c759 0%,#30d158 62%,#00c7be 100%);transition:width .35s cubic-bezier(.22,1,.36,1)}
+.my-dock{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.my-dock-cell{background:rgba(255,255,255,.78);border:.5px solid rgba(60,60,67,.08);border-radius:14px;padding:10px 6px;text-align:center}
+.my-dock-cell .v{font-size:18px;font-weight:750;letter-spacing:-.025em;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
+.my-dock-cell .v small{font-size:11px;font-weight:600;color:var(--muted);margin-left:1px}
+.my-dock-cell .k{font-size:11px;color:var(--muted);margin-top:3px;font-weight:550}
 
-.page-title{font-size:30px;font-weight:800;letter-spacing:-.035em;padding:8px 2px 14px;color:var(--ink)}
-.sec-head{display:flex;align-items:center;justify-content:space-between;padding:20px 4px 9px}
-.sec-title{font-size:15.5px;font-weight:750;letter-spacing:-.015em;color:var(--ink)}
-.sec-action{font-size:12.5px;font-weight:650;color:var(--blue);display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--blue-soft)}
+.page-title{font-size:30px;font-weight:800;letter-spacing:-.035em;padding:8px 2px 12px;color:var(--ink)}
+/* iOS 18 Inset Grouped Section Header */
+.sec-head{display:flex;align-items:center;justify-content:space-between;padding:20px 14px 7px}
+.sec-title{font-size:13px;font-weight:650;letter-spacing:.01em;color:var(--muted)}
+.sec-action{font-size:12.5px;font-weight:600;color:var(--blue);display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--blue-soft)}
 .sec-action:active{opacity:.75}
-.sec-note{font-size:11.5px;color:var(--muted);font-weight:550}
+.sec-note{font-size:12px;color:var(--muted2);font-weight:500}
 
 /* connect hero (offline prompt) */
-.connect-hero{position:relative;overflow:hidden;margin-top:12px;border-radius:22px;padding:18px;color:#fff;background:linear-gradient(135deg,#1d78ff 0%,#1458d6 60%,#1046b5 100%);box-shadow:0 10px 26px rgba(23,107,250,.26)}
-.connect-hero:before{content:"";position:absolute;right:-40px;top:-50px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.24),rgba(255,255,255,0) 70%)}
+.connect-hero{position:relative;overflow:hidden;margin-top:12px;border-radius:20px;padding:18px;color:#fff;background:linear-gradient(135deg,#0a84ff 0%,#0066d6 100%);box-shadow:0 8px 22px rgba(0,122,255,.22)}
 .connect-hero-main{position:relative;display:flex;align-items:center;gap:12px}
-.connect-hero-icon{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;flex:0 0 auto}
+.connect-hero-icon{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:0 0 auto}
 .connect-hero-icon svg{width:22px;height:22px}
-.connect-hero-title{font-size:17px;font-weight:750;letter-spacing:-.01em}
-.connect-hero-sub{font-size:12px;color:rgba(255,255,255,.84);margin-top:2px;line-height:1.4}
+.connect-hero-title{font-size:16.5px;font-weight:700;letter-spacing:-.01em}
+.connect-hero-sub{font-size:12px;color:rgba(255,255,255,.86);margin-top:2px;line-height:1.4}
 .connect-hero-btns{position:relative;display:flex;gap:10px;margin-top:14px}
-.connect-hero-btns .btn{flex:1;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px);min-height:42px}
-.connect-hero-btns .btn.solid{background:#fff;color:var(--blue);border-color:#fff;font-weight:750;box-shadow:0 4px 12px rgba(0,0,0,.10)}
+.connect-hero-btns .btn{flex:1;background:rgba(255,255,255,.18);color:#fff;border:.5px solid rgba(255,255,255,.28);min-height:42px}
+.connect-hero-btns .btn.solid{background:#fff;color:var(--blue);border-color:#fff;font-weight:700}
 
-/* iOS grouped cards & rows */
-.card{background:var(--card);border-radius:22px;box-shadow:0 2px 12px rgba(15,23,42,.045),0 1px 2px rgba(15,23,42,.025);border:1px solid rgba(19,28,43,.06);overflow:hidden}
+/* iOS 18 Inset Grouped Cards & Rows (Kaiser-DMr Theme.swift style) */
+.card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);border:.5px solid rgba(60,60,67,.07);overflow:hidden}
 .card-pad{padding:16px}
 .card + .card{margin-top:12px}
-.card-title{font-size:16px;font-weight:750;letter-spacing:-.015em;color:var(--ink)}
-.card-sub{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;min-height:60px;position:relative}
-.row + .row{border-top:1px solid var(--line2)}
+.card-title{font-size:16px;font-weight:700;letter-spacing:-.015em;color:var(--ink)}
+.card-sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.42}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;min-height:54px;position:relative}
+.row + .row{border-top:0}
+.row + .row:before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--line)}
+.row:has(.icon-tile) + .row:has(.icon-tile):before{left:58px}
 .row-main{min-width:0;flex:1}
-.row-title{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
-.row-sub{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.42}
-.row-val{font-size:13px;color:var(--muted);font-weight:600;text-align:right;flex:0 0 auto;max-width:46%}
-.row-val.blue{color:var(--blue);font-weight:650}
+.row-title{font-size:15px;font-weight:550;letter-spacing:-.01em;color:var(--ink);line-height:1.3}
+.row-sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.38}
+.row-val{font-size:14px;color:var(--muted);font-weight:500;text-align:right;flex:0 0 auto;max-width:46%;font-variant-numeric:tabular-nums}
+.row-val.blue{color:var(--muted);font-weight:500}
 .row.clickable{cursor:pointer;transition:background .12s}
-.row.clickable:active{background:#f5f8fc}
+.row.clickable:active{background:#f2f2f7}
 
-/* iOS pastel rounded-square icon tiles */
-.icon-tile{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;background:#eaf2ff;color:var(--blue)}
-.icon-tile svg{width:19px;height:19px}
-.icon-tile.green{background:#e6f8f1;color:var(--green-deep)}
-.icon-tile.amber{background:#fff3e0;color:#e07b00}
-.icon-tile.red{background:#fdeef0;color:var(--red)}
-.icon-tile.purple{background:#f2ecff;color:var(--purple)}
+/* Unified 30x30 iOS Settings Icon Badges (Kaiser-DMr RowIcon) */
+.icon-tile{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;background:rgba(0,122,255,.11);color:var(--blue)}
+.icon-tile svg{width:16px;height:16px}
+.icon-tile.green{background:rgba(52,199,89,.13);color:var(--green-deep)}
+.icon-tile.amber{background:rgba(255,149,0,.13);color:#c96a00}
+.icon-tile.red{background:rgba(255,59,48,.12);color:var(--red)}
+.icon-tile.purple{background:rgba(175,82,222,.12);color:var(--purple)}
 
-.banner{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px 16px;border-radius:22px;color:var(--ink);background:#fff;border:1px solid rgba(19,28,43,.06);box-shadow:0 2px 12px rgba(15,23,42,.045),0 1px 2px rgba(15,23,42,.025);width:100%;text-align:left;transition:background .12s,transform .1s}
-.banner:active{background:#f5f8fc;transform:scale(.99)}
-.banner-icon{width:40px;height:40px;border-radius:13px;background:#eaf2ff;display:grid;place-items:center;flex:0 0 auto;color:var(--blue)}
-.banner-icon svg{width:20px;height:20px}
+.banner{display:flex;align-items:center;gap:12px;margin-top:12px;padding:13px 16px;border-radius:18px;color:var(--ink);background:#fff;border:.5px solid rgba(60,60,67,.07);box-shadow:var(--shadow);width:100%;text-align:left;transition:background .12s}
+.banner:active{background:#f2f2f7}
+.banner-icon{width:34px;height:34px;border-radius:9px;background:rgba(0,122,255,.11);display:grid;place-items:center;flex:0 0 auto;color:var(--blue)}
+.banner-icon svg{width:18px;height:18px}
 .banner-main{flex:1;min-width:0}
-.banner-title{font-size:15px;font-weight:700;letter-spacing:-.01em}
-.banner-sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.banner-arrow{font-size:19px;color:var(--muted2);flex:0 0 auto}
+.banner-title{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.banner-sub{font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.banner-arrow{font-size:18px;color:var(--muted2);flex:0 0 auto}
 
-/* quick actions (iOS Control Center 2.0 squircles) */
-.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px}
-.qa-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 2px;border-radius:16px;text-align:center;min-width:0}
-.qa-circle{width:60px;height:60px;border-radius:20px;background:#fff;border:1px solid rgba(19,28,43,.07);display:grid;place-items:center;color:var(--ink);box-shadow:0 4px 12px rgba(15,23,42,.055),0 1px 2px rgba(15,23,42,.03);transition:background .16s,color .16s,box-shadow .16s,transform .12s}
-.qa-circle svg{width:24px;height:24px}
-.qa-item.on .qa-circle{background:linear-gradient(150deg,#2d82ff 0%,#176bfa 100%);color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(23,107,250,.34)}
-.qa-item:active .qa-circle{transform:scale(.92)}
+/* quick actions (iOS 18 HomeKit 2-column full-fill tiles) */
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qa-item{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:16px;text-align:left;min-width:0;background:#fff;border:.5px solid rgba(60,60,67,.07);box-shadow:var(--shadow);transition:background .16s,border-color .16s,transform .12s}
+.qa-item:last-child:nth-child(odd){grid-column:1 / -1}
+.qa-item:active{transform:scale(.97)}
+.qa-item.on{background:rgba(0,122,255,.085);border-color:rgba(0,122,255,.24)}
+.qa-circle{width:38px;height:38px;border-radius:11px;background:rgba(118,118,128,.11);display:grid;place-items:center;flex:0 0 auto;color:var(--ink);transition:background .16s,color .16s,box-shadow .16s}
+.qa-circle svg{width:19px;height:19px}
+.qa-item.on .qa-circle{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(0,122,255,.28)}
+.qa-item.on .qa-circle.green{background:var(--green);box-shadow:0 4px 12px rgba(52,199,89,.28)}
+.qa-item.on .qa-circle.amber{background:var(--amber);box-shadow:0 4px 12px rgba(255,149,0,.28)}
+.qa-item.on .qa-circle.red{background:var(--red);box-shadow:0 4px 12px rgba(255,59,48,.26)}
+.qa-item.on .qa-circle.purple{background:var(--purple);box-shadow:0 4px 12px rgba(175,82,222,.26)}
 .qa-item.busy .qa-circle{opacity:.55}
 .qa-item.disabled{opacity:.38;pointer-events:none}
-.qa-label{font-size:12px;font-weight:650;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-.qa-sub{font-size:10.5px;color:var(--muted);line-height:1.3;min-height:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
-.qa-item.on .qa-sub{color:var(--blue);font-weight:650}
+.qa-meta{display:flex;flex-direction:column;min-width:0;flex:1}
+.qa-label{font-size:14px;font-weight:650;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.qa-sub{font-size:11.5px;color:var(--muted);line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.qa-item.on .qa-sub{color:var(--blue);font-weight:600}
 
-.device-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;margin-top:0;border-radius:22px;background:#fff;border:1px solid rgba(19,28,43,.06);box-shadow:0 2px 12px rgba(15,23,42,.045),0 1px 2px rgba(15,23,42,.025)}
+.device-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;margin-top:0;border-radius:18px;background:#fff;border:.5px solid rgba(60,60,67,.07);box-shadow:var(--shadow)}
 .device-strip .left{display:flex;align-items:center;gap:12px;min-width:0}
-.device-strip .title{font-size:15px;font-weight:650}
-.device-strip .sub{font-size:12px;color:var(--muted);margin-top:1px}
-.device-strip .right{display:flex;align-items:center;gap:4px;font-size:13.5px;font-weight:700;color:var(--blue);flex:0 0 auto;font-variant-numeric:tabular-nums}
+.device-strip .title{font-size:15px;font-weight:600}
+.device-strip .sub{font-size:12.5px;color:var(--muted);margin-top:1px}
+.device-strip .right{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:650;color:var(--blue);flex:0 0 auto;font-variant-numeric:tabular-nums}
 
-/* authentic iOS 18 Switch (crystal clear ON/OFF) */
-.switch{position:relative;display:inline-block;width:52px;height:32px;flex:0 0 auto;vertical-align:middle}
+/* authentic iOS 18 Switch */
+.switch{position:relative;display:inline-block;width:51px;height:31px;flex:0 0 auto;vertical-align:middle}
 .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;z-index:2;cursor:pointer}
-.switch span{position:absolute;inset:0;border-radius:999px;background:#d6dde8;border:1px solid rgba(19,28,43,.06);transition:background .22s cubic-bezier(.4,0,.2,1),border-color .22s}
-.switch span:after{content:"";position:absolute;width:26px;height:26px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.16),0 1px 1px rgba(0,0,0,.12);transition:transform .22s cubic-bezier(.4,0,.2,1)}
-.switch input:checked + span{background:var(--green);border-color:rgba(52,199,89,.25)}
+.switch span{position:absolute;inset:0;border-radius:999px;background:rgba(120,120,128,.20);transition:background .22s cubic-bezier(.4,0,.2,1)}
+.switch span:after{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.10);transition:transform .22s cubic-bezier(.4,0,.2,1)}
+.switch input:checked + span{background:var(--green)}
 .switch input:checked + span:after{transform:translateX(20px)}
 .switch input:disabled + span{opacity:.42}
 .switch.busy span{opacity:.58}
 .switch.sm{width:44px;height:26px}
-.switch.sm span:after{width:20px;height:20px}
+.switch.sm span:after{width:22px;height:22px}
 .switch.sm input:checked + span:after{transform:translateX(18px)}
 
-/* authentic iOS Segmented Control */
-.seg{display:flex;gap:3px;padding:3.5px;border-radius:13px;background:var(--surface);width:100%;border:1px solid rgba(19,28,43,.04)}
-.seg button{flex:1;padding:9px 6px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;transition:background .16s,color .16s,box-shadow .16s}
-.seg button.on{background:#fff;color:var(--blue);font-weight:750;box-shadow:0 2px 6px rgba(19,28,43,.10),0 1px 2px rgba(19,28,43,.05)}
+/* authentic iOS 18 Segmented Control */
+.seg{display:flex;gap:2px;padding:2.5px;border-radius:10px;background:var(--surface);width:100%}
+.seg button{flex:1;padding:7px 6px;border-radius:8px;font-size:13px;font-weight:550;color:var(--ink);white-space:nowrap;transition:background .16s,color .16s,box-shadow .16s}
+.seg button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 2px 6px rgba(0,0,0,.10),0 .5px 1px rgba(0,0,0,.06)}
 .seg button:disabled{opacity:.38}
 
-/* authentic iOS Buttons & Inputs (UI147 tokens) */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 15px;border-radius:13px;background:var(--surface);color:var(--ink);font-size:13.5px;font-weight:650;border:1px solid #e1e6ef;transition:transform .12s,background .15s,opacity .15s;white-space:nowrap}
-.btn:active{transform:scale(.97);opacity:.86}
-.btn.primary{background:linear-gradient(180deg,var(--blue-hi) 0%,var(--blue) 100%);color:#fff;border-color:transparent;font-weight:700;box-shadow:0 4px 14px rgba(23,107,250,.26)}
-.btn.tinted{background:var(--blue-soft);color:var(--blue);border-color:rgba(23,107,250,.18);font-weight:700}
-.btn.ghost{background:#fff;color:var(--ink);border-color:#dce2ec;box-shadow:0 1px 3px rgba(19,28,43,.04)}
-.btn.danger{background:rgba(226,69,77,.09);color:var(--red);border-color:rgba(226,69,77,.22);font-weight:700}
-.btn.sm{min-height:36px;padding:7px 12px;font-size:12.5px;border-radius:11px}
-.btn.lg{min-height:48px;padding:13px 16px;font-size:15px;border-radius:14px}
+/* authentic iOS 18 Buttons & Inputs */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 14px;border-radius:12px;background:rgba(118,118,128,.12);color:var(--ink);font-size:14px;font-weight:600;border:0;transition:transform .12s,background .15s,opacity .15s;white-space:nowrap}
+.btn:active{transform:scale(.97);opacity:.82}
+.btn.primary{background:var(--blue);color:#fff;font-weight:650}
+.btn.tinted{background:var(--blue-soft);color:var(--blue);font-weight:650}
+.btn.ghost{background:rgba(0,122,255,.09);color:var(--blue);font-weight:600}
+.btn.danger{background:rgba(255,59,48,.10);color:var(--red);font-weight:650}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:10px}
+.btn.lg{min-height:48px;padding:12px 16px;font-size:15.5px;border-radius:14px}
 .btn.block{width:100%}
-.btn:disabled{opacity:.4;box-shadow:none}
+.btn:disabled{opacity:.38}
 .btn-row{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px 16px}
 .btn-row .btn{flex:1;min-width:104px}
-.input{width:100%;min-height:46px;border:1.5px solid #e2e8f0;background:var(--field);border-radius:13px;padding:11px 14px;outline:0;font-size:14.5px;color:var(--ink);transition:border-color .15s,background .15s,box-shadow .15s}
-.input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(23,107,250,.14)}
-.field{padding:0 16px 14px}
-.field label{display:block;font-size:12px;color:var(--muted);font-weight:650;margin-bottom:6px}
+.input{width:100%;min-height:44px;border:.5px solid rgba(60,60,67,.16);background:var(--field);border-radius:11px;padding:10px 13px;outline:0;font-size:15px;color:var(--ink);transition:border-color .15s,background .15s,box-shadow .15s}
+.input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(0,122,255,.15)}
+.field{padding:10px 16px 14px}
+.field label{display:block;font-size:12.5px;color:var(--muted);font-weight:550;margin-bottom:6px}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 14px}
-.status-line{font-size:12px;color:var(--muted);line-height:1.5;padding:0 16px 14px}
+.status-line{font-size:12.5px;color:var(--muted);line-height:1.48;padding:4px 16px 14px}
 .status-line.good{color:var(--green-deep)}
 .status-line.warn{color:#c96a00}
 .status-line.bad{color:var(--red)}
-.kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px;border-top:1px solid var(--line2);font-size:13px}
-.kv:first-of-type{border-top:0}
-.kv b{font-weight:550;color:var(--muted);font-size:12.5px}
-.kv span{font-weight:650;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
-.mini-note{font-size:12px;color:var(--muted);line-height:1.55;padding:10px 16px 14px}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px;position:relative;font-size:14px}
+.kv + .kv:before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--line)}
+.kv b{font-weight:500;color:var(--ink);font-size:14px}
+.kv span{font-weight:550;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mini-note{font-size:12.5px;color:var(--muted);line-height:1.5;padding:10px 16px 14px}
 
-/* car page */
-.tire-card{padding:16px 14px 18px}
-.tire-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px}
-.tire-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-top:4px}
-.tire-col{display:flex;flex-direction:column;gap:34px}
-.tire-col.right{text-align:right}
-.tire{display:flex;flex-direction:column;gap:1px}
-.tire .k{font-size:11.5px;color:var(--muted);font-weight:550}
-.tire .v{font-size:23px;font-weight:750;letter-spacing:-.025em;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tire .t{font-size:11px;color:var(--muted)}
-.tire-car{width:92px;display:block;filter:drop-shadow(0 5px 8px rgba(19,28,43,.12))}
+/* car page: Kaiser-DMr 2x2 TPMS grid */
+.tire-card{padding:16px}
+.tire-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.tire-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tire{display:flex;flex-direction:column;gap:4px;padding:13px 14px;border-radius:14px;background:#f2f2f7;border:.5px solid rgba(60,60,67,.06);transition:background .18s,border-color .18s}
+.tire-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tire .k{font-size:12.5px;color:var(--muted);font-weight:600}
+.tire .pos{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted2);background:rgba(118,118,128,.12);padding:1.5px 6px;border-radius:6px}
+.tire .v{font-size:26px;font-weight:750;letter-spacing:-.03em;line-height:1.15;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:2px}
+.tire .t{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:500}
+.tire.low{background:rgba(255,149,0,.11);border-color:rgba(255,149,0,.28)}
+.tire.low .v{color:#c96a00}
+.tire.low .pos{background:rgba(255,149,0,.18);color:#c96a00}
 .batt-stats{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 16px 12px;gap:6px}
 .batt-stat .v{font-size:24px;font-weight:750;letter-spacing:-.03em;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
 .batt-stat .v small{font-size:11.5px;font-weight:600;color:var(--muted);margin-left:1px}
@@ -237,14 +247,23 @@ input,select,textarea{font-family:inherit;font-size:14.5px;color:var(--ink)}
 .dev-ble-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.26);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650;flex:0 0 auto;backdrop-filter:blur(6px)}
 .dev-ble-pill:active{background:rgba(255,255,255,.28)}
 .dev-buses{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.dev-bus{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;min-width:0;min-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box}
-.dev-bus .n{font-size:10.5px;color:var(--muted);font-weight:650;white-space:nowrap;line-height:1.2}
-.dev-bus .r{font-size:13px;font-weight:750;margin-top:3px;white-space:nowrap;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
-.dev-bus .s{font-size:10.5px;color:var(--muted);margin-top:4px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;line-height:1.2;max-width:100%;font-weight:600}
+.dev-bus{background:var(--field);border:.5px solid rgba(60,60,67,.07);border-radius:14px;padding:10px 6px 9px;text-align:center;min-width:0;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box}
+.dev-bus .n{font-size:10px;color:var(--muted2);font-weight:700;letter-spacing:.03em;white-space:nowrap;line-height:1.2}
+.dev-bus .r{font-size:13px;font-weight:750;margin-top:1px;white-space:nowrap;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.dev-bus .s{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;line-height:1.2;max-width:100%;font-weight:600;font-variant-numeric:tabular-nums}
+.dev-bus .bus-io{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:4px;font-size:10px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dev-bus .bus-err{margin-top:3px;font-size:9.5px;font-weight:700;padding:1.5px 6px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dev-bus .bus-err.ok{background:rgba(52,199,89,.12);color:var(--green-deep)}
+.dev-bus .bus-err.warn{background:rgba(255,149,0,.15);color:#c96a00}
+.dev-bus .bus-err.bad{background:rgba(255,59,48,.14);color:var(--red)}
 .dev-hero .dev-bus{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.18);backdrop-filter:blur(6px)}
-.dev-hero .dev-bus .n{color:rgba(255,255,255,.76)}
+.dev-hero .dev-bus .n{color:rgba(255,255,255,.70)}
 .dev-hero .dev-bus .r{color:#fff}
-.dev-hero .dev-bus .s{color:rgba(255,255,255,.88)}
+.dev-hero .dev-bus .s{color:rgba(255,255,255,.90)}
+.dev-hero .dev-bus .bus-io{color:rgba(255,255,255,.80)}
+.dev-hero .dev-bus .bus-err.ok{background:rgba(46,229,141,.20);color:#d8ffe9}
+.dev-hero .dev-bus .bus-err.warn{background:rgba(251,191,36,.26);color:#fff5d6}
+.dev-hero .dev-bus .bus-err.bad{background:rgba(255,59,48,.32);color:#ffe4e2}
 .home-bus-card .dev-buses{margin:0;padding:8px 14px 14px}
 .dev-hero #devBuses{margin:14px 0 0}
 .dev-bus .s i{width:7px;height:7px;border-radius:50%;background:#c2cbd8;display:inline-block;flex:0 0 auto}
@@ -454,11 +473,15 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <section class="my-showcase">
     <div class="my-head">
       <div class="model-wrap">
-        <div class="my-brand-tag"><span class="dot"></span>P4CAN FUSION</div>
         <div class="model-name" id="homeModel">Model Y</div>
-        <div class="model-sub" id="homeModelSub">2022 款 · Model Y Legacy</div>
+        <div class="model-sub" id="homeModelSub">2022 款 · Pearl White</div>
       </div>
       <button class="ble-pill" id="homeBlePill"><i class="ble-dot" id="homeBleDot"></i><span id="homeBleText">连接中…</span></button>
+    </div>
+
+    <div class="my-stage">
+      <div class="my-floor-shadow" aria-hidden="true"></div>
+      <img class="my-car-img" src="car-modely-white.webp" alt="2022 Tesla Model Y">
     </div>
 
     <div class="my-energy">
@@ -467,131 +490,6 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
         <div class="my-range" id="homeRange">-- km</div>
       </div>
       <div class="my-energy-track"><i id="homeSocBar"></i></div>
-    </div>
-
-    <div class="my-stage">
-      <svg class="my-car-svg" viewBox="0 0 640 235" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tesla Model Y">
-        <defs>
-          <linearGradient id="myBodyGrad" x1="120" y1="35" x2="540" y2="185" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#f8fbff"/>
-            <stop offset="38%" stop-color="#e3ebf8"/>
-            <stop offset="72%" stop-color="#c3d2e8"/>
-            <stop offset="100%" stop-color="#96abc9"/>
-          </linearGradient>
-          <linearGradient id="myLowerGrad" x1="100" y1="130" x2="550" y2="175" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#b8c9e2"/>
-            <stop offset="50%" stop-color="#dde7f6"/>
-            <stop offset="100%" stop-color="#8da3c2"/>
-          </linearGradient>
-          <linearGradient id="myGlassGrad" x1="185" y1="32" x2="465" y2="108" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#2a3d5f"/>
-            <stop offset="45%" stop-color="#111d33"/>
-            <stop offset="100%" stop-color="#070d19"/>
-          </linearGradient>
-          <linearGradient id="myGlassSheen" x1="220" y1="30" x2="360" y2="102" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="rgba(255,255,255,.32)"/>
-            <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
-          </linearGradient>
-          <radialGradient id="myHeadGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#a6dcff" stop-opacity=".95"/>
-            <stop offset="45%" stop-color="#3898ff" stop-opacity=".45"/>
-            <stop offset="100%" stop-color="#3898ff" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="myTailGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#ff6b6b" stop-opacity=".85"/>
-            <stop offset="100%" stop-color="#ff3b30" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="myFloorGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#2d7eff" stop-opacity=".30"/>
-            <stop offset="65%" stop-color="#10254a" stop-opacity=".18"/>
-            <stop offset="100%" stop-color="#050b18" stop-opacity="0"/>
-          </radialGradient>
-          <linearGradient id="myRimGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#4e5d75"/>
-            <stop offset="50%" stop-color="#1c2536"/>
-            <stop offset="100%" stop-color="#37455c"/>
-          </linearGradient>
-        </defs>
-
-        <!-- ambient studio ground reflection -->
-        <ellipse cx="322" cy="198" rx="268" ry="20" fill="url(#myFloorGlow)"/>
-        <ellipse cx="322" cy="194" rx="236" ry="9" fill="#030711" opacity=".88"/>
-
-        <!-- lower aerodynamic rocker & diffuser -->
-        <path d="M84 156 L552 156 L544 173 Q534 178 518 178 L122 178 Q98 178 88 168 Z" fill="#121c2e"/>
-
-        <!-- sculpted Model Y fastback body -->
-        <path d="M74 146
-                 C72 132 76 118 89 109
-                 L112 96
-                 C144 62 198 34 276 28
-                 C348 22 412 36 462 66
-                 C496 86 525 94 552 103
-                 C569 109 576 122 575 138
-                 C574 152 566 163 548 166
-                 L524 166
-                 C520 132 496 114 464 114
-                 C432 114 408 134 404 166
-                 L234 166
-                 C230 132 206 114 174 114
-                 C142 114 118 134 114 166
-                 L92 166
-                 C78 165 75 156 74 146 Z"
-              fill="url(#myBodyGrad)"/>
-
-        <!-- crisp side shoulder highlight & lower crease -->
-        <path d="M98 114 C168 102 284 96 422 101 C478 103 526 111 564 122" stroke="rgba(255,255,255,.78)" stroke-width="2" stroke-linecap="round"/>
-        <path d="M236 146 C302 149 354 148 402 142" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round"/>
-        <path d="M238 158 L400 158" stroke="#647896" stroke-width="1.4" opacity=".6"/>
-
-        <!-- panoramic glasshouse -->
-        <path d="M168 94
-                 C204 56 254 38 318 37
-                 C376 36 426 52 466 84
-                 C472 89 470 96 461 97
-                 L180 99
-                 C169 99 164 98 168 94 Z"
-              fill="url(#myGlassGrad)" stroke="#23324d" stroke-width="1.5"/>
-        <!-- glass reflection sheen -->
-        <path d="M196 89 C226 59 266 45 316 44 L348 45 C312 63 276 80 236 92 Z" fill="url(#myGlassSheen)"/>
-        <!-- B-pillar & C-pillar -->
-        <path d="M312 38 L304 97" stroke="#0b1322" stroke-width="7"/>
-        <path d="M406 54 L392 96" stroke="#0b1322" stroke-width="5"/>
-        <!-- flush matte-black door handles -->
-        <rect x="274" y="109" width="22" height="4.2" rx="2.1" fill="#182234"/>
-        <rect x="372" y="108" width="21" height="4.2" rx="2.1" fill="#182234"/>
-        <!-- side mirror -->
-        <path d="M432 95 C436 86 448 84 456 88 C459 90 458 96 452 97 L434 98 Z" fill="#dce6f5" stroke="#8ea3c2" stroke-width="1"/>
-
-        <!-- front LED matrix headlight & glow -->
-        <ellipse cx="556" cy="117" rx="34" ry="18" fill="url(#myHeadGlow)"/>
-        <path d="M518 112 C536 109 554 111 566 118 C556 122 536 121 518 117 Z" fill="#eef8ff"/>
-        <path d="M522 114 C538 112 552 113 563 118" stroke="#6ec6ff" stroke-width="2" stroke-linecap="round"/>
-
-        <!-- rear LED taillight & glow -->
-        <ellipse cx="84" cy="121" rx="22" ry="14" fill="url(#myTailGlow)"/>
-        <path d="M77 116 C86 114 96 115 103 119 C96 123 85 124 76 122 Z" fill="#ff544a"/>
-
-        <!-- rear wheel (20" Induction style) -->
-        <g transform="translate(174 164)">
-          <circle r="39" fill="#0d1320"/>
-          <circle r="34" fill="#182030" stroke="#2d394f" stroke-width="2"/>
-          <circle r="27" fill="url(#myRimGrad)" stroke="#62738f" stroke-width="1.5"/>
-          <circle r="21" fill="none" stroke="#8597b3" stroke-width="1.2" stroke-dasharray="6 5"/>
-          <circle r="9" fill="#131b2a" stroke="#90a3bf" stroke-width="1.5"/>
-          <circle r="3" fill="#c7d6ec"/>
-        </g>
-
-        <!-- front wheel (20" Induction style) -->
-        <g transform="translate(464 164)">
-          <circle r="39" fill="#0d1320"/>
-          <circle r="34" fill="#182030" stroke="#2d394f" stroke-width="2"/>
-          <circle r="27" fill="url(#myRimGrad)" stroke="#62738f" stroke-width="1.5"/>
-          <circle r="21" fill="none" stroke="#8597b3" stroke-width="1.2" stroke-dasharray="6 5"/>
-          <circle r="9" fill="#131b2a" stroke="#90a3bf" stroke-width="1.5"/>
-          <circle r="3" fill="#c7d6ec"/>
-        </g>
-      </svg>
     </div>
 
     <div class="my-dock">
@@ -617,10 +515,10 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="stat-grid" id="homeAutoStats">
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsAp">--</div><div class="k">AP 状态</div></div>
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsTorque">--</div><div class="k">原厂扭矩</div></div>
-      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsNag">--</div><div class="k">NAG</div></div>
+      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsNag">--</div><div class="k">握力抑制</div></div>
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsBlink">--</div><div class="k">转向灯</div></div>
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsTlssc">--</div><div class="k">TLSSC</div></div>
-      <div class="stat-cell tap" data-open-detail="lane"><div class="v" id="hsAlc">--</div><div class="k">越野 ALC</div></div>
+      <div class="stat-cell tap" data-open-detail="lane"><div class="v" id="hsAlc">--</div><div class="k">全路况 ALC</div></div>
       <div class="stat-cell tap" data-open-detail="sru"><div class="v" id="hsSru">--</div><div class="k">无限召唤</div></div>
       <div class="stat-cell tap" data-open-detail="r79"><div class="v" id="hsR79">--</div><div class="k">R79 注入</div></div>
     </div>
@@ -681,11 +579,11 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
       <div class="field"><label>触发车门</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="dhzFL" checked>左前</label><label><input type="checkbox" id="dhzFR" checked>右前</label><label><input type="checkbox" id="dhzRL" checked>左后</label><label><input type="checkbox" id="dhzRR" checked>右后</label></div></div>
       <div class="field"><label>最短点亮时长</label><div class="seg" id="autoDoorHzHold"><button data-hold="0">关门即灭</button><button data-hold="2">2 秒</button><button data-hold="5">5 秒</button><button data-hold="10">10 秒</button><button data-hold="30">30 秒</button><button data-hold="forever">一直闪</button></div></div>
       <div class="status-line" id="autoDoorHzDetail">通过原车 0x3C2 双闪按键帧闭环控制，车主手动操作会立即让出控制权。</div>
-      <div class="row" style="border-top:1px solid var(--line)"><div class="row-main"><div class="row-title">开门取消</div><div class="row-sub" id="ctlDoorCancelSub">开门时自动取消相关功能</div></div><label class="switch"><input type="checkbox" id="ctlDoorCancel"><span></span></label></div>
+      <div class="row" style="border-top:1px solid var(--line)"><div class="row-main"><div class="row-title">开门自动取消</div><div class="row-sub" id="ctlDoorCancelSub">主驾开门时自动取消当前辅助保持状态</div></div><label class="switch"><input type="checkbox" id="ctlDoorCancel"><span></span></label></div>
     </div>
   </div>
 
-  <!-- 座椅：主/副驾四轴 + 主驾腰托 + 两档记忆 -->
+  <!-- 座椅：主/副驾四轴 + 主/副驾四向腰托 + 两档记忆 -->
   <div class="cat-panel" data-cat-panel="seat" hidden>
     <div class="seg seat-tabs" id="seatSideSeg"><button data-side="R" class="on">副驾座椅</button><button data-side="L">主驾座椅</button></div>
     <div class="card seat-status-card">
@@ -725,7 +623,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
   </div>
 
-  <!-- 动力与温控：踏板动力 / 电池预热 / S3XY 蓝牙按键 -->
+  <!-- 动力与温控：踏板动力 / 电池预热 -->
   <div class="cat-panel" data-cat-panel="drive" hidden>
     <div class="card">
       <div class="card-pad" style="padding-bottom:4px"><div class="card-title">踏板与动力响应</div><div class="card-sub">加速踏板映射与动能回收策略</div></div>
@@ -795,27 +693,15 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   </div>
 
   <div class="card tire-card">
-    <div class="tire-head"><div class="card-title">轮胎压力</div><button class="btn sm" id="carTireUnit">bar ⌄</button></div>
+    <div class="tire-head">
+      <div><div class="card-title">轮胎压力</div><div class="card-sub">四轮实时胎压与胎温 · 低于 2.50 bar 自动提醒</div></div>
+      <button class="btn sm" id="carTireUnit">bar ⌄</button>
+    </div>
     <div class="tire-grid">
-      <div class="tire-col">
-        <div class="tire"><div class="k">左前</div><div class="v" id="carTireFL">--</div><div class="t">--</div></div>
-        <div class="tire"><div class="k">左后</div><div class="v" id="carTireRL">--</div><div class="t">--</div></div>
-      </div>
-      <svg class="tire-car" viewBox="0 0 120 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs><linearGradient id="tc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8f0fa"/><stop offset="1" stop-color="#b9cbe0"/></linearGradient></defs>
-        <rect x="20" y="14" width="80" height="192" rx="36" fill="url(#tc)" stroke="#8ea5c2" stroke-width="2"/>
-        <rect x="32" y="52" width="56" height="86" rx="18" fill="#2a3a50" opacity=".88"/>
-        <rect x="36" y="58" width="48" height="30" rx="10" fill="#6b86a8" opacity=".7"/>
-        <rect x="36" y="102" width="48" height="30" rx="10" fill="#6b86a8" opacity=".55"/>
-        <rect x="28" y="146" width="64" height="12" rx="6" fill="#7f9ab9" opacity=".6"/>
-        <rect x="14" y="42" width="10" height="26" rx="5" fill="#1b2433"/><rect x="96" y="42" width="10" height="26" rx="5" fill="#1b2433"/>
-        <rect x="14" y="150" width="10" height="26" rx="5" fill="#1b2433"/><rect x="96" y="150" width="10" height="26" rx="5" fill="#1b2433"/>
-        <rect x="36" y="200" width="48" height="8" rx="4" fill="#ef4444" opacity=".75"/>
-      </svg>
-      <div class="tire-col right">
-        <div class="tire"><div class="k">右前</div><div class="v" id="carTireFR">--</div><div class="t">--</div></div>
-        <div class="tire"><div class="k">右后</div><div class="v" id="carTireRR">--</div><div class="t">--</div></div>
-      </div>
+      <div class="tire"><div class="tire-top"><span class="k">左前</span><span class="pos">FL</span></div><div class="v" id="carTireFL">--</div><div class="t">--</div></div>
+      <div class="tire"><div class="tire-top"><span class="k">右前</span><span class="pos">FR</span></div><div class="v" id="carTireFR">--</div><div class="t">--</div></div>
+      <div class="tire"><div class="tire-top"><span class="k">左后</span><span class="pos">RL</span></div><div class="v" id="carTireRL">--</div><div class="t">--</div></div>
+      <div class="tire"><div class="tire-top"><span class="k">右后</span><span class="pos">RR</span></div><div class="v" id="carTireRR">--</div><div class="t">--</div></div>
     </div>
   </div>
 
@@ -836,17 +722,17 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 <!-- ══════════ 智驾 ══════════ -->
 <main class="page" id="page-auto" data-tab="auto">
   <div class="page-title">智驾</div>
-  <div class="sec-head"><div class="sec-title">核心辅助驾驶</div><span class="sec-note">唯一主入口 · 开关与参数合一</span></div>
+  <div class="sec-head"><div class="sec-title">核心辅助驾驶</div><span class="sec-note">辅助驾驶与变道控制</span></div>
   <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">NAG 防握力提醒抑制</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
-    <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A</button><button data-nagmode="1">B</button><button data-nagmode="3">C</button><button data-nagmode="7">H</button></div></div>
+    <div class="row"><div class="row-main"><div class="row-title">AP 方向盘提醒抑制（Nag Killer）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
+    <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">抑制模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A 标准</button><button data-nagmode="1">B 轻柔</button><button data-nagmode="3">C 响应</button><button data-nagmode="7">H 接管</button></div></div>
     <div class="status-line" id="autoNagDetail"></div>
-    <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">Nag Killer 详细参数</div><div class="row-sub">方法/波形 · 扭矩右滚轮 · TSL9 序列/输入辅助</div></div><span class="row-val">设置 ›</span></div>
-    <div class="row clickable" data-open-detail="nagh"><div class="row-main"><div class="row-title">Nag 人工接管（Mode H）</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 策略/阈值 · 视觉救援</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">方向盘提醒抑制详细参数</div><div class="row-sub">方法/波形 · 扭矩右滚轮 · TSL9 序列/输入辅助</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-open-detail="nagh"><div class="row-main"><div class="row-title">人工接管策略（Mode H）</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 策略/阈值 · 视觉救援</div></div><span class="row-val">设置 ›</span></div>
   </div>
   <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">连续 AP（自动辅助驾驶续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
-    <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">连续 AP 触发方式</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
+    <div class="row"><div class="row-main"><div class="row-title">连续 AP（变道后自动续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
+    <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">续接触发方式</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
   </div>
   <div class="card">
     <div class="row"><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
@@ -859,9 +745,9 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="row clickable" data-open-detail="blink"><div class="row-main"><div class="row-title">自动转向灯详细参数</div><div class="row-sub">NOA 稳定时间 · 取消暂停 · 发送模式</div></div><span class="row-val">设置 ›</span></div>
   </div>
   <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">TLSSC 免重启（0x331 缓存回放）</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
-    <div class="row"><div class="row-main"><div class="row-title">召唤 TLSSC（红绿灯控制）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
-    <div class="row"><div class="row-main"><div class="row-title">无限距离召唤（0x3DB 定位同步）</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
+    <div class="row"><div class="row-main"><div class="row-title">TLSSC 免重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
+    <div class="row"><div class="row-main"><div class="row-title">红绿灯召唤（TLSSC）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
+    <div class="row"><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
     <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
     <div class="btn-row" style="padding-top:0"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
     <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">TLSSC 高速门控与 NOA 屏蔽</div><div class="row-sub">0x331 回放策略与统计详情</div></div><span class="row-val">设置 ›</span></div>
@@ -871,7 +757,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="card">
     <div class="row"><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
     <div class="row clickable" data-open-detail="dms"><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
-    <div class="row clickable" data-open-detail="lane"><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 越野/盲区</div></div><span class="row-val">设置 ›</span></div>
+    <div class="row clickable" data-open-detail="lane"><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 全路况/盲区</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-open-detail="vision"><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-open-detail="r79"><div class="row-main"><div class="row-title">R79 模式</div><div class="row-sub">HW3 · bit18 · Mode1 等待/重注 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
   </div>
@@ -1480,8 +1366,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.8') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.8') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.9') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.9') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1599,7 +1485,7 @@ const QUICK_META = {
   horn: { title: '喇叭联动远光', icon: 'horn', cls: '' },
   revfog: { title: '倒车后雾灯', icon: 'fog', cls: 'purple' },
   smartshift: { title: '自动换挡', icon: 'gear', cls: '' },
-  nag: { title: 'NAG 防握力', icon: 'hand', cls: 'green' },
+  nag: { title: '方向盘提醒抑制', icon: 'hand', cls: 'green' },
   doorHz: { title: '开门自动双闪', icon: 'door', cls: 'amber' }
 };
 const QUICK_ICONS = {
@@ -1613,9 +1499,9 @@ const QUICK_ICONS = {
   hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6m0-1V4a1.5 1.5 0 0 1 3 0v7m0-2V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 6-6 6s-5-2-6-5l-1-3a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg>',
   door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V5a2 2 0 0 1 2-2h7l5 4v14M5 21h14M9 21V9h6v12"/><path d="M13 14h.01"/></svg>'
 };
-let quickKeys = ['tlssc', 'blinkA', 'preheat', 'doorHz'];
-try { const saved = JSON.parse(localStorage.getItem('p4fusion.quick') || 'null'); if (Array.isArray(saved) && saved.length >= 2) quickKeys = saved.filter(k => QUICK_META[k]).slice(0, 6); } catch (e) {}
-if (quickKeys.length < 2) quickKeys = ['tlssc', 'blinkA', 'preheat', 'doorHz'];
+let quickKeys = ['tlssc', 'blinkA', 'preheat', 'doorHz', 'nag', 'smartshift'];
+try { const saved = JSON.parse(localStorage.getItem('p4fusion.quick') || 'null'); if (Array.isArray(saved) && saved.length >= 1) quickKeys = saved.filter(k => QUICK_META[k]); } catch (e) {}
+if (quickKeys.length < 1) quickKeys = ['tlssc', 'blinkA', 'preheat', 'doorHz'];
 
 function quickState(key) {
   const on = (v) => v ? '已开启' : '已关闭';
@@ -1623,11 +1509,11 @@ function quickState(key) {
     case 'tlssc': return { on: !!(S.tlssc && S.tlssc.enabled), sub: S.tlssc ? (S.tlssc.enabled ? '已开启' : '已关闭') : '读取中…', disabled: false };
     case 'blinkA': return { on: !!(S.blinkA && S.blinkA.enabled), sub: S.blinkA ? on(S.blinkA.enabled) : '读取中…', disabled: false };
     case 'preheat': return { on: !!(S.preheat && S.preheat.enabled), sub: S.preheat ? (S.preheat.enabled ? ('目标 ' + n0(S.preheat.targetC) + '°C') : '已关闭') : '读取中…', disabled: S.preheat && S.preheat.supported === false };
-    case 'brake': return { on: !!(S.lighting && Number(S.lighting.dynamicBrakeMode) > 0), sub: S.lighting ? (Number(S.lighting.dynamicBrakeMode) === 2 ? '深踩' : (Number(S.lighting.dynamicBrakeMode) === 1 ? '轻踩' : '已关闭')) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
+    case 'brake': return { on: !!(S.lighting && Number(S.lighting.dynamicBrakeMode) > 0), sub: S.lighting ? (Number(S.lighting.dynamicBrakeMode) === 2 ? '深踩触发' : (Number(S.lighting.dynamicBrakeMode) === 1 ? '轻踩触发' : '已关闭')) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
     case 'horn': return { on: !!(S.lighting && S.lighting.hornFlash), sub: S.lighting ? on(S.lighting.hornFlash) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
     case 'revfog': return { on: !!(S.lighting && S.lighting.reverseRearFog), sub: S.lighting ? on(S.lighting.reverseRearFog) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
     case 'smartshift': return { on: !!(S.smartshift && S.smartshift.gearAutomationEnabled), sub: S.smartshift ? on(S.smartshift.gearAutomationEnabled) : '读取中…', disabled: S.smartshift && S.smartshift.topologySupported === false };
-    case 'nag': return { on: !!(S.nagCfg && S.nagCfg.enabled), sub: S.nagCfg ? ('模式 ' + (S.nagCfg.modeName || 'A')) : '读取中…', disabled: false };
+    case 'nag': return { on: !!(S.nagCfg && S.nagCfg.enabled), sub: S.nagCfg ? (S.nagCfg.enabled ? ('模式 ' + nagModeFull(S.nagCfg)) : '已关闭') : '读取中…', disabled: false };
     case 'doorHz': return { on: !!(S.doorHz && S.doorHz.enabled), sub: S.doorHz ? on(S.doorHz.enabled) : '读取中…', disabled: false };
   }
   return { on: false, sub: '', disabled: true };
@@ -1636,7 +1522,7 @@ function renderQuickGrid() {
   const grid = $('quickGrid');
   grid.innerHTML = quickKeys.map(k => {
     const m = QUICK_META[k], st = quickState(k);
-    return '<button class="qa-item' + (st.on ? ' on' : '') + (st.disabled ? ' disabled' : '') + '" data-quick="' + k + '"><span class="qa-circle">' + QUICK_ICONS[m.icon] + '</span><span class="qa-label">' + esc(m.title) + '</span><span class="qa-sub" data-quick-sub="' + k + '">' + esc(st.sub) + '</span></button>';
+    return '<button class="qa-item' + (st.on ? ' on' : '') + (st.disabled ? ' disabled' : '') + '" data-quick="' + k + '"><span class="qa-circle' + (m.cls ? (' ' + m.cls) : '') + '">' + QUICK_ICONS[m.icon] + '</span><span class="qa-meta"><span class="qa-label">' + esc(m.title) + '</span><span class="qa-sub" data-quick-sub="' + k + '">' + esc(st.sub) + '</span></span></button>';
   }).join('');
   qsa('.qa-item', grid).forEach(btn => { btn.onclick = () => quickToggle(btn, btn.dataset.quick); });
 }
@@ -1728,19 +1614,14 @@ function renderHomeStatus() {
     : (Math.round(a.r79a) + ' ms 前 · 成功 ' + (a.r79ok || 0) + ' / 失败 ' + (a.r79f || 0));
   const box = $('homeBuses');
   if (box) {
-    const buses = (Array.isArray(a.buses) && a.buses.length) ? a.buses : (S.board && Array.isArray(S.board.buses) && S.board.buses.length ? S.board.buses : null);
-    let onlineCnt = 0;
-    box.innerHTML = [0, 1, 2].map(i => {
-      const x = buses ? buses[i] : null;
-      let label = '读取中', cls = '';
-      if (x) {
-        if (x.online) { onlineCnt++; label = '在线 ' + Math.round(x.ageMs || 0) + 'ms'; cls = ' on'; }
-        else if (x.ready) { label = '等待报文'; cls = ' wait'; }
-        else { label = '离线'; }
-      }
-      return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc((x && x.name) || ['BODY', 'CHASSIS', 'PARTY'][i]) + '</div><div class="s' + cls + '"><i></i>' + label + '</div></div>';
-    }).join('');
-    if ($('hsCanNote')) $('hsCanNote').textContent = buses ? (onlineCnt + '/3 路在线' + (onlineCnt ? '' : ' · 未接车')) : '等待连接';
+    const buses = (S.board && Array.isArray(S.board.buses) && S.board.buses.length) ? S.board.buses : ((Array.isArray(a.buses) && a.buses.length) ? a.buses : null);
+    let onlineCnt = 0, errSum = 0;
+    if (buses) buses.forEach(x => { if (x && x.online) onlineCnt++; if (x) errSum += (Number(x.txFail) || 0) + (Number(x.rxDrop) || 0) + (Number(x.busErr) || 0) + (Number(x.busOff) || 0); });
+    box.innerHTML = renderBusCardsHtml(buses);
+    if ($('hsCanNote')) {
+      $('hsCanNote').textContent = buses ? (onlineCnt + '/3 路在线' + (errSum > 0 ? (' · ' + errSum + ' 异常') : (onlineCnt ? ' · 正常' : ' · 未接车'))) : '等待连接';
+      $('hsCanNote').style.color = errSum > 0 ? 'var(--amber)' : '';
+    }
   }
 }
 function renderBoard() {
@@ -1755,18 +1636,8 @@ function renderBoard() {
   $('devUptime').textContent = secText(b.uptimeSec);
   $('devUptimeTop').textContent = '已运行 ' + secText(b.uptimeSec);
   $('homeDevSub').textContent = 'ESP32-P4 · 堆 ' + (b.freeHeapKb != null ? b.freeHeapKb : '--') + ' KB · 运行 ' + secText(b.uptimeSec);
-  const buses = Array.isArray(b.buses) ? b.buses : []; const names = ['BODY', 'CHASSIS', 'PARTY'];
-  $('devBuses').innerHTML = [0, 1, 2].map(i => {
-    const x = buses[i] || null;
-    const name = (x && x.name) || names[i];
-    let label = '读取中', cls = '';
-    if (x) {
-      if (x.online) { label = '在线 ' + Math.round(x.ageMs || 0) + 'ms'; cls = ' on'; }
-      else if (x.ready) { label = '等待报文'; cls = ' wait'; }
-      else { label = '离线'; }
-    }
-    return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc(name) + '</div><div class="s' + cls + '"><i></i>' + label + '</div></div>';
-  }).join('');
+  const buses = Array.isArray(b.buses) ? b.buses : [];
+  $('devBuses').innerHTML = renderBusCardsHtml(buses);
   const log = Array.isArray(b.bootLog) ? b.bootLog : []; const box = $('devBootLog');
   if (!log.length) { box.innerHTML = '<div class="boot-row"><span class="r">暂无启动记录</span></div>'; return; }
   box.innerHTML = log.slice(0, 8).map(r => {
@@ -1851,13 +1722,58 @@ function renderSmartShift() {
   $('autoSmartShiftState').textContent = st + ' · 换挡上限 ' + (s.gearShiftLimit != null ? s.gearShiftLimit : '--') + ' 次/刹车';
   syncQuickGrid();
 }
+function fmtK(v) {
+  const n = Number(v); if (!isFinite(n)) return '--';
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 10000) return (n / 1000).toFixed(1) + 'k';
+  if (n >= 1000) return (n / 1000).toFixed(2) + 'k';
+  return String(Math.round(n));
+}
+function nagModeShort(c) {
+  if (!c) return '--';
+  const map = { 0: 'A', 1: 'B', 3: 'C', 7: 'H' };
+  const code = (c.mode != null && map[Number(c.mode)]) ? map[Number(c.mode)] : (c.modeName || '');
+  return code || '--';
+}
+function nagModeFull(c) {
+  const code = nagModeShort(c);
+  const desc = { A: 'A 标准', B: 'B 轻柔', C: 'C 响应', H: 'H 接管' };
+  return desc[code] || code;
+}
+function renderBusCardsHtml(buses) {
+  const names = ['BODY', 'CHASSIS', 'PARTY'];
+  return [0, 1, 2].map(i => {
+    const x = buses ? buses[i] : null;
+    const name = (x && x.name) || names[i];
+    let label = '读取中', cls = '';
+    if (x) {
+      if (x.online) { label = '在线 ' + Math.round(x.ageMs || 0) + 'ms'; cls = ' on'; }
+      else if (x.ready) { label = '等待报文'; cls = ' wait'; }
+      else { label = '离线'; }
+    }
+    const hasIo = x && (x.rxCount != null || x.txOk != null);
+    const rxStr = hasIo ? fmtK(x.rxCount || 0) : '--';
+    const txStr = (x && x.txOk != null) ? fmtK(x.txOk) : '--';
+    const errCnt = x ? ((Number(x.txFail) || 0) + (Number(x.rxDrop) || 0) + (Number(x.busErr) || 0)) : 0;
+    const busOff = x ? (Number(x.busOff) || 0) : 0;
+    let errHtml = '';
+    if (x && x.txOk != null) {
+      if (busOff > 0) errHtml = '<div class="bus-err bad">Bus-Off ' + busOff + '</div>';
+      else if (errCnt > 0) errHtml = '<div class="bus-err warn">异常 ' + fmtK(errCnt) + '</div>';
+      else errHtml = '<div class="bus-err ok">0 错误</div>';
+    }
+    const ioHtml = hasIo ? ('<div class="bus-io"><span>收 ' + rxStr + '</span><span>发 ' + txStr + '</span></div>') : '';
+    return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc(name) + '</div><div class="s' + cls + '"><i></i>' + label + '</div>' + ioHtml + errHtml + '</div>';
+  }).join('');
+}
 function renderNag() {
   const c = S.nagCfg || {}, n = S.nag || {};
   setSwitch($('autoNag'), c.enabled, false);
   setSeg('autoNagModes', c.mode != null ? c.mode : 0, 'nagmode');
   qsa('#autoNagModes button').forEach(b => { b.disabled = !c.enabled; });
-  $('autoNagState').textContent = (c.enabled ? '已开启' : '已关闭') + ' · 模式 ' + (c.modeName || 'A') + ' · ' + (c.methodName || 'TSL9');
-  $('autoNagDetail').textContent = 'AP 状态 ' + (n.apState || '--') + ' · 原厂扭矩 ' + n1(n.torque, 2) + ' Nm · 发送 OK ' + (n.txOk || 0) + ' / 失败 ' + (n.txFail || 0);
+  const mText = nagModeFull(c);
+  $('autoNagState').textContent = (c.enabled ? ('已开启 · 当前模式 ' + mText) : ('已关闭 · 预设模式 ' + mText)) + (c.methodName ? (' · ' + c.methodName) : '');
+  $('autoNagDetail').textContent = 'AP 状态 ' + (n.apState || '--') + ' · 原厂扭矩 ' + n1(n.torque, 2) + ' Nm · 注入成功 ' + (n.txOk || 0) + ' / 失败 ' + (n.txFail || 0);
   syncQuickGrid();
 }
 function renderFeatures() {
@@ -1996,8 +1912,16 @@ function renderCar() {
   const tires = [['FL', v.tireflSeen, v.tireflBar, v.tireflTempC], ['FR', v.tirefrSeen, v.tirefrBar, v.tirefrTempC], ['RL', v.tirerlSeen, v.tirerlBar, v.tirerlTempC], ['RR', v.tirerrSeen, v.tirerrBar, v.tirerrTempC]];
   tires.forEach(t => {
     const el = $('carTire' + t[0]); if (!el) return;
-    if (t[1] && t[2] != null) { const bar = Number(t[2]); el.textContent = S.tireKpa ? String(Math.round(bar * 100)) : bar.toFixed(2); } else el.textContent = '--';
-    const tempEl = el.parentElement ? qs('.t', el.parentElement) : null; if (tempEl) tempEl.textContent = (t[1] && t[3] != null) ? (Number(t[3]) + ' °C') : '--';
+    const box = el.closest('.tire');
+    if (t[1] && t[2] != null) {
+      const bar = Number(t[2]);
+      el.textContent = S.tireKpa ? String(Math.round(bar * 100)) : bar.toFixed(2);
+      if (box) box.classList.toggle('low', isFinite(bar) && bar > 0.2 && bar < 2.5);
+    } else {
+      el.textContent = '--';
+      if (box) box.classList.remove('low');
+    }
+    const tempEl = box ? qs('.t', box) : null; if (tempEl) tempEl.textContent = (t[1] && t[3] != null) ? (Number(t[3]) + ' °C') : '--';
   });
   $('carSoc').innerHTML = v.socSeen ? (n0(v.socPct) + '<small>%</small>') : '--';
   $('carRange').innerHTML = v.rangeSeen ? (n0(v.rangeKm) + '<small>km</small>') : '--';
@@ -2405,7 +2329,7 @@ async function startWifiScan(forceRefresh) {
   if (btn) { btn.disabled = true; btn.textContent = '扫描中…'; }
   renderWifiScanList();
   try {
-    const d = await apiGet('/api/wifi/uplink/scan' + (forceRefresh ? '?refresh=1' : ''));
+    const d = await apiJson('/api/wifi/uplink/scan' + (forceRefresh ? '?refresh=1' : ''));
     if (d && Array.isArray(d.networks)) S.wsNets = d.networks;
     if (d && d.busy) {
       S.wsScanning = true;
@@ -2609,7 +2533,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.8') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '3.0.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -2688,15 +2612,22 @@ function renderAppEvent(d) {
 /* ── 快捷控制编辑 sheet ── */
 function openQuickEdit() {
   const keys = Object.keys(QUICK_META);
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">编辑快捷控制</div><div class="card-sub">选择显示在总览页的快捷开关（2~6 个）</div></div>'
+  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">编辑快捷控制</div><div class="card-sub" id="qeditSub">自由勾选需要显示在首页的功能（不限上限，自动铺满排版）</div></div>'
     + keys.map(k => '<div class="row"><div class="row-main"><div class="row-title">' + esc(QUICK_META[k].title) + '</div></div><label class="switch"><input type="checkbox" data-qedit="' + k + '"' + (quickKeys.includes(k) ? ' checked' : '') + '><span></span></label></div>').join('')
-    + '<div class="btn-row"><button class="btn primary block" id="qeditSave">保存</button></div></div>';
+    + '<div class="btn-row"><button class="btn ghost" id="qeditAll">全选</button><button class="btn primary" id="qeditSave">保存</button></div></div>';
   openSheet('qedit', '快捷控制', html, () => {
+    const syncSub = () => {
+      const cnt = qsa('input[data-qedit]', $('sheetBody')).filter(x => x.checked).length;
+      if ($('qeditSub')) $('qeditSub').textContent = '已选 ' + cnt + ' / ' + keys.length + ' 项 · 自动 2 列铺满排版';
+    };
+    syncSub();
+    qsa('input[data-qedit]', $('sheetBody')).forEach(x => { x.onchange = syncSub; });
+    $('qeditAll').onclick = () => { qsa('input[data-qedit]', $('sheetBody')).forEach(x => { x.checked = true; }); syncSub(); };
     $('qeditSave').onclick = () => {
       const picked = qsa('input[data-qedit]', $('sheetBody')).filter(x => x.checked).map(x => x.dataset.qedit);
-      if (picked.length < 2) { toast('至少保留 2 个快捷开关', true); return; }
-      quickKeys = picked.slice(0, 6); try { localStorage.setItem('p4fusion.quick', JSON.stringify(quickKeys)); } catch (e) {}
-      renderQuickGrid(); closeSheet(); toast('快捷控制已更新');
+      if (picked.length < 1) { toast('至少保留 1 个快捷开关', true); return; }
+      quickKeys = picked; try { localStorage.setItem('p4fusion.quick', JSON.stringify(quickKeys)); } catch (e) {}
+      renderQuickGrid(); closeSheet(); toast('已更新 ' + quickKeys.length + ' 个快捷控制');
     };
   });
 }
@@ -3054,9 +2985,9 @@ function openLaneDetail() {
       + '</div><div class="sec-head"><div class="sec-title">无确认变道 / ULC（0x3F8）</div></div><div class="card">'
       + dRow('无确认变道 Confirm-Free', '清除 0x3F8 bit1，打灯即变道（与自动转向灯互斥）', dSw('dtLcConfirm', u.stalkConfirmEnabled))
       + dSegRow('生效时机', 'OFF · AP 激活后 / ON · AP 启动前', 'dtLcTiming', [[0, 'AP 激活后'], [1, 'AP 启动前']], u.stalkConfirmTimingMode || 0)
-      + dSegRow('越野 ALC', 'AP 激活时强制越野 ALC 标志', 'dtLcAlcOff', [[0, '关闭'], [1, '开启']], Number(u.alcMode) === 2 ? 1 : 0)
-      + dSegRow('ULC 越野标志', 'AP 期间覆盖 ULC 越野标志', 'dtLcUlcOff', [['stock', 'STOCK'], ['0', 'OFF'], ['1', 'ON']], ulcOffVal)
-      + dSegRow('ULC 盲区', 'AP 期间盲区灵敏度配置', 'dtLcBlind', [['stock', 'STOCK'], ['0', 'STANDARD'], ['1', 'AGGRESSIVE'], ['2', 'MAD MAX']], blindVal)
+      + dSegRow('全路况变道（ALC）', 'AP 激活时放开非高速道路的自动变道限制', 'dtLcAlcOff', [[0, '关闭'], [1, '开启']], Number(u.alcMode) === 2 ? 1 : 0)
+      + dSegRow('ULC 全路况标志', 'AP 期间覆盖 ULC 非高速道路标志', 'dtLcUlcOff', [['stock', '原厂'], ['0', '关闭'], ['1', '开启']], ulcOffVal)
+      + dSegRow('ULC 盲区灵敏度', 'AP 期间变道盲区检测策略', 'dtLcBlind', [['stock', '原厂'], ['0', '标准'], ['1', '积极'], ['2', '激进']], blindVal)
       + dInfo('dtLcStat', '门控 / 发送成功 / 失败', (u.stalkConfirmGateOpen ? '放行' : '等待') + ' / ' + (u.txOk || 0) + ' / ' + (u.txFail || 0))
       + '</div>';
     $('dtLaneCard').outerHTML = h;
@@ -3064,9 +2995,9 @@ function openLaneDetail() {
     $('dtLcConfirm').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/ulc/update?confirm=' + (want ? 1 : 0), '无确认变道已' + (want ? '开启' : '关闭')).then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
     dSegPost('dtLcBus', v => '/api/lab/auto-lane-change/update?bus=' + v, 'ALC 目标总线已更新');
     dSegPost('dtLcTiming', v => '/api/ulc/update?timing=' + v, '生效时机已更新');
-    dSegPost('dtLcAlcOff', v => '/api/ulc/update?alcOff=' + v, '越野 ALC 已更新');
-    dSegPost('dtLcUlcOff', v => '/api/ulc/update?ulcOff=' + v, 'ULC 越野标志已更新');
-    dSegPost('dtLcBlind', v => '/api/ulc/update?blind=' + v, 'ULC 盲区已更新');
+    dSegPost('dtLcAlcOff', v => '/api/ulc/update?alcOff=' + v, '全路况变道（ALC）已更新');
+    dSegPost('dtLcUlcOff', v => '/api/ulc/update?ulcOff=' + v, 'ULC 全路况标志已更新');
+    dSegPost('dtLcBlind', v => '/api/ulc/update?blind=' + v, 'ULC 盲区灵敏度已更新');
   });
 }
 
@@ -3612,7 +3543,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.8') + ' · UI v' + (S.native.uiVersion || 30008);
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.9') + ' · UI v' + (S.native.uiVersion || 30009);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

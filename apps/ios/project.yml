@@ -16,6 +16,7 @@ targets:
       - path: P4CANFusion/Assets.xcassets
       - path: P4CANFusion/Resources/index.html
       - path: P4CANFusion/Resources/ble-shim.js
+      - path: P4CANFusion/Resources/car-modely-white.webp
       - path: P4CANFusion/Resources/fonts
         buildPhase: resources
         type: folder

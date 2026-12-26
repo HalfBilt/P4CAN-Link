@@ -2425,12 +2425,21 @@ static String boardStatusJson() {
     if (bus) j += ",";
     const uint32_t last = p4CanLastRxMs[bus];
     const uint32_t age = last ? (uint32_t)(nowMs - last) : 0u;
-    char item[128];
+    const uint32_t txFail = p4CanTxRejected[bus] + p4CanDriverTxFailed[bus];
+    const uint32_t rxDrop = p4CanMissed[bus] + p4CanOverrun[bus];
+    char item[224];
     snprintf(item, sizeof(item),
-             "{\"name\":\"%s\",\"ready\":%s,\"rxCount\":%lu,\"ageMs\":%lu,\"online\":%s}",
+             "{\"name\":\"%s\",\"ready\":%s,\"rxCount\":%lu,\"txOk\":%lu,\"txFail\":%lu,\"rxDrop\":%lu,\"busErr\":%lu,\"busOff\":%lu,\"tec\":%u,\"rec\":%u,\"ageMs\":%lu,\"online\":%s}",
              p4CanRoleName(bus),
              p4CanOnline[bus] ? "true" : "false",
              (unsigned long)p4CanRxCount[bus],
+             (unsigned long)p4CanTxAccepted[bus],
+             (unsigned long)txFail,
+             (unsigned long)rxDrop,
+             (unsigned long)p4CanBusErrors[bus],
+             (unsigned long)p4CanBusOffCount[bus],
+             (unsigned)p4CanTec[bus],
+             (unsigned)p4CanRec[bus],
              (unsigned long)age,
              (last && age <= 2500u) ? "true" : "false");
     j += item;

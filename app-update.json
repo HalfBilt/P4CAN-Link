@@ -1,6 +1,6 @@
 {
-  "version": "3.0.8",
-  "build": 30008,
+  "version": "3.0.9",
+  "build": 30009,
   "notes": "3.0.8：上行链路与网络传输优化，Android/iOS 端 index.html 同步；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。如从 3.0.7 之前升级，仍需先 USB 线刷一次带 PSRAM 两阶段 OTA 的固件。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.8.apk",
