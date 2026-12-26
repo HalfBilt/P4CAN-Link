@@ -644,6 +644,8 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 self.post { self.onOtaDone?(false, "未连接或文件无效") }
                 return
             }
+            self.httpSerialLock.lock()
+            defer { self.httpSerialLock.unlock() }
             self.otaLock.lock(); self.otaEvents.removeAll(); self.otaConfirmed = 0; self.otaLock.unlock()
             // CRC32 (IEEE)
             var crc: UInt32 = 0xFFFFFFFF

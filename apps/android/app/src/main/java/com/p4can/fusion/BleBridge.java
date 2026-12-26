@@ -773,6 +773,7 @@ public class BleBridge {
             boolean ok = false;
             String msg = "";
             try {
+              synchronized (httpTxnLock) {
                 final int totalSize = firmware.length;
                 CRC32 crc = new CRC32();
                 crc.update(firmware);
@@ -897,6 +898,7 @@ public class BleBridge {
                     if (!doneShort && msg.startsWith("err ota ")) break; // crc/write 等硬错误
                     // 短写或确认超时：外层循环会查询 written 并续传
                 }
+              }
             } catch (Exception e) {
                 msg = "OTA 异常: " + e.getMessage();
             }

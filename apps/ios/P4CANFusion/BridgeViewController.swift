@@ -725,10 +725,16 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             return
         }
         if let id = body["id"] as? Int, body["state"] != nil {
+            if otaRunning {
+                let b64 = Data("{\"ok\":false,\"error\":\"ota-running\"}".utf8).base64EncodedString()
+                let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),503,'\(b64)','application/json');"
+                DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
+                return
+            }
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard let self = self else { return }
-                let s = self.bridge.fastState()
-                let status = (s == nil) ? 504 : 200
+                let s = self.otaRunning ? nil : self.bridge.fastState()
+                let status = (s == nil) ? (self.otaRunning ? 503 : 504) : 200
                 let b64 = Data((s ?? "").utf8).base64EncodedString()
                 let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),\(status),'\(b64)','application/json');"
                 DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
@@ -736,11 +742,17 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             return
         }
         if let id = body["id"] as? Int, let line = body["cmd"] as? String {
+            if otaRunning {
+                let b64 = Data("{\"ok\":false,\"error\":\"ota-running\"}".utf8).base64EncodedString()
+                let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),503,'\(b64)','application/json');"
+                DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
+                return
+            }
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard let self = self else { return }
-                let ok = self.bridge.fastSet(line)
-                let status = ok ? 200 : 400
-                let payload = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}"
+                let ok = !self.otaRunning && self.bridge.fastSet(line)
+                let status = ok ? 200 : (self.otaRunning ? 503 : 400)
+                let payload = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : (self.otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}")
                 let b64 = Data(payload.utf8).base64EncodedString()
                 let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),\(status),'\(b64)','application/json');"
                 DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
@@ -750,11 +762,17 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         guard let id = body["id"] as? Int,
               let method = body["method"] as? String,
               let path = body["path"] as? String else { return }
+        if otaRunning {
+            let b64 = Data("{\"ok\":false,\"error\":\"ota-running\"}".utf8).base64EncodedString()
+            let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),503,'\(b64)','application/json');"
+            DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
+            return
+        }
         let reqBody = body["body"] as? String
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let r = self.bridge.http(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, timeout: 22.0)
-            let status = r?.code ?? 504
+            let r = self.otaRunning ? nil : self.bridge.http(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, timeout: 25.0)
+            let status = r?.code ?? (self.otaRunning ? 503 : 504)
             let b64 = r.map { $0.body.base64EncodedString() } ?? ""
             let mime = path.contains(".csv") ? "text/csv" : "application/json"
             let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),\(status),'\(b64)','\(mime)');"

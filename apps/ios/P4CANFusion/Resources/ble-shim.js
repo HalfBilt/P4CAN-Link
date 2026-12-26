@@ -327,8 +327,9 @@
       }
       const ct = (init && init.headers && (init.headers['Content-Type'] || init.headers['content-type'])) || '';
       const slow = abs.search.indexOf('full=1') >= 0 || /\.csv(\?|$)/i.test(pname) ||
-        pname.indexOf('/api/system/stats') === 0 || pname.indexOf('can-errors') >= 0;
-      return call(method, pname + abs.search, body, ct || guessType(pname), slow ? 20000 : 7000);
+        pname.indexOf('/api/system/stats') === 0 || pname.indexOf('can-errors') >= 0 ||
+        pname.indexOf('/api/wifi/uplink/scan') === 0;
+      return call(method, pname + abs.search, body, ct || guessType(pname), slow ? 25000 : 7000);
     } catch (e) {
       return Promise.reject(e);
     }

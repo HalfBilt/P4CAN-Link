@@ -7594,6 +7594,7 @@ static void httpFastState() {
     aux += ",\"dms\":"; aux += driverMonitoringControlJson();
     aux += ",\"isa\":"; aux += isaSuppressionControlJson();
     aux += ",\"summon\":"; aux += summonStatsToJson();
+    aux += ",\"sru\":"; aux += sruStatsJson();
     aux += "}";
     merge("aux", aux);
     j += ",\"moduleSwitch\":{\"ok\":true,\"enabled\":";

@@ -1,19 +1,19 @@
 {
-  "version": "v2.7.0",
-  "fwVersion": "v2.7.0-Link",
-  "notes": "v2.7.0: 新增无限距离召唤（0x309->0x3DB），修复蓝牙握手与 OTA 稳定性。",
+  "version": "v2.7.1",
+  "fwVersion": "v2.7.1-Link",
+  "notes": "v2.7.1: 修复板子 Wi-Fi 热点掉线、蓝牙隧道扫描超时、状态不刷新与 OTA 冲突。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.7.0.bin",
-      "size": 1798144,
-      "sha256": "3d5457a8e9c1babd13b418d476cffb6dcba9756b238afc58a043256ab9cca32c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.7.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.7.1.bin",
+      "size": 1798224,
+      "sha256": "173ba682f2aeba8127e095bfc049ae43603c47cd4e4cee51ec2e512d93a77182",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.7.1.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.7.0.bin",
-      "size": 1792448,
-      "sha256": "17dd1b55e507b159e77d24a043ff14ea63f0e78cc008f958fabf85e97e2fd25c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.7.0.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.7.1.bin",
+      "size": 1792528,
+      "sha256": "39ba70f7ae7d525e0c409696d037942d01f60e8947c030bc6d311a3e5eb0722c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.7.1.bin"
     }
   ]
 }

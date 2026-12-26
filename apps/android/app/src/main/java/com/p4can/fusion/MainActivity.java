@@ -247,11 +247,11 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 }
                 // 3. 兜底：少数未经 fetch 的本地请求（如下载 CSV、图片）直接同步走蓝牙 HTTP 隧道
                 if (path.startsWith("/api/")) {
-                    if (!bleReady) {
-                        return jsonBytes(503, "{\"ok\":false,\"error\":\"ble-not-connected\"}");
+                    if (!bleReady || otaRunning) {
+                        return jsonBytes(503, otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"ble-not-connected\"}");
                     }
                     try {
-                        long tmo = (pathAndQuery.contains(".csv") || pathAndQuery.contains("/api/system/stats") || pathAndQuery.contains("can-errors")) ? 20000 : 9000;
+                        long tmo = (pathAndQuery.contains("full=1") || pathAndQuery.contains("/api/wifi/uplink/scan") || pathAndQuery.contains(".csv") || pathAndQuery.contains("/api/system/stats") || pathAndQuery.contains("can-errors")) ? 25000 : 9000;
                         BleBridge.HttpResult r = ble.http(request.getMethod(), pathAndQuery, null, tmo);
                         if (r != null) {
                             String ct = path.endsWith(".csv") ? "text/csv" : "application/json";
@@ -321,9 +321,9 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 int code = 0;
                 byte[] bytes = new byte[0];
                 String replyCt = (path != null && path.endsWith(".csv")) ? "text/csv" : (ct != null && !ct.isEmpty() && ct.startsWith("application/json") ? ct : guessReplyType(path));
-                if (bleReady && path != null && path.startsWith("/")) {
+                if (bleReady && !otaRunning && path != null && path.startsWith("/")) {
                     try {
-                        long tmo = (path != null && (path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"))) ? 20000 : 9000;
+                        long tmo = (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")) ? 25000 : 9000;
                         BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, tmo);
                         if (r != null) {
                             code = r.code;
@@ -336,7 +336,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     }
                 } else {
                     code = 503;
-                    bytes = "{\"ok\":false,\"error\":\"ble-not-connected\"}".getBytes(StandardCharsets.UTF_8);
+                    bytes = (otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"ble-not-connected\"}").getBytes(StandardCharsets.UTF_8);
                 }
                 final String js = "window.__p4bleResolve && window.__p4bleResolve(" + id + "," + code + ",'" +
                         Base64.encodeToString(bytes, Base64.NO_WRAP) + "','" + replyCt + "');";
@@ -351,16 +351,16 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 int code = 504;
                 String json = "";
                 try {
-                    if (bleReady) {
+                    if (bleReady && !otaRunning) {
                         String s = ble.fastState();
-                        if (s == null) {
+                        if (s == null && !otaRunning) {
                             BleBridge.HttpResult r = ble.http("GET", "/api/state", null, 6000);
                             if (r != null && r.code == 200) s = new String(r.body, StandardCharsets.UTF_8);
                         }
                         if (s != null && !s.isEmpty()) { code = 200; json = s; }
                     } else {
                         code = 503;
-                        json = "{\"ok\":false,\"error\":\"ble-not-connected\"}";
+                        json = otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"ble-not-connected\"}";
                     }
                 } catch (Throwable t) {
                     code = 504;
@@ -377,10 +377,10 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
             bleIo.execute(() -> {
                 boolean ok = false;
                 try {
-                    ok = bleReady && line != null && ble.fastSet(line);
+                    ok = bleReady && !otaRunning && line != null && ble.fastSet(line);
                 } catch (Throwable ignored) {
                 }
-                String json = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}";
+                String json = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : (otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}");
                 int code = ok ? 200 : (bleReady ? 400 : 503);
                 final String js = "window.__p4bleResolve && window.__p4bleResolve(" + id + "," + code + ",'" +
                         Base64.encodeToString(json.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP) + "','application/json');";

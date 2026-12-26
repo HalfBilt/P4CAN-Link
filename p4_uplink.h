@@ -191,8 +191,8 @@ static void p4UpDisable() {
   p4DnsProxyUpdateRuntime(false, 0u);
   p4UpSave();
   WiFi.AP.enableNAPT(false);
-  p4UpEnterPureAp();
-  p4WifiApplyRadioSettings();
+  // 保持当前 Wi-Fi 接口模式仅断开 STA，避免 ESP-Hosted 在 AP_STA->AP 切换时重建/丢失 SoftAP
+  p4UpPauseStaQuietly();
 }
 
 // 必须同时写入 AP 的 netif DNS 并将 ESP_NETIF_DOMAIN_NAME_SERVER 设成 OFFER_DNS 位掩码！
@@ -588,9 +588,8 @@ static uint32_t p4UpLoop() {
       WiFi.scanDelete();
       p4UpBgScanning = false;
     }
-    if (!p4UpUiScanActive && WiFi.getMode() != WIFI_AP && WiFi.scanComplete() != WIFI_SCAN_RUNNING) {
-      p4UpEnterPureAp();
-    }
+    // 不再把 WIFI_AP_STA 强行切回 WIFI_AP：ESP-Hosted 切模式会导致 SoftAP 热点消失；
+    // 保持接口常驻即可，扫描结束后仅清理残留 STA 状态。
     p4DnsProxyUpdateRuntime(false, 0u);
     return 1000u;
   }

@@ -37,7 +37,7 @@
 #define P4BLE_DEVICE_NAME "P4CAN-Link"
 #define P4BLE_PROTO_VER   1
 #define P4BLE_OTA_MAX_PAYLOAD 480u
-#define P4BLE_OTA_MAX_SIZE (4u * 1024u * 1024u)
+#define P4BLE_OTA_MAX_SIZE (5u * 1024u * 1024u)
 #define P4BLE_API_MAX_BODY (448u * 1024u)
 #define P4BLE_CMD_MAX_LINE 640u
 
@@ -447,7 +447,13 @@ static void p4BleOtaBegin(const String &args) {
     p4BleNotifyLine("err ota args\n");
     return;
   }
-  if (!prepareCanForMaintenance()) {
+  if (p4BleTxn.active) p4BleTxnReset(false);
+  bool maintOk = false;
+  for (int attempt = 0; attempt < 4; ++attempt) {
+    if (prepareCanForMaintenance()) { maintOk = true; break; }
+    vTaskDelay(pdMS_TO_TICKS(150));
+  }
+  if (!maintOk) {
     otaSaveLastResultToNvs(false, 0u);
     p4BleNotifyLine("err ota maintenance\n");
     return;
