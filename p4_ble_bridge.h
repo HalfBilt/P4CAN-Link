@@ -8,7 +8,7 @@
 //   OTA(写无响应) 5043414e-0004-…  INFO(读) 5043414e-0005-…
 //
 // 设计要点：
-//   · 与原有 BLE central（S3XY 按键 / 氛围灯扫描）共用同一套 BLEDevice 主机；
+//   · 独占 BLEDevice GATT server（蓝牙外设已清理，不做主机扫描或 deinit）；
 //     只有 AP 首次起来后（p4NetworkAllowsBle()）才允许启动，避免抢 ESP-Hosted。
 //   · 文本命令（每行一条，'\n' 结尾）：
 //       ping / who / st / set k=v … / reboot
@@ -28,14 +28,17 @@
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <esp_heap_caps.h>
+#if defined(CONFIG_NIMBLE_ENABLED)
+#include <host/ble_hs.h>
+#include <host/ble_hs_mbuf.h>
+#include <host/ble_gatt.h>
+#endif
 
-#define P4BLE_SVC_UUID    "5043414e-0001-1000-8000-00805f9b34fb"
-#define P4BLE_CMD_UUID    "5043414e-0002-1000-8000-00805f9b34fb"
-#define P4BLE_RSP_UUID    "5043414e-0003-1000-8000-00805f9b34fb"
-// 新增纯 Indication 响应特征：新 App 订阅它获得带 ACK 的不丢包流；旧 App 仍用 0003 Notify。
-#define P4BLE_RSP_IND_UUID "5043414e-0006-1000-8000-00805f9b34fb"
-#define P4BLE_OTA_UUID    "5043414e-0004-1000-8000-00805f9b34fb"
-#define P4BLE_INFO_UUID   "5043414e-0005-1000-8000-00805f9b34fb"
+#define P4BLE_SVC_UUID    "5043414e-0001-4e00-8000-00805f9b34fb"
+#define P4BLE_CMD_UUID    "5043414e-0002-4e00-8000-00805f9b34fb"
+#define P4BLE_RSP_UUID    "5043414e-0003-4e00-8000-00805f9b34fb"
+#define P4BLE_OTA_UUID    "5043414e-0004-4e00-8000-00805f9b34fb"
+#define P4BLE_INFO_UUID   "5043414e-0005-4e00-8000-00805f9b34fb"
 #define P4BLE_DEVICE_NAME "P4CAN-Link"
 #define P4BLE_PROTO_VER   1
 #define P4BLE_OTA_MAX_PAYLOAD 480u
@@ -47,7 +50,6 @@
 static BLEServer *p4BleServer = nullptr;
 static BLECharacteristic *p4BleCmdChar = nullptr;
 static BLECharacteristic *p4BleRspChar = nullptr;
-static BLECharacteristic *p4BleRspIndChar = nullptr;
 static BLECharacteristic *p4BleOtaChar = nullptr;
 static BLECharacteristic *p4BleInfoChar = nullptr;
 static volatile uint16_t p4BleMtu = 23;
@@ -95,9 +97,11 @@ static uint32_t p4BleOtaSize = 0, p4BleOtaWritten = 0, p4BleOtaCrc = 0, p4BleOta
 static uint32_t p4BleOtaLastNotify = 0, p4BleOtaStartMs = 0, p4BleOtaLastWriteMs = 0, p4BleOtaLastExpectMs = 0;
 
 static inline size_t p4BleChunkSize() {
+  // 对齐官方 P4Link：单通知包上限 191 B（MTU 247 协商失败退回 23 时按 20 B）。
+  // 小包在 ESP-Hosted SDIO 通道上排空快、延迟低，也不会挤爆 NimBLE mbuf 池。
   const uint16_t mtu = p4BleMtu;
   size_t chunk = (mtu > 23) ? (size_t)(mtu - 3) : 20u;
-  if (chunk > 500u) chunk = 500u;
+  if (chunk > 191u) chunk = 191u;
   return chunk;
 }
 
@@ -111,32 +115,50 @@ static uint32_t p4BleCrc32Update(uint32_t crc, const uint8_t *d, size_t n) {
   return ~crc;
 }
 
-// ── RSP 通知（按 MTU 分片，使用带 ATT ACK 的 Indication 可靠发送）──────────────
-// 旧实现用无确认 Notify：20KB 全量包在控制器队列满时静默丢片，App 端按字节计数
-// 的 body 解析器一旦少收哪怕 1 个字节，就会把后续所有 `ok set`/`ui` 行吞进 body，
-// 字节流永久错位——这就是「开关一直 cmd-failed，重连蓝牙才恢复」的根因。
-// Indicate 每片等待客户端 ATT Confirm，天然按序、不丢包、自带流控；发送互斥锁
-// 保证不同任务发出的行/帧不会在字节流中交错。
+// ── RSP 通知（单 0003 普通 Notify，对齐官方 P4Link 订阅 0x0001 模型）───────────
+// 官方流畅的关键不在 Indicate，而在「单包 191B + 流控不丢片」：
+// Arduino notify() 对 ble_gatts_notify_custom 的返回码完全丢弃（ENOMEM 时静默丢片），
+// 而 notify(false) 在 Arduino 3.3.12 中共享信号量且 setIndicateWait 从不写表，超时/报错后
+// 会乱序或整包丢弃。这里直接调用 NimBLE 的 ble_gatts_notify_custom：
+//   · 文档明确保证无论 rc 为何都会消费（释放）om，因此失败时只需稍后重试，不可手动 free；
+//   · ENOMEM / EBUSY / mbuf 分配失败时延时 4ms 重试（最长 2s），绝不丢一个字节；
+//   · 每片之间让出 1ms，给 NimBLE host -> VHCI/SDIO -> C6 控制器留出排空窗口。
+static bool p4BlePushNotifyChunk(const uint8_t *data, size_t n) {
+#if defined(CONFIG_NIMBLE_ENABLED)
+  if (!p4BleServer || !p4BleRspChar) return false;
+  const uint16_t connHandle = p4BleServer->getConnId();
+  if (connHandle == BLE_HS_CONN_HANDLE_NONE) return false;
+  for (int attempt = 0; attempt < 500 && p4BleConnected; ++attempt) {
+    os_mbuf *om = ble_hs_mbuf_from_flat(data, (uint16_t)n);
+    if (!om) {
+      vTaskDelay(pdMS_TO_TICKS(4));
+      continue;
+    }
+    const int rc = ble_gatts_notify_custom(connHandle, p4BleRspChar->getHandle(), om);
+    if (rc == 0) return true;
+    // BLE_HS_ENOMEM(6) / BLE_HS_EBUSY(15) / 控制器流控：退避重试，包绝不丢。
+    vTaskDelay(pdMS_TO_TICKS(4));
+  }
+  return false;
+#else
+  p4BleRspChar->setValue((uint8_t *)data, n);
+  p4BleRspChar->notify();
+  vTaskDelay(pdMS_TO_TICKS(4));
+  return true;
+#endif
+}
+
 static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
-  if (!data || !len || !p4BleConnected) return;
-  if (!p4BleRspIndChar && !p4BleRspChar) return;
+  if (!data || !len || !p4BleConnected || !p4BleRspChar) return;
   P4BleTxGuard lock;
   const size_t chunk = p4BleChunkSize();
   size_t off = 0;
   while (off < len && p4BleConnected) {
     size_t n = len - off;
     if (n > chunk) n = chunk;
-    // 两个特征各自内部检查订阅表（无订阅者立即返回、零内存分配）：
-    // 新客户端只订阅 0006（Indicate 可靠通道），旧客户端只订阅 0003（Notify）。
-    if (p4BleRspIndChar) {
-      p4BleRspIndChar->setValue((uint8_t *)(data + off), n);
-      p4BleRspIndChar->notify(false);
-    }
-    if (p4BleRspChar) {
-      p4BleRspChar->setValue((uint8_t *)(data + off), n);
-      p4BleRspChar->notify();
-    }
+    if (!p4BlePushNotifyChunk(data + off, n)) break;
     off += n;
+    if (off < len) vTaskDelay(pdMS_TO_TICKS(1));
   }
 }
 
@@ -683,7 +705,7 @@ static void p4BleHandleLine(String line) {
   }
   if (line == "st") {
     const uint32_t up = millis() / 1000u;
-    p4BleNotifyFmt("ok st up=%lu heap=%lu psram=%lu canA=%d canB=%d canC=%d ota=%d txn=%d\n",
+    p4BleNotifyFmt("st up=%lus heap=%lu psram=%lu canA=%d canB=%d canC=%d ota=%d txn=%d\n",
                    (unsigned long)up, (unsigned long)ESP.getFreeHeap(),
                    (unsigned long)ESP.getFreePsram(),
                    (int)p4CanOnline[p4CanBusA()], (int)p4CanOnline[p4CanBusB()],
@@ -975,7 +997,6 @@ static void p4BleBridgeTeardown() {
   p4BleServer = nullptr;
   p4BleCmdChar = nullptr;
   p4BleRspChar = nullptr;
-  p4BleRspIndChar = nullptr;
   p4BleOtaChar = nullptr;
   p4BleInfoChar = nullptr;
   p4BleConnected = false;
@@ -987,11 +1008,6 @@ static void p4BleBridgeTeardown() {
     Update.abort();
     otaInProgress = false;
   }
-}
-
-// s3xy 在关闭蓝牙主机（BLEDevice::deinit）前回调：先摘掉桥的 GATT 指针并中止在飞事务/OTA。
-static void p4BleBridgeBeforeHostDeinit() {
-  if (p4BleBridgeStarted || p4BleServer || p4BleRspChar) p4BleBridgeTeardown();
 }
 
 static bool p4BleBridgeStartServer() {
@@ -1008,14 +1024,10 @@ static bool p4BleBridgeStartServer() {
       BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
   p4BleCmdChar->setCallbacks(new P4BleCmdCallbacks());
 
-  // 0003 保持原 Notify 属性不变，确保旧版 App 写 CCCD 0x0001 依然可用。
+  // 与官方 P4Link 完全一致：仅 0003 Notify + CCCD，客户端写 0x0001 订阅。
   p4BleRspChar = svc->createCharacteristic(P4BLE_RSP_UUID,
       BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
   p4BleRspChar->addDescriptor(new BLE2902());
-  // 0006 纯 Indicate：iOS setNotifyValue(true) 会自动写 CCCD 0x0002，Android 显式写 0x0002。
-  p4BleRspIndChar = svc->createCharacteristic(P4BLE_RSP_IND_UUID,
-      BLECharacteristic::PROPERTY_INDICATE);
-  p4BleRspIndChar->addDescriptor(new BLE2902());
 
   p4BleOtaChar = svc->createCharacteristic(P4BLE_OTA_UUID,
       BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
@@ -1055,7 +1067,7 @@ static void p4BleBridgeTask(void *) {
   String lastReportedStaIp;
   for (;;) {
     const uint32_t now = millis();
-    // 主机生命周期跟随 BLEDevice：s3xy 关闭蓝牙或重配时主机会 deinit，这里必须放弃旧指针。
+    // 主机生命周期跟随 BLEDevice：若系统层关闭蓝牙导致 host deinit，这里放弃旧指针。
     if (now - lastHostCheckMs >= 200u) {
       lastHostCheckMs = now;
       const bool hostUp = BLEDevice::getInitialized();
@@ -1093,9 +1105,8 @@ static void p4BleBridgeTask(void *) {
     if (!p4BleBridgeStarted) {
       if (p4NetworkAllowsBle() && !otaInProgress) {
         if (BLEDevice::getInitialized() || BLEDevice::init(P4BLE_DEVICE_NAME)) {
-          // 主动把本地 MTU 提到 517，避免部分手机 requestMtu 失败后退回 23 字节，
-          // 导致 3 KB 状态要拆 150 个通知包、整体卡死。
-          BLEDevice::setMTU(517);
+          // 对齐官方 P4Link：MTU 247（App 同样 requestMtu(247)），单包封顶 191B。
+          BLEDevice::setMTU(247);
           p4BleBridgeStartServer();
         }
       }

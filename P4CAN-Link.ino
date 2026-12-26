@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.0.3-Link"
+#define FW_VERSION "v3.0.4-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -91,7 +91,6 @@
 #include "can_usb_logger.h"
 #include "can_research_capture.h"
 #include "driver_monitor_capture.h"
-#include "s3xy_ble.h"
 #include "can_core.h"
 #include "can_busoff_persistence.h"
 #include "vehicle_logic.h"
@@ -283,7 +282,6 @@ void setup() {
   countryOverrideCfgLoad();
 #endif
   r79CfgLoad();
-  s3xyAutoLoadConfig();
   nvsSchemaFinalize();
   canBusOffPersistenceLoad();
   preheatMenuLoad();
@@ -310,10 +308,6 @@ void setup() {
   P4CAN_SERIAL_PRINTF("R79 mode=1 bit19=0 bit47=%s bit18Mode=%u mode1WaitMode=%u mode1DelayMs=%u policy=DEFAULT_ON_MANUAL_DR_SUSPEND\n",
                 r79Hw3Active() ? "STOCK" : "1", (unsigned)r79Bit18Policy,
                 (unsigned)r79Mode1TxWaitMode, (unsigned)r79Mode1DelayMs);
-  P4CAN_SERIAL_PRINTF("S3XY bluetooth=%s auto-connect=%s registry=%u/%u\n",
-                s3xyBluetoothEnabled ? "ON" : "OFF",
-                s3xyAutoEnabled ? "true" : "false",
-                (unsigned)s3xyRegisteredCount(), (unsigned)S3XY_MAX_DEVICES);
 
   // Board power-on is treated as the wake signal for RX.
   // Existing per-feature validity gates still control every injection/TX path.
@@ -373,19 +367,7 @@ void setup() {
     restartP4CanSafely();
   }
 
-  // S3XY BLE task runs independently on core 0. If Bluetooth Master is OFF it
-  // never initializes BLEDevice at all. If ON, the mapper remains lazy with no
-  // saved target and auto-initializes for saved targets or explicit commands.
-  if (s3xyBluetoothEnabled) {
-    BaseType_t retS3xy = xTaskCreatePinnedToCore(s3xyMapperTask, "s3xyMap", 8192, nullptr, 1, &s3xyTaskHandle, 0);
-    if (retS3xy != pdPASS) {
-      P4CAN_SERIAL_PRINTF("S3XY mapper task creation failed: %d\n", retS3xy);
-      // Mapping is diagnostic only; do not reboot or disturb proven CAN logic.
-    }
-  } else {
-    s3xyTaskHandle = nullptr;
-    P4CAN_SERIAL_PRINTLN("S3XY: OFF · BLE task not started");
-  }
+  // S3XY BLE remote peripheral removed: BLE radio stays dedicated to the phone app GATT server.
 
   vehicleTelemetryBegin();
   boardDiagBegin();

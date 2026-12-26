@@ -1,4 +1,4 @@
-# P4CAN Link 手机 App（v3.0.3 · Shell 18）
+# P4CAN Link 手机 App（v3.0.4 · Shell 18）
 
 Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`），通过蓝牙直连 P4CAN Link 板子，无需连接 Wi-Fi。
 
@@ -40,7 +40,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
 
 - Android：`cd apps/android && ./gradlew assembleRelease`（CI 自动构建签名 APK）。
 - iOS：`xcodebuild -project apps/ios/P4CANFusion.xcodeproj -scheme P4CANFusion -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ENABLE_DEBUG_DYLIB=NO build`（CI 自动打包未签名 IPA）。
-- 版本：Android `3.0.3`（versionCode 30003），iOS `3.0.3`（build 30003），Shell `SHELL_VERSION = 18`。
+- 版本：Android `3.0.4`（versionCode 30004），iOS `3.0.4`（build 30004），Shell `SHELL_VERSION = 18`。
 - 界面自动热更新：App 启动约 2 秒后（以及回前台空闲时）自动检查仓库 `p4-ui-update.json`，有更高版本且 `minShell` 满足时自动应用并刷新，无需重新安装 APK/IPA；弹窗打开或正在输入时会推迟到空闲，不打断操作。原生壳改动（如蓝牙协议栈、新原生桥方法）仍需升级一次 APK/IPA。
 - App 图标：Android `res/mipmap-*` + `mipmap-anydpi-v26`；iOS `P4CANFusion/Assets.xcassets/AppIcon.appiconset`。
 - 界面源文件：`apps/app_ui.html`，修改后需同步复制到 `apps/android/app/src/main/assets/index.html` 与 `apps/ios/P4CANFusion/Resources/index.html`，并重新生成 `p4-ui-update.json`。

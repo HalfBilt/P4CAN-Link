@@ -1240,7 +1240,6 @@ static void systemCoreWriteStatus(JsonWriterArduino &jw) {
   if (canTaskTwaiHandle) jw.u32("stackCanB", (uint32_t)uxTaskGetStackHighWaterMark(canTaskTwaiHandle));
   if (canSupervisorHandle) jw.u32("stackCanSup", (uint32_t)uxTaskGetStackHighWaterMark(canSupervisorHandle));
   if (webTaskHandle) jw.u32("stackWeb", (uint32_t)uxTaskGetStackHighWaterMark(webTaskHandle));
-  if (s3xyTaskHandle) jw.u32("stackS3xy", (uint32_t)uxTaskGetStackHighWaterMark(s3xyTaskHandle));
   jw.boolean("otaInProgress", otaInProgress);
   jw.boolean("otaSuccess", otaSuccess);
   jw.boolean("otaError", otaError);
@@ -1482,7 +1481,7 @@ static void systemRecoveryWriteStatus(JsonWriterArduino &jw) {
 }
 
 static String systemStatsToJson(const char *section, const char *view = nullptr) {
-  if (section && strcmp(section, "ble") == 0) return s3xyStatsToJson();
+  if (section && strcmp(section, "ble") == 0) return String("{\"ok\":true,\"bluetoothEnabled\":false,\"bleInitialized\":false,\"removed\":true}");
   const bool full = !section || !section[0];
   String s;
   s.reserve(full ? 7000u : 1800u);
@@ -1494,9 +1493,9 @@ static String systemStatsToJson(const char *section, const char *view = nullptr)
   else if (strncmp(section, "can", 3) == 0) p4CanWriteStatus(jw, true, section[3] - '1', view);
   if (full || strcmp(section, "recovery") == 0) systemRecoveryWriteStatus(jw);
   if (full) {
-    jw.boolean("s3xyDiagnosticsEnabled", S3XY_DIAGNOSTICS_ENABLED);
-    jw.u32("s3xyLogCapacity", (uint32_t)(S3XY_DIAGNOSTICS_ENABLED ? (unsigned)S3XY_LOG_MAX : 0U));
-    jw.raw("ble", s3xyStatsToJson());
+    jw.boolean("s3xyDiagnosticsEnabled", false);
+    jw.u32("s3xyLogCapacity", 0U);
+    jw.raw("ble", "{\"ok\":true,\"bluetoothEnabled\":false,\"bleInitialized\":false,\"removed\":true}");
   }
   jw.finish();
   return s;
@@ -2835,308 +2834,34 @@ static void httpWifiApply() {
                 ok ? "OK" : "FAILED", wifiApActiveSsid.c_str(), WiFi.softAPIP().toString().c_str());
 }
 
-// ─── S3XY BLE multi-device HTTP ──────────────────────────────
+// ─── S3XY BLE remote removed: compatibility stubs (never touch BLE host) ───
 static void httpS3xyStats() {
-  server.send(200, "application/json", s3xyStatsToJson());
+  server.send(200, "application/json",
+              "{\"ok\":true,\"bluetoothEnabled\":false,\"autoEnabled\":false,\"bleInitialized\":false,\"pairedCount\":0,\"connectedCount\":0,\"devices\":[],\"removed\":true}");
 }
-
-static int s3xyHttpSlotArg() {
-  if (!server.hasArg("id")) return -1;
-  const int id = server.arg("id").toInt();
-  if (id < 1 || id > S3XY_MAX_DEVICES) return -1;
-  return id - 1;
+static void httpS3xyRemovedWrite() {
+  server.send(200, "application/json", "{\"ok\":true,\"enabled\":false,\"removed\":true}");
 }
-
-static bool httpS3xyRequireBluetooth() {
-  if (s3xyBluetoothMasterIsEnabled()) return true;
-  server.send(409, "application/json", "{\"ok\":false,\"error\":\"bluetooth disabled\"}");
-  return false;
+static void httpS3xyUnsupported() {
+  server.send(200, "application/json", "{\"ok\":false,\"error\":\"S3XY Bluetooth remote removed\"}");
 }
-
-static void httpS3xyBluetoothEnable() {
-  if (!p4CanGpioValid) {
-    server.send(409, "application/json", "{\"ok\":false,\"error\":\"Repair CAN GPIO and reboot before enabling Bluetooth\"}");
-    return;
-  }
-  // If an OFF transition is still draining, finish that serialized shutdown
-  // before starting a fresh same-boot BLE runtime. Also repair the defensive
-  // edge case where the master flag is already OFF but the mapper still exists.
-  if (!s3xyBluetoothMasterIsEnabled() && s3xyMapperTaskIsRunning() && !s3xyRuntimeStopIsPending()) {
-    s3xyRequestRuntimeStop();
-  }
-  if (s3xyRuntimeStopIsPending()) {
-    if (!s3xyWaitForRuntimeStopped(2500)) {
-      server.send(409, "application/json", "{\"ok\":false,\"error\":\"BLE shutdown still in progress\"}");
-      return;
-    }
-  }
-
-  if (!s3xyBluetoothMasterIsEnabled() && !s3xyBluetoothMasterPersist(true)) {
-    server.send(500, "application/json", "{\"ok\":false,\"error\":\"NVS write failed\"}");
-    return;
-  }
-  if (!s3xyTaskHandle) {
-    const BaseType_t ret = xTaskCreatePinnedToCore(s3xyMapperTask, "s3xyMap", 8192, nullptr, 1, &s3xyTaskHandle, 0);
-    if (ret != pdPASS) {
-      s3xyTaskHandle = nullptr;
-      s3xyBluetoothMasterPersist(false);
-      server.send(500, "application/json", "{\"ok\":false,\"error\":\"BLE task start failed\"}");
-      return;
-    }
-  }
-
-  // Re-arm the exact boot-time reconnect scheduler instead of creating a
-  // second runtime reconnect implementation.
-  s3xyRuntimeRearmAutoReconnect();
-  server.send(200, "application/json", "{\"ok\":true,\"bluetoothEnabled\":true,\"rebooting\":false}");
-}
-
-static void httpS3xyBluetoothDisable() {
-  if (s3xyBluetoothMasterIsEnabled() && !s3xyBluetoothMasterPersist(false)) {
-    server.send(500, "application/json", "{\"ok\":false,\"error\":\"NVS write failed\"}");
-    return;
-  }
-
-  if (s3xyMapperTaskIsRunning() || s3xyBleInitialized) {
-    s3xyRequestRuntimeStop();
-    // Keep the HTTP path bounded. Scan stop normally makes this complete well
-    // inside the window; if not, shutdown continues in the mapper task.
-    const bool stopped = s3xyWaitForRuntimeStopped(1500);
-    server.send(stopped ? 200 : 202, "application/json",
-                stopped ? "{\"ok\":true,\"bluetoothEnabled\":false,\"rebooting\":false,\"stopping\":false}"
-                        : "{\"ok\":true,\"bluetoothEnabled\":false,\"rebooting\":false,\"stopping\":true}");
-    return;
-  }
-
-  server.send(200, "application/json", "{\"ok\":true,\"bluetoothEnabled\":false,\"rebooting\":false,\"stopping\":false}");
-}
-
-
-static void httpS3xyResetAllBluetooth() {
-  if (!httpS3xyRequireBluetooth()) return;
-  bool ok = s3xyQueueCommand(S3XY_CMD_RESET_ALL_BLUETOOTH);
-  server.send(ok ? 202 : 409, "application/json",
-              ok ? "{\"ok\":true,\"action\":\"reset_all_bluetooth\",\"rebooting\":true}"
-                 : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyScan() {
-  if (!httpS3xyRequireBluetooth()) return;
-  if (!s3xyBleInitialized && s3xyRegisteredCount() == 0) {
-    // Mapper task initializes BLE when it consumes the command.
-  }
-  bool ok = s3xyQueueCommand(S3XY_CMD_DISCOVERY_SCAN);
-  server.send(ok ? 202 : 409, "application/json", ok ? "{\"ok\":true,\"action\":\"scan\"}" : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyPair() {
-  if (!httpS3xyRequireBluetooth()) return;
-  if (!server.hasArg("address") || !server.arg("address").length()) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"address required\"}");
-    return;
-  }
-  String address = server.arg("address");
-  if (s3xyFindSlotByAddress(address.c_str()) >= 0) {
-    server.send(409, "application/json", "{\"ok\":false,\"error\":\"already registered\"}");
-    return;
-  }
-  if (s3xyFindFreeSlot() < 0) {
-    server.send(409, "application/json", "{\"ok\":false,\"error\":\"registry full\"}");
-    return;
-  }
-  bool ok = s3xyQueueCommand(S3XY_CMD_PAIR_ADDRESS, -1, address.c_str());
-  server.send(ok ? 202 : 409, "application/json", ok ? "{\"ok\":true,\"action\":\"pair\"}" : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyDeviceConnect() {
-  if (!httpS3xyRequireBluetooth()) return;
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot)) {
-    server.send(404, "application/json", "{\"ok\":false,\"error\":\"device not found\"}");
-    return;
-  }
-  bool ok = s3xyQueueCommand(S3XY_CMD_CONNECT_SLOT, (int8_t)slot);
-  server.send(ok ? 202 : 409, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyDeviceDisconnect() {
-  if (!httpS3xyRequireBluetooth()) return;
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot)) {
-    server.send(404, "application/json", "{\"ok\":false,\"error\":\"device not found\"}");
-    return;
-  }
-  bool ok = s3xyQueueCommand(S3XY_CMD_DISCONNECT_SLOT, (int8_t)slot);
-  server.send(ok ? 202 : 409, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyDeviceForget() {
-  if (!httpS3xyRequireBluetooth()) return;
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot)) {
-    server.send(404, "application/json", "{\"ok\":false,\"error\":\"device not found\"}");
-    return;
-  }
-  bool ok = s3xyQueueCommand(S3XY_CMD_FORGET_SLOT, (int8_t)slot);
-  server.send(ok ? 202 : 409, "application/json", ok ? "{\"ok\":true,\"action\":\"forget\"}" : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyDeviceHandshake() {
-  if (!httpS3xyRequireBluetooth()) return;
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot)) {
-    server.send(404, "application/json", "{\"ok\":false,\"error\":\"device not found\"}");
-    return;
-  }
-  bool ok = s3xyQueueCommand(S3XY_CMD_HANDSHAKE_SLOT, (int8_t)slot);
-  server.send(ok ? 202 : 409, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy\"}");
-}
-
-static void httpS3xyDeviceRename() {
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot) || !server.hasArg("name")) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"device/name required\"}");
-    return;
-  }
-  String name = server.arg("name");
-  name.trim();
-  if (!name.length()) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"empty name\"}");
-    return;
-  }
-  if (name.length() > 24) name = name.substring(0, 24);
-  s3xyRegistryRename((uint8_t)slot, name);
-  server.send(200, "application/json", "{\"ok\":true}");
-}
-
-static void httpS3xyDeviceAction() {
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot) || !server.hasArg("gesture") || !server.hasArg("action")) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"device/gesture/action required\"}");
-    return;
-  }
-  const String gesture = server.arg("gesture");
-  uint8_t action = S3XY_ACTION_NONE;
-  if (!s3xyActionParseKnown(server.arg("action"), action)) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid action\"}");
-    return;
-  }
-  if (!s3xyActionSupportedForCurrentProfile(action)) {
-    String msg = "{\"ok\":false,\"error\":\"";
-    msg += s3xyActionLabel(action);
-    msg += " unavailable for current CAN topology\"}";
-    server.send(409, "application/json", msg);
-    return;
-  }
-  const bool validGesture = s3xyRegistrySetAction((uint8_t)slot, gesture, action);
-  if (!validGesture) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid gesture\"}");
-    return;
-  }
-  server.send(200, "application/json", "{\"ok\":true}");
-}
-
-static void httpS3xyDeviceAuto() {
-  const int slot = s3xyHttpSlotArg();
-  if (slot < 0 || !s3xySlotIsUsed(slot) || !server.hasArg("enabled")) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"device/enabled required\"}");
-    return;
-  }
-  const bool enabled = httpBoolValue(server.arg("enabled"), HttpBoolPolicy::LegacyAliases);
-  s3xyRegistrySetAutoConnect((uint8_t)slot, enabled);
-  server.send(200, "application/json", enabled ? "{\"ok\":true,\"autoConnect\":true}" : "{\"ok\":true,\"autoConnect\":false}");
-}
-
-static void httpS3xyAutoEnable() {
-  if (!httpS3xyRequireBluetooth()) return;
-  s3xyAutoSetEnabled(true, true);
-  server.send(200, "application/json", "{\"ok\":true,\"autoEnabled\":true}");
-}
-
-static void httpS3xyAutoDisable() {
-  if (!httpS3xyRequireBluetooth()) return;
-  s3xyAutoSetEnabled(false, true);
-  server.send(200, "application/json", "{\"ok\":true,\"autoEnabled\":false}");
-}
-
-static void httpS3xyClear() {
-#if S3XY_DIAGNOSTICS_ENABLED
-  s3xyClearLog();
-  server.send(200, "application/json", "{\"ok\":true}");
-#else
-  server.send(404, "application/json", "{\"ok\":false,\"error\":\"S3XY diagnostics disabled in this build\"}");
-#endif
-}
-
+static void httpS3xyBluetoothEnable() { httpS3xyRemovedWrite(); }
+static void httpS3xyBluetoothDisable() { httpS3xyRemovedWrite(); }
+static void httpS3xyResetAllBluetooth() { httpS3xyRemovedWrite(); }
+static void httpS3xyScan() { httpS3xyUnsupported(); }
+static void httpS3xyPair() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceConnect() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceDisconnect() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceForget() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceHandshake() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceRename() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceAction() { httpS3xyUnsupported(); }
+static void httpS3xyDeviceAuto() { httpS3xyUnsupported(); }
+static void httpS3xyAutoEnable() { httpS3xyRemovedWrite(); }
+static void httpS3xyAutoDisable() { httpS3xyRemovedWrite(); }
+static void httpS3xyClear() { httpS3xyRemovedWrite(); }
 static void httpS3xyLogCsv() {
-#if S3XY_DIAGNOSTICS_ENABLED
-  server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_S3XY_multi.csv");
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server.send(200, "text/csv", "");
-  server.sendContent("seq,ms,slot,type,rssi,len,data_hex,detail\n", sizeof("seq,ms,slot,type,rssi,len,data_hex,detail\n") - 1);
-
-  uint16_t count, head;
-  uint32_t dropped;
-  portENTER_CRITICAL(&s3xyMux);
-  count = s3xyLogCount;
-  head = s3xyLogHead;
-  dropped = s3xyLogDropped;
-  portEXIT_CRITICAL(&s3xyMux);
-
-  const uint16_t start = (uint16_t)((head + S3XY_LOG_MAX - count) % S3XY_LOG_MAX);
-  for (uint16_t i = 0; i < count; i++) {
-    S3xyLogEntry e;
-    const uint16_t idx = (uint16_t)((start + i) % S3XY_LOG_MAX);
-    portENTER_CRITICAL(&s3xyMux);
-    e = s3xyLog[idx];
-    portEXIT_CRITICAL(&s3xyMux);
-
-    char hex[3 * S3XY_LOG_DATA_MAX + 1] = {};
-    char detailEsc[sizeof(e.detail) * 2 + 1] = {};
-    char line[320] = {};
-    s3xyBytesToHex(e.data, e.len, hex, sizeof(hex));
-    csvEscapeField(e.detail, detailEsc, sizeof(detailEsc));
-    snprintf(line, sizeof(line), "%u,%lu,%d,%s,%d,%u,\"%s\",\"%s\"\n",
-             (unsigned)i, (unsigned long)e.ms, (int)e.slot + 1,
-             s3xyLogTypeName(e.type), (int)e.rssi, (unsigned)e.len,
-             hex, detailEsc);
-    server.sendContent(line, strlen(line));
-    if ((i & 0x0F) == 0x0F) vTaskDelay(1);
-  }
-  uint32_t exactHits, exactMisses, linkFails;
-  char autoTrace[112];
-  portENTER_CRITICAL(&s3xyMux);
-  exactHits = s3xyAutoExactHits;
-  exactMisses = s3xyAutoExactMisses;
-  linkFails = s3xyAutoLinkFailures;
-  strncpy(autoTrace, s3xyAutoTrace, sizeof(autoTrace) - 1); autoTrace[sizeof(autoTrace) - 1] = '\0';
-  portEXIT_CRITICAL(&s3xyMux);
-  char tail[280];
-  snprintf(tail, sizeof(tail), "# dropped=%lu,auto_exact_hits=%lu,auto_exact_misses=%lu,auto_link_failures=%lu,auto_trace=%s\n",
-           (unsigned long)dropped, (unsigned long)exactHits, (unsigned long)exactMisses,
-           (unsigned long)linkFails, autoTrace);
-  server.sendContent(tail, strlen(tail));
-  for (uint8_t i = 0; i < S3XY_MAX_DEVICES; i++) {
-    bool used, verified; uint8_t idLen; char addr[24], idHex[64], autoPath[24];
-    uint32_t discoverMs, connectMs, readyMs;
-    portENTER_CRITICAL(&s3xyMux);
-    used = s3xyDevices[i].used; verified = s3xyDevices[i].identityPersistVerified; idLen = s3xyDevices[i].peerIdLen;
-    discoverMs = s3xyDevices[i].lastDiscoverMs; connectMs = s3xyDevices[i].lastConnectMs; readyMs = s3xyDevices[i].lastReadyMs;
-    strncpy(addr, s3xyDevices[i].address, sizeof(addr)-1); addr[sizeof(addr)-1] = '\0';
-    strncpy(idHex, s3xyDevices[i].idHex, sizeof(idHex)-1); idHex[sizeof(idHex)-1] = '\0';
-    strncpy(autoPath, s3xyDevices[i].lastAutoPath, sizeof(autoPath)-1); autoPath[sizeof(autoPath)-1] = '\0';
-    portEXIT_CRITICAL(&s3xyMux);
-    if (!used) continue;
-    snprintf(tail, sizeof(tail), "# slot=%u,address=%s,peer_id_len=%u,nvs_verified=%u,peer_id=%s,last_auto_path=%s,discover_ms=%lu,connect_ms=%lu,ready_ms=%lu\n",
-             (unsigned)(i + 1), addr, (unsigned)idLen, verified ? 1U : 0U, idHex,
-             autoPath[0] ? autoPath : "NONE", (unsigned long)discoverMs, (unsigned long)connectMs, (unsigned long)readyMs);
-    server.sendContent(tail, strlen(tail));
-  }
-  server.sendContent("", 0);
-
-#else
-  server.send(404, "application/json", "{\"ok\":false,\"error\":\"S3XY diagnostics disabled in this build\"}");
-#endif
+  server.send(200, "text/csv", "seq,ms,slot,type,rssi,len,data,detail\n");
 }
 
 
@@ -3996,7 +3721,7 @@ static String v3FeaturePolicyJson() {
   jw.boolean("preheat", preheatMenuEnabled);
   jw.boolean("doorCancel", doorCancelReported);
   writeProfileCapabilityJson(jw);
-  jw.boolean("s3xy", s3xyBluetoothMasterIsEnabled());
+  jw.boolean("s3xy", false);
   jw.finish();
   return j;
 }
@@ -4641,13 +4366,7 @@ static void httpFeatureApDriveProfile() {
 }
 
 static void httpFeatureS3xy() {
-  bool enabled;
-  if (!httpBoolArg("enabled", enabled)) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid enabled\"}");
-    return;
-  }
-  if (enabled) httpS3xyBluetoothEnable();
-  else httpS3xyBluetoothDisable();
+  server.send(200, "application/json", "{\"ok\":true,\"enabled\":false,\"removed\":true}");
 }
 
 // CAN GPIO configuration: boot-only pins, complete checked record and no hot apply.
@@ -6750,16 +6469,8 @@ static String homeSlowSnapshotToJson() {
   portEXIT_CRITICAL(&blinkAMux);
   portENTER_CRITICAL(&stateMux); tlssc = tlsscEnabled; portEXIT_CRITICAL(&stateMux);
 
-  bool btEnabled;
+  bool btEnabled = false;
   uint8_t s3Paired = 0, s3Connected = 0;
-  portENTER_CRITICAL(&s3xyMux);
-  btEnabled = s3xyBluetoothEnabled;
-  for (uint8_t i = 0; i < S3XY_MAX_DEVICES; i++) {
-    if (!s3xyDevices[i].used) continue;
-    s3Paired++;
-    if (s3xyDevices[i].connected) s3Connected++;
-  }
-  portEXIT_CRITICAL(&s3xyMux);
 
   uint8_t r79Smart, alcModeLocal;
   portENTER_CRITICAL(&r79LabMux); r79Smart = r79Bit18Policy; portEXIT_CRITICAL(&r79LabMux);
@@ -6808,17 +6519,8 @@ static String settingsLiteSnapshotToJson() {
   summonSession = gateSummoning;
   portEXIT_CRITICAL(&stateMux);
 
-  bool btEnabled, autoEnabled;
+  bool btEnabled = false, autoEnabled = false;
   uint8_t paired = 0, connected = 0;
-  portENTER_CRITICAL(&s3xyMux);
-  btEnabled = s3xyBluetoothEnabled;
-  autoEnabled = s3xyAutoEnabled;
-  for (uint8_t i = 0; i < S3XY_MAX_DEVICES; i++) {
-    if (!s3xyDevices[i].used) continue;
-    paired++;
-    if (s3xyDevices[i].connected) connected++;
-  }
-  portEXIT_CRITICAL(&s3xyMux);
 
   uint8_t alcModeLocal;
   portENTER_CRITICAL(&lab3f8Mux); alcModeLocal = lab3f8AlcMode; portEXIT_CRITICAL(&lab3f8Mux);
@@ -7007,16 +6709,8 @@ static String homeSnapshotToJson() {
   // S3XY HOME telemetry only; no device registry JSON or diagnostics. Snapshot
   // the three-device registry in one short lock instead of taking separate
   // locks for master/registered/connected counts every HOME poll.
-  bool btEnabled;
+  bool btEnabled = false;
   uint8_t s3Paired = 0, s3Connected = 0;
-  portENTER_CRITICAL(&s3xyMux);
-  btEnabled = s3xyBluetoothEnabled;
-  for (uint8_t i = 0; i < S3XY_MAX_DEVICES; i++) {
-    if (!s3xyDevices[i].used) continue;
-    s3Paired++;
-    if (s3xyDevices[i].connected) s3Connected++;
-  }
-  portEXIT_CRITICAL(&s3xyMux);
   uint32_t ulcTxOkLocal, ulcTxFailLocal;
   portENTER_CRITICAL(&ulcSnoozeMux);
   ulcTxOkLocal = ulcSnoozeTxOk;
@@ -7182,7 +6876,6 @@ static const SnapshotGroupSpec SNAPSHOT_GROUP_SPECS[] = {
   {"blink", blinkAStatsToJson},
   {"das", dasTelemetryStatsToJson},
   {"summon", summonStatsToJson},
-  {"s3xy", s3xyStatsToJson},
   {"system", systemStatsToJson},
   {"cantraffic", canTrafficStatsToJson},
   {"ulc", ulcStatsToJson},
@@ -7228,9 +6921,9 @@ static void httpSnapshot() {
     server.send(200, "application/json", homeSnapshotToJson());
     return;
   }
-  if (groups == "home") groups = "nag,blink,summon,s3xy,cantraffic,r79,lab3f8";
+  if (groups == "home") groups = "nag,blink,summon,cantraffic,r79,lab3f8";
   else if (groups == "lab") groups = "lab3f8,r79,researchcapture";
-  else if (groups == "settings") groups = "system,s3xy,lab3f8";
+  else if (groups == "settings") groups = "system,lab3f8";
 
   server.sendHeader("Cache-Control", "no-store");
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
@@ -7493,13 +7186,8 @@ static String p4BleUiJson() {
   NagContext nagHomeCtx;
   portENTER_CRITICAL(&nagCtxMux); nagHomeCtx = nagCtx; portEXIT_CRITICAL(&nagCtxMux);
   const int32_t tqCenti = (int32_t)nagRealTorqueCenti;
-  bool s3xyBt = false, s3xyAuto = false;
-  portENTER_CRITICAL(&s3xyMux);
-  s3xyBt = s3xyBluetoothEnabled;
-  s3xyAuto = s3xyAutoEnabled;
-  portEXIT_CRITICAL(&s3xyMux);
-  const uint8_t s3xyPaired = s3xyRegisteredCount();
-  const uint8_t s3xyConn = s3xyConnectedCount();
+  const bool s3xyBt = false, s3xyAuto = false;
+  const uint8_t s3xyPaired = 0, s3xyConn = 0;
   uint8_t alcOn = 0;
   portENTER_CRITICAL(&lab3f8Mux);
   alcOn = (lab3f8AlcMode == LAB3F8_ALC_FORCE_ON) ? 1u : 0u;

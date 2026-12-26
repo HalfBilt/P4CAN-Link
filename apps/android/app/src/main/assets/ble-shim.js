@@ -140,7 +140,7 @@
       const id = probeSeq++;
       const timer = setTimeout(() => {
         if (probePending.delete(id)) resolve(false);
-      }, 1800);
+      }, 3200);
       probePending.set(id, { timer, resolve });
       try { window.P4NET.probe(id, host); }
       catch (e) { clearTimeout(timer); probePending.delete(id); resolve(false); }
@@ -151,7 +151,8 @@
     if (!hasNet() || window.__p4OtaRunning) return Promise.resolve(wifi.reachable);
     if (wifi.probing) return Promise.resolve(wifi.reachable);
     const now = Date.now();
-    if (!force && now - wifi.lastProbe < 3500) return Promise.resolve(wifi.reachable);
+    // 官方 P4HybridTransport：探测节流 minInterval = 4s
+    if (!force && now - wifi.lastProbe < 4000) return Promise.resolve(wifi.reachable);
     wifi.probing = true;
     wifi.lastProbe = now;
     const list = candidates();
@@ -159,7 +160,6 @@
       if (i >= list.length) {
         wifi.probing = false;
         setReachable(false);
-        wifi.failUntil = Date.now() + 8000;
         // 蓝牙已在线时不扫 /24 局域网（254 个 IP 并发探测只会挤占 Wi-Fi 射频与 CPU）。
         if (!window.__p4bleConnected) maybeScan(now);
         return Promise.resolve(false);
@@ -170,6 +170,8 @@
           wifi.host = list[i];
           syncNativeHost(list[i]);
           setReachable(true);
+          // 官方规则：探测到 Wi-Fi 恢复后立即清除跳窗，下一次请求直接回 Wi-Fi
+          wifi.failUntil = 0;
           return true;
         }
         return step(i + 1);
@@ -286,21 +288,24 @@
   const bleReady = () => !!window.__p4bleConnected && !!window.P4BLE;
 
   const call = (method, path, body, contentType, timeoutMs) => {
-    // 1) Wi-Fi 可达时，所有 /api/*（含状态轮询与快捷命令）优先走 Wi-Fi 直连；
-    //    一旦失败立即标记 Wi-Fi 不可达，秒级无感回退到蓝牙通道（后台继续定时重探）。
+    // 官方混合模型（P4HybridTransport）：
+    // 1) Wi-Fi 优先；Wi-Fi 超时窗口给足 4.5s（NVS 写入/CAN 静默也可能 1~2.5s），避免提前放弃又在 BLE 重发同一 POST。
+    // 2) 只有传输层失败（连接失败/超时）才回退 BLE，并进入 12s 跳窗（期间直接走蓝牙不再白等 Wi-Fi 超时）。
+    //    固件 HTTP 4xx/5xx 属于真实回答，不触发此 catch。
+    // 3) 后台 4s 轻量探测，一旦恢复立即清跳窗回到 Wi-Fi。
     const isCmdPath = path.indexOf('/api/cmd') === 0;
     if (wifi.reachable && hasNet() && Date.now() >= wifi.failUntil && !window.__p4OtaRunning) {
-      const wifiTimeout = isCmdPath ? 1200 :
-        ((timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 15000) : Math.min(timeoutMs || 2000, 2000));
+      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 16500) : 4500;
       return wifiCall(method, path, body, contentType, wifiTimeout).catch(() => {
         setReachable(false);
-        // 熔断冷却 8 秒：冷却期内直接走蓝牙，避免每次点开关都先白等 2 秒 Wi-Fi 超时。
-        wifi.failUntil = Date.now() + 8000;
-        if (bleReady()) return bleCall(method, path, body, contentType, timeoutMs);
-        throw new Error('wifi-and-ble-unavailable');
+        wifi.failUntil = Date.now() + 12000;
+        if (bleReady() && window.__p4bleConnected && !window.__p4OtaRunning) {
+          return bleCall(method, path, body, contentType, timeoutMs);
+        }
+        throw new Error('wifi-unavailable');
       });
     }
-    // 2) Wi-Fi 不可达时自动回退蓝牙（state/cmd 走单包快路径，其余走 BLE HTTP 隧道）
+    // 2) 12s 跳窗内或 Wi-Fi 不可达时走蓝牙（state/cmd 走原生缓存/快路径，其余走 BLE HTTP 隧道）
     if (window.P4BLE) return bleCall(method, path, body, contentType, timeoutMs);
     return Promise.reject(new Error('not-connected'));
   };

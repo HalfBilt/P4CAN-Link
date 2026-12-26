@@ -1,5 +1,18 @@
 #pragma once
 
+// ULC snooze state shared by vehicle_logic, web_api and can_runtime (independent of S3XY).
+static constexpr uint32_t ULC_SNOOZE_REQUEST_TIMEOUT_MS = 1000;
+static portMUX_TYPE ulcSnoozeMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool ulcSnoozePending = false;
+static volatile uint32_t ulcSnoozeExpireMs = 0;
+static volatile uint32_t ulcSnoozeAccepted = 0;
+static volatile uint32_t ulcSnoozeBlocked = 0;
+static volatile uint32_t ulcSnoozeTxOk = 0;
+static volatile uint32_t ulcSnoozeTxFail = 0;
+static volatile uint32_t ulcSnoozeLastActionMs = 0;
+static volatile uint8_t ulcSnoozeLastDir = 0;
+static char ulcSnoozeLastResult[64] = "never";
+
 // BOOT CAPTURE / CAN CORE / NAG
 // Kept in the same translation unit to preserve proven runtime behavior.
 

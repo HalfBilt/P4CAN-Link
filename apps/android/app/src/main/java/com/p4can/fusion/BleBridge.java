@@ -41,12 +41,12 @@ import java.util.zip.CRC32;
 public class BleBridge {
     private static final String TAG = "P4BleBridge";
 
-    public static final UUID SVC = UUID.fromString("5043414e-0001-1000-8000-00805f9b34fb");
-    public static final UUID CMD = UUID.fromString("5043414e-0002-1000-8000-00805f9b34fb");
-    public static final UUID RSP = UUID.fromString("5043414e-0003-1000-8000-00805f9b34fb");
-    public static final UUID RSP_IND = UUID.fromString("5043414e-0006-1000-8000-00805f9b34fb");
-    public static final UUID OTA = UUID.fromString("5043414e-0004-1000-8000-00805f9b34fb");
-    public static final UUID INFO = UUID.fromString("5043414e-0005-1000-8000-00805f9b34fb");
+    // 与官方 P4Link / P4BLELink 完全一致的 GATT UUID（4e00 段）
+    public static final UUID SVC = UUID.fromString("5043414e-0001-4e00-8000-00805f9b34fb");
+    public static final UUID CMD = UUID.fromString("5043414e-0002-4e00-8000-00805f9b34fb");
+    public static final UUID RSP = UUID.fromString("5043414e-0003-4e00-8000-00805f9b34fb");
+    public static final UUID OTA = UUID.fromString("5043414e-0004-4e00-8000-00805f9b34fb");
+    public static final UUID INFO = UUID.fromString("5043414e-0005-4e00-8000-00805f9b34fb");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
     public interface Listener {
@@ -121,6 +121,15 @@ public class BleBridge {
     private int bodyCode = 0;
 
     private long nextTxnId = 1;
+    private volatile int lastWriteStatus = 0;
+    private volatile String cachedUiJson = null;
+    private volatile long lastUiOkMs = 0L;
+    private volatile long uiFailCooldownUntilMs = 0L;
+
+    /** 对齐官方 P4Link：单包上限 min(191, mtu - 3)。 */
+    private int maxCmdPacket() {
+        return Math.min(191, Math.max(20, mtu - 3));
+    }
 
     public BleBridge(Context context, Listener listener) {
         this.context = context.getApplicationContext();
@@ -277,16 +286,26 @@ public class BleBridge {
         closeGattQuietly();
     }
 
-    private void resetRx() {
+    /** 仅复位流式字节解析器，绝不清 otaEvents（OTA 与隧道超时互不污染）。 */
+    private void resetStreamParser() {
         synchronized (rxLine) {
             rxLine.reset();
             bodyBuf.reset();
             inBody = false;
             bodyRemaining = 0;
+            bodyId = 0;
+            bodyCode = 0;
         }
         awaitingId = -1;
         lines.clear();
         httpQueue.clear();
+    }
+
+    private void resetRx() {
+        resetStreamParser();
+        cachedUiJson = null;
+        lastUiOkMs = 0L;
+        uiFailCooldownUntilMs = 0L;
         otaEvents.clear();
     }
 
@@ -306,17 +325,18 @@ public class BleBridge {
                 discovered = false;
                 state("已连接，协商 MTU…");
                 mtuLatch = new CountDownLatch(1);
-                boolean asked = g.requestMtu(517);
+                boolean asked = g.requestMtu(247);
                 if (!asked) {
                     mtuLatch.countDown();
                     discover(g);
                 } else {
+                    // 官方 P4Link 700ms 兜底，避免部分机型不发 onMtuChanged 导致发现服务无限推迟
                     main.postDelayed(() -> {
                         if (mtuLatch != null && mtuLatch.getCount() > 0) {
                             mtuLatch.countDown();
                             discover(g);
                         }
-                    }, 1500);
+                    }, 700);
                 }
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 ready = false;
@@ -364,9 +384,7 @@ public class BleBridge {
                 return;
             }
             cmdChar = svc.getCharacteristic(CMD);
-            // 优先使用纯 Indication 的 0006 特征（固件 v3.0.3+），旧固件自动回退 0003 Notify。
-            BluetoothGattCharacteristic rspInd = svc.getCharacteristic(RSP_IND);
-            rspChar = (rspInd != null) ? rspInd : svc.getCharacteristic(RSP);
+            rspChar = svc.getCharacteristic(RSP);
             otaChar = svc.getCharacteristic(OTA);
             infoChar = svc.getCharacteristic(INFO);
             if (cmdChar == null || rspChar == null) {
@@ -380,13 +398,11 @@ public class BleBridge {
             BluetoothGattDescriptor d = rspChar.getDescriptor(CCCD);
             cccdLatch = new CountDownLatch(1);
             if (d != null) {
-                // 优先订阅可靠 Indication（固件 RSP 为 Indicate-only，不丢片不错位）；
-                // 若连接的是未升级的旧固件，onDescriptorWrite 失败会回退 Notify。
-                cccdIndicationRequested = true;
+                // 对齐官方 P4Link：仅订阅普通 Notify（CCCD 0x0001），不订阅 Indicate。
                 if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE);
+                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
                 } else {
-                    d.setValue(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE);
+                    d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
                     g.writeDescriptor(d);
                 }
             } else {
@@ -397,15 +413,6 @@ public class BleBridge {
             new Thread(() -> {
                 try {
                     try { cccdLatch.await(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) {
-                    }
-                    if (mtu <= 23 && gatt != null) {
-                        mtuLatch = new CountDownLatch(1);
-                        if (gatt.requestMtu(517)) {
-                            try {
-                                mtuLatch.await(1500, TimeUnit.MILLISECONDS);
-                            } catch (InterruptedException ignored) {
-                            }
-                        }
                     }
                     String who = waitLine("who", "ok who", 4000);
                     if (who == null) {
@@ -434,24 +441,13 @@ public class BleBridge {
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
+            lastWriteStatus = status;
             CountDownLatch l = writeLatch;
             if (l != null) l.countDown();
         }
 
-        private boolean cccdIndicationRequested = false;
-
         @Override
         public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
-            if (d != null && CCCD.equals(d.getUuid()) && cccdIndicationRequested && status != BluetoothGatt.GATT_SUCCESS) {
-                cccdIndicationRequested = false;
-                if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                } else {
-                    d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                    g.writeDescriptor(d);
-                }
-                return;
-            }
             CountDownLatch l = cccdLatch;
             if (l != null) l.countDown();
         }
@@ -461,14 +457,14 @@ public class BleBridge {
             // Android 13（API 33）起系统优先走带 value 的新回调；旧回调在部分机型上
             // c.getValue() 为空，会导致握手与所有响应都收不到。
             if (Build.VERSION.SDK_INT >= 33) return;
-            if (c == null || (!RSP.equals(c.getUuid()) && !RSP_IND.equals(c.getUuid()))) return;
+            if (c == null || !RSP.equals(c.getUuid())) return;
             byte[] v = c.getValue();
             if (v != null && v.length > 0) feed(v);
         }
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
-            if (c == null || (!RSP.equals(c.getUuid()) && !RSP_IND.equals(c.getUuid()))) return;
+            if (c == null || !RSP.equals(c.getUuid())) return;
             if (value != null && value.length > 0) feed(value);
         }
     };
@@ -487,49 +483,63 @@ public class BleBridge {
 
     // ── 写特征 ──────────────────────────────────────────────────────────────
     @SuppressLint("MissingPermission")
+    private boolean writePartOnce(BluetoothGatt g, BluetoothGattCharacteristic ch, byte[] part, int writeType) {
+        lastWriteStatus = 0;
+        writeLatch = new CountDownLatch(1);
+        boolean sent = false;
+        for (int tries = 0; tries < 80 && !sent; tries++) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                sent = g.writeCharacteristic(ch, part, writeType) == 0;
+            } else {
+                ch.setWriteType(writeType);
+                ch.setValue(part);
+                sent = g.writeCharacteristic(ch);
+            }
+            if (!sent) {
+                try { Thread.sleep(15); } catch (InterruptedException e) { return false; }
+            }
+        }
+        return sent;
+    }
+
+    @SuppressLint("MissingPermission")
     private boolean writeRaw(BluetoothGattCharacteristic ch, byte[] data, boolean withResponse) {
         if (gatt == null || ch == null) return false;
         writeLock.lock();
         try {
-            int max = Math.max(20, mtu - 3);
+            // CMD 按官方 maxPacket=min(191, mtu-3) 切片；OTA 帧本身已保证 <= mtu-3，不可再切（否则绝对偏移帧被切碎）。
+            int max = withResponse ? maxCmdPacket() : Math.max(20, mtu - 3);
+            int writeType = withResponse ? BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT : BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE;
             for (int off = 0; off < data.length; off += max) {
                 int n = Math.min(max, data.length - off);
                 byte[] part = new byte[n];
                 System.arraycopy(data, off, part, 0, n);
-                ch.setWriteType(withResponse
-                        ? BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                        : BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
-                ch.setValue(part);
-                writeLatch = new CountDownLatch(1);
-                boolean sent = false;
-                for (int tries = 0; tries < 80 && !sent; tries++) {
-                    sent = gatt.writeCharacteristic(ch);
-                    if (!sent) {
-                        try { Thread.sleep(3); } catch (InterruptedException e) { return false; }
+                int pairAttempts = 0;
+                while (true) {
+                    if (!writePartOnce(gatt, ch, part, writeType)) return false;
+                    if (!withResponse) {
+                        try { Thread.sleep(4); } catch (InterruptedException ignored) { }
+                        break;
                     }
-                }
-                if (!sent) return false;
-                if (withResponse) {
                     try {
-                        if (!writeLatch.await(2, TimeUnit.SECONDS)) {
-                            // 个别机型偶发丢写回调：同一数据重发一次
-                            ch.setValue(part);
-                            writeLatch = new CountDownLatch(1);
-                            boolean resent = false;
-                            for (int tries = 0; tries < 40 && !resent; tries++) {
-                                resent = gatt.writeCharacteristic(ch);
-                                if (!resent) Thread.sleep(3);
-                            }
-                            if (!resent || !writeLatch.await(2, TimeUnit.SECONDS)) return false;
+                        boolean acked = writeLatch.await(2500, TimeUnit.MILLISECONDS);
+                        if (!acked) {
+                            resetStreamParser();
+                            return false;
                         }
                     } catch (InterruptedException e) {
                         return false;
                     }
-                } else {
-                    try {
-                        Thread.sleep(4);
-                    } catch (InterruptedException ignored) {
+                    // 官方 P4Link：写状态 5(insufficient auth)/15(insufficient encryption) 触发配对并 1.2s 后重写
+                    int st = lastWriteStatus;
+                    if ((st == 5 || st == 15) && pairAttempts < 8 && gatt != null) {
+                        pairAttempts++;
+                        try { gatt.getDevice().createBond(); } catch (Exception ignored) { }
+                        try { Thread.sleep(1200); } catch (InterruptedException e) { return false; }
+                        continue;
                     }
+                    if (st != 0) return false;
+                    break;
                 }
             }
             return true;
@@ -667,45 +677,92 @@ public class BleBridge {
         }
     }
 
-    /** 蓝牙快路径：单条 `ui` 命令取回单包紧凑状态（不经过 HTTP 隧道）。 */
+    /** 阻塞拉取一次 `ui` 紧凑状态并写入缓存（调用方须已持有 httpTxnLock）。 */
+    private String fetchUiLocked(long timeoutMs) {
+        lines.clear();
+        if (!sendCmd("ui")) {
+            uiFailCooldownUntilMs = System.currentTimeMillis() + 3000L;
+            resetStreamParser();
+            return null;
+        }
+        try {
+            long deadline = System.currentTimeMillis() + timeoutMs;
+            while (true) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) break;
+                String line = lines.poll(left, TimeUnit.MILLISECONDS);
+                if (line == null) break;
+                if (line.startsWith("ui ")) {
+                    String json = line.substring(3);
+                    cachedUiJson = json;
+                    lastUiOkMs = System.currentTimeMillis();
+                    uiFailCooldownUntilMs = 0L;
+                    return json;
+                }
+                if (line.startsWith("err ")) break;
+            }
+        } catch (InterruptedException e) {
+            // fall through
+        }
+        uiFailCooldownUntilMs = System.currentTimeMillis() + 3000L;
+        // 超时/失败必须完整复位流解析器：防止半包 rxLine 或残留 bodyRemaining 污染下一次 set/http
+        resetStreamParser();
+        return null;
+    }
+
+    /**
+     * 官方 P4Link 的 /api/state 缓存模型：
+     * 页面怎么刷都优先返回本地缓存；链路空闲且缓存过期（>=1.5s）才发一次 `ui`；
+     * 刚失败进入 3s 冷却时直接回旧缓存，避免慢包在单线程队列里叠加造成后续开关假超时。
+     */
     public String fastState() {
         if (!ready) return null;
+        long now = System.currentTimeMillis();
+        if (cachedUiJson != null && now - lastUiOkMs < 1500L) return cachedUiJson;
         synchronized (httpTxnLock) {
-            lines.clear();
-            if (!sendCmd("ui")) return null;
-            try {
-                long deadline = System.currentTimeMillis() + 3000;
-                while (true) {
-                    long left = deadline - System.currentTimeMillis();
-                    if (left <= 0) return null;
-                    String line = lines.poll(left, TimeUnit.MILLISECONDS);
-                    if (line == null) return null;
-                    if (line.startsWith("ui ")) return line.substring(3);
-                    if (line.startsWith("err ")) return null;
-                }
-            } catch (InterruptedException e) {
-                return null;
+            if (!ready) return cachedUiJson;
+            now = System.currentTimeMillis();
+            if (cachedUiJson != null && (now - lastUiOkMs < 1500L || now < uiFailCooldownUntilMs)) {
+                return cachedUiJson;
             }
+            String fresh = fetchUiLocked(3500L);
+            return fresh != null ? fresh : cachedUiJson;
         }
     }
 
     public volatile String lastSetError = "";
 
-    /** 蓝牙快路径：直接发送 `set k=v`，失败原因写入 lastSetError 供 UI 透传。 */
+    /** 蓝牙快路径：直接发送 `set k=v`，失败原因写入 lastSetError 供 UI 透传；成功后立即刷新状态缓存。 */
     public boolean fastSet(String line) {
         lastSetError = "";
         if (!ready || line == null) { lastSetError = "ble-not-connected"; return false; }
         synchronized (httpTxnLock) {
             lines.clear();
-            if (!sendCmd(line)) { lastSetError = "ble-write-failed"; return false; }
+            if (!sendCmd(line)) {
+                lastSetError = "ble-write-failed";
+                resetStreamParser();
+                return false;
+            }
             try {
                 long deadline = System.currentTimeMillis() + 6500;
                 while (true) {
                     long left = deadline - System.currentTimeMillis();
-                    if (left <= 0) { lastSetError = "cmd-timeout"; return false; }
+                    if (left <= 0) {
+                        lastSetError = "cmd-timeout";
+                        resetStreamParser();
+                        return false;
+                    }
                     String r = lines.poll(left, TimeUnit.MILLISECONDS);
-                    if (r == null) { lastSetError = "cmd-timeout"; return false; }
-                    if (r.startsWith("ok set")) return true;
+                    if (r == null) {
+                        lastSetError = "cmd-timeout";
+                        resetStreamParser();
+                        return false;
+                    }
+                    if (r.startsWith("ok set")) {
+                        // 对齐官方 routeCommand：set 成功后立即拉一次状态刷新缓存（失败不影响开关结果）
+                        if (ready) fetchUiLocked(3000L);
+                        return true;
+                    }
                     if (r.startsWith("err set")) {
                         String why = r.length() > 8 ? r.substring(8).trim() : "set-failed";
                         lastSetError = why.isEmpty() ? "set-failed" : why;
@@ -714,6 +771,7 @@ public class BleBridge {
                 }
             } catch (InterruptedException e) {
                 lastSetError = "cmd-timeout";
+                resetStreamParser();
                 return false;
             }
         }
@@ -724,7 +782,7 @@ public class BleBridge {
         synchronized (httpTxnLock) {
             if (!ready) return null;
             long id = nextTxnId++;
-            httpQueue.clear();
+            resetStreamParser();
             awaitingId = id;
             StringBuilder cmd = new StringBuilder();
             cmd.append("api ").append(id).append(' ').append(method).append(' ').append(path);
@@ -739,7 +797,7 @@ public class BleBridge {
             if (bodyBytes.length > 0) {
                 // Firmware executes the request as soon as bodyGot >= bodyLen (no apie needed).
                 // Split by whole Unicode code points so no multi-byte sequence is ever broken.
-                final int budget = Math.max(48, Math.min(240, mtu - 3 - 24));
+                final int budget = Math.max(48, Math.min(160, maxCmdPacket() - 24));
                 StringBuilder chunk = new StringBuilder();
                 int chunkBytes = 0;
                 for (int i = 0; i < cleanBody.length(); ) {
@@ -772,10 +830,9 @@ public class BleBridge {
                     break;
                 }
             }
-            awaitingId = -1;
-            httpQueue.clear();
+            // 超时自愈（对齐官方 P4Link）：先通知固件放弃事务，再彻底复位本地字节流状态。
             sendCmd("apic " + id);
-            lines.clear();
+            resetStreamParser();
             return null;
         }
     }

@@ -548,21 +548,18 @@ static bool preheatSettingsQuiesceForMaintenance() {
 // S3XY button binding. It flips the same engine flag the tab's own toggle does,
 // so the button and the UI can never disagree, and the NVS write is the one
 // preheatSetEnabled already performs. The profile gate repeats what
-// s3xyActionSupportedForCurrentProfile() checked when the gesture fired, because
+// profile gate because
 // the profile can change while a stored mapping is still in place.
 static void togglePreheatEnabledFromButton() {
   PreheatSettingsLock settings(portMAX_DELAY);
   if (!settings.held || canMaintenanceActive()) return;
   if (!activeProfilePreheatSupported()) {
-    s3xyLogPush(S3XY_LOG_INFO, "Battery Preheating unavailable for current profile");
     return;
   }
   const bool wasEnabled = preheatEnabled;
   if (!preheatSetEnabledLocked(!wasEnabled)) {
-    s3xyLogPush(S3XY_LOG_INFO, "Battery Preheating toggle failed: settings save failed");
     return;
   }
-  s3xyLogPush(S3XY_LOG_INFO, wasEnabled ? "Battery Preheating -> OFF" : "Battery Preheating -> ON");
 }
 
 // Auto-shutoff target setter. Clamping is a safety net only: the HTTP layer

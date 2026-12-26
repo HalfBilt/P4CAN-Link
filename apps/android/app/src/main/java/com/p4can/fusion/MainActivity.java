@@ -470,7 +470,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private boolean wifiProbe(String host) {
         java.net.HttpURLConnection c = null;
         try {
-            c = wifiConnectionTo((host == null || host.isEmpty()) ? wifiHost() : host, "/api/profile/status?probe=1", "GET", null, null, 800, 1200);
+            c = wifiConnectionTo((host == null || host.isEmpty()) ? wifiHost() : host, "/api/profile/status?probe=1", "GET", null, null, 1200, 2500);
             if (c == null) return false;
             int code = c.getResponseCode();
             return code > 0;
@@ -600,7 +600,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         bytes = "{\"ok\":false,\"error\":\"ota-running\"}".getBytes(StandardCharsets.UTF_8);
                     } else {
                     boolean isSlowPath = path != null && (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"));
-                    conn = wifiConnection(path, method, body, ct, 800, isSlowPath ? 12000 : 1800);
+                    conn = wifiConnection(path, method, body, ct, 2000, isSlowPath ? 15000 : 4000);
                     if (conn != null) {
                         code = conn.getResponseCode();
                         java.io.InputStream is = code >= 400 ? conn.getErrorStream() : conn.getInputStream();

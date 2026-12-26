@@ -144,9 +144,6 @@ static void invalidateCanTxStateInternal(uint8_t invalidatedBusMask) {
   ulcSnoozeExpireMs = 0;
   portEXIT_CRITICAL(&ulcSnoozeMux);
 
-  portENTER_CRITICAL(&s3xyMux);
-  s3xyClearPendingActionsLocked(S3XY_PENDING_CAN_RECOVERY);
-  portEXIT_CRITICAL(&s3xyMux);
 
   portENTER_CRITICAL(&pedalMapMux);
   pedalMapStockValid = false;

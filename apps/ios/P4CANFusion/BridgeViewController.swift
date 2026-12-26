@@ -813,29 +813,48 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         return v.isEmpty ? "192.168.4.1" : v
     }
 
+    /// 对齐官方 P4WiFiTransport：专用会话，禁蜂窝、waitsForConnectivity=false（否则 Wi-Fi 断开时 iOS 会挂起请求而非快速失败）。
+    private lazy var wifiSession: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.waitsForConnectivity = false
+        cfg.allowsCellularAccess = false
+        cfg.timeoutIntervalForRequest = 4.0
+        cfg.timeoutIntervalForResource = 16.0
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.urlCache = nil
+        return URLSession(configuration: cfg)
+    }()
+
     private func wifiProbe(_ host: String? = nil) -> Bool {
         let h = sanitizeHost((host?.isEmpty == false) ? host! : wifiHost())
         guard let url = URL(string: "http://\(h)/api/profile/status?probe=1") else { return false }
         var req = URLRequest(url: url)
-        req.timeoutInterval = 1.2
+        req.timeoutInterval = 2.5
         req.httpMethod = "GET"
         req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         let sem = DispatchSemaphore(value: 0)
+        let lock = NSLock()
         var ok = false
-        let task = URLSession.shared.dataTask(with: req) { _, resp, _ in
+        let task = wifiSession.dataTask(with: req) { _, resp, _ in
+            lock.lock()
             if let h = resp as? HTTPURLResponse, h.statusCode > 0 { ok = true }
+            lock.unlock()
             sem.signal()
         }
         task.resume()
-        _ = sem.wait(timeout: .now() + 2.2)
-        return ok
+        if sem.wait(timeout: .now() + 3.0) == .timedOut {
+            task.cancel()
+            return false
+        }
+        lock.lock(); let res = ok; lock.unlock()
+        return res
     }
 
     private func wifiHttp(_ method: String, _ path: String, body: String?, ct: String) -> (Int, Data, String) {
         let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
         guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
         let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
-        let reqTimeout: TimeInterval = isSlowPath ? 12.0 : 1.8
+        let reqTimeout: TimeInterval = isSlowPath ? 15.0 : 4.0
         var req = URLRequest(url: url)
         req.timeoutInterval = reqTimeout
         req.httpMethod = method
@@ -845,18 +864,25 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             req.setValue(ct.isEmpty ? "application/json" : ct, forHTTPHeaderField: "Content-Type")
         }
         let sem = DispatchSemaphore(value: 0)
+        let lock = NSLock()
         var code = 0
         var data = Data()
-        let task = URLSession.shared.dataTask(with: req) { d, resp, _ in
+        let task = wifiSession.dataTask(with: req) { d, resp, _ in
+            lock.lock()
             if let h = resp as? HTTPURLResponse {
                 code = h.statusCode
                 data = d ?? Data()
             }
+            lock.unlock()
             sem.signal()
         }
         task.resume()
-        _ = sem.wait(timeout: .now() + reqTimeout + 1.0)
-        return (code, data, mime)
+        if sem.wait(timeout: .now() + reqTimeout + 1.0) == .timedOut {
+            task.cancel()
+            return (0, Data(), mime)
+        }
+        lock.lock(); let res = (code, data, mime); lock.unlock()
+        return res
     }
 
     /// 手机当前 Wi-Fi（en0）的 /24 网段前缀，例如 "192.168.43"。

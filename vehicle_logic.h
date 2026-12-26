@@ -1000,16 +1000,12 @@ static AutoBlinkerCancelActionPure handleAutoBlinkerCancelToggle(
     // to resume Auto Blinker.
     ulcSnoozeFinishRequest();
     ulcSnoozeSetResult("RESUMED: Auto Blinker", 0, true);
-    if (source == AUTO_BLINKER_CANCEL_SOURCE_S3XY)
-      s3xyLogPush(S3XY_LOG_INFO, "button action -> Auto Blinker resumed");
     return action;
   }
   if (action == AUTO_BLINKER_CANCEL_REJECTED_PURE) {
     const char *result = !noaOpen ? "BLOCKED: NOA state invalid"
         : "BLOCKED: 0x24A stale";
     ulcSnoozeSetResult(result, 0, false);
-    if (source == AUTO_BLINKER_CANCEL_SOURCE_S3XY)
-      s3xyLogPush(S3XY_LOG_INFO, result);
     return action;
   }
 
@@ -1020,9 +1016,6 @@ static AutoBlinkerCancelActionPure handleAutoBlinkerCancelToggle(
 
   const bool door = source == AUTO_BLINKER_CANCEL_SOURCE_DOOR;
   ulcSnoozeSetResult(door ? "ARMED: door cancel" : "ARMED: cancel", 0, true);
-  if (source == AUTO_BLINKER_CANCEL_SOURCE_S3XY)
-    s3xyLogPush(S3XY_LOG_INFO,
-        "button action -> ULC snooze + Auto Blinker pause");
   return action;
 }
 
@@ -1858,7 +1851,6 @@ static bool requestPedalMapMode(uint8_t targetRaw, const char *sourceLabel) {
     portEXIT_CRITICAL(&pedalMapMux);
     if (wasActive) {
       String m = String(sourceLabel ? sourceLabel : "PedalMap") + " target: STOCK";
-      s3xyLogPush(S3XY_LOG_INFO, m.c_str());
     }
     (void)pedalMapTransmitImmediateFromCache(PEDAL_MAP_RAW_STOCK);
     return true;
@@ -1866,7 +1858,6 @@ static bool requestPedalMapMode(uint8_t targetRaw, const char *sourceLabel) {
 
   if (!activeProfilePedalMapSupported()) {
     portENTER_CRITICAL(&pedalMapMux); pedalMapBlocked++; portEXIT_CRITICAL(&pedalMapMux);
-    s3xyLogPush(S3XY_LOG_INFO, "Acceleration mode unavailable for current vehicle profile");
     return false;
   }
 
@@ -1882,7 +1873,6 @@ static bool requestPedalMapMode(uint8_t targetRaw, const char *sourceLabel) {
   if (!valid || stock > PEDAL_MAP_RAW_PERFORMANCE || age > PEDAL_MAP_STOCK_FRESH_MS ||
       !manualDrivingGateOpen(now) || summonLoadSheddingActive()) {
     portENTER_CRITICAL(&pedalMapMux); pedalMapBlocked++; portEXIT_CRITICAL(&pedalMapMux);
-    s3xyLogPush(S3XY_LOG_INFO, "Acceleration mode blocked: 0x334 stale/AP/Summon");
     return false;
   }
   if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, 0) != pdTRUE) {
@@ -1904,7 +1894,6 @@ static bool requestPedalMapMode(uint8_t targetRaw, const char *sourceLabel) {
 
   (void)pedalMapTransmitImmediateFromCache(targetRaw);
   String m = String(sourceLabel ? sourceLabel : "PedalMap") + " target: " + pedalMapName(targetRaw);
-  s3xyLogPush(S3XY_LOG_INFO, m.c_str());
   return true;
 }
 
@@ -1917,7 +1906,6 @@ static void requestPedalMapToggleFromButton() {
   portEXIT_CRITICAL(&pedalMapMux);
   if (!valid) {
     portENTER_CRITICAL(&pedalMapMux); pedalMapBlocked++; portEXIT_CRITICAL(&pedalMapMux);
-    s3xyLogPush(S3XY_LOG_INFO, "Acceleration toggle blocked: no 0x334 stock frame");
     return;
   }
   const uint8_t next = pedalMapToggleTargetPure(session, stock); // CHILL <-> SPORT; PERFORMANCE -> CHILL
@@ -1935,7 +1923,6 @@ static void pedalMapClearSessionOnParkTransition(int previousGearState, int curr
   wasActive = pedalMapSession.active;
   pedalMapSessionOnGearTransitionPure(pedalMapSession, previousGearState, currentGearState);
   portEXIT_CRITICAL(&pedalMapMux);
-  if (wasActive) s3xyLogPush(S3XY_LOG_INFO, "PedalMap session cleared: entered PARK -> STOCK");
 }
 
 static bool pedalMapObserveAndPrepare(const uint8_t *srcData, uint8_t dlc, uint8_t outData[8],
@@ -4796,23 +4783,19 @@ static void toggleTlsscEnabledFromButton() {
   bool enabled;
   portENTER_CRITICAL(&stateMux); enabled = tlsscEnabled; portEXIT_CRITICAL(&stateMux);
   if (!setTlsscEnabled(!enabled, true)) {
-    s3xyLogPush(S3XY_LOG_INFO, "TLSSC toggle failed: settings save failed");
     return;
   }
-  s3xyLogPush(S3XY_LOG_INFO, enabled ? "TLSSC -> OFF" : "TLSSC -> ON");
 }
 
 static void toggleAutoBlinkerEnabledFromButton() {
   bool enabled;
   portENTER_CRITICAL(&blinkAMux); enabled = blinkAEnabled; portEXIT_CRITICAL(&blinkAMux);
   if (!setAutoBlinkerEnabled(!enabled, true)) {
-    s3xyLogPush(S3XY_LOG_INFO, "Auto Blinker toggle unavailable for current profile");
     return;
   }
-  s3xyLogPush(S3XY_LOG_INFO, enabled ? "Auto Blinker -> OFF" : "Auto Blinker -> ON");
 }
 
-// S3XY direct turn-signal action. This is deliberately independent from Auto
+// Direct user turn-signal action (shared helper). This is deliberately independent from Auto
 // Blinker enable/NOA/ALC state. Stalkless vehicles retain their RX-following
 // 0x3C2 press/release cycle; stalk vehicles consume the request once on the
 // next idle stock 0x249 instead of generating a 20 ms timed burst.
@@ -5006,8 +4989,6 @@ static void nvsSchemaFinalize() {
   } else {
     ok = false;
   }
-
-  if (!s3xyFinalizeLegacyKeys()) ok = false;
 
   if (!ok) {
     P4CAN_SERIAL_PRINTLN("NVS schema migration incomplete; will retry next boot");

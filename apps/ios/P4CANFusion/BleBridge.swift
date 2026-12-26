@@ -7,12 +7,12 @@ import Dispatch
 /// 固件升级走独立的 OTA 特征（绝对偏移 + CRC32）。
 final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
-    static let svcUUID = CBUUID(string: "5043414e-0001-1000-8000-00805f9b34fb")
-    static let cmdUUID = CBUUID(string: "5043414e-0002-1000-8000-00805f9b34fb")
-    static let rspUUID = CBUUID(string: "5043414e-0003-1000-8000-00805f9b34fb")
-    static let rspIndUUID = CBUUID(string: "5043414e-0006-1000-8000-00805f9b34fb")
-    static let otaUUID = CBUUID(string: "5043414e-0004-1000-8000-00805f9b34fb")
-    static let infoUUID = CBUUID(string: "5043414e-0005-1000-8000-00805f9b34fb")
+    // 与官方 P4Link / P4BLELink 完全一致的 GATT UUID（4e00 段）
+    static let svcUUID = CBUUID(string: "5043414e-0001-4e00-8000-00805f9b34fb")
+    static let cmdUUID = CBUUID(string: "5043414e-0002-4e00-8000-00805f9b34fb")
+    static let rspUUID = CBUUID(string: "5043414e-0003-4e00-8000-00805f9b34fb")
+    static let otaUUID = CBUUID(string: "5043414e-0004-4e00-8000-00805f9b34fb")
+    static let infoUUID = CBUUID(string: "5043414e-0005-4e00-8000-00805f9b34fb")
 
     struct HttpResult {
         let code: Int
@@ -80,6 +80,10 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     private var nextTxnId = 1
     private var chunkSize: Int { 20 }
+    private var lastWriteError: Error?
+    private var cachedUiJson: String?
+    private var lastUiOkAt: TimeInterval = 0
+    private var uiFailCooldownUntil: TimeInterval = 0
 
     // MARK: - 生命周期
 
@@ -210,7 +214,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             discoverSem?.signal()
             return
         }
-        peripheral.discoverCharacteristics([BleBridge.cmdUUID, BleBridge.rspUUID, BleBridge.rspIndUUID, BleBridge.otaUUID, BleBridge.infoUUID], for: svc)
+        peripheral.discoverCharacteristics([BleBridge.cmdUUID, BleBridge.rspUUID, BleBridge.otaUUID, BleBridge.infoUUID], for: svc)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
@@ -221,8 +225,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         for c in chars {
             switch c.uuid {
             case BleBridge.cmdUUID: cmdChar = c
-            case BleBridge.rspUUID: if rspChar == nil { rspChar = c }
-            case BleBridge.rspIndUUID: rspChar = c // 优先纯 Indication 特征（v3.0.3+）
+            case BleBridge.rspUUID: rspChar = c
             case BleBridge.otaUUID: otaChar = c
             case BleBridge.infoUUID: infoChar = c
             default: break
@@ -267,11 +270,12 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        lastWriteError = error
         writeSem?.signal()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard characteristic.uuid == BleBridge.rspUUID || characteristic.uuid == BleBridge.rspIndUUID else { return }
+        guard characteristic.uuid == BleBridge.rspUUID else { return }
         guard let value = characteristic.value, !value.isEmpty else { return }
         feed(value)
     }
@@ -284,19 +288,49 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         return max(20, len)
     }
 
+    private func isPairingError(_ err: Error?) -> Bool {
+        guard let ns = err as NSError? else { return false }
+        if ns.domain == CBATTErrorDomain {
+            return ns.code == CBATTError.Code.insufficientAuthentication.rawValue ||
+                   ns.code == CBATTError.Code.insufficientEncryption.rawValue
+        }
+        if ns.domain == CBErrorDomain {
+            return ns.code == CBError.Code.peerRemovedPairingInformation.rawValue
+        }
+        return false
+    }
+
     private func writeRaw(_ char: CBCharacteristic, _ data: Data) -> Bool {
         guard let p = peripheral else { return false }
         writeLock.lock()
         defer { writeLock.unlock() }
-        let chunk = maxWriteLength(true)
+        // 对齐官方 P4Link / P4BLELink：CMD 单包上限 min(191, mtu-3)
+        let chunk = min(191, maxWriteLength(true))
         var offset = 0
         while offset < data.count {
             let n = min(chunk, data.count - offset)
             let part = data.subdata(in: offset..<(offset + n))
-            let sem = DispatchSemaphore(value: 0)
-            writeSem = sem
-            p.writeValue(part, for: char, type: .withResponse)
-            if sem.wait(timeout: .now() + 2.0) == .timedOut { return false }
+            var pairAttempts = 0
+            while true {
+                let sem = DispatchSemaphore(value: 0)
+                lastWriteError = nil
+                writeSem = sem
+                p.writeValue(part, for: char, type: .withResponse)
+                if sem.wait(timeout: .now() + 2.0) == .timedOut {
+                    resetStreamParser()
+                    return false
+                }
+                if let err = lastWriteError {
+                    if isPairingError(err) && pairAttempts < 8 {
+                        // 对齐官方 P4BLELink：配对未完成时等 1.2s 让系统配对弹窗完成，再重写同一片
+                        pairAttempts += 1
+                        Thread.sleep(forTimeInterval: 1.2)
+                        continue
+                    }
+                    return false
+                }
+                break
+            }
             offset += n
         }
         return true
@@ -326,12 +360,21 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     // MARK: - 接收解析
 
-    private func resetRx() {
+    /// 仅复位字节流解析器（绝不动 otaEvents 或正在等待的 httpWaiters）。
+    private func resetStreamParser() {
         rxLock.lock()
-        rxLine.removeAll(); bodyBuf.removeAll(); inBody = false; bodyRemaining = 0
+        rxLine.removeAll(); bodyBuf.removeAll(); inBody = false
+        bodyRemaining = 0; bodyId = 0; bodyCode = 0
         rxLock.unlock()
         lineLock.lock()
         bufferedLines.removeAll()
+        lineLock.unlock()
+    }
+
+    private func resetRx() {
+        resetStreamParser()
+        cachedUiJson = nil; lastUiOkAt = 0; uiFailCooldownUntil = 0
+        lineLock.lock()
         let staleLineWaiters = lineWaiters
         lineWaiters.removeAll()
         lineLock.unlock()
@@ -528,36 +571,66 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         return nil
     }
 
-    /// 蓝牙快路径：单条 `ui` 命令取回单包紧凑状态。
-    func fastState() -> String? {
-        httpSerialLock.lock()
-        defer { httpSerialLock.unlock() }
+    /// 拉取一次 `ui` 并写缓存（调用方须已持有 httpSerialLock）。
+    private func fetchUiLocked(timeout: TimeInterval) -> String? {
         lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
-        guard sendCmd("ui") else { return nil }
-        let deadline = Date().addingTimeInterval(3.0)
+        guard sendCmd("ui") else {
+            uiFailCooldownUntil = Date().timeIntervalSince1970 + 3.0
+            resetStreamParser()
+            return nil
+        }
+        let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             let left = max(0.05, deadline.timeIntervalSinceNow)
-            guard let s = nextLine(timeout: left) else { return nil }
-            if s.hasPrefix("ui ") { return String(s.dropFirst(3)) }
-            if s.hasPrefix("err ") { return nil }
+            guard let s = nextLine(timeout: left) else { break }
+            if s.hasPrefix("ui ") {
+                let json = String(s.dropFirst(3))
+                cachedUiJson = json
+                lastUiOkAt = Date().timeIntervalSince1970
+                uiFailCooldownUntil = 0
+                return json
+            }
+            if s.hasPrefix("err ") { break }
         }
+        uiFailCooldownUntil = Date().timeIntervalSince1970 + 3.0
+        resetStreamParser()
         return nil
+    }
+
+    /// 官方 P4Link 的 /api/state 缓存模型：新鲜缓存直接回、失败冷却期回旧缓存，避免轮询叠加堵死 set。
+    func fastState() -> String? {
+        guard ready else { return nil }
+        httpSerialLock.lock()
+        defer { httpSerialLock.unlock() }
+        let now = Date().timeIntervalSince1970
+        if let cached = cachedUiJson, (now - lastUiOkAt < 1.5 || now < uiFailCooldownUntil) {
+            return cached
+        }
+        return fetchUiLocked(timeout: 3.5) ?? cachedUiJson
     }
 
     private(set) var lastSetError: String = ""
 
-    /// 蓝牙快路径：直接发送 `set k=v`。
+    /// 蓝牙快路径：直接发送 `set k=v`；成功后立即刷新状态缓存。
     func fastSet(_ line: String) -> Bool {
+        lastSetError = ""
+        guard ready else { lastSetError = "ble-not-connected"; return false }
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
-        lastSetError = ""
         lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
-        guard sendCmd(line) else { lastSetError = "ble-write-failed"; return false }
+        guard sendCmd(line) else {
+            lastSetError = "ble-write-failed"
+            resetStreamParser()
+            return false
+        }
         let deadline = Date().addingTimeInterval(6.5)
         while Date() < deadline {
             let left = max(0.05, deadline.timeIntervalSinceNow)
-            guard let s = nextLine(timeout: left) else { lastSetError = "cmd-timeout"; return false }
-            if s.hasPrefix("ok set") { return true }
+            guard let s = nextLine(timeout: left) else { break }
+            if s.hasPrefix("ok set") {
+                _ = fetchUiLocked(timeout: 3.0)
+                return true
+            }
             if s.hasPrefix("err set") {
                 let why = String(s.dropFirst(8)).trimmingCharacters(in: .whitespaces)
                 lastSetError = why.isEmpty ? "set-failed" : why
@@ -565,6 +638,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             }
         }
         lastSetError = "cmd-timeout"
+        resetStreamParser()
         return false
     }
 
@@ -604,7 +678,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         if !bodyStr.isEmpty {
             // 固件在收满 bodyLen 字节后会立即执行，不需要再发 apie。
             // 按完整 Unicode 标量切分，保证多字节 UTF-8 不被截断。
-            let budget = max(48, min(240, maxWriteLength(true) - 24))
+            let budget = max(48, min(160, min(191, maxWriteLength(true)) - 24))
             var chunk = ""
             var chunkBytes = 0
             for ch in bodyStr {
@@ -627,7 +701,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             httpWaiters.removeValue(forKey: id)
             httpLock.unlock()
             _ = sendCmd("apic \(id)")
-            lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+            resetStreamParser()
             return nil
         }
         return box.value
