@@ -44,6 +44,7 @@ public class BleBridge {
     public static final UUID SVC = UUID.fromString("5043414e-0001-1000-8000-00805f9b34fb");
     public static final UUID CMD = UUID.fromString("5043414e-0002-1000-8000-00805f9b34fb");
     public static final UUID RSP = UUID.fromString("5043414e-0003-1000-8000-00805f9b34fb");
+    public static final UUID RSP_IND = UUID.fromString("5043414e-0006-1000-8000-00805f9b34fb");
     public static final UUID OTA = UUID.fromString("5043414e-0004-1000-8000-00805f9b34fb");
     public static final UUID INFO = UUID.fromString("5043414e-0005-1000-8000-00805f9b34fb");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
@@ -363,7 +364,9 @@ public class BleBridge {
                 return;
             }
             cmdChar = svc.getCharacteristic(CMD);
-            rspChar = svc.getCharacteristic(RSP);
+            // 优先使用纯 Indication 的 0006 特征（固件 v3.0.3+），旧固件自动回退 0003 Notify。
+            BluetoothGattCharacteristic rspInd = svc.getCharacteristic(RSP_IND);
+            rspChar = (rspInd != null) ? rspInd : svc.getCharacteristic(RSP);
             otaChar = svc.getCharacteristic(OTA);
             infoChar = svc.getCharacteristic(INFO);
             if (cmdChar == null || rspChar == null) {
@@ -377,10 +380,13 @@ public class BleBridge {
             BluetoothGattDescriptor d = rspChar.getDescriptor(CCCD);
             cccdLatch = new CountDownLatch(1);
             if (d != null) {
+                // 优先订阅可靠 Indication（固件 RSP 为 Indicate-only，不丢片不错位）；
+                // 若连接的是未升级的旧固件，onDescriptorWrite 失败会回退 Notify。
+                cccdIndicationRequested = true;
                 if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE);
                 } else {
-                    d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                    d.setValue(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE);
                     g.writeDescriptor(d);
                 }
             } else {
@@ -432,8 +438,20 @@ public class BleBridge {
             if (l != null) l.countDown();
         }
 
+        private boolean cccdIndicationRequested = false;
+
         @Override
         public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
+            if (d != null && CCCD.equals(d.getUuid()) && cccdIndicationRequested && status != BluetoothGatt.GATT_SUCCESS) {
+                cccdIndicationRequested = false;
+                if (Build.VERSION.SDK_INT >= 33) {
+                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                } else {
+                    d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                    g.writeDescriptor(d);
+                }
+                return;
+            }
             CountDownLatch l = cccdLatch;
             if (l != null) l.countDown();
         }
@@ -443,14 +461,14 @@ public class BleBridge {
             // Android 13（API 33）起系统优先走带 value 的新回调；旧回调在部分机型上
             // c.getValue() 为空，会导致握手与所有响应都收不到。
             if (Build.VERSION.SDK_INT >= 33) return;
-            if (c == null || !RSP.equals(c.getUuid())) return;
+            if (c == null || (!RSP.equals(c.getUuid()) && !RSP_IND.equals(c.getUuid()))) return;
             byte[] v = c.getValue();
             if (v != null && v.length > 0) feed(v);
         }
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
-            if (c == null || !RSP.equals(c.getUuid())) return;
+            if (c == null || (!RSP.equals(c.getUuid()) && !RSP_IND.equals(c.getUuid()))) return;
             if (value != null && value.length > 0) feed(value);
         }
     };
@@ -520,8 +538,8 @@ public class BleBridge {
         }
     }
 
-    private void sendCmd(String cmd) {
-        writeRaw(cmdChar, (cmd + "\n").getBytes(StandardCharsets.UTF_8), true);
+    private boolean sendCmd(String cmd) {
+        return writeRaw(cmdChar, (cmd + "\n").getBytes(StandardCharsets.UTF_8), true);
     }
 
     /** 发送命令并等待以 prefix 开头的响应行；忽略过期/无关行，超时返回 null。 */
@@ -625,6 +643,14 @@ public class BleBridge {
             otaEvents.offer(line);
             return;
         }
+        if (line.startsWith("err api ")) {
+            // 隧道层错误立即投递 httpQueue 唤醒 http()，绝不放进 lines 干扰 set/ui 解析。
+            long id = awaitingId;
+            awaitingId = -1;
+            httpQueue.offer(new HttpTxn(id, 503,
+                    "{\"ok\":false,\"error\":\"ble-api-error\"}".getBytes(StandardCharsets.UTF_8)));
+            return;
+        }
         lines.offer(line);
     }
 
@@ -646,9 +672,9 @@ public class BleBridge {
         if (!ready) return null;
         synchronized (httpTxnLock) {
             lines.clear();
-            sendCmd("ui");
+            if (!sendCmd("ui")) return null;
             try {
-                long deadline = System.currentTimeMillis() + 4000;
+                long deadline = System.currentTimeMillis() + 3000;
                 while (true) {
                     long left = deadline - System.currentTimeMillis();
                     if (left <= 0) return null;
@@ -663,23 +689,31 @@ public class BleBridge {
         }
     }
 
-    /** 蓝牙快路径：直接发送 `set k=v`，返回是否成功。 */
+    public volatile String lastSetError = "";
+
+    /** 蓝牙快路径：直接发送 `set k=v`，失败原因写入 lastSetError 供 UI 透传。 */
     public boolean fastSet(String line) {
-        if (!ready || line == null) return false;
+        lastSetError = "";
+        if (!ready || line == null) { lastSetError = "ble-not-connected"; return false; }
         synchronized (httpTxnLock) {
             lines.clear();
-            sendCmd(line);
+            if (!sendCmd(line)) { lastSetError = "ble-write-failed"; return false; }
             try {
-                long deadline = System.currentTimeMillis() + 4000;
+                long deadline = System.currentTimeMillis() + 6500;
                 while (true) {
                     long left = deadline - System.currentTimeMillis();
-                    if (left <= 0) return false;
+                    if (left <= 0) { lastSetError = "cmd-timeout"; return false; }
                     String r = lines.poll(left, TimeUnit.MILLISECONDS);
-                    if (r == null) return false;
+                    if (r == null) { lastSetError = "cmd-timeout"; return false; }
                     if (r.startsWith("ok set")) return true;
-                    if (r.startsWith("err set")) return false;
+                    if (r.startsWith("err set")) {
+                        String why = r.length() > 8 ? r.substring(8).trim() : "set-failed";
+                        lastSetError = why.isEmpty() ? "set-failed" : why;
+                        return false;
+                    }
                 }
             } catch (InterruptedException e) {
+                lastSetError = "cmd-timeout";
                 return false;
             }
         }
@@ -701,7 +735,7 @@ public class BleBridge {
             if (bodyBytes.length > 0) {
                 cmd.append(' ').append(bodyBytes.length);
             }
-            sendCmd(cmd.toString());
+            if (!sendCmd(cmd.toString())) { awaitingId = -1; return null; }
             if (bodyBytes.length > 0) {
                 // Firmware executes the request as soon as bodyGot >= bodyLen (no apie needed).
                 // Split by whole Unicode code points so no multi-byte sequence is ever broken.
@@ -739,6 +773,7 @@ public class BleBridge {
                 }
             }
             awaitingId = -1;
+            httpQueue.clear();
             sendCmd("apic " + id);
             lines.clear();
             return null;

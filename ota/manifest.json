@@ -1,19 +1,19 @@
 {
-  "version": "v3.0.2",
-  "fwVersion": "v3.0.2-Link",
-  "notes": "3.0.2: OTA 路径完全对齐 No-Reboot 基线（移除 Wi-Fi 接口干扰与 BLE 高优先级饿死），修复传输中卡死与掉线。",
+  "version": "v3.0.3",
+  "fwVersion": "v3.0.3-Link",
+  "notes": "3.0.3: RSP 新增纯 Indication 可靠通道与独立 HTTP worker 修复蓝牙 cmd-failed/卡顿；Wi-Fi OTA 对齐 No-Reboot（失败不重启、有界停车、去中途 NVS 写、冻结 STA 重连）。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.2.bin",
-      "size": 1778224,
-      "sha256": "94bf89955fc1163cd3aab4f715672712bfc984b173b3a44fd07c42b0fd468b32",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.2.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.3.bin",
+      "size": 1778512,
+      "sha256": "36d883997a279ef7bafd5c62b0fdb94200fba51406e824a902369c589c48aab0",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.3.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v3.0.2.bin",
-      "size": 1772528,
-      "sha256": "5ba44bdc031156dc16b915a54a34d3a3626b7fed9ae739801e3b81e9f73cb92a",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.2.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v3.0.3.bin",
+      "size": 1772816,
+      "sha256": "c2362b148b3684e115854b0ea633bcbfc44b80086e18ae9eea673da6808a84cc",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.3.bin"
     }
   ]
 }

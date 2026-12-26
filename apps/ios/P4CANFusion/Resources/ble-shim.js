@@ -48,6 +48,7 @@
   const initialHost = (window.P4NET && window.P4NET.initialHost) || '192.168.4.1';
   const wifi = {
     reachable: false,
+    failUntil: 0,
     probing: false,
     scanning: false,
     lastProbe: 0,
@@ -147,7 +148,7 @@
   }
 
   function probeWifi(force) {
-    if (!hasNet()) return Promise.resolve(false);
+    if (!hasNet() || window.__p4OtaRunning) return Promise.resolve(wifi.reachable);
     if (wifi.probing) return Promise.resolve(wifi.reachable);
     const now = Date.now();
     if (!force && now - wifi.lastProbe < 3500) return Promise.resolve(wifi.reachable);
@@ -158,7 +159,9 @@
       if (i >= list.length) {
         wifi.probing = false;
         setReachable(false);
-        maybeScan(now);
+        wifi.failUntil = Date.now() + 8000;
+        // 蓝牙已在线时不扫 /24 局域网（254 个 IP 并发探测只会挤占 Wi-Fi 射频与 CPU）。
+        if (!window.__p4bleConnected) maybeScan(now);
         return Promise.resolve(false);
       }
       return probeHost(list[i]).then((ok) => {
@@ -285,11 +288,14 @@
   const call = (method, path, body, contentType, timeoutMs) => {
     // 1) Wi-Fi 可达时，所有 /api/*（含状态轮询与快捷命令）优先走 Wi-Fi 直连；
     //    一旦失败立即标记 Wi-Fi 不可达，秒级无感回退到蓝牙通道（后台继续定时重探）。
-    if (wifi.reachable && hasNet()) {
-      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 15000) : Math.min(timeoutMs || 2200, 2200);
+    const isCmdPath = path.indexOf('/api/cmd') === 0;
+    if (wifi.reachable && hasNet() && Date.now() >= wifi.failUntil && !window.__p4OtaRunning) {
+      const wifiTimeout = isCmdPath ? 1200 :
+        ((timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 15000) : Math.min(timeoutMs || 2000, 2000));
       return wifiCall(method, path, body, contentType, wifiTimeout).catch(() => {
         setReachable(false);
-        wifi.lastProbe = 0;
+        // 熔断冷却 8 秒：冷却期内直接走蓝牙，避免每次点开关都先白等 2 秒 Wi-Fi 超时。
+        wifi.failUntil = Date.now() + 8000;
         if (bleReady()) return bleCall(method, path, body, contentType, timeoutMs);
         throw new Error('wifi-and-ble-unavailable');
       });

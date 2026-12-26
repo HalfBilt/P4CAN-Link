@@ -3191,7 +3191,6 @@ static void httpOtaUpload() {
         otaUploadEnded = false;
         otaInProgress = true;
         otaSuccess    = false;
-        otaSaveLastResultToNvs(false, 0u);
         otaError      = false;
         otaBytes      = 0;
         otaTotal      = 0;
@@ -3206,7 +3205,7 @@ static void httpOtaUpload() {
         // 正是「上传中卡死然后 Wi-Fi 断开」的直接原因。
         if (!prepareCanForMaintenance()) {
             otaRecordFailure("maintenance", "CAN stop not confirmed; OTA refused. Reboot required.", 0);
-            otaSaveLastResultToNvs(false, 0u);
+            otaInProgress = false;
             return;
         }
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
@@ -3233,7 +3232,6 @@ static void httpOtaUpload() {
             otaSuccess = true;
             otaStage   = "complete";
             otaTotal   = otaBytes;
-            otaSaveLastResultToNvs(true, otaBytes);
             P4CAN_SERIAL_PRINTF("[OTA] Success: %u bytes\n", up.totalSize);
         } else if (!otaError) {
             otaRecordFailure("end", Update.errorString(), Update.getError());
@@ -3261,9 +3259,13 @@ static void httpOtaFinish() {
     bool ok = otaSuccess && !otaError;
     server.sendHeader("Connection", "close");
     server.send(200, "application/json", otaStatusJson());
-    if (ok || canMaintenanceStopped) {
+    // 对齐 No-Reboot：只有确认刷写成功才重启。失败时保持 SoftAP 在线、允许直接
+    // 重试 OTA 或手动重启恢复 CAN，绝不出现「失败后 Wi-Fi 自动断开」。
+    if (ok) {
         delay(700);
         restartP4CanSafely();
+    } else {
+        otaInProgress = false;
     }
 }
 

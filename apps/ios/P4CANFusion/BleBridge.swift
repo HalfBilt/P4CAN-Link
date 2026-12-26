@@ -10,6 +10,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     static let svcUUID = CBUUID(string: "5043414e-0001-1000-8000-00805f9b34fb")
     static let cmdUUID = CBUUID(string: "5043414e-0002-1000-8000-00805f9b34fb")
     static let rspUUID = CBUUID(string: "5043414e-0003-1000-8000-00805f9b34fb")
+    static let rspIndUUID = CBUUID(string: "5043414e-0006-1000-8000-00805f9b34fb")
     static let otaUUID = CBUUID(string: "5043414e-0004-1000-8000-00805f9b34fb")
     static let infoUUID = CBUUID(string: "5043414e-0005-1000-8000-00805f9b34fb")
 
@@ -209,7 +210,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             discoverSem?.signal()
             return
         }
-        peripheral.discoverCharacteristics([BleBridge.cmdUUID, BleBridge.rspUUID, BleBridge.otaUUID, BleBridge.infoUUID], for: svc)
+        peripheral.discoverCharacteristics([BleBridge.cmdUUID, BleBridge.rspUUID, BleBridge.rspIndUUID, BleBridge.otaUUID, BleBridge.infoUUID], for: svc)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
@@ -220,7 +221,8 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         for c in chars {
             switch c.uuid {
             case BleBridge.cmdUUID: cmdChar = c
-            case BleBridge.rspUUID: rspChar = c
+            case BleBridge.rspUUID: if rspChar == nil { rspChar = c }
+            case BleBridge.rspIndUUID: rspChar = c // 优先纯 Indication 特征（v3.0.3+）
             case BleBridge.otaUUID: otaChar = c
             case BleBridge.infoUUID: infoChar = c
             default: break
@@ -269,7 +271,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard characteristic.uuid == BleBridge.rspUUID else { return }
+        guard characteristic.uuid == BleBridge.rspUUID || characteristic.uuid == BleBridge.rspIndUUID else { return }
         guard let value = characteristic.value, !value.isEmpty else { return }
         feed(value)
     }
@@ -420,6 +422,15 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             }
             return
         }
+        if line.hasPrefix("err api ") {
+            httpLock.lock()
+            let waiters = Array(httpWaiters.values)
+            httpWaiters.removeAll()
+            httpLock.unlock()
+            let errBody = Data("{\"ok\":false,\"error\":\"ble-api-error\"}".utf8)
+            for w in waiters { w(HttpResult(code: 503, body: errBody)) }
+            return
+        }
         lineLock.lock()
         if let w = lineWaiters.first {
             lineWaiters.removeFirst()
@@ -523,7 +534,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         defer { httpSerialLock.unlock() }
         lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
         guard sendCmd("ui") else { return nil }
-        let deadline = Date().addingTimeInterval(4.0)
+        let deadline = Date().addingTimeInterval(3.0)
         while Date() < deadline {
             let left = max(0.05, deadline.timeIntervalSinceNow)
             guard let s = nextLine(timeout: left) else { return nil }
@@ -533,19 +544,27 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         return nil
     }
 
+    private(set) var lastSetError: String = ""
+
     /// 蓝牙快路径：直接发送 `set k=v`。
     func fastSet(_ line: String) -> Bool {
         httpSerialLock.lock()
         defer { httpSerialLock.unlock() }
+        lastSetError = ""
         lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
-        guard sendCmd(line) else { return false }
-        let deadline = Date().addingTimeInterval(4.0)
+        guard sendCmd(line) else { lastSetError = "ble-write-failed"; return false }
+        let deadline = Date().addingTimeInterval(6.5)
         while Date() < deadline {
             let left = max(0.05, deadline.timeIntervalSinceNow)
-            guard let s = nextLine(timeout: left) else { return false }
+            guard let s = nextLine(timeout: left) else { lastSetError = "cmd-timeout"; return false }
             if s.hasPrefix("ok set") { return true }
-            if s.hasPrefix("err set") { return false }
+            if s.hasPrefix("err set") {
+                let why = String(s.dropFirst(8)).trimmingCharacters(in: .whitespaces)
+                lastSetError = why.isEmpty ? "set-failed" : why
+                return false
+            }
         }
+        lastSetError = "cmd-timeout"
         return false
     }
 

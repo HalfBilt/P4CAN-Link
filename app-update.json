@@ -1,7 +1,7 @@
 {
-  "version": "3.0.2",
-  "build": 30002,
-  "notes": "3.0.2：OTA 路径完全对齐 No-Reboot 基线（移除 Wi-Fi 接口干扰与 BLE 高优先级饿死），修复传输中卡死与掉线。",
+  "version": "3.0.3",
+  "build": 30003,
+  "notes": "3.0.3：修复蓝牙开关 cmd-failed 与卡顿（Indication 可靠通道+HTTP 隧道解耦），Wi-Fi OTA 对齐 No-Reboot（失败不自动重启、绑定 Wi-Fi 网卡上传）。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.2.apk",
     "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.2/P4CAN-Link.Android.v3.0.2.apk",

@@ -32,6 +32,8 @@
 #define P4BLE_SVC_UUID    "5043414e-0001-1000-8000-00805f9b34fb"
 #define P4BLE_CMD_UUID    "5043414e-0002-1000-8000-00805f9b34fb"
 #define P4BLE_RSP_UUID    "5043414e-0003-1000-8000-00805f9b34fb"
+// 新增纯 Indication 响应特征：新 App 订阅它获得带 ACK 的不丢包流；旧 App 仍用 0003 Notify。
+#define P4BLE_RSP_IND_UUID "5043414e-0006-1000-8000-00805f9b34fb"
 #define P4BLE_OTA_UUID    "5043414e-0004-1000-8000-00805f9b34fb"
 #define P4BLE_INFO_UUID   "5043414e-0005-1000-8000-00805f9b34fb"
 #define P4BLE_DEVICE_NAME "P4CAN-Link"
@@ -45,6 +47,7 @@
 static BLEServer *p4BleServer = nullptr;
 static BLECharacteristic *p4BleCmdChar = nullptr;
 static BLECharacteristic *p4BleRspChar = nullptr;
+static BLECharacteristic *p4BleRspIndChar = nullptr;
 static BLECharacteristic *p4BleOtaChar = nullptr;
 static BLECharacteristic *p4BleInfoChar = nullptr;
 static volatile uint16_t p4BleMtu = 23;
@@ -52,6 +55,26 @@ static volatile bool p4BleConnected = false;
 static volatile bool p4BleBridgeStarted = false;
 static TaskHandle_t p4BleBridgeTaskHandle = nullptr;
 static uint32_t p4BleCmdCount = 0, p4BleApiCount = 0, p4BleApiFail = 0;
+static volatile uint32_t p4BleLinkGen = 0;
+static SemaphoreHandle_t p4BleTxMutex = nullptr;
+static portMUX_TYPE p4BleTxMuxInit = portMUX_INITIALIZER_UNLOCKED;
+
+static SemaphoreHandle_t p4BleGetTxMutex() {
+  if (!p4BleTxMutex) {
+    portENTER_CRITICAL(&p4BleTxMuxInit);
+    if (!p4BleTxMutex) p4BleTxMutex = xSemaphoreCreateRecursiveMutex();
+    portEXIT_CRITICAL(&p4BleTxMuxInit);
+  }
+  return p4BleTxMutex;
+}
+
+struct P4BleTxGuard {
+  SemaphoreHandle_t h;
+  P4BleTxGuard() : h(p4BleGetTxMutex()) {
+    if (h) xSemaphoreTakeRecursive(h, portMAX_DELAY);
+  }
+  ~P4BleTxGuard() { if (h) xSemaphoreGiveRecursive(h); }
+};
 
 // ── 命令队列（BLE 回调 → 桥任务）────────────────────────────────────────────
 struct P4BleCmdMsg {
@@ -88,21 +111,32 @@ static uint32_t p4BleCrc32Update(uint32_t crc, const uint8_t *d, size_t n) {
   return ~crc;
 }
 
-// ── RSP 通知（按 MTU 分片）──────────────────────────────────────────────────
+// ── RSP 通知（按 MTU 分片，使用带 ATT ACK 的 Indication 可靠发送）──────────────
+// 旧实现用无确认 Notify：20KB 全量包在控制器队列满时静默丢片，App 端按字节计数
+// 的 body 解析器一旦少收哪怕 1 个字节，就会把后续所有 `ok set`/`ui` 行吞进 body，
+// 字节流永久错位——这就是「开关一直 cmd-failed，重连蓝牙才恢复」的根因。
+// Indicate 每片等待客户端 ATT Confirm，天然按序、不丢包、自带流控；发送互斥锁
+// 保证不同任务发出的行/帧不会在字节流中交错。
 static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
-  if (!p4BleRspChar || !p4BleConnected) return;
+  if (!data || !len || !p4BleConnected) return;
+  if (!p4BleRspIndChar && !p4BleRspChar) return;
+  P4BleTxGuard lock;
   const size_t chunk = p4BleChunkSize();
   size_t off = 0;
-  uint32_t sent = 0;
   while (off < len && p4BleConnected) {
     size_t n = len - off;
     if (n > chunk) n = chunk;
-    p4BleRspChar->setValue((uint8_t *)(data + off), n);
-    p4BleRspChar->notify();
+    // 两个特征各自内部检查订阅表（无订阅者立即返回、零内存分配）：
+    // 新客户端只订阅 0006（Indicate 可靠通道），旧客户端只订阅 0003（Notify）。
+    if (p4BleRspIndChar) {
+      p4BleRspIndChar->setValue((uint8_t *)(data + off), n);
+      p4BleRspIndChar->notify(false);
+    }
+    if (p4BleRspChar) {
+      p4BleRspChar->setValue((uint8_t *)(data + off), n);
+      p4BleRspChar->notify();
+    }
     off += n;
-    // 对齐参考基线的非阻塞风格：不再每片固定延时 20/8 ms（100 KB 响应会被拖成
-    // 4 秒并堵死单线程命令队列）。每 8 片仅让出 1 tick 给控制器 TX 队列排空。
-    if ((++sent % 8u) == 0u) vTaskDelay(1);
   }
 }
 
@@ -118,6 +152,18 @@ static void p4BleNotifyFmt(const char *fmt, ...) {
   vsnprintf(buf, sizeof(buf), fmt, ap);
   va_end(ap);
   p4BleNotifyLine(buf);
+}
+
+// 以标准 `j <id> <code> <len>` + JSON body + `j <id> end` 帧回错误，让原生 http()
+// 立即收到完整响应而无需傻等超时（body 内不含换行，严格按字节计数解析）。
+static void p4BleNotifyHttpError(uint32_t id, int code, const char *err) {
+  char body[96];
+  const int bn = snprintf(body, sizeof(body), "{\"ok\":false,\"error\":\"%s\"}", (err && err[0]) ? err : "api-error");
+  if (bn <= 0) return;
+  P4BleTxGuard lock;
+  p4BleNotifyFmt("j %lu %d %d\n", (unsigned long)id, code, bn);
+  p4BleNotifyRaw((const uint8_t *)body, (size_t)bn);
+  p4BleNotifyFmt("j %lu end\n", (unsigned long)id);
 }
 
 // ── 本地回环 HTTP 客户端（127.0.0.1:80 → 本机 WebServer）────────────────────
@@ -156,12 +202,12 @@ static bool p4BleHttpReadLine(WiFiClient &c, String &line, uint32_t deadlineMs) 
 
 static bool p4BleHttpRequest(const char *method, const String &path,
                              const uint8_t *body, size_t bodyLen,
-                             P4BleHttpResult &out, uint32_t timeoutMs = 10000u) {
+                             P4BleHttpResult &out, uint32_t timeoutMs = 6000u) {
   out.code = 0;
   out.body = nullptr;
   out.len = 0;
   WiFiClient client;
-  if (!client.connect(IPAddress(127, 0, 0, 1), 80, 1000)) return false;
+  if (!client.connect(IPAddress(127, 0, 0, 1), 80, 800)) return false;
   String req;
   req.reserve(128 + path.length() + bodyLen);
   req += method;
@@ -340,34 +386,98 @@ static void p4BleTxnReset(bool notifyCancel) {
   if (notifyCancel) p4BleNotifyLine("ok api cancel\n");
 }
 
+// HTTP 隧道执行剥离到独立 worker：bleBridge 只负责解析命令与收发 GATT，
+// 回环 HTTP 再慢（最长 6s）也不会阻塞 `ui`/`set`/`ping` 的即时响应。
+struct P4BleApiJob {
+  uint32_t id = 0;
+  uint32_t linkGen = 0;
+  uint32_t enqueuedMs = 0;
+  char method[8] = {0};
+  char *path = nullptr;
+  uint8_t *body = nullptr;
+  size_t bodyLen = 0;
+};
+static QueueHandle_t p4BleApiJobQueue = nullptr;
+static TaskHandle_t p4BleApiWorkerHandle = nullptr;
+static volatile uint32_t p4BleApiRunning = 0;
+
+static void p4BleFreeApiJob(P4BleApiJob *job) {
+  if (!job) return;
+  if (job->path) free(job->path);
+  if (job->body) free(job->body);
+  free(job);
+}
+
+static void p4BleDrainApiJobQueue() {
+  if (!p4BleApiJobQueue) return;
+  P4BleApiJob *job = nullptr;
+  while (xQueueReceive(p4BleApiJobQueue, &job, 0) == pdTRUE) p4BleFreeApiJob(job);
+}
+
+static void p4BleApiWorkerTask(void *) {
+  for (;;) {
+    P4BleApiJob *job = nullptr;
+    if (xQueueReceive(p4BleApiJobQueue, &job, portMAX_DELAY) != pdTRUE || !job) continue;
+    if ((uint32_t)(millis() - job->enqueuedMs) > 8000u) {
+      // 排队已老化的请求直接回超时，不占用回环 HTTP 阻塞后续新鲜请求。
+      if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
+        p4BleNotifyHttpError(job->id, 504, "api-queue-expired");
+      }
+      p4BleFreeApiJob(job);
+      continue;
+    }
+    __atomic_store_n(&p4BleApiRunning, 1u, __ATOMIC_RELEASE);
+    p4BleApiCount++;
+    P4BleHttpResult res;
+    const bool ok = p4BleHttpRequest(job->method, String(job->path ? job->path : "/"), job->body, job->bodyLen, res);
+    if (!ok) {
+      p4BleApiFail++;
+      if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
+        p4BleNotifyHttpError(job->id, 504, "ble-http-timeout");
+      }
+      p4BleHttpFree(res);
+    } else if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
+      P4BleTxGuard lock;
+      char hdr[64];
+      snprintf(hdr, sizeof(hdr), "j %lu %d %lu\n", (unsigned long)job->id, res.code, (unsigned long)res.len);
+      p4BleNotifyRaw((const uint8_t *)hdr, strlen(hdr));
+      if (res.len && res.body) p4BleNotifyRaw(res.body, res.len);
+      p4BleNotifyFmt("j %lu end\n", (unsigned long)job->id);
+      p4BleHttpFree(res);
+    } else {
+      p4BleHttpFree(res);
+    }
+    __atomic_store_n(&p4BleApiRunning, 0u, __ATOMIC_RELEASE);
+    p4BleFreeApiJob(job);
+  }
+}
+
 static void p4BleTxnExecute() {
   if (!p4BleTxn.active) return;
-  const uint32_t id = p4BleTxn.id;
-  String method(p4BleTxn.method);
-  String path = p4BleTxn.path;
-  uint8_t *body = p4BleTxn.body;
-  const size_t bodyLen = p4BleTxn.bodyGot;
-  // 先把事务状态摘下来，避免执行 HTTP 期间被超时/新命令踩到。
+  P4BleApiJob *job = (P4BleApiJob *)calloc(1, sizeof(P4BleApiJob));
+  if (!job) {
+    const uint32_t id = p4BleTxn.id;
+    p4BleTxnReset(false);
+    p4BleNotifyHttpError(id, 503, "api-oom");
+    return;
+  }
+  job->id = p4BleTxn.id;
+  job->linkGen = __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE);
+  job->enqueuedMs = (uint32_t)millis();
+  strncpy(job->method, p4BleTxn.method, sizeof(job->method) - 1);
+  job->path = strdup(p4BleTxn.path.c_str());
+  job->body = p4BleTxn.body;
+  job->bodyLen = p4BleTxn.bodyGot;
   p4BleTxn.body = nullptr;
   p4BleTxn.active = false;
   p4BleTxn.path = "";
-
-  P4BleHttpResult res;
-  const bool ok = p4BleHttpRequest(method.c_str(), path, body, bodyLen, res);
-  if (body) free(body);
-  p4BleApiCount++;
-  if (!ok) {
-    p4BleApiFail++;
-    p4BleNotifyFmt("err api begin id=%lu\n", (unsigned long)id);
-    p4BleHttpFree(res);
+  if (!job->path || !p4BleApiJobQueue || __atomic_load_n(&p4BleApiRunning, __ATOMIC_ACQUIRE) != 0u ||
+      xQueueSend(p4BleApiJobQueue, &job, 0) != pdTRUE) {
+    const uint32_t id = job->id;
+    p4BleFreeApiJob(job);
+    p4BleNotifyHttpError(id, 429, "api-busy");
     return;
   }
-  char hdr[64];
-  snprintf(hdr, sizeof(hdr), "j %lu %d %lu\n", (unsigned long)id, res.code, (unsigned long)res.len);
-  p4BleNotifyRaw((const uint8_t *)hdr, strlen(hdr));
-  if (res.len && res.body) p4BleNotifyRaw(res.body, res.len);
-  p4BleNotifyFmt("j %lu end\n", (unsigned long)id);
-  p4BleHttpFree(res);
 }
 
 // ── `set k=v` 快捷控制（复用本机 Web API，行为与网页端完全一致）──────────────
@@ -377,19 +487,20 @@ static bool p4BleSetQuick(const String &key, bool on, String &errOut) {
 }
 
 // ── OTA 控制 ────────────────────────────────────────────────────────────────
-// BLE OTA 中止/失败后的安全恢复：如果已暂停三路 CAN 维护态，必须重启板子恢复 CAN。
+// 对齐 No-Reboot：OTA 中止/失败只终止刷写并返回明确错误，绝不自动重启。
+// 自动重启会让 SoftAP/BLE 瞬间掉线，用户看到的就是「Wi-Fi 断开 / 蓝牙断连」；
+// 失败后板子保持在线可立即重试，确需恢复 CAN 时可手动重启（reboot / 网页重启按钮）。
 static void p4BleOtaAbortAndRecover(const char *notifyLine) {
-  if (notifyLine && notifyLine[0] != '\0') p4BleNotifyLine(notifyLine);
   if (p4BleOtaActive) {
     p4BleOtaActive = false;
     Update.abort();
   }
+  if (notifyLine && notifyLine[0] != '\0') p4BleNotifyLine(notifyLine);
   otaInProgress = false;
+  otaSuccess = false;
+  otaError = true;
+  otaStage = "abort";
   if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
-  if (canMaintenanceStopped) {
-    vTaskDelay(pdMS_TO_TICKS(150));
-    restartP4CanSafely();
-  }
 }
 
 static void p4BleOtaDrainQueue(bool notifyProgress) {
@@ -458,13 +569,13 @@ static void p4BleOtaBegin(const String &args) {
   // 长时间阻塞 BLE 主机任务（prepareCanForMaintenance 内部最长可等 4 秒）。
   const bool maintOk = prepareCanForMaintenance();
   if (!maintOk) {
-    otaSaveLastResultToNvs(false, 0u);
     p4BleNotifyLine("err ota maintenance\n");
     return;
   }
   otaInProgress = true;
   otaSuccess = false;
-  otaSaveLastResultToNvs(false, 0u);
+  otaError = false;
+  otaStage = "begin";
   if (!Update.begin(size, U_FLASH)) {
     p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
     p4BleOtaAbortAndRecover(nullptr);
@@ -519,7 +630,6 @@ static void p4BleOtaHandle(const String &rest) {
       otaError = true;
       otaStage = "crc";
       strncpy(otaErrMsg, "OTA CRC mismatch", sizeof(otaErrMsg) - 1);
-      otaSaveLastResultToNvs(false, p4BleOtaWritten);
       p4BleOtaAbortAndRecover(nullptr);
       return;
     }
@@ -535,7 +645,6 @@ static void p4BleOtaHandle(const String &rest) {
     otaBytes = p4BleOtaWritten;
     otaTotal = p4BleOtaWritten;
     otaErrMsg[0] = '\0';
-    otaSaveLastResultToNvs(true, p4BleOtaWritten);
     p4BleNotifyFmt("ok ota done bytes=%lu ms=%lu\n",
                    (unsigned long)p4BleOtaWritten, (unsigned long)(millis() - p4BleOtaStartMs));
     vTaskDelay(pdMS_TO_TICKS(600));
@@ -644,14 +753,6 @@ static void p4BleHandleLine(String line) {
   }
   if (line.startsWith("api ")) {
     // api <id> <METHOD> <path> [<bodyLen>]
-    if (p4BleTxn.active) {
-      p4BleNotifyLine("err api busy\n");
-      return;
-    }
-    if (otaInProgress) {
-      p4BleNotifyLine("err api ota-active\n");
-      return;
-    }
     String rest = line.substring(4);
     rest.trim();
     const int sp1 = rest.indexOf(' ');
@@ -660,6 +761,14 @@ static void p4BleHandleLine(String line) {
       return;
     }
     const uint32_t id = (uint32_t)strtoul(rest.substring(0, sp1).c_str(), nullptr, 10);
+    if (p4BleTxn.active || __atomic_load_n(&p4BleApiRunning, __ATOMIC_ACQUIRE) != 0u) {
+      p4BleNotifyHttpError(id, 429, "api-busy");
+      return;
+    }
+    if (otaInProgress) {
+      p4BleNotifyHttpError(id, 503, "ota-running");
+      return;
+    }
     String tail = rest.substring(sp1 + 1);
     tail.trim();
     const int sp2 = tail.indexOf(' ');
@@ -756,6 +865,7 @@ static volatile bool p4BleQueueFullPending = false;
 
 static void p4BleOnLinkDown() {
   p4BleConnected = false;
+  __atomic_add_fetch(&p4BleLinkGen, 1u, __ATOMIC_RELAXED);
   // 断连后立刻归位默认 MTU=23，避免跨客户端重连时沿用旧 MTU 导致分片截断
   p4BleMtu = 23;
   // 仅置标志位，由 p4BleBridgeTask 主循环回收事务、中止 OTA 并重开广播，
@@ -865,6 +975,7 @@ static void p4BleBridgeTeardown() {
   p4BleServer = nullptr;
   p4BleCmdChar = nullptr;
   p4BleRspChar = nullptr;
+  p4BleRspIndChar = nullptr;
   p4BleOtaChar = nullptr;
   p4BleInfoChar = nullptr;
   p4BleConnected = false;
@@ -897,9 +1008,14 @@ static bool p4BleBridgeStartServer() {
       BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
   p4BleCmdChar->setCallbacks(new P4BleCmdCallbacks());
 
+  // 0003 保持原 Notify 属性不变，确保旧版 App 写 CCCD 0x0001 依然可用。
   p4BleRspChar = svc->createCharacteristic(P4BLE_RSP_UUID,
       BLECharacteristic::PROPERTY_NOTIFY | BLECharacteristic::PROPERTY_READ);
   p4BleRspChar->addDescriptor(new BLE2902());
+  // 0006 纯 Indicate：iOS setNotifyValue(true) 会自动写 CCCD 0x0002，Android 显式写 0x0002。
+  p4BleRspIndChar = svc->createCharacteristic(P4BLE_RSP_IND_UUID,
+      BLECharacteristic::PROPERTY_INDICATE);
+  p4BleRspIndChar->addDescriptor(new BLE2902());
 
   p4BleOtaChar = svc->createCharacteristic(P4BLE_OTA_UUID,
       BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
@@ -970,9 +1086,8 @@ static void p4BleBridgeTask(void *) {
       p4BleLineLen = 0;
       if (p4BleCmdQueue) xQueueReset(p4BleCmdQueue);
       if (p4BleTxn.active) p4BleTxnReset(false);
-      if (p4BleOtaActive || canMaintenanceStopped) {
-        p4BleOtaAbortAndRecover(nullptr);
-      }
+      p4BleDrainApiJobQueue();
+      if (p4BleOtaActive) p4BleOtaAbortAndRecover(nullptr);
       if (BLEDevice::getInitialized() && !p4BleConnected) BLEDevice::startAdvertising();
     }
     if (!p4BleBridgeStarted) {
@@ -996,7 +1111,6 @@ static void p4BleBridgeTask(void *) {
       // 45 秒没有任何有效字节写入才算真正停滞（按 App 窗口流控，正常刷写远大于总时长）。
       if (p4BleOtaActive && (uint32_t)(millis() - p4BleOtaLastWriteMs) > 45000u) {
         otaSuccess = false;
-        otaSaveLastResultToNvs(false, p4BleOtaWritten);
         p4BleOtaAbortAndRecover("err ota timeout\n");
       }
     }
@@ -1025,10 +1139,11 @@ static void p4BleBridgeTask(void *) {
       }
     }
 
-    // 3) HTTP 隧道 25 秒无 end 自动回收（兼容 Wi-Fi 扫描与 full=1 慢请求）
-    if (p4BleTxn.active && (uint32_t)(now - p4BleTxn.startedMs) > 25000u) {
+    // 3) HTTP 隧道 body 拼装 15 秒未完成自动回收并回标准 HTTP 帧
+    if (p4BleTxn.active && (uint32_t)(now - p4BleTxn.startedMs) > 15000u) {
+      const uint32_t tid = p4BleTxn.id;
       p4BleTxnReset(false);
-      p4BleNotifyLine("err api timeout\n");
+      p4BleNotifyHttpError(tid, 408, "api-body-timeout");
     }
 
     if (!gotAny) vTaskDelay(pdMS_TO_TICKS(p4BleOtaActive ? 1 : 4));
@@ -1039,9 +1154,18 @@ static void p4BleBridgeStartTask() {
   if (p4BleBridgeTaskHandle) return;
   if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(64, sizeof(P4BleCmdMsg));
   if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(64, sizeof(P4BleOtaMsg));
-  if (!p4BleCmdQueue || !p4BleOtaQueue) {
+  if (!p4BleApiJobQueue) p4BleApiJobQueue = xQueueCreate(1, sizeof(P4BleApiJob *));
+  (void)p4BleGetTxMutex();
+  if (!p4BleCmdQueue || !p4BleOtaQueue || !p4BleApiJobQueue) {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;
+  }
+  if (!p4BleApiWorkerHandle) {
+    if (xTaskCreatePinnedToCore(p4BleApiWorkerTask, "bleApi", 8192, nullptr, 1,
+                                &p4BleApiWorkerHandle, 0) != pdPASS) {
+      p4BleApiWorkerHandle = nullptr;
+      P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] api worker create failed");
+    }
   }
   // 与 webTask(1) 同优先级：OTA 期间 Update.write() 擦 Flash 会长时间占用 CPU，
   // 若本任务优先级更高会饿死 Core 0 上的 esp-hosted Wi-Fi 任务导致热点掉线。

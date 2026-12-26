@@ -10,6 +10,7 @@ import CryptoKit
 final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, UIDocumentPickerDelegate {
 
     private let bridge = BleBridge()
+    private let bleIoQueue = DispatchQueue(label: "com.p4can.ble.io", qos: .userInitiated)
     private let uiUpdater = UiUpdater()
     private let schemeHandler = LocalSchemeHandler()
     private let homeURL = URL(string: "p4can://app/index.html")!
@@ -732,7 +733,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                 DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
                 return
             }
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            bleIoQueue.async { [weak self] in
                 guard let self = self else { return }
                 let s = self.otaRunning ? nil : self.bridge.fastState()
                 let status = (s == nil) ? (self.otaRunning ? 503 : 504) : 200
@@ -749,11 +750,19 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                 DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
                 return
             }
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            bleIoQueue.async { [weak self] in
                 guard let self = self else { return }
                 let ok = !self.otaRunning && self.bridge.fastSet(line)
-                let status = ok ? 200 : (self.otaRunning ? 503 : 400)
-                let payload = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : (self.otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}")
+                let errReason = self.otaRunning ? "ota-running" : (self.bridge.lastSetError.isEmpty ? "cmd-failed" : self.bridge.lastSetError)
+                let status = ok ? 200 : ((errReason == "ota-running" || errReason == "ble-not-connected") ? 503 : 400)
+                let payload: String
+                if ok {
+                    payload = "{\"ok\":true,\"reply\":\"ok\"}"
+                } else if let d = try? JSONSerialization.data(withJSONObject: ["ok": false, "error": errReason]), let s = String(data: d, encoding: .utf8) {
+                    payload = s
+                } else {
+                    payload = "{\"ok\":false,\"error\":\"cmd-failed\"}"
+                }
                 let b64 = Data(payload.utf8).base64EncodedString()
                 let js = "window.__p4bleResolve && window.__p4bleResolve(\(id),\(status),'\(b64)','application/json');"
                 DispatchQueue.main.async { self.webView.evaluateJavaScript(js, completionHandler: nil) }
@@ -770,9 +779,10 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             return
         }
         let reqBody = body["body"] as? String
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let isSlowHttp = path.contains("full=1") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors") || path.contains("/api/wifi/uplink/scan")
+        bleIoQueue.async { [weak self] in
             guard let self = self else { return }
-            let r = self.otaRunning ? nil : self.bridge.http(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, timeout: 25.0)
+            let r = self.otaRunning ? nil : self.bridge.http(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, timeout: isSlowHttp ? 16.0 : 9.0)
             let status = r?.code ?? (self.otaRunning ? 503 : 504)
             let b64 = r.map { $0.body.base64EncodedString() } ?? ""
             let mime = path.contains(".csv") ? "text/csv" : "application/json"
@@ -825,7 +835,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
         guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
         let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
-        let reqTimeout: TimeInterval = isSlowPath ? 15.0 : 2.5
+        let reqTimeout: TimeInterval = isSlowPath ? 12.0 : 1.8
         var req = URLRequest(url: url)
         req.timeoutInterval = reqTimeout
         req.httpMethod = method
@@ -923,6 +933,12 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
 
     private func handleNetMessage(_ body: [String: Any]) {
         if let cbId = body["probe"] as? Int {
+            if otaRunning {
+                DispatchQueue.main.async { [weak self] in
+                    self?.webView?.evaluateJavaScript("window.__p4netProbeCb && window.__p4netProbeCb(\(cbId),false);", completionHandler: nil)
+                }
+                return
+            }
             let host = body["host"] as? String ?? ""
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let ok = self?.wifiProbe(host) ?? false
@@ -951,6 +967,13 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
               let method = body["method"] as? String,
               let path = body["path"] as? String else { return }
         let reqBody = body["body"] as? String
+        if otaRunning {
+            let b64 = Data("{\"ok\":false,\"error\":\"ota-running\"}".utf8).base64EncodedString()
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript("window.__p4netResolve && window.__p4netResolve(\(id),409,'\(b64)','application/json');", completionHandler: nil)
+            }
+            return
+        }
         let ct = body["ct"] as? String ?? ""
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }

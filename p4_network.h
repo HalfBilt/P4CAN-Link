@@ -230,31 +230,13 @@ static bool p4NetworkBeginWifi() {
   if (p4NetworkWifiStarted) return true;
   // Do not disconnect(true)/switch WiFi off: that tears down ESP-Hosted.
 #ifdef ARDUINO
-  static bool wifiPsHooked = false;
-  if (!wifiPsHooked) {
-    wifiPsHooked = true;
-    WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info) {
-      (void)info;
-      switch (event) {
-        case ARDUINO_EVENT_WIFI_AP_START:
-        case ARDUINO_EVENT_WIFI_STA_START:
-        case ARDUINO_EVENT_WIFI_STA_CONNECTED:
-        case ARDUINO_EVENT_WIFI_STA_GOT_IP:
-        case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-          WiFi.setSleep(false);
-          (void)esp_wifi_set_ps(WIFI_PS_NONE);
-          break;
-        default:
-          break;
-      }
-    });
-  }
+  // 不在 WiFi.onEvent 回调里做 WiFi.setSleep/esp_wifi_set_ps 跨芯片 RPC：
+  // ESP-Hosted 事件回调里重入 RPC 会阻塞事件循环，引发 STA 状态机抖动。
   p4WifiRadioLoad();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
-  // 始终以纯 WIFI_AP 启动，保证 SoftAP 建网与手机发现零阻塞；
-  // 即使开启了 Wi-Fi 中继，也由 p4UpLoop() 在启动宽限期后按单信道微切片安全探测上游。
-  const wifi_mode_t wantMode = WIFI_AP;
+  // 对齐 No-Reboot：开了中继就一次以 AP+STA 启动，避免先 AP 再切 AP_STA 多切一次。
+  const wifi_mode_t wantMode = p4UplinkWanted() ? WIFI_AP_STA : WIFI_AP;
 #else
   const int wantMode = WIFI_AP;
 #endif

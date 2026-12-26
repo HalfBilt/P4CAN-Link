@@ -143,6 +143,9 @@ static bool p4UpEnableNapt() {
 
 // 每秒调一次（loop()）。
 static void p4UpLoop() {
+  // OTA / 维护停车期间冻结一切 STA 重连、Wi-Fi 模式切换与 NAPT/DNS 变更：
+  // C6 单射频下 STA 发起扫描换信道会直接惊动 SoftAP，导致 OTA 中途「Wi-Fi 断开」。
+  if (otaInProgress || canMaintenanceActive()) return;
   const uint32_t now = (uint32_t)millis();
   p4UpRealChannel = (int32_t)WiFi.channel();
 

@@ -531,13 +531,12 @@ static void preheatSettingsService() {
 static bool preheatSettingsQuiesceForMaintenance() {
   // Early boot failures may reboot before preheatMenuLoad creates the mutex;
   // no preheat owner or loaded setting exists at that startup boundary.
-  if (!preheatSettingsMutex) return !preheatEnabled && !preheatAutoOffPersistPending;
-  PreheatSettingsLock settings(portMAX_DELAY);
+  if (!preheatSettingsMutex) return !preheatEnabled;
+  // OTA 维护停车必须有界：旧实现 portMAX_DELAY 无限等锁 + 同步 NVS 写，一旦其他
+  // 任务持有锁或 Flash 正忙，整个 OTA 上传就死在 0% 且无任何错误返回。
+  // 维护态只在内存中关闭预热，不做 NVS 落盘（下次正常启动配置仍保留）。
+  PreheatSettingsLock settings(pdMS_TO_TICKS(1200));
   if (!settings.held) return false;
-  // A plain reboot/OTA preserves settings, so flush an auto-off that has not
-  // reached the web owner yet. Reset callers may erase the namespace afterwards.
-  if (preheatAutoOffPersistPending &&
-      !preheatNvsWrite(PREHEAT_NVS_ENABLED_KEY, false)) return false;
   preheatEnabled = false;
   preheatAutoOffPersistPending = false;
   preheatPersistAttempted = false;

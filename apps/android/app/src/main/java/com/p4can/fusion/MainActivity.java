@@ -352,11 +352,9 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 String json = "";
                 try {
                     if (bleReady && !otaRunning) {
+                        // 仅走 ui 快路径：失败立即返回让下一轮重试，绝不回退到最长占锁 6s 的
+                        // 回环 HTTP（旧回退是点开关排队超时 cmd-failed 的主要来源之一）。
                         String s = ble.fastState();
-                        if (s == null && !otaRunning) {
-                            BleBridge.HttpResult r = ble.http("GET", "/api/state", null, 6000);
-                            if (r != null && r.code == 200) s = new String(r.body, StandardCharsets.UTF_8);
-                        }
                         if (s != null && !s.isEmpty()) { code = 200; json = s; }
                     } else {
                         code = 503;
@@ -380,8 +378,14 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     ok = bleReady && !otaRunning && line != null && ble.fastSet(line);
                 } catch (Throwable ignored) {
                 }
-                String json = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : (otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"cmd-failed\"}");
-                int code = ok ? 200 : (bleReady ? 400 : 503);
+                String err = otaRunning ? "ota-running" : (ble.lastSetError != null && !ble.lastSetError.isEmpty() ? ble.lastSetError : "cmd-failed");
+                String json;
+                try {
+                    json = ok ? "{\"ok\":true,\"reply\":\"ok\"}" : new JSONObject().put("ok", false).put("error", err).toString();
+                } catch (Exception e) {
+                    json = "{\"ok\":false,\"error\":\"cmd-failed\"}";
+                }
+                int code = ok ? 200 : (("ble-not-connected".equals(err) || "ota-running".equals(err)) ? 503 : 400);
                 final String js = "window.__p4bleResolve && window.__p4bleResolve(" + id + "," + code + ",'" +
                         Base64.encodeToString(json.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP) + "','application/json');";
                 mainHandler.post(() -> webView.evaluateJavascript(js, null));
@@ -416,11 +420,34 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         return wifiConnectionTo(wifiHost(), path, method, body, ct, connectMs, readMs);
     }
 
+    /** 找到当前已连接的 Wi-Fi Network，供访问板子热点/局域网地址时强制绑定网卡。 */
+    private android.net.Network findWifiNetwork() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return null;
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc == null || !nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) continue;
+                android.net.LinkProperties lp = cm.getLinkProperties(n);
+                if (lp == null) continue;
+                String iface = lp.getInterfaceName();
+                if (iface != null && iface.startsWith("wlan")) return n;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private java.net.HttpURLConnection wifiConnectionTo(String host, String path, String method, String body, String ct,
                                                        int connectMs, int readMs) throws Exception {
         if (path == null || !path.startsWith("/")) return null;
         String h = sanitizeHost(host);
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + h + path).openConnection();
+        java.net.URL url = new java.net.URL("http://" + h + path);
+        // 关键修复：板子热点没有互联网时，安卓默认网络是蜂窝数据，普通 openConnection()
+        // 会被打上蜂窝网络的 SO_MARK 把发往 192.168.4.1 的包塞进移动数据出口导致 OTA 卡死。
+        // 显式使用 Wi-Fi Network.openConnection 绑定 WLAN 网卡。
+        android.net.Network wn = findWifiNetwork();
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) (wn != null ? wn.openConnection(url) : url.openConnection());
         c.setConnectTimeout(connectMs);
         c.setReadTimeout(readMs);
         c.setUseCaches(false);
@@ -443,7 +470,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private boolean wifiProbe(String host) {
         java.net.HttpURLConnection c = null;
         try {
-            c = wifiConnectionTo((host == null || host.isEmpty()) ? wifiHost() : host, "/api/profile/status?probe=1", "GET", null, null, 600, 900);
+            c = wifiConnectionTo((host == null || host.isEmpty()) ? wifiHost() : host, "/api/profile/status?probe=1", "GET", null, null, 800, 1200);
             if (c == null) return false;
             int code = c.getResponseCode();
             return code > 0;
@@ -496,6 +523,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private String scanLanForBoard() {
         final String prefix = localWifiPrefix();
         if (prefix == null) return "";
+        final android.net.Network wifiNet = findWifiNetwork();
         final java.util.concurrent.atomic.AtomicReference<String> found = new java.util.concurrent.atomic.AtomicReference<>();
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(254);
         for (int i = 1; i <= 254; i++) {
@@ -503,7 +531,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
             scanPool.execute(() -> {
                 try {
                     if (found.get() != null) return;
-                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + host + "/api/profile/status?probe=1").openConnection();
+                    java.net.URL u = new java.net.URL("http://" + host + "/api/profile/status?probe=1");
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) (wifiNet != null ? wifiNet.openConnection(u) : u.openConnection());
                     c.setConnectTimeout(450);
                     c.setReadTimeout(700);
                     c.setUseCaches(false);
@@ -542,7 +571,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         @JavascriptInterface
         public void probe(int cbId, String host) {
             netIo.execute(() -> {
-                boolean ok = wifiProbe(host);
+                boolean ok = !otaRunning && wifiProbe(host);
                 final String js = "window.__p4netProbeCb && window.__p4netProbeCb(" + cbId + "," + (ok ? "true" : "false") + ");";
                 mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(js, null); });
             });
@@ -566,8 +595,12 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 String replyCt = guessReplyType(path);
                 java.net.HttpURLConnection conn = null;
                 try {
+                    if (otaRunning) {
+                        code = 409;
+                        bytes = "{\"ok\":false,\"error\":\"ota-running\"}".getBytes(StandardCharsets.UTF_8);
+                    } else {
                     boolean isSlowPath = path != null && (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"));
-                    conn = wifiConnection(path, method, body, ct, 1000, isSlowPath ? 15000 : 2500);
+                    conn = wifiConnection(path, method, body, ct, 800, isSlowPath ? 12000 : 1800);
                     if (conn != null) {
                         code = conn.getResponseCode();
                         java.io.InputStream is = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
@@ -582,6 +615,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                             is.close();
                             bytes = bo.toByteArray();
                         }
+                    }
                     }
                 } catch (Throwable t) {
                     code = 0;
@@ -1506,7 +1540,11 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         setStatusSafe("OTA 准备中…");
         emitOta("write", 0, data.length);
         new Thread(() -> {
-            final boolean tryWifi = wifiProbe(wifiHost());
+            boolean tryWifi = wifiProbe(wifiHost());
+            if (!tryWifi) {
+                try { Thread.sleep(700); } catch (InterruptedException ignored) { }
+                tryWifi = wifiProbe(wifiHost());
+            }
             if (tryWifi) {
                 try {
                     setStatusSafe("Wi-Fi OTA 上传中…");
@@ -1519,10 +1557,11 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         mainHandler.postDelayed(() -> { if (!isFinishing()) loadLocalDashboard(); }, 9000);
                         return;
                     }
-                    if (!bleReady || !err.contains("连接失败")) {
+                    if (!bleReady || !err.contains("连接失败(0B)")) {
                         otaRunning = false;
-                        setStatusSafe("OTA 失败: " + err);
-                        emitOtaDone(false, err);
+                        final String full = err + (err.contains("maintenance") || err.contains("abort") || err.contains("write") ? "（板子仍在热点上，可直接重试或手动重启恢复 CAN）" : "");
+                        setStatusSafe("OTA 失败: " + full);
+                        emitOtaDone(false, full);
                         return;
                     }
                     emitOta("write", 0, data.length);
@@ -1549,6 +1588,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     }
 
     private String uploadViaHttpAndGetError(String host, byte[] data) {
+        boolean[] payloadStarted = new boolean[]{false};
         try {
             String head = "--P4CANOTA\r\nContent-Disposition: form-data; name=\"update\"; filename=\"firmware.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n";
             String tail = "\r\n--P4CANOTA--\r\n";
@@ -1566,6 +1606,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
             for (int off = 0; off < data.length; off += chunk) {
                 int n = Math.min(chunk, data.length - off);
                 os.write(data, off, n);
+                payloadStarted[0] = true;
                 written += n;
                 if (written - lastEmit >= 32768 || written == data.length) {
                     lastEmit = written;
@@ -1596,7 +1637,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 return "Wi-Fi OTA 响应异常（HTTP " + code + "）";
             }
         } catch (Exception e) {
-            return "Wi-Fi OTA 连接失败：" + (e.getMessage() != null ? e.getMessage() : "网络错误");
+            return "Wi-Fi OTA 连接失败" + (payloadStarted[0] ? "（传输中断）" : "(0B)") + "：" +
+                    (e.getMessage() != null ? e.getMessage() : "网络错误");
         }
     }
 

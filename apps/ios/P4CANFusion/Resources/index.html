@@ -816,7 +816,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.0.2（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.0.3（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -924,7 +924,14 @@ function errText(e) {
     'CAN stop not confirmed; retry reboot': 'CAN 停止未确认，请重启板子后再试', 'setup-mode-or-nvs-error': '配置模式或 NVS 错误，暂不可用',
     'not available in setup mode': '初始配置模式下不可用', 'CAN stopped for maintenance; reboot required': 'CAN 已停止维护，请先重启板子',
     'LAB disabled': '实验功能（Lab）未开启，请先在网页端启用', 'empty-response': '板子返回空内容', 'save-failed': '保存失败',
-    'ble-tunnel-timeout': '蓝牙隧道超时，请靠近板子重试', 'wifi-timeout': 'Wi-Fi 请求超时', 'wifi-unreachable': 'Wi-Fi 不可达'
+    'ble-tunnel-timeout': '蓝牙隧道超时，请靠近板子重试', 'wifi-timeout': 'Wi-Fi 请求超时', 'wifi-unreachable': 'Wi-Fi 不可达',
+    'cmd-failed': '开关指令未成功，请检查功能前置条件或重试', 'cmd-timeout': '开关指令响应超时（板子忙），请稍候重试',
+    'set-failed': '开关设置未生效', 'ble-write-failed': '蓝牙指令发送失败，请重连蓝牙', 'ble-api-error': '蓝牙接口繁忙，请重试',
+    'ble-http-timeout': '板端服务响应超时，请重试', 'api-busy': '板子正在处理其他请求，请稍候', 'ota-running': '正在固件升级中，请等待完成',
+    'quiesce-pending': '车身信号模块正在准备中，请稍等几秒再试', 'eap-unavailable': '当前车型或配置不支持自动变道',
+    'preheat-unsupported': '当前车型不支持电池预热', 'setup-mode': '车辆配置未完成，请先在设备页完成车型配置',
+    'choose-method': '请先选择持续 AP 触发方式', 'unsupported-method': '当前车型不支持所选触发方式', 'unsupported': '当前车型不支持该功能',
+    'body-required': '该功能需要连接车身总线', 'save-failed': '参数保存失败（NVS 写入未成功），请重试'
   };
   return map[m] || m || '未知错误';
 }
@@ -1309,8 +1316,8 @@ function updateConnUI() {
   if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 自动回退蓝牙 · ' + wifiHostNow())));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.2') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.2') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.3') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.3') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -2315,18 +2322,20 @@ async function startFirmwareOta(asset, tag) {
   if (!Native.available) { toast('在线刷写需在 App 内进行（通过蓝牙 OTA）', true); return; }
   const yes = await confirmDialog('下载并蓝牙升级固件', '文件：' + asset.name + '\nRelease：' + (tag || '--') + '\n\n将通过手机网络下载固件，再经蓝牙写入板子。刷写期间请保持亮屏并靠近板子，完成后板子自动重启、配置保留。', '开始升级');
   if (!yes) return;
-  S.ota.running = true; $('otaStatus').textContent = '准备下载 ' + asset.name + '…'; $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = '0%';
+  S.ota.running = true; window.__p4OtaRunning = true; $('otaStatus').textContent = '准备下载 ' + asset.name + '…'; $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = '0%';
   logEvent('开始固件 OTA：' + asset.name + '（' + (tag || '--') + '）');
   try { await Native.invoke('downloadAndOta', { url: asset.url, name: asset.name, sha256: asset.sha256 || '', size: asset.size || 0 }); }
-  catch (e) { S.ota.running = false; $('otaStatus').textContent = '升级失败：' + errText(e); toast('升级失败：' + errText(e), true); logEvent('固件 OTA 启动失败：' + errText(e), 'err'); }
+  catch (e) { S.ota.running = false; window.__p4OtaRunning = false; $('otaStatus').textContent = '升级失败：' + errText(e); toast('升级失败：' + errText(e), true); logEvent('固件 OTA 启动失败：' + errText(e), 'err'); }
 }
 function renderOtaEvent(d) {
   if (d.type === 'ota') {
     S.ota.running = true;
+    window.__p4OtaRunning = true;
     const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0); const ph = d.phase === 'download' ? '下载固件' : (d.phase === 'wifi' ? 'Wi-Fi 写入' : '蓝牙写入');
     if ($('otaStatus')) { $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = pct + '%'; $('otaStatus').textContent = ph + ' ' + pct + '%' + (d.total ? ('（' + d.written + ' / ' + d.total + '）') : ''); }
   } else if (d.type === 'otaDone') {
     S.ota.running = false;
+    window.__p4OtaRunning = false;
     if ($('otaStatus')) { $('otaStatus').textContent = d.ok ? '升级完成，板子正在重启并自动重连蓝牙…' : ('升级失败：' + (d.message || '未知错误')); $('otaProgressBar').style.width = d.ok ? '100%' : '0%'; }
     toast(d.ok ? '固件升级完成，板子重启中' : ('固件升级失败：' + (d.message || '')), !d.ok);
     logEvent(d.ok ? '固件 OTA 升级完成，板子重启中' : ('固件 OTA 失败：' + (d.message || '未知错误')), d.ok ? 'info' : 'err');
@@ -2351,7 +2360,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.2') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '3.0.3') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -3390,7 +3399,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.2') + ' · UI v' + (S.native.uiVersion || 30002);
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.3') + ' · UI v' + (S.native.uiVersion || 30003);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

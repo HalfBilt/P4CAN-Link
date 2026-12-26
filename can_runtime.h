@@ -1133,20 +1133,21 @@ static bool prepareCanForMaintenance() {
   // Publish the hold first; then drain any sender that already owns the barrier.
   __atomic_store_n(&canTxAdministrativeHold, true, __ATOMIC_RELEASE);
   if (canTxBarrierMutex) {
-    if (xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(1000)) != pdTRUE) return finish(false);
+    // 对齐 No-Reboot：有界等待，避免停车阶段长时间阻塞 WebServer 的 OTA 处理。
+    if (xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(500)) != pdTRUE) return finish(false);
     __atomic_store_n(&canTxAdministrativeHold, true, __ATOMIC_RELEASE);
     xSemaphoreGive(canTxBarrierMutex);
   }
   uint32_t started = (uint32_t)millis();
   while (canSupervisorHandle &&
          !__atomic_load_n(&canMaintenanceSupervisorParked, __ATOMIC_ACQUIRE)) {
-    if ((uint32_t)((uint32_t)millis() - started) >= 3000u) return finish(false);
+    if ((uint32_t)((uint32_t)millis() - started) >= 2000u) return finish(false);
     vTaskDelay(pdMS_TO_TICKS(5));
   }
   started = (uint32_t)millis();
   while ((canTaskNativeAHandle && !canTaskNativeAQuiesced) ||
          (canTaskTwaiHandle && !canTaskTwaiQuiesced)) {
-    if ((uint32_t)((uint32_t)millis() - started) >= 1000u) return finish(false);
+    if ((uint32_t)((uint32_t)millis() - started) >= 500u) return finish(false);
     vTaskDelay(pdMS_TO_TICKS(5));
   }
   // Both RX tasks are parked; their three physical controllers can be stopped.
@@ -1156,10 +1157,7 @@ static bool prepareCanForMaintenance() {
   if (!p4CanStopAll()) return finish(false);
   invalidateCanTxStateForFullRecovery();
   __atomic_store_n(&canMaintenanceStopped, true, __ATOMIC_RELEASE);
-  // Best-effort once at the first confirmed stop, before OTA/reset flash work.
-  // Do not retry from the stopped early return: factory reset may already have
-  // erased NVS. A diagnostic write failure must not prevent controlled reboot.
-  canBusOffPersistenceService((uint32_t)millis());
+  // 对齐 No-Reboot：停车后不做 NVS 持久化写（Flash 擦写会冻结 cache 干扰 OTA 开端）。
   return finish(true);
 }
 
