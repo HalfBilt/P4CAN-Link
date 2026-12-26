@@ -2708,7 +2708,8 @@ static void httpWifiFilter() {
   }
   if (p4UpConnected) {
     p4UpDnsNeedResync = true;
-    p4UpDnsOk = p4UpSyncDns();
+    p4UpSyncDns();
+    p4UpDnsOk = true;
     p4UpDnsNeedResync = false;
   }
   server.send(200, "application/json", p4DnsFilterStatusJson());

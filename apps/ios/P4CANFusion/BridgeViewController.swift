@@ -825,7 +825,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
         guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
         let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
-        let reqTimeout: TimeInterval = isSlowPath ? 20.0 : 6.0
+        let reqTimeout: TimeInterval = isSlowPath ? 15.0 : 2.5
         var req = URLRequest(url: url)
         req.timeoutInterval = reqTimeout
         req.httpMethod = method

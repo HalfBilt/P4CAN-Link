@@ -286,7 +286,7 @@
     // 1) Wi-Fi 可达时，所有 /api/*（含状态轮询与快捷命令）优先走 Wi-Fi 直连；
     //    一旦失败立即标记 Wi-Fi 不可达，秒级无感回退到蓝牙通道（后台继续定时重探）。
     if (wifi.reachable && hasNet()) {
-      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 20000) : Math.min(timeoutMs || 6000, 5000);
+      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 15000) : Math.min(timeoutMs || 2200, 2200);
       return wifiCall(method, path, body, contentType, wifiTimeout).catch(() => {
         setReachable(false);
         wifi.lastProbe = 0;

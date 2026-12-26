@@ -1,6 +1,6 @@
 {
-  "version": "3.0.0",
-  "build": 30000,
+  "version": "3.0.1",
+  "build": 30001,
   "notes": "3.0.0：全链路版本统一（固件 v3.0.0-Link / App 3.0.0 build 30000 / 界面 v30000），继承蓝牙串行队列、Wi-Fi 稳定与 OTA 自适应加固。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.0.apk",

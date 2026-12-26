@@ -93,15 +93,16 @@ static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
   if (!p4BleRspChar || !p4BleConnected) return;
   const size_t chunk = p4BleChunkSize();
   size_t off = 0;
+  uint32_t sent = 0;
   while (off < len && p4BleConnected) {
     size_t n = len - off;
     if (n > chunk) n = chunk;
     p4BleRspChar->setValue((uint8_t *)(data + off), n);
     p4BleRspChar->notify();
     off += n;
-    // 仅在还有后续分片时等待：按连接间隔给控制器 TX 队列留出排空时间，
-    // 连续 1 ms 连发会被丢包，手机端收不齐 body 只能等满 9 秒超时。
-    if (off < len) vTaskDelay(pdMS_TO_TICKS(chunk >= 200 ? 20 : 8));
+    // 对齐参考基线的非阻塞风格：不再每片固定延时 20/8 ms（100 KB 响应会被拖成
+    // 4 秒并堵死单线程命令队列）。每 8 片仅让出 1 tick 给控制器 TX 队列排空。
+    if ((++sent % 8u) == 0u) vTaskDelay(1);
   }
 }
 
@@ -155,12 +156,12 @@ static bool p4BleHttpReadLine(WiFiClient &c, String &line, uint32_t deadlineMs) 
 
 static bool p4BleHttpRequest(const char *method, const String &path,
                              const uint8_t *body, size_t bodyLen,
-                             P4BleHttpResult &out, uint32_t timeoutMs = 20000u) {
+                             P4BleHttpResult &out, uint32_t timeoutMs = 10000u) {
   out.code = 0;
   out.body = nullptr;
   out.len = 0;
   WiFiClient client;
-  if (!client.connect(IPAddress(127, 0, 0, 1), 80, 1500)) return false;
+  if (!client.connect(IPAddress(127, 0, 0, 1), 80, 1000)) return false;
   String req;
   req.reserve(128 + path.length() + bodyLen);
   req += method;
@@ -748,6 +749,7 @@ static void p4BleHandleLine(String line) {
 
 // ── 回调公共实现（与协议栈无关）──────────────────────────────────────────────
 static volatile bool p4BleLinkDownPending = false;
+static volatile bool p4BleQueueFullPending = false;
 
 static void p4BleOnLinkDown() {
   p4BleConnected = false;
@@ -772,8 +774,12 @@ static void p4BleOnCmdWrite(BLECharacteristic *c) {
     msg.len = (uint16_t)n;
     memcpy(msg.data, v.c_str() + off, n);
     off += n;
-    // 队列短暂等待而不是直接丢弃，避免长请求（如 apib 分片）被截断。
-    if (xQueueSend(p4BleCmdQueue, &msg, pdMS_TO_TICKS(12)) != pdTRUE) break;
+    // 绝不在 GATT 回调里 vTaskDelay：回调阻塞会拖死 NimBLE/Bluedroid 主机任务，
+    // 造成整条 BLE 链路卡死。队列满直接丢弃，由桥任务回错并让上层重试。
+    if (xQueueSend(p4BleCmdQueue, &msg, 0) != pdTRUE) {
+      p4BleQueueFullPending = true;
+      break;
+    }
   }
 }
 
@@ -951,8 +957,13 @@ static void p4BleBridgeTask(void *) {
         }
       }
     }
+    if (p4BleQueueFullPending) {
+      p4BleQueueFullPending = false;
+      p4BleNotifyLine("err cmd queue-full\n");
+    }
     if (p4BleLinkDownPending) {
       p4BleLinkDownPending = false;
+      p4BleQueueFullPending = false;
       p4BleLineLen = 0;
       if (p4BleCmdQueue) xQueueReset(p4BleCmdQueue);
       if (p4BleTxn.active) p4BleTxnReset(false);
@@ -1023,13 +1034,15 @@ static void p4BleBridgeTask(void *) {
 
 static void p4BleBridgeStartTask() {
   if (p4BleBridgeTaskHandle) return;
-  if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(16, sizeof(P4BleCmdMsg));
+  if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(64, sizeof(P4BleCmdMsg));
   if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(64, sizeof(P4BleOtaMsg));
   if (!p4BleCmdQueue || !p4BleOtaQueue) {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;
   }
-  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 1,
+  // 优先级 2：高于 webTask(1)，避免网页全量请求把 BLE 命令队列拖死；
+  // 低于 canSup(3)/tlsscNr(3)，不影响防重启优先让行。
+  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 2,
                               &p4BleBridgeTaskHandle, 0) != pdPASS) {
     p4BleBridgeTaskHandle = nullptr;
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] task create failed");

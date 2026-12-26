@@ -1,19 +1,19 @@
 {
-  "version": "v3.0.0",
-  "fwVersion": "v3.0.0-Link",
-  "notes": "3.0.0: 全链路版本统一（固件 v3.0.0-Link / App 3.0.0 build 30000 / 界面 v30000），继承蓝牙串行队列、Wi-Fi 稳定与 OTA 自适应加固。",
+  "version": "v3.0.1",
+  "fwVersion": "v3.0.1-Link",
+  "notes": "3.0.1: 抄回 baicyber/P4can-No-Reboot 极简 Wi-Fi 基线（无探针/无扫描/无切模式），修复 BLE 回调阻塞与 Wi-Fi 掉线。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.0.bin",
-      "size": 1798448,
-      "sha256": "be812349034d08efd8fcaef243e2777b4830c244d7b69e4b62dcac7f382ce7ab",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.1.bin",
+      "size": 1778432,
+      "sha256": "ec6bd20477e6bc113108d6a14864ac7773ad9d433e0215a66c63e57ff85987b2",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.1.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v3.0.0.bin",
-      "size": 1792736,
-      "sha256": "5fa88e750e162fe6d373004054228c276c5b1775b6280592f9a4c51cc05d40ec",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.0.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v3.0.1.bin",
+      "size": 1772720,
+      "sha256": "1e410f871635ae8258f6414f084021abeb71fe89388e1a921f93dbacd8744e8b",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.1.bin"
     }
   ]
 }

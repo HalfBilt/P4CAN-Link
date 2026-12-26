@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.0.0-Link"
+#define FW_VERSION "v3.0.1-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -106,8 +106,7 @@
 #include "door_hazard.h"
 #include "module_switch.h"
 #include "summon_range_unlock.h"
-// No-Reboot 侧独有、上游没有的两个模块：Wi-Fi 中继（AP+STA+NAPT+DNS过滤）与独立抓包
-#include "p4_dns_filter.h"
+// Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
 #include "p4_uplink.h"
 #include "vehicle_telemetry.h"
 #include "board_diag.h"
@@ -239,7 +238,7 @@ void setup() {
                   (unsigned)activeVehicleProfile, vehicleProfileNvsError ? "YES" : "NO",
                   vehicleProfileMigrationNotice ? "YES" : "NO");
     wifiApBootStart();
-    BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
+    BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) {
       Serial.printf("[P4CAN] Web task creation failed in setup mode: %d\n", retWeb);
       restartP4CanSafely();
@@ -323,7 +322,7 @@ void setup() {
   if (!p4CanGpioValid) {
     Serial.printf("[P4-CAN] %s; WiFi/dashboard recovery only\n", p4CanGpioLastError);
     wifiApBootStart();
-    const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
+    const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) restartP4CanSafely();
     p4BleBridgeStartTask();
     return;
@@ -368,7 +367,7 @@ void setup() {
   // Start Wi-Fi/web after the CAN receive path is live.
   wifiApBootStart();
   Serial.println("[P4CAN] AP boot requested; starting web task");
-  BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
+  BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 1, &webTaskHandle, 0);
   if (retWeb != pdPASS) {
     P4CAN_SERIAL_PRINTF("Web task creation failed: %d\n", retWeb);
     restartP4CanSafely();
@@ -425,9 +424,10 @@ void loop() {
     );
   }
 #endif
-  // Wi-Fi 中继：由 p4UpLoop() 动态返回下一次调度间隔（250-1000 ms），不阻塞任何总线。
+  // 上游 Wi-Fi 中继：每秒轮询 STA 状态 / 重试 / 补开 NAPT。
+  // 只动 Wi-Fi，不碰 CAN/BLE，失败也不重启任何东西（对齐 No-Reboot 基线）。
   vehicleTelemetryTick();
   boardDiagTick();
-  const uint32_t upWaitMs = p4UpLoop();
-  vTaskDelay(pdMS_TO_TICKS(upWaitMs));
+  p4UpLoop();
+  vTaskDelay(pdMS_TO_TICKS(1000));
 }

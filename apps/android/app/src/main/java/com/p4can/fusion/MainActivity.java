@@ -567,7 +567,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 java.net.HttpURLConnection conn = null;
                 try {
                     boolean isSlowPath = path != null && (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"));
-                    conn = wifiConnection(path, method, body, ct, 1800, isSlowPath ? 20000 : 6000);
+                    conn = wifiConnection(path, method, body, ct, 1000, isSlowPath ? 15000 : 2500);
                     if (conn != null) {
                         code = conn.getResponseCode();
                         java.io.InputStream is = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
