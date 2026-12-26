@@ -396,6 +396,13 @@ static void seatControlService() {
         seatBuildRequestPure(side, activeMask, reqDlc, out.data, out.can_dlc);
       }
     } else if (s.action == SEAT_ACT_MASSAGE) {
+#if P4_MY22_LEAN
+      // 2022 款 Model Y 无座椅按摩硬件：立即归零，不向 BODY CAN 发送冗余 0x4F3 脉动帧
+      s.action = SEAT_ACT_IDLE;
+      s.massageMode = 0u;
+      s.massageStep = 0u;
+      s.massageStepMs = 0u;
+#else
       const SeatMassageCurvePure &cv = seatMassageCurvePure(s.massageMode);
       if (cv.steps == 0u) {
         s.action = SEAT_ACT_IDLE;
@@ -422,6 +429,7 @@ static void seatControlService() {
           seatBuildRequestPure(side, m, reqDlc, out.data, out.can_dlc);
         }
       }
+#endif
     } else if (s.action == SEAT_ACT_RECALL_OCC || s.action == SEAT_ACT_RECALL_UNOCC) {
       const SeatAxesPure &target = (s.action == SEAT_ACT_RECALL_OCC) ? s.occSlot : s.unoccSlot;
       if (!target.valid) {
@@ -512,8 +520,12 @@ static const char *seatManualStart(uint8_t side, uint32_t mask) {
   return "ok";
 }
 
-// 按摩：mode 0 = 停，1..5 见 SeatMassageModePure。
+// 按摩：2022 款 Model Y 精简版不启用无硬件按摩，避免无意义占用 BODY CAN。
 static const char *seatMassageStart(uint8_t side, uint8_t mode) {
+#if P4_MY22_LEAN
+  (void)side;
+  return (mode == 0u) ? "ok" : "massage-unsupported";
+#else
   if (side >= SEAT_SIDE_COUNT) return "bad-side";
   if (!seatTxSupported()) return "body-tx-unsupported";
   if (mode > SEAT_MSG_DIAG) return "bad-mode";
@@ -540,6 +552,7 @@ static const char *seatMassageStart(uint8_t side, uint8_t mode) {
   }
   portEXIT_CRITICAL(&seatMux);
   return "ok";
+#endif
 }
 
 static void seatStopAll() {

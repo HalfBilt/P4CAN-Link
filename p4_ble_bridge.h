@@ -554,9 +554,12 @@ static void p4BleHandleLine(String line) {
     return;
   }
   if (line == "who") {
-    p4BleNotifyFmt("ok who name=%s ver=%s proto=%d mtu=%u chunk=%u api=1 ota=1\n",
+    const String apIp = WiFi.softAPIP().toString();
+    const String staIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
+    p4BleNotifyFmt("ok who name=%s ver=%s proto=%d mtu=%u chunk=%u api=1 ota=1 ap=%s sta=%s\n",
                    P4BLE_DEVICE_NAME, FW_VERSION, P4BLE_PROTO_VER,
-                   (unsigned)p4BleMtu, (unsigned)p4BleChunkSize());
+                   (unsigned)p4BleMtu, (unsigned)p4BleChunkSize(),
+                   apIp.c_str(), staIp.c_str());
     return;
   }
   if (line == "st") {
@@ -887,7 +890,9 @@ static bool p4BleBridgeStartServer() {
 
   p4BleInfoChar = svc->createCharacteristic(P4BLE_INFO_UUID,
       BLECharacteristic::PROPERTY_READ);
-  const String info = String("P4CAN-Link|") + FW_VERSION + "|proto=1";
+  const String apIpInit = WiFi.softAPIP().toString();
+  const String staIpInit = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
+  const String info = String("P4CAN-Link|") + FW_VERSION + "|proto=1|ap=" + apIpInit + "|sta=" + staIpInit;
   p4BleInfoChar->setValue(info);
 
   svc->start();
@@ -912,6 +917,9 @@ static size_t p4BleLineLen = 0;
 static void p4BleBridgeTask(void *) {
   p4BleLineLen = 0;
   uint32_t lastHostCheckMs = 0;
+  uint32_t lastIpSyncMs = 0;
+  String lastReportedApIp;
+  String lastReportedStaIp;
   for (;;) {
     const uint32_t now = millis();
     // 主机生命周期跟随 BLEDevice：s3xy 关闭蓝牙或重配时主机会 deinit，这里必须放弃旧指针。
@@ -919,6 +927,21 @@ static void p4BleBridgeTask(void *) {
       lastHostCheckMs = now;
       const bool hostUp = BLEDevice::getInitialized();
       if (!hostUp && p4BleBridgeStarted) p4BleBridgeTeardown();
+    }
+    // 每秒检测一次热点/STA 动态 IP 变化：自动刷新 BLE INFO 特征并向已连 App 主动推送最新 IP
+    if (p4BleBridgeStarted && p4BleInfoChar && (uint32_t)(now - lastIpSyncMs) >= 1000u) {
+      lastIpSyncMs = now;
+      const String curApIp = WiFi.softAPIP().toString();
+      const String curStaIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
+      if (curApIp != lastReportedApIp || curStaIp != lastReportedStaIp) {
+        lastReportedApIp = curApIp;
+        lastReportedStaIp = curStaIp;
+        const String info = String("P4CAN-Link|") + FW_VERSION + "|proto=1|ap=" + curApIp + "|sta=" + curStaIp;
+        p4BleInfoChar->setValue(info);
+        if (p4BleConnected && !p4BleOtaActive && !p4BleTxn.active) {
+          p4BleNotifyFmt("ip ap=%s sta=%s\n", curApIp.c_str(), curStaIp.c_str());
+        }
+      }
     }
     if (p4BleLinkDownPending) {
       p4BleLinkDownPending = false;

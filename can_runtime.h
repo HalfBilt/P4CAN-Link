@@ -544,10 +544,12 @@ static void canTaskNativeA(void* arg) {
       driverMonitorCaptureObserve(DRIVER_MONITOR_BUS_A, partyId, rxf.can_dlc, rxf.data);
       if (partyId == UI_CHASSIS_CONTROL_ID && rxf.can_dlc >= 8)
         uiAutoLaneChangeObserveAndInjectCanA(rxf);
+#if !P4_MY22_LEAN
       if (partyId == 0x7FF && rxf.can_dlc == 8)
         countryOverrideObserve7ffCanA(rxf, countryRxEpoch);
       if (partyId == 0x238 && rxf.can_dlc == 8)
         countryOverrideObserve238CanA(rxf, countryRxEpoch);
+#endif
       if (partyId == 0x3FD && rxf.can_dlc == 8)
         visionControlObserveBody(rxf, countryRxEpoch, prefetchedRxMs[bi]);
       if (activeCanAIsParty()) {
@@ -815,10 +817,14 @@ static void canTaskTwai(void* arg) {
         // Model YL/public-DBC reference: UI_driverAssistMapData road context.
         case 0x238:
           if (f.data_length_code >= 5) handleRoadContext238(f.data, f.data_length_code);
+#if !P4_MY22_LEAN
           countryOverrideObserve238CanB(f, countryRxEpoch);
+#endif
           break;
         case 0x7FF:
+#if !P4_MY22_LEAN
           countryOverrideObserve7ffCanB(f, countryRxEpoch);
+#endif
           break;
         // TLSSC 免重启：0x331 DAS_autopilotConfig（Chassis / VH）。
         // 上游 3.31 起已移除这条路径，这里只做「观察 + 缓存 +（开关打开时）

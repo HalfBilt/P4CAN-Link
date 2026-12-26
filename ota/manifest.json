@@ -1,19 +1,19 @@
 {
-  "version": "v2.5.12",
-  "fwVersion": "v2.5.12-Link",
-  "notes": "P4CAN Link v2.5.12-Link：CAN/BLE 稳定性修复（P4 侧 BLE 桥任务启动、门控危险报警统一启用入口、座椅控制优先级让路）与中英文网页同步。",
+  "version": "v2.6.0",
+  "fwVersion": "v2.6.0-Link",
+  "notes": "v2.6.0: 2022 Model Y 精简防重启终版，优化蓝牙推送 IP 切换 Wi-Fi 与自动回退。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.12.bin",
-      "size": 1788320,
-      "sha256": "2ae66ee17d4e12cdab560baa6e06237450ce2567c17be8e8643eb571090a35a3",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.12.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.6.0.bin",
+      "size": 1786288,
+      "sha256": "dfead499dd4d63c4df02ff5243d4f1f59d37d0865565b132d578bbcd9c656c73",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.6.0.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.5.12.bin",
-      "size": 1782656,
-      "sha256": "65ca3410bbeaf400b7eadd4f822f48387a73bf67527f8cd43468006bebfc2f17",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.12.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.6.0.bin",
+      "size": 1780640,
+      "sha256": "2db8b8a4434916fc881f743413aa20801a171a3eb30c9062aaa068869748ed48",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.6.0.bin"
     }
   ]
 }

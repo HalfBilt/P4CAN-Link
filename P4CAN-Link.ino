@@ -79,8 +79,11 @@
 #include "text_format_arduino.h"
 #include "json_writer_arduino.h"
 
-// 上游 v3.35.3 基线 + P4can-No-Reboot 免重启 + 灯光/领航/副驾座椅记忆 + Wi-Fi 稳定性增强
-#define FW_VERSION "v2.5.12-Link"
+// 2022 款 Model Y (Legacy) 精简防重启专版：禁用无硬件按摩、国家/地图覆写、欧标 ISA 与阻断 AP 的 FSD 可视化
+#ifndef P4_MY22_LEAN
+#define P4_MY22_LEAN 1
+#endif
+#define FW_VERSION "v2.6.0-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -198,7 +201,19 @@ void setup() {
             P4CAN_SERIAL_PRINTLN("Universal migration erase/re-init failed -> SAFE SETUP MODE");
           }
         }
+#if P4_MY22_LEAN
+        // 2022 Model Y 专版：首次启动直接自动落盘 Profile 3 (Model Y Legacy)，免去安全设置页手动选车
+        if (!vehicleProfileNvsError &&
+            vehicleProfileSave(VEHICLE_MODEL_Y_LEGACY, VEHICLE_TOPOLOGY_TRIPLE_STANDARD, TURN_SIGNAL_STALK) &&
+            vehicleProfileLoadFromNvs()) {
+          vehicleProfileSetupMode = false;
+          P4CAN_SERIAL_PRINTLN("MY22 Lean: auto-selected Model Y Legacy (Profile 3)");
+        } else {
+          vehicleProfileSetupMode = true;
+        }
+#else
         vehicleProfileSetupMode = true;
+#endif
       } else if (!vehicleProfileLoadFromNvs()) {
         vehicleProfileSetupMode = true;
         P4CAN_SERIAL_PRINTLN("Vehicle profile invalid/incomplete -> SAFE SETUP MODE");
@@ -259,7 +274,13 @@ void setup() {
   retiredLabSpeedSettingsCleanup();
   visionControlCfgLoad();
   autoLaneChangeLabCfgLoadAndMigrate();
+#if P4_MY22_LEAN
+  // 2022 款 Model Y 专版：禁用国家/地图覆写、欧标 ISA 提示音抑制与阻断 AP 的 FSD 可视化
+  isaSuppressionEnabled = false;
+  fsdSettingsEnabled = false;
+#else
   countryOverrideCfgLoad();
+#endif
   r79CfgLoad();
   s3xyAutoLoadConfig();
   nvsSchemaFinalize();

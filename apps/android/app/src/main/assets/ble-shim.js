@@ -1,12 +1,12 @@
-// P4CAN Link App 传输层脚本（原生壳注入）。
-// 路由优先级：
-//   1. 蓝牙已连接：/api/state 与 /api/cmd 走原生单包快路径（ui / set，约 0.1s）
-//   2. Wi-Fi 可达：其余 /api/* 直接 HTTP 到板子（自动发现 IP 或手动 host，毫秒级），
-//      失败才回退蓝牙 HTTP 隧道
-//   3. 蓝牙隧道兜底（apib / apie / apic）
+// P4CAN Link App 智能双通道传输层脚本（原生壳注入）。
+// 路由优先级（Wi-Fi 优先 + 蓝牙动态推送 IP + 断网秒级回退蓝牙）：
+//   1. Wi-Fi 可达：所有 /api/*（含 /api/state 与 /api/cmd）优先走 Wi-Fi 直连板子 HTTP；
+//      一旦传输失败立即标记 Wi-Fi 不可达并无感回退到蓝牙通道。
+//   2. 蓝牙兜底：/api/state 与 /api/cmd 走原生单包快路径（ui / set），其余走 BLE HTTP 隧道。
 // 板子 IP 自动发现：
-//   - 蓝牙连接时，ui 紧凑包带 sip（板子 STA IP），界面脚本调用 P4NET_JS.autoHost(ip)
-//   - 没有 BLE 时，原生层扫描当前局域网 /24 段找到板子 HTTP 服务
+//   - 蓝牙连接时，板子通过 ui 紧凑包与 INFO/RSP 实时下发最新 STA IP / AP IP，
+//     界面脚本调用 P4NET_JS.autoHost(ip) 自动切到新 IP 并探测连通性。
+//   - 没有 BLE 时，原生层扫描当前局域网 /24 段找到板子 HTTP 服务。
 // 原生侧回调：
 //   window.__p4bleResolve(id, status, bodyBase64, contentType)   蓝牙结果
 //   window.__p4netResolve(id, status, bodyBase64, contentType)   Wi-Fi 结果（status<=0 表示网络失败）
@@ -81,6 +81,7 @@
     for (let i = 0; i < wifi.autoIps.length; i++) push(wifi.autoIps[i]);
     push(initialHost);
     push('192.168.4.1');
+    push('100.100.1.1');
     return out;
   }
 
@@ -264,18 +265,18 @@
   const bleReady = () => !!window.__p4bleConnected && !!window.P4BLE;
 
   const call = (method, path, body, contentType, timeoutMs) => {
-    const isState = path === '/api/state' || (path.indexOf('/api/state?') === 0 && path.indexOf('full=1') < 0);
-    const isCmd = path.indexOf('/api/cmd?') === 0 || path === '/api/cmd';
-    // 1) 蓝牙已连接时 state/cmd 走原生单包快路径
-    if (bleReady() && (isState || isCmd)) return bleCall(method, path, body, contentType, timeoutMs);
-    // 2) Wi-Fi 可达时所有 /api/* 直连板子 HTTP，传输失败才回退蓝牙隧道
+    // 1) Wi-Fi 可达时，所有 /api/*（含状态轮询与快捷命令）优先走 Wi-Fi 直连；
+    //    一旦失败立即标记 Wi-Fi 不可达，秒级无感回退到蓝牙通道（后台继续定时重探）。
     if (wifi.reachable && hasNet()) {
-      return wifiCall(method, path, body, contentType, timeoutMs).catch(() => {
+      const wifiTimeout = Math.min(timeoutMs || 6000, 3500);
+      return wifiCall(method, path, body, contentType, wifiTimeout).catch(() => {
+        setReachable(false);
+        wifi.lastProbe = 0;
         if (bleReady()) return bleCall(method, path, body, contentType, timeoutMs);
         throw new Error('wifi-and-ble-unavailable');
       });
     }
-    // 3) 蓝牙隧道兜底
+    // 2) Wi-Fi 不可达时自动回退蓝牙（state/cmd 走单包快路径，其余走 BLE HTTP 隧道）
     if (window.P4BLE) return bleCall(method, path, body, contentType, timeoutMs);
     return Promise.reject(new Error('not-connected'));
   };

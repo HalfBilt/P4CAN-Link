@@ -921,7 +921,7 @@ body.p4-2027 .sheetback{background:rgba(15,23,42,.32)!important}
 <div class="listrow clickable" data-panel="panelUlc"><div><div class="listkey">非高速变道</div><div class="listdesc" id="setAlcDesc">非高速道路变道</div></div><span class="chev">›</span></div>
 <div class="listrow clickable" data-panel="panelContinuousAp" id="continuousApSettingsRow"><div><div class="listkey">AP 连续恢复</div><div class="listdesc" id="continuousApDesc">收到转向灯变道信号后重新接入 AP。</div></div><span class="chev">›</span></div>
 <div class="listrow clickable" data-panel="panelFsd"><div><div class="listkey">FSD 可视化</div><div class="listdesc">配置底盘总线上的 FSD 信号。</div></div><span class="chev">›</span></div>
-<div class="listrow clickable" data-panel="panelCountry" id="countryOverrideSettingsRow"><div><div class="listkey">国家 / 地图</div><div class="listdesc">更改国家和地图信号。</div></div><div class="rowRight"><span class="value" id="countryOverrideRowState">原厂 / 原厂</span><span class="chev">›</span></div></div>
+<div class="listrow clickable" data-panel="panelCountry" id="countryOverrideSettingsRow" hidden><div><div class="listkey">国家 / 地图</div><div class="listdesc">更改国家和地图信号。</div></div><div class="rowRight"><span class="value" id="countryOverrideRowState">原厂 / 原厂</span><span class="chev">›</span></div></div>
 <div class="listrow clickable" data-panel="panelSummon" hidden style="display:none"><div><div class="listkey">召唤状态</div><div class="listdesc" id="setSumDesc">查看当前召唤会话和状态。</div></div><span class="chev">›</span></div>
 </section>
 </main>
@@ -4361,10 +4361,8 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
       + '<section class="card"><div class="fv22JogGrid">'
       + jogBox('track', 'fwd', 'back', T.fwd, T.back) + jogBox('backAngle', 'upright', 'recline', T.upright, T.recline)
       + jogBox('height', 'liftUp', 'liftDown', T.liftUp, T.liftDown) + jogBox('tilt', 'tiltUp', 'tiltDown', T.tiltUp, T.tiltDown)
-      + '</div><div class="fv22Sub">' + T.lumbar + '</div><div class="fv22JogGrid four">'
+      + '</div><div id="fv22SeatLumbarWrap"><div class="fv22Sub">' + T.lumbar + '</div><div class="fv22JogGrid four">'
       + singleJog('lumbarUp', T.lumbarUp) + singleJog('lumbarDown', T.lumbarDown) + singleJog('lumbarOut', T.lumbarOut) + singleJog('lumbarIn', T.lumbarIn)
-      + '</div><div class="fv22Sub">' + T.massage + '</div><div class="fv22SegWrap"><div class="fv22Seg" id="fv22SeatMassage">'
-      + [0,1,2,3,4,5].map(function(m){ return '<button data-massage="' + m + '">' + T['m' + m] + '</button>'; }).join('')
       + '</div></div></section>';
     $('fv22SeatBack').onclick = function(){ if (typeof closePanels === 'function') closePanels('back'); else panel.classList.remove('show'); };
     document.querySelectorAll('#fv22SeatSide button').forEach(function(b){ b.onclick = function(){ seatSide = b.dataset.side; renderSeatV22(); }; });
@@ -4372,7 +4370,6 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
     $('fv22SeatRecallOcc').onclick = function(){ seatAct('recall', '&slot=occ'); }; $('fv22SeatRecallUnocc').onclick = function(){ seatAct('recall', '&slot=unocc'); };
     $('fv22SeatSaveOcc').onclick = function(){ seatAct('save', '&slot=occ'); }; $('fv22SeatSaveUnocc').onclick = function(){ seatAct('save', '&slot=unocc'); };
     $('fv22SeatStop').onclick = function(){ stopSeatJog(); seatAct('stop', ''); };
-    document.querySelectorAll('#fv22SeatMassage button').forEach(function(b){ b.onclick = function(){ seatAct('massage', '&mode=' + b.dataset.massage); }; });
     document.querySelectorAll('.fv22JogBtn').forEach(function(btn){
       var mk = btn.dataset.maskKey; if (!mk) return;
       btn.addEventListener('pointerdown', function(ev){ ev.preventDefault(); startSeatJog(mk, btn); });
@@ -4427,7 +4424,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
     $('fv22SeatSaveOcc').disabled = !supported || !posOk; $('fv22SeatSaveUnocc').disabled = !supported || !posOk;
     $('fv22SeatStop').disabled = !supported;
     document.querySelectorAll('.fv22JogBtn').forEach(function(b){ b.disabled = !supported; });
-    document.querySelectorAll('#fv22SeatMassage button').forEach(function(b){ b.classList.toggle('on', Number(b.dataset.massage) === (sd.massage || 0)); b.disabled = !supported; });
+    if ($('fv22SeatLumbarWrap')) $('fv22SeatLumbarWrap').hidden = (seatSide !== 'L');
   }
   window.fetchSeatMemory = seatFetch;
   buildSeatPanel();
