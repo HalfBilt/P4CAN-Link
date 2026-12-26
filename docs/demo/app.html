@@ -3433,7 +3433,7 @@ async function refresh(force) {
   } finally { S.poll.running = false; }
 }
 function initNativeEvents() {
-  let lastBleStateLog = '';
+  let lastBleStateLog = '', lastBleErrToast = '', lastBleErrToastAt = 0;
   Native.on((d) => {
     if (!d || !d.type) return;
     if (d.type === 'ble') {
@@ -3441,11 +3441,15 @@ function initNativeEvents() {
       S.native.connected = !!d.connected; window.__p4bleConnected = !!d.connected; if (d.state) S.native.state = d.state; if (d.device != null) S.native.device = d.device || '';
       if (!S.native.connected) { S.bleScanning = false; S.bleConnectId = ''; }
       updateConnUI(); if (S.sheet === 'ble') renderBleSheet();
-      if (S.native.connected && !was) { S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); logEvent('蓝牙已连接' + (S.native.device ? (' · ' + S.native.device) : '')); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
-      if (!S.native.connected && was) { setOffline(true, '蓝牙连接已断开'); logEvent('蓝牙连接已断开', 'err'); }
+      if (S.native.connected && !was) { lastBleErrToast = ''; S.poll.last = {}; S.poll.lastFull = 0; S.bleScanning = false; S.bleConnectId = ''; setOffline(false); refresh(true); logEvent('蓝牙已连接' + (S.native.device ? (' · ' + S.native.device) : '')); if (S.sheet === 'ble') { toast('蓝牙已连接'); closeSheet(); } }
+      if (!S.native.connected && was) { if (!wifiReachable()) setOffline(true, '蓝牙连接已断开'); logEvent('蓝牙连接已断开', 'err'); }
       if (!S.native.connected && d.state && /失败|错误|异常|超时|未找到|不完整|失效/.test(d.state)) {
         if (d.state !== lastBleStateLog) { lastBleStateLog = d.state; logEvent('蓝牙：' + d.state, 'err'); }
-        toast(d.state, true);
+        const now = Date.now();
+        if (!wifiReachable() && (d.state !== lastBleErrToast || now - lastBleErrToastAt > 15000)) {
+          lastBleErrToast = d.state; lastBleErrToastAt = now;
+          toast(d.state, true);
+        }
         if (S.sheet === 'ble') { const m = $('bleMsg'); if (m) m.textContent = '上次连接：' + d.state; }
       }
     } else if (d.type === 'devices') { renderBleDevices(d.devices || []); }
