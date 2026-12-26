@@ -1,6 +1,6 @@
 {
-  "version": "3.0.5",
-  "build": 30005,
+  "version": "3.0.7",
+  "build": 30007,
   "notes": "3.0.5：修复蓝牙 OTA 整块擦除卡死断连、Wi-Fi OTA 突发打爆 SDIO 传输中断（4KB 限速流式），增加 OTA 板端诊断与蓝牙 api=1 握手校验。首次请配合 3.0.5 固件升级。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.5.apk",

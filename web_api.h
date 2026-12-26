@@ -2872,15 +2872,25 @@ static void httpOtaStatus() {
 }
 
 static uint32_t otaLastYieldBytes = 0;
+static uint8_t *otaHttpPsramBuf = nullptr;
+static size_t   otaHttpPsramCap = 0;
+static bool     otaHttpUsePsram = false;
+
+static void otaHttpFreePsram() {
+    if (otaHttpPsramBuf) {
+        heap_caps_free(otaHttpPsramBuf);
+        otaHttpPsramBuf = nullptr;
+    }
+    otaHttpPsramCap = 0;
+    otaHttpUsePsram = false;
+}
 
 static void httpOtaUpload() {
     HTTPUpload &up = server.upload();
 
     if (up.status == UPLOAD_FILE_START) {
-        // WebServer resets this client to 5 s before parsing. Set the payload
-        // read's idle timeout here, without changing other HTTP requests.
-        // 对齐 No-Reboot 基线 30 s；更长只会让卡死的 TCP 连接拖到 App 侧超时。
         server.client().setTimeout(30000);
+        otaHttpFreePsram();
         ++otaAttempt;
         otaUploadEnded = false;
         otaInProgress = true;
@@ -2894,9 +2904,6 @@ static void httpOtaUpload() {
         otaErrMsg[0]  = '\0';
         P4CAN_SERIAL_PRINTF("[OTA] Start: %s\n", up.filename.c_str());
 
-        // 对齐 No-Reboot 基线：OTA 期间不碰 Wi-Fi 接口（不 setSleep、不 enableNAPT、
-        // 不 disconnect）。esp-hosted 单射频下这些调用会重置 SoftAP/STA 链路，
-        // 正是「上传中卡死然后 Wi-Fi 断开」的直接原因。
         bool maintOk = false;
         for (int attempt = 0; attempt < 3 && !maintOk; attempt++) {
             maintOk = prepareCanForMaintenance();
@@ -2907,49 +2914,96 @@ static void httpOtaUpload() {
             otaInProgress = false;
             return;
         }
-        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-            otaRecordFailure("begin", Update.getError() ? Update.errorString() : "Update begin failed without an error code", Update.getError());
-            P4CAN_SERIAL_PRINTF("[OTA] begin() failed: %s\n", otaErrMsg);
-        }
-    } else if (up.status == UPLOAD_FILE_WRITE) {
-        otaBytes += up.currentSize; // Received payload, including failed writes.
-        if (!otaError) {
-            otaStage = "write";
-            if (Update.write(up.buf, up.currentSize) != up.currentSize) {
-                otaRecordFailure("write", Update.errorString(), Update.getError());
-                Update.abort();
-                P4CAN_SERIAL_PRINTF("[OTA] write() failed: %s\n", otaErrMsg);
+        // 优先使用 32MB PSRAM 暂存完整固件：接收全程零 Flash 擦写、零 Cache 冻结，
+        // 彻底避免 ESP-Hosted C6 SDIO 在上传途中超时死锁（蓝牙/Wi-Fi 同时消失）。
+        otaHttpPsramBuf = p4OtaAllocPsramBuffer(0, &otaHttpPsramCap);
+        if (otaHttpPsramBuf && otaHttpPsramCap >= 2560u * 1024u) {
+            otaHttpUsePsram = true;
+            otaStage = "recv";
+            P4CAN_SERIAL_PRINTF("[OTA] PSRAM staging ready (%u KB)\n", (unsigned)(otaHttpPsramCap / 1024u));
+        } else {
+            otaHttpFreePsram();
+            if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+                otaRecordFailure("begin", Update.getError() ? Update.errorString() : "Update begin failed without an error code", Update.getError());
+                P4CAN_SERIAL_PRINTF("[OTA] begin() failed: %s\n", otaErrMsg);
             }
         }
-        // 每写满 4KB（1 个 Flash 扇区擦写边界）让出 2ms 给 ESP-Hosted C6 SDIO 与 LwIP 任务，
-        // 防止连续擦写阻塞 Flash cache 导致 TCP 断流。
-        if ((otaBytes - otaLastYieldBytes) >= 4096u) {
+    } else if (up.status == UPLOAD_FILE_WRITE) {
+        if (!otaError) {
+            if (otaHttpUsePsram) {
+                otaStage = "recv";
+                if (otaBytes == 0 && up.currentSize > 0 && up.buf[0] != 0xE9u) {
+                    otaRecordFailure("magic", "Invalid OTA image (missing 0xE9 header)", 0);
+                } else if ((size_t)otaBytes + up.currentSize > otaHttpPsramCap) {
+                    otaRecordFailure("overflow", "Firmware exceeds PSRAM OTA buffer", 0);
+                } else {
+                    memcpy(otaHttpPsramBuf + otaBytes, up.buf, up.currentSize);
+                }
+            } else {
+                otaStage = "write";
+                if (Update.write(up.buf, up.currentSize) != up.currentSize) {
+                    otaRecordFailure("write", Update.errorString(), Update.getError());
+                    Update.abort();
+                    P4CAN_SERIAL_PRINTF("[OTA] write() failed: %s\n", otaErrMsg);
+                }
+            }
+        }
+        otaBytes += up.currentSize;
+        if (otaHttpUsePsram) {
+            if ((otaBytes - otaLastYieldBytes) >= 32768u) {
+                otaLastYieldBytes = otaBytes;
+                vTaskDelay(1);
+            }
+        } else if ((otaBytes - otaLastYieldBytes) >= 4096u) {
             otaLastYieldBytes = otaBytes;
             vTaskDelay(pdMS_TO_TICKS(2));
         }
     } else if (up.status == UPLOAD_FILE_END) {
         otaUploadEnded = true;
-        if (!otaError && Update.end(true)) {
-            otaSuccess = true;
-            otaStage   = "complete";
-            otaTotal   = otaBytes;
-            P4CAN_SERIAL_PRINTF("[OTA] Success: %u bytes\n", up.totalSize);
+        if (!otaError && otaHttpUsePsram) {
+            otaStage = "flash";
+            otaTotal = otaBytes;
+            const char *errStage = "flash";
+            char errBuf[64] = "";
+            uint8_t errCode = 0;
+            const bool flashed = p4OtaCommitPsramToFlash(otaHttpPsramBuf, otaBytes,
+                                                         errStage, errBuf, sizeof(errBuf), errCode);
+            otaHttpFreePsram();
+            if (flashed) {
+                otaSuccess = true;
+                otaStage   = "complete";
+                otaSaveLastResultToNvs(true, otaTotal);
+                P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash success: %u bytes\n", (unsigned)otaTotal);
+            } else {
+                otaRecordFailure(errStage, errBuf[0] ? errBuf : "Flash commit failed", errCode);
+                P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash failed (%s): %s\n", errStage, otaErrMsg);
+            }
         } else if (!otaError) {
-            otaRecordFailure("end", Update.errorString(), Update.getError());
-            Update.abort();
-            P4CAN_SERIAL_PRINTF("[OTA] end() failed: %s\n", otaErrMsg);
+            if (Update.end(true)) {
+                otaSuccess = true;
+                otaStage   = "complete";
+                otaTotal   = otaBytes;
+                otaSaveLastResultToNvs(true, otaTotal);
+                P4CAN_SERIAL_PRINTF("[OTA] Success: %u bytes\n", up.totalSize);
+            } else {
+                otaRecordFailure("end", Update.errorString(), Update.getError());
+                Update.abort();
+                P4CAN_SERIAL_PRINTF("[OTA] end() failed: %s\n", otaErrMsg);
+            }
+        } else {
+            otaHttpFreePsram();
         }
         otaInProgress = false;
     } else if (up.status == UPLOAD_FILE_ABORTED) {
-        // totalSize counts dispatched chunks; currentSize may contain a final
-        // undispatched partial chunk. Never count the same WRITE twice.
         const uint32_t received = up.totalSize + (otaUploadEnded ? 0 : up.currentSize);
         if (received > otaBytes) otaBytes = received;
-        const uint8_t priorError = Update.getError();
-        Update.abort();
+        const bool usedPsram = otaHttpUsePsram;
+        otaHttpFreePsram();
+        const uint8_t priorError = usedPsram ? 0 : Update.getError();
+        if (!usedPsram) Update.abort();
         if (!otaError) {
             otaRecordFailure("abort", "Upload interrupted (connection closed or receive timeout)",
-                             priorError ? priorError : Update.getError());
+                             priorError);
         }
         otaInProgress = false;
         P4CAN_SERIAL_PRINTLN("[OTA] Aborted");

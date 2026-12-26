@@ -512,11 +512,22 @@ static bool p4BleSetQuick(const String &key, bool on, String &errOut) {
 // 对齐 No-Reboot：OTA 中止/失败只终止刷写并返回明确错误，绝不自动重启。
 // 自动重启会让 SoftAP/BLE 瞬间掉线，用户看到的就是「Wi-Fi 断开 / 蓝牙断连」；
 // 失败后板子保持在线可立即重试，确需恢复 CAN 时可手动重启（reboot / 网页重启按钮）。
-static void p4BleOtaAbortAndRecover(const char *notifyLine) {
-  if (p4BleOtaActive) {
-    p4BleOtaActive = false;
-    Update.abort();
+static uint8_t *p4BleOtaPsramBuf = nullptr;
+static bool     p4BleOtaUsePsram = false;
+
+static void p4BleOtaFreePsram() {
+  if (p4BleOtaPsramBuf) {
+    heap_caps_free(p4BleOtaPsramBuf);
+    p4BleOtaPsramBuf = nullptr;
   }
+  p4BleOtaUsePsram = false;
+}
+
+static void p4BleOtaAbortAndRecover(const char *notifyLine) {
+  const bool wasDirectFlash = p4BleOtaActive && !p4BleOtaUsePsram;
+  p4BleOtaActive = false;
+  p4BleOtaFreePsram();
+  if (wasDirectFlash) Update.abort();
   if (notifyLine && notifyLine[0] != '\0') p4BleNotifyLine(notifyLine);
   otaInProgress = false;
   otaSuccess = false;
@@ -531,7 +542,6 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
   uint32_t writtenFrames = 0;
   while (p4BleOtaActive && xQueueReceive(p4BleOtaQueue, &msg, 0) == pdTRUE) {
     if (msg.offset != p4BleOtaWritten) {
-      // 限速发送 expect，避免重传风暴占满通知通道；App 收到后会回退到该偏移重发。
       const uint32_t ms = (uint32_t)millis();
       if ((uint32_t)(ms - p4BleOtaLastExpectMs) >= 250u) {
         p4BleOtaLastExpectMs = ms;
@@ -543,13 +553,21 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
       p4BleOtaAbortAndRecover("err ota overflow\n");
       return;
     }
-    const uint32_t prevSector = p4BleOtaWritten >> 12;
-    const size_t w = Update.write(msg.data, msg.len);
-    if (w != msg.len) {
-      p4BleNotifyFmt("err ota write code=%d\n", (int)Update.getError());
-      p4BleOtaAbortAndRecover(nullptr);
-      return;
+    if (p4BleOtaUsePsram) {
+      if (p4BleOtaWritten == 0 && msg.len > 0 && msg.data[0] != 0xE9u) {
+        p4BleOtaAbortAndRecover("err ota magic\n");
+        return;
+      }
+      memcpy(p4BleOtaPsramBuf + p4BleOtaWritten, msg.data, msg.len);
+    } else {
+      const size_t w = Update.write(msg.data, msg.len);
+      if (w != msg.len) {
+        p4BleNotifyFmt("err ota write code=%d\n", (int)Update.getError());
+        p4BleOtaAbortAndRecover(nullptr);
+        return;
+      }
     }
+    const uint32_t prevSector = p4BleOtaWritten >> 12;
     p4BleOtaCrc = p4BleCrc32Update(p4BleOtaCrc, msg.data, msg.len);
     p4BleOtaWritten += (uint32_t)msg.len;
     p4BleOtaLastWriteMs = (uint32_t)millis();
@@ -557,8 +575,9 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
       p4BleOtaLastNotify = p4BleOtaWritten;
       p4BleNotifyFmt("p ota %lu %lu\n", (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
     }
-    // 跨 4KB Flash 扇区（触发延迟擦除）或每 2 帧主动让出 CPU，防止饿死 esp-hosted / BLE 主机任务。
-    if ((p4BleOtaWritten >> 12) != prevSector) {
+    if (p4BleOtaUsePsram) {
+      if ((++writtenFrames % 8u) == 0u) vTaskDelay(1);
+    } else if ((p4BleOtaWritten >> 12) != prevSector) {
       vTaskDelay(pdMS_TO_TICKS(2));
     } else if ((++writtenFrames % 2u) == 0u) {
       vTaskDelay(1);
@@ -591,7 +610,6 @@ static void p4BleOtaBegin(const String &args) {
     return;
   }
   if (p4BleTxn.active) p4BleTxnReset(false);
-  // p4BleOtaBegin 运行在 p4BleBridgeTask（非 GATT 回调线程），允许最多 3 次短间隔重试停机。
   bool maintOk = false;
   for (int attempt = 0; attempt < 3 && !maintOk; attempt++) {
     maintOk = prepareCanForMaintenance();
@@ -601,18 +619,25 @@ static void p4BleOtaBegin(const String &args) {
     p4BleNotifyLine("err ota maintenance\n");
     return;
   }
+  p4BleOtaFreePsram();
   otaInProgress = true;
   otaSuccess = false;
   otaError = false;
   otaStage = "begin";
-  // 关键修复：必须使用 UPDATE_SIZE_UNKNOWN（延迟逐扇区擦除），
-  // 传入具体 size 会在 Update.begin() 内同步整块擦除 1.6MB（阻塞 16~32 秒），
-  // 直接导致 BLE 监督超时断连及 App 端 ota begin 15 秒超时。
-  // 精确长度与溢出/短写校验仍由 p4BleOtaSize 与 CRC32 严格保证。
-  if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
-    p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
-    p4BleOtaAbortAndRecover(nullptr);
-    return;
+  // 优先按精确 size 分配 PSRAM 缓冲：蓝牙收包全程零 Flash 擦写、零 Cache 冻结，
+  // 彻底杜绝收包途中 SDIO 死锁导致蓝牙/Wi-Fi 同时掉线。
+  size_t gotCap = 0;
+  p4BleOtaPsramBuf = p4OtaAllocPsramBuffer(size, &gotCap);
+  if (p4BleOtaPsramBuf && gotCap >= size) {
+    p4BleOtaUsePsram = true;
+    otaStage = "recv";
+  } else {
+    p4BleOtaFreePsram();
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+      p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
+      p4BleOtaAbortAndRecover(nullptr);
+      return;
+    }
   }
   if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
   p4BleOtaSize = size;
@@ -650,7 +675,7 @@ static void p4BleOtaHandle(const String &rest) {
       return;
     }
     p4BleOtaDrainQueue(false);
-    if (!p4BleOtaActive) return; // drain 内已报错并中止
+    if (!p4BleOtaActive) return;
     if (p4BleOtaWritten != p4BleOtaSize) {
       p4BleNotifyFmt("err ota short written=%lu expect=%lu\n",
                      (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
@@ -666,7 +691,22 @@ static void p4BleOtaHandle(const String &rest) {
       p4BleOtaAbortAndRecover(nullptr);
       return;
     }
-    if (!Update.end(true)) {
+    if (p4BleOtaUsePsram) {
+      otaStage = "flash";
+      const char *errStage = "flash";
+      char errBuf[64] = "";
+      uint8_t errCode = 0;
+      const bool flashed = p4OtaCommitPsramToFlash(p4BleOtaPsramBuf, p4BleOtaWritten,
+                                                   errStage, errBuf, sizeof(errBuf), errCode);
+      p4BleOtaFreePsram();
+      if (!flashed) {
+        p4BleNotifyFmt("err ota %s code=%d\n", errStage, (int)errCode);
+        otaStage = errStage;
+        strncpy(otaErrMsg, errBuf[0] ? errBuf : "Flash commit failed", sizeof(otaErrMsg) - 1);
+        p4BleOtaAbortAndRecover(nullptr);
+        return;
+      }
+    } else if (!Update.end(true)) {
       p4BleNotifyFmt("err ota end code=%d\n", (int)Update.getError());
       p4BleOtaAbortAndRecover(nullptr);
       return;
@@ -678,6 +718,7 @@ static void p4BleOtaHandle(const String &rest) {
     otaBytes = p4BleOtaWritten;
     otaTotal = p4BleOtaWritten;
     otaErrMsg[0] = '\0';
+    otaSaveLastResultToNvs(true, p4BleOtaWritten);
     p4BleNotifyFmt("ok ota done bytes=%lu ms=%lu\n",
                    (unsigned long)p4BleOtaWritten, (unsigned long)(millis() - p4BleOtaStartMs));
     vTaskDelay(pdMS_TO_TICKS(600));
@@ -1015,9 +1056,13 @@ static void p4BleBridgeTeardown() {
   p4BleMtu = 23;
   if (p4BleTxn.active) p4BleTxnReset(false);
   if (p4BleOtaActive) {
+    const bool wasDirectFlash = !p4BleOtaUsePsram;
     p4BleOtaActive = false;
-    Update.abort();
+    p4BleOtaFreePsram();
+    if (wasDirectFlash) Update.abort();
     otaInProgress = false;
+  } else {
+    p4BleOtaFreePsram();
   }
 }
 

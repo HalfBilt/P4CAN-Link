@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.0.6-Link"
+#define FW_VERSION "v3.0.7-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -237,7 +237,7 @@ void setup() {
                   (unsigned)activeVehicleProfile, vehicleProfileNvsError ? "YES" : "NO",
                   vehicleProfileMigrationNotice ? "YES" : "NO");
     wifiApBootStart();
-    BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 1, &webTaskHandle, 0);
+    BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) {
       Serial.printf("[P4CAN] Web task creation failed in setup mode: %d\n", retWeb);
       restartP4CanSafely();
@@ -316,7 +316,7 @@ void setup() {
   if (!p4CanGpioValid) {
     Serial.printf("[P4-CAN] %s; WiFi/dashboard recovery only\n", p4CanGpioLastError);
     wifiApBootStart();
-    const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 1, &webTaskHandle, 0);
+    const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) restartP4CanSafely();
     p4BleBridgeStartTask();
     return;
@@ -361,7 +361,7 @@ void setup() {
   // Start Wi-Fi/web after the CAN receive path is live.
   wifiApBootStart();
   Serial.println("[P4CAN] AP boot requested; starting web task");
-  BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 1, &webTaskHandle, 0);
+  BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
   if (retWeb != pdPASS) {
     P4CAN_SERIAL_PRINTF("Web task creation failed: %d\n", retWeb);
     restartP4CanSafely();

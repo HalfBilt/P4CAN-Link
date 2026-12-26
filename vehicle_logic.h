@@ -5745,3 +5745,94 @@ static void otaLoadLastResultFromNvs() {
     otaErrMsg[0] = '\0';
   }
 }
+
+// ── 两阶段 PSRAM 缓冲 OTA 刷写引擎（根治 ESP32-P4 + C6 SDIO 边收边擦 Flash 掉线）──
+// 根因：Update.write() 每跨 4KB 扇区会关闭 SPI0 Flash Cache 约 30~60ms；在 Wi-Fi/BLE
+// 持续经 ESP-Hosted SDIO 灌包时连续冻结 Cache 会触发 SDIO 0x107 超时，导致 C6 链路
+// 彻底死锁（蓝牙与 Wi-Fi 同时消失）。利用 P4 32MB PSRAM 先 100% 收完固件再离线落盘，
+// 传输全程零 Flash 擦写、落盘全程零网络收包，并通过 4KB 内部 SRAM 弹跳缓冲保证安全。
+static constexpr size_t P4_OTA_PSRAM_MAX_SIZE = 5u * 1024u * 1024u;
+
+static uint8_t *p4OtaAllocPsramBuffer(size_t wantBytes, size_t *actualCapOut) {
+  if (actualCapOut) *actualCapOut = 0;
+  if (wantBytes > 0) {
+    if (wantBytes > P4_OTA_PSRAM_MAX_SIZE) return nullptr;
+    uint8_t *p = (uint8_t *)heap_caps_malloc(wantBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p && actualCapOut) *actualCapOut = wantBytes;
+    return p;
+  }
+  // 未知长度（HTTP multipart）：依次尝试 5MB / 3.5MB / 2.5MB
+  const size_t tiers[] = { P4_OTA_PSRAM_MAX_SIZE, 3584u * 1024u, 2560u * 1024u };
+  for (size_t cap : tiers) {
+    uint8_t *p = (uint8_t *)heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) {
+      if (actualCapOut) *actualCapOut = cap;
+      return p;
+    }
+  }
+  return nullptr;
+}
+
+static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
+                                    const char *&errStageOut, char *errMsgOut,
+                                    size_t errMsgCap, uint8_t &errCodeOut) {
+  errStageOut = "flash";
+  errCodeOut = 0;
+  if (errMsgOut && errMsgCap) errMsgOut[0] = '\0';
+  if (!psramBuf || totalSize < 4096u || psramBuf[0] != 0xE9u) {
+    errStageOut = "magic";
+    if (errMsgOut && errMsgCap) strncpy(errMsgOut, "Invalid OTA image (missing 0xE9 header)", errMsgCap - 1);
+    return false;
+  }
+  // 分配 4KB 内部 SRAM 弹跳缓冲，防止 Update.write() 关 Cache 时直接读 PSRAM 指针
+  constexpr size_t kChunk = 4096u;
+  uint8_t *sramBuf = (uint8_t *)heap_caps_malloc(kChunk, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  uint8_t stackFallback[1024];
+  uint8_t *workBuf = sramBuf ? sramBuf : stackFallback;
+  const size_t workCap = sramBuf ? kChunk : sizeof(stackFallback);
+
+  if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+    errStageOut = "begin";
+    errCodeOut = Update.getError();
+    if (errMsgOut && errMsgCap) {
+      const char *es = errCodeOut ? Update.errorString() : "Update begin failed";
+      strncpy(errMsgOut, es ? es : "Update begin failed", errMsgCap - 1);
+    }
+    if (sramBuf) heap_caps_free(sramBuf);
+    return false;
+  }
+
+  size_t off = 0;
+  while (off < totalSize) {
+    size_t n = totalSize - off;
+    if (n > workCap) n = workCap;
+    memcpy(workBuf, psramBuf + off, n);
+    if (Update.write(workBuf, n) != n) {
+      errStageOut = "write";
+      errCodeOut = Update.getError();
+      if (errMsgOut && errMsgCap) {
+        const char *es = Update.errorString();
+        strncpy(errMsgOut, es ? es : "Update write failed", errMsgCap - 1);
+      }
+      Update.abort();
+      if (sramBuf) heap_caps_free(sramBuf);
+      return false;
+    }
+    off += n;
+    // 每写完一个 4KB 扇区短让出 2ms，喂狗并让 SDIO 保活心跳正常调度
+    vTaskDelay(pdMS_TO_TICKS(2));
+  }
+
+  if (sramBuf) heap_caps_free(sramBuf);
+  if (!Update.end(true)) {
+    errStageOut = "end";
+    errCodeOut = Update.getError();
+    if (errMsgOut && errMsgCap) {
+      const char *es = Update.errorString();
+      strncpy(errMsgOut, es ? es : "Update end failed", errMsgCap - 1);
+    }
+    Update.abort();
+    return false;
+  }
+  return true;
+}

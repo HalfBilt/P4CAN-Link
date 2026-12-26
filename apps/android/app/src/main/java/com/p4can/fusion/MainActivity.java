@@ -1648,7 +1648,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     final long fw = written;
                     mainHandler.post(() -> { emitOta("wifi", fw, data.length); statusView.setText("Wi-Fi OTA: " + (fw * 100 / data.length) + "%"); });
                 }
-                try { Thread.sleep(6); } catch (InterruptedException ignored) { }
+                try { Thread.sleep(8); } catch (InterruptedException ignored) { }
             }
             os.write(t);
             os.flush();
