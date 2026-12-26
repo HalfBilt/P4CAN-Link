@@ -63,7 +63,8 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     private var bodyBuf = Data()
 
     private let lineLock = NSLock()
-    private var lineWaiters: [(String) -> Void] = []
+    private var lineWaiters: [(id: Int, cb: (String) -> Void)] = []
+    private var nextLineWaiterId = 1
     private var bufferedLines: [String] = []
 
     private let httpLock = NSLock()
@@ -73,7 +74,8 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     private let otaLock = NSLock()
     private var otaEvents: [String] = []
     private var otaConfirmed: Int = 0
-    private var otaWaiters: [(String) -> Void] = []
+    private var otaWaiters: [(id: Int, cb: (String) -> Void)] = []
+    private var nextOtaWaiterId = 1
 
     private var nextTxnId = 1
     private var chunkSize: Int { 20 }
@@ -247,8 +249,11 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             } else {
                 self.ready = false
                 self.state("握手失败")
-                self.post { [weak self] in self?.onDisconnected?() }
-                self.central.cancelPeripheralConnection(peripheral)
+                if peripheral.state == .connected || peripheral.state == .connecting {
+                    self.central.cancelPeripheralConnection(peripheral)
+                } else {
+                    self.post { [weak self] in self?.onDisconnected?() }
+                }
             }
         }
     }
@@ -320,9 +325,19 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         rxLock.lock()
         rxLine.removeAll(); bodyBuf.removeAll(); inBody = false; bodyRemaining = 0
         rxLock.unlock()
-        lineLock.lock(); bufferedLines.removeAll(); lineLock.unlock()
+        lineLock.lock()
+        bufferedLines.removeAll()
+        let staleLineWaiters = lineWaiters
+        lineWaiters.removeAll()
+        lineLock.unlock()
+        for w in staleLineWaiters { w.cb("") }
         httpLock.lock(); httpWaiters.removeAll(); httpLock.unlock()
-        otaLock.lock(); otaEvents.removeAll(); otaLock.unlock()
+        otaLock.lock()
+        otaEvents.removeAll()
+        let staleOtaWaiters = otaWaiters
+        otaWaiters.removeAll()
+        otaLock.unlock()
+        for w in staleOtaWaiters { w.cb("") }
     }
 
     private func feed(_ data: Data) {
@@ -395,7 +410,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             if let w = otaWaiters.first {
                 otaWaiters.removeFirst()
                 otaLock.unlock()
-                w(line)
+                w.cb(line)
             } else {
                 otaEvents.append(line)
                 otaLock.unlock()
@@ -406,7 +421,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         if let w = lineWaiters.first {
             lineWaiters.removeFirst()
             lineLock.unlock()
-            w(line)
+            w.cb(line)
         } else {
             bufferedLines.append(line)
             lineLock.unlock()
@@ -420,54 +435,65 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         waiter?(result)
     }
 
+    private func pollOtaEvent() -> String? {
+        otaLock.lock()
+        defer { otaLock.unlock() }
+        return otaEvents.isEmpty ? nil : otaEvents.removeFirst()
+    }
+
     private func nextOtaEvent(_ timeout: TimeInterval) -> String? {
+        if timeout <= 0 { return pollOtaEvent() }
+        let sem = DispatchSemaphore(value: 0)
+        let box = OtaWaiterBox()
         otaLock.lock()
         if !otaEvents.isEmpty {
             let e = otaEvents.removeFirst()
             otaLock.unlock()
             return e
         }
-        otaLock.unlock()
-        let sem = DispatchSemaphore(value: 0)
-        var result: String?
-        let box = OtaWaiterBox()
-        otaLock.lock()
-        otaWaiters.append { line in
+        let wid = nextOtaWaiterId
+        nextOtaWaiterId += 1
+        otaWaiters.append((id: wid, cb: { line in
             box.value = line
             sem.signal()
-        }
+        }))
         otaLock.unlock()
         if sem.wait(timeout: .now() + timeout) == .timedOut {
             otaLock.lock()
-            // 超时：清除未触发的 waiter（用值比较不可行，这里按 box 是否已有值处理）
-            otaWaiters.removeAll { _ in box.value == nil }
+            otaWaiters.removeAll { $0.id == wid }
             otaLock.unlock()
             return nil
         }
-        result = box.value
-        return result
+        if let v = box.value, !v.isEmpty { return v }
+        return nil
     }
 
     // MARK: - 同步命令
 
     private func nextLine(timeout: TimeInterval) -> String? {
+        let sem = DispatchSemaphore(value: 0)
+        let box = LineBox()
         lineLock.lock()
         if !bufferedLines.isEmpty {
             let l = bufferedLines.removeFirst()
             lineLock.unlock()
             return l
         }
-        lineLock.unlock()
-        let sem = DispatchSemaphore(value: 0)
-        let box = LineBox()
-        lineLock.lock()
-        lineWaiters.append { line in
+        let wid = nextLineWaiterId
+        nextLineWaiterId += 1
+        lineWaiters.append((id: wid, cb: { line in
             box.value = line
             sem.signal()
-        }
+        }))
         lineLock.unlock()
-        if sem.wait(timeout: .now() + timeout) == .timedOut { return nil }
-        return box.value
+        if sem.wait(timeout: .now() + timeout) == .timedOut {
+            lineLock.lock()
+            lineWaiters.removeAll { $0.id == wid }
+            lineLock.unlock()
+            return nil
+        }
+        if let v = box.value, !v.isEmpty { return v }
+        return nil
     }
 
     func exec(_ cmd: String, timeout: TimeInterval) throws -> String? {
@@ -639,7 +665,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 return
             }
             let payloadMax = min(480, max(16, self.maxWriteLength(false) - 4))
-            let windowBytes = 16 * 1024
+            let windowBytes = 8 * 1024
             var failMsg = ""
             var lastProgressPush = Date.distantPast
 
@@ -688,7 +714,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                     }
                     offset += n
 
-                    while let ev = self.nextOtaEvent(0.0) {
+                    while let ev = self.pollOtaEvent() {
                         if ev.hasPrefix("err ota expect=") {
                             if let e = Int(ev.replacingOccurrences(of: "err ota expect=", with: "").trimmingCharacters(in: .whitespaces)) {
                                 if e >= 0 && e <= firmware.count { offset = e }
@@ -704,7 +730,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                         let doneB = min(offset, self.currentOtaConfirmed())
                         self.post { self.onOtaProgress?(doneB, firmware.count) }
                     }
-                    Thread.sleep(forTimeInterval: 0.0015)
+                    Thread.sleep(forTimeInterval: 0.003)
                 }
                 if aborted { break }
 

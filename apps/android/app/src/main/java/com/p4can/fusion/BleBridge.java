@@ -791,7 +791,7 @@ public class BleBridge {
                     return;
                 }
                 final int payloadMax = Math.min(480, Math.max(16, mtu - 7));
-                final int windowBytes = 16 * 1024;   // 未确认字节最多 16KB，防止手机/固件队列溢出丢帧
+                final int windowBytes = 8 * 1024;    // 未确认字节最多 8KB，避免 Flash 擦除期间队列溢出丢帧
                 int offset = 0;
                 boolean aborted = false;
                 int pass = 0;
@@ -862,7 +862,7 @@ public class BleBridge {
                             final int doneBytes = Math.min(offset, otaConfirmed.get());
                             if (l != null) main.post(() -> l.onOtaProgress(doneBytes, firmware.length));
                         }
-                        Thread.sleep(2);
+                        Thread.sleep(3);
                     }
                     if (aborted) break;
 

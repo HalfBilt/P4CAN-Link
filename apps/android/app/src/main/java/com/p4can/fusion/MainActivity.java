@@ -110,6 +110,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private volatile boolean bleReady = false;
     private volatile boolean userDisconnected = false;
     private volatile boolean otaRunning = false;
+    private int bleReconnectFailures = 0;
+    private boolean webViewLoaded = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +121,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         ble = new BleBridge(this, this);
         shimJs = readAsset("ble-shim.js");
         buildUi();
+        webViewLoaded = true;
         loadLocalDashboard();
         ensurePermissionsAndScan();
     }
@@ -1465,11 +1468,15 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         bleReady = true;
         userDisconnected = false;
         jsScanning = false;
+        bleReconnectFailures = 0;
         lastStateText = "已连接";
         connectBtn.setText("已连接");
         statusView.setText("蓝牙已连接 · " + info);
         emitBleState();
-        loadLocalDashboard();
+        if (!webViewLoaded) {
+            webViewLoaded = true;
+            loadLocalDashboard();
+        }
     }
 
     @Override
@@ -1479,46 +1486,52 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         connectBtn.setText("连接");
         statusView.setText("已断开 · 点击「连接」重新连接");
         emitBleState();
-        if (!userDisconnected && !otaRunning) {
+        if (!userDisconnected && !otaRunning && bleReconnectFailures < 5) {
+            long delayMs = Math.min(24000L, 3000L * (1L << bleReconnectFailures));
+            bleReconnectFailures++;
             mainHandler.postDelayed(() -> {
-                if (!bleReady && !userDisconnected && !isFinishing()) autoConnectSaved();
-            }, 2500);
+                if (!bleReady && !userDisconnected && !otaRunning && !isFinishing()) autoConnectSaved();
+            }, delayMs);
         }
+    }
+
+    private void setStatusSafe(String text) {
+        mainHandler.post(() -> { if (statusView != null && !isFinishing()) statusView.setText(text); });
     }
 
     private void startFirmwareUpload(byte[] data, String name) {
         otaRunning = true;
-        statusView.setText("OTA 准备中…");
+        setStatusSafe("OTA 准备中…");
         emitOta("write", 0, data.length);
         new Thread(() -> {
             final boolean tryWifi = wifiProbe(wifiHost());
             if (tryWifi) {
                 try {
-                    statusView.setText("Wi-Fi OTA 上传中…");
+                    setStatusSafe("Wi-Fi OTA 上传中…");
                     final String err = uploadViaHttpAndGetError(wifiHost(), data);
                     if (err == null) {
                         otaRunning = false;
-                        statusView.setText("OTA 完成，设备重启中");
+                        setStatusSafe("OTA 完成，设备重启中");
                         emitOta("wifi", data.length, data.length);
                         emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启");
                         mainHandler.postDelayed(() -> { if (!isFinishing()) loadLocalDashboard(); }, 9000);
                         return;
                     }
-                    // 若板端因 CAN 未停等原因一开始就拒绝（未进入写入），可直接回退蓝牙；否则提示重启后再试
-                    if (!bleReady) {
+                    if (!bleReady || !err.contains("连接失败")) {
                         otaRunning = false;
-                        statusView.setText("OTA 失败: " + err);
+                        setStatusSafe("OTA 失败: " + err);
                         emitOtaDone(false, err);
                         return;
                     }
                     emitOta("write", 0, data.length);
-                    statusView.setText("尝试蓝牙 OTA…");
+                    setStatusSafe("Wi-Fi 不可达，尝试蓝牙 OTA…");
+                    try { Thread.sleep(1200); } catch (InterruptedException ignored) { }
                     ble.otaStart(data, MainActivity.this);
                     return;
                 } catch (Exception e) {
                     otaRunning = false;
                     final String em = "OTA 异常：" + e.getMessage();
-                    statusView.setText(em);
+                    setStatusSafe(em);
                     emitOtaDone(false, em);
                     return;
                 }
@@ -1528,7 +1541,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 emitOtaDone(false, "Wi-Fi 不可达且蓝牙未连接：请先连接板子热点或蓝牙");
                 return;
             }
-            statusView.setText("蓝牙 OTA 开始中…");
+            setStatusSafe("蓝牙 OTA 开始中…");
             ble.otaStart(data, MainActivity.this);
         }, "p4-wifi-ota").start();
     }

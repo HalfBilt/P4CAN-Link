@@ -1,19 +1,19 @@
 {
-  "version": "v2.6.0",
-  "fwVersion": "v2.6.0-Link",
-  "notes": "v2.6.0: 2022 Model Y 精简防重启终版，优化蓝牙推送 IP 切换 Wi-Fi 与自动回退。",
+  "version": "v2.7.0",
+  "fwVersion": "v2.7.0-Link",
+  "notes": "v2.7.0: 新增无限距离召唤（0x309->0x3DB），修复蓝牙握手与 OTA 稳定性。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.6.0.bin",
-      "size": 1786288,
-      "sha256": "dfead499dd4d63c4df02ff5243d4f1f59d37d0865565b132d578bbcd9c656c73",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.6.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.7.0.bin",
+      "size": 1798144,
+      "sha256": "3d5457a8e9c1babd13b418d476cffb6dcba9756b238afc58a043256ab9cca32c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.7.0.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.6.0.bin",
-      "size": 1780640,
-      "sha256": "2db8b8a4434916fc881f743413aa20801a171a3eb30c9062aaa068869748ed48",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.6.0.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.7.0.bin",
+      "size": 1792448,
+      "sha256": "17dd1b55e507b159e77d24a043ff14ea63f0e78cc008f958fabf85e97e2fd25c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.7.0.bin"
     }
   ]
 }

@@ -26,6 +26,8 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private var ready = false
     private var otaRunning = false
     private var userDisconnected = false
+    private var bleReconnectFailures = 0
+    private var webViewLoaded = false
 
     // P4App 原生桥状态
     private var jsDevices: [[String: Any]] = []
@@ -44,6 +46,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         view.backgroundColor = UIColor(red: 0.90, green: 0.94, blue: 0.99, alpha: 1)
         buildUi()
         wireBridge()
+        webViewLoaded = true
         loadDashboard()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self = self else { return }
@@ -253,13 +256,17 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             self.ready = true
             self.userDisconnected = false
             self.jsScanning = false
+            self.bleReconnectFailures = 0
             self.lastStateText = "已连接"
             self.connectedDeviceName = UserDefaults.standard.string(forKey: "lastBleName") ?? ""
             self.connectButton.setTitle("已连接", for: .normal)
             self.statusLabel.text = "已连接 · 蓝牙隧道就绪"
             self.showOverlay(false)
             self.emitBleState()
-            self.loadDashboard()
+            if !self.webViewLoaded {
+                self.webViewLoaded = true
+                self.loadDashboard()
+            }
             _ = info
         }
         bridge.onDisconnected = { [weak self] in
@@ -270,9 +277,11 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             self.connectButton.setTitle("连接", for: .normal)
             self.statusLabel.text = "已断开 · 点击「连接」重新连接"
             self.emitBleState()
-            if !self.userDisconnected && !self.otaRunning {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-                    guard let self = self, !self.ready && !self.userDisconnected else { return }
+            if !self.userDisconnected && !self.otaRunning && self.bleReconnectFailures < 5 {
+                let delaySec = min(24.0, 3.0 * pow(2.0, Double(self.bleReconnectFailures)))
+                self.bleReconnectFailures += 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + delaySec) { [weak self] in
+                    guard let self = self, !self.ready && !self.userDisconnected && !self.otaRunning else { return }
                     if let s = UserDefaults.standard.string(forKey: "lastBleUuid"), !s.isEmpty, UUID(uuidString: s) != nil {
                         self.bridge.startScan()
                     }
@@ -495,8 +504,8 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                     self.statusLabel.text = "Wi-Fi OTA 上传中…"
                     self.wifiOtaUpload(data) { [weak self] ok, msg in
                         guard let self = self else { return }
-                        self.otaRunning = false
                         if ok {
+                            self.otaRunning = false
                             self.progressView.progress = 1
                             self.statusLabel.text = "OTA 完成，设备重启中…"
                             self.emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启")
@@ -504,10 +513,14 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                             DispatchQueue.main.asyncAfter(deadline: .now() + 9.0) { [weak self] in
                                 self?.loadDashboard()
                             }
-                        } else if self.ready {
-                            self.statusLabel.text = "尝试蓝牙 OTA…"
-                            self.bridge.otaStart(data)
+                        } else if self.ready && msg.contains("连接失败") {
+                            self.statusLabel.text = "Wi-Fi 不可达，尝试蓝牙 OTA…"
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                                guard let self = self, self.ready else { return }
+                                self.bridge.otaStart(data)
+                            }
                         } else {
+                            self.otaRunning = false
                             self.progressView.isHidden = true
                             self.statusLabel.text = "OTA 失败：\(msg)"
                             self.emitOtaDone(false, msg)
@@ -545,12 +558,13 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         req.httpMethod = "POST"
         req.timeoutInterval = 180
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.setValue("\(body.count)", forHTTPHeaderField: "Content-Length")
         req.setValue("close", forHTTPHeaderField: "Connection")
-        req.httpBody = body
         let delegate = WifiOtaProgressDelegate { [weak self] sent, total in
             DispatchQueue.main.async { self?.emitOta("wifi", Int(sent), Int(total)); if total > 0 { self?.progressView.progress = Float(sent) / Float(total) } }
         }
         let cfg = URLSessionConfiguration.default
+        cfg.allowsCellularAccess = false
         cfg.timeoutIntervalForResource = 200
         let sess = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
         let task = sess.uploadTask(with: req, from: body) { data, resp, err in

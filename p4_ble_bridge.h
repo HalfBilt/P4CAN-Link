@@ -946,6 +946,7 @@ static void p4BleBridgeTask(void *) {
     if (p4BleLinkDownPending) {
       p4BleLinkDownPending = false;
       p4BleLineLen = 0;
+      if (p4BleCmdQueue) xQueueReset(p4BleCmdQueue);
       if (p4BleTxn.active) p4BleTxnReset(false);
       if (p4BleOtaActive || canMaintenanceStopped) {
         p4BleOtaAbortAndRecover(nullptr);
@@ -1015,7 +1016,7 @@ static void p4BleBridgeTask(void *) {
 static void p4BleBridgeStartTask() {
   if (p4BleBridgeTaskHandle) return;
   if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(16, sizeof(P4BleCmdMsg));
-  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(48, sizeof(P4BleOtaMsg));
+  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(64, sizeof(P4BleOtaMsg));
   if (!p4BleCmdQueue || !p4BleOtaQueue) {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;
