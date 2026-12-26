@@ -425,7 +425,8 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
 
     private func startRemoteUiCheck() {
         let defaults = UserDefaults.standard
-        let url = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json"
+        let baseUrl = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json"
+        let url = baseUrl + (baseUrl.contains("?") ? "&" : "?") + "_t=" + String(Int(Date().timeIntervalSince1970 * 1000))
         let token = defaults.string(forKey: "githubToken") ?? ""
         statusLabel.text = "正在检查界面更新…"
         uiUpdater.fetchRemote(urlString: url, token: token) { [weak self] result in
@@ -479,12 +480,112 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         present(a, animated: true)
     }
 
+    private func startFirmwareUpload(_ data: Data) {
+        otaRunning = true
+        otaFromJs = true
+        progressView.isHidden = false
+        progressView.progress = 0
+        statusLabel.text = "OTA 准备中…"
+        emitOta("write", 0, data.count)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let wok = self.wifiProbe()
+            DispatchQueue.main.async {
+                if wok {
+                    self.statusLabel.text = "Wi-Fi OTA 上传中…"
+                    self.wifiOtaUpload(data) { [weak self] ok, msg in
+                        guard let self = self else { return }
+                        self.otaRunning = false
+                        if ok {
+                            self.progressView.progress = 1
+                            self.statusLabel.text = "OTA 完成，设备重启中…"
+                            self.emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启")
+                            self.emitNativeNotifyUI("升级成功", "Wi-Fi 刷写完成，板子正在重启。")
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 9.0) { [weak self] in
+                                self?.loadDashboard()
+                            }
+                        } else if self.ready {
+                            self.statusLabel.text = "尝试蓝牙 OTA…"
+                            self.bridge.otaStart(data)
+                        } else {
+                            self.progressView.isHidden = true
+                            self.statusLabel.text = "OTA 失败：\(msg)"
+                            self.emitOtaDone(false, msg)
+                            self.emitNativeNotifyUI("升级失败", msg)
+                        }
+                    }
+                } else if self.ready {
+                    self.statusLabel.text = "蓝牙 OTA 开始中…"
+                    self.bridge.otaStart(data)
+                } else {
+                    self.otaRunning = false
+                    self.progressView.isHidden = true
+                    self.statusLabel.text = "OTA 失败"
+                    self.emitOtaDone(false, "Wi-Fi 不可达且蓝牙未连接")
+                }
+            }
+        }
+    }
+
+    private func emitNativeNotifyUI(_ title: String, _ msg: String) {
+        let a = UIAlertController(title: title, message: msg, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "好", style: .default))
+        present(a, animated: true)
+    }
+
+    private func wifiOtaUpload(_ data: Data, completion: @escaping (Bool, String) -> Void) {
+        let boundary = "P4CANOTA"
+        let head = "--\(boundary)\r\nContent-Disposition: form-data; name=\"update\"; filename=\"firmware.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n".data(using: .utf8)!
+        let tail = "\r\n--\(boundary)--\r\n".data(using: .utf8)!
+        var body = Data(); body.append(head); body.append(data); body.append(tail)
+        guard let url = URL(string: "http://\(wifiHost())/update") else {
+            completion(false, "无效的板子 Wi-Fi 地址"); return
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 180
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.setValue("close", forHTTPHeaderField: "Connection")
+        req.httpBody = body
+        let delegate = WifiOtaProgressDelegate { [weak self] sent, total in
+            DispatchQueue.main.async { self?.emitOta("wifi", Int(sent), Int(total)); if total > 0 { self?.progressView.progress = Float(sent) / Float(total) } }
+        }
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForResource = 200
+        let sess = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
+        let task = sess.uploadTask(with: req, from: body) { data, resp, err in
+            defer { sess.finishTasksAndInvalidate() }
+            if let err = err { completion(false, "Wi-Fi OTA 连接失败：\(err.localizedDescription)"); return }
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 200, let data = data,
+               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               (obj["ok"] as? Bool) == true {
+                completion(true, "")
+            } else {
+                let txt = data.flatMap { String(data: $0, encoding: .utf8) } ?? "HTTP \(code)"
+                completion(false, "Wi-Fi OTA 未成功（HTTP \(code)）：\(txt.prefix(120))")
+            }
+        }
+        task.resume()
+    }
+
     // MARK: - 固件 OTA 与文件选择
 
     @objc private func onOtaTapped() {
         if !ready {
-            toast("请先连接蓝牙再升级固件")
-            onConnectTapped()
+            toast("正在检测 Wi-Fi 直连…")
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let wok = self?.wifiProbe() ?? false
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    if !self.ready && !wok {
+                        self.toast("请先连接板子 Wi-Fi 热点或蓝牙再升级固件")
+                        self.onConnectTapped()
+                        return
+                    }
+                    self.openDocumentPicker(purpose: .firmware)
+                }
+            }
             return
         }
         if otaRunning {
@@ -492,6 +593,43 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             return
         }
         openDocumentPicker(purpose: .firmware)
+    }
+
+    private func fetchAppUpdateManifestOrRelease(cbId: Int) {
+        let u = "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/app-update.json?_t=" + String(Int(Date().timeIntervalSince1970 * 1000))
+        guard let url = URL(string: u) else {
+            fetchLatestRelease { [weak self] rel in self?.resolveApp(cbId: cbId, ok: true, payload: rel) }
+            return
+        }
+        var req = URLRequest(url: url)
+        req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        req.timeoutInterval = 12
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self = self else { return }
+            if let data = data, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let ver = obj["version"] as? String, let ios = obj["ios"] as? [String: Any] {
+                let latest = self.parseVersion(ver), cur = self.parseVersion(self.appVersionName())
+                let page = ios["page"] as? String ?? ios["url"] as? String ?? ""
+                let payload: [String: Any] = [
+                    "ok": true,
+                    "available": self.cmpVersion(latest, cur) > 0,
+                    "version": ver,
+                    "tag": "v" + ver,
+                    "current": self.appVersionName(),
+                    "notes": obj["notes"] as? String ?? "",
+                    "url": page,
+                    "htmlUrl": page,
+                    "canInstall": false,
+                    "size": ios["size"] as? Int ?? 0,
+                    "sha256": ios["sha256"] as? String ?? ""
+                ]
+                self.resolveApp(cbId: cbId, ok: true, payload: payload)
+            } else {
+                self.fetchLatestRelease { [weak self] rel in
+                    self?.resolveApp(cbId: cbId, ok: true, payload: rel)
+                }
+            }
+        }.resume()
     }
 
     private func openDocumentPicker(purpose: PickerPurpose) {
@@ -540,17 +678,13 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                     self.toast("请选择有效的 OTA 固件 .bin（首字节应为 0xE9，非整包 merged.bin）")
                     return
                 }
-                let a = UIAlertController(title: "蓝牙刷写固件",
-                                          message: "文件大小：\(data.count) 字节\n\n请确认固件匹配板载无线芯片（P4+C6 请选 C6 固件）。\n刷写期间保持手机亮屏、靠近板子；完成后板子自动重启。",
+                let a = UIAlertController(title: "固件升级",
+                                          message: "文件大小：\(data.count) 字节\n\n自动优先使用 Wi-Fi 直连刷写，不可达时走蓝牙。请确认固件匹配板载无线芯片（P4+C6 选 C6 固件）。刷写期间保持手机亮屏、靠近板子；完成后板子自动重启。",
                                           preferredStyle: .alert)
                 a.addAction(UIAlertAction(title: "取消", style: .cancel))
                 a.addAction(UIAlertAction(title: "开始升级", style: .default) { [weak self] _ in
                     guard let self = self else { return }
-                    self.otaRunning = true
-                    self.progressView.isHidden = false
-                    self.progressView.progress = 0
-                    self.statusLabel.text = "OTA 准备中…"
-                    self.bridge.otaStart(data)
+                    self.startFirmwareUpload(data)
                 })
                 self.present(a, animated: true)
             }
@@ -1102,7 +1236,8 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         case "setUpdateSource":
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
         case "checkUiUpdate":
-            uiUpdater.fetchRemote(urlString: defaultUiUrl, token: "") { [weak self] result in
+            let bustUrl = defaultUiUrl + "?_t=" + String(Int(Date().timeIntervalSince1970 * 1000))
+            uiUpdater.fetchRemote(urlString: bustUrl, token: "") { [weak self] result in
                 guard let self = self else { return }
                 switch result {
                 case .failure(let err):
@@ -1141,39 +1276,11 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                 self?.resolveApp(cbId: cbId, ok: true, payload: rel)
             }
         case "checkAppUpdate":
-            fetchLatestRelease { [weak self] rel in
-                guard let self = self else { return }
-                if (rel["ok"] as? Bool) == false {
-                    self.resolveApp(cbId: cbId, ok: true, payload: rel)
-                    return
-                }
-                let tag = rel["tag"] as? String ?? ""
-                let latest = self.parseVersion(tag)
-                let cur = self.parseVersion(self.appVersionName())
-                let assets = rel["assets"] as? [[String: Any]] ?? []
-                let ipa = assets.first(where: { ($0["name"] as? String ?? "").lowercased().hasSuffix(".ipa") })
-                let payload: [String: Any] = [
-                    "ok": true,
-                    "available": self.cmpVersion(latest, cur) > 0,
-                    "version": tag.hasPrefix("v") ? String(tag.dropFirst()) : tag,
-                    "tag": tag,
-                    "current": self.appVersionName(),
-                    "notes": rel["notes"] as? String ?? "",
-                    "url": rel["htmlUrl"] as? String ?? "",
-                    "canInstall": false,
-                    "size": ipa?["size"] as? Int ?? 0,
-                    "sha256": ipa?["sha256"] as? String ?? ""
-                ]
-                self.resolveApp(cbId: cbId, ok: true, payload: payload)
-            }
+            fetchAppUpdateManifestOrRelease(cbId: cbId)
         case "downloadAndOta":
             let url = args["url"] as? String ?? ""
             let sha = args["sha256"] as? String ?? ""
             let expected = Int64(args["size"] as? Int ?? 0)
-            guard ready else {
-                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "ble-not-connected"])
-                return
-            }
             guard !otaRunning else {
                 resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "ota-running"])
                 return
@@ -1206,9 +1313,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                         return
                     }
                     self.resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "size": data.count])
-                    self.emitOta("write", 0, data.count)
-                    self.otaFromJs = true
-                    self.bridge.otaStart(data)
+                    self.startFirmwareUpload(data)
                 }
             })
         case "pickFirmwareAndOta":
@@ -1370,5 +1475,15 @@ final class P4Downloader: NSObject, URLSessionDownloadDelegate {
         finished = true
         session?.finishTasksAndInvalidate()
         DispatchQueue.main.async { self.completion(result) }
+    }
+}
+
+
+private final class WifiOtaProgressDelegate: NSObject, URLSessionDataDelegate {
+    private let onProgress: (Int64, Int64) -> Void
+    init(onProgress: @escaping (Int64, Int64) -> Void) { self.onProgress = onProgress }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        onProgress(totalBytesSent, totalBytesExpectedToSend)
     }
 }

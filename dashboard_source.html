@@ -3925,27 +3925,58 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
   function num(v, d){ var n = Number(v); return isFinite(n) ? n.toFixed(d == null ? 1 : d) : '--'; }
   function fmtSec(s){ s = Math.max(0, Math.floor(Number(s) || 0)); var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h > 0 ? (h + 'h ' + m + 'm') : (m > 0 ? (m + 'm ' + (s % 60) + 's') : (s + T.sec)); }
 
-  // ── 车辆状态卡片（插入首页 CAN 卡片之前）──
+  // ── 车辆状态卡片（首页视觉版；容量标定移至设置页）──
+  if (document.head && !$('fvHomeCardCss')) {
+    var st = document.createElement('style');
+    st.id = 'fvHomeCardCss';
+    st.textContent = ''
+      + '.fvHomeCard{padding:0 0 8px}'
+      + '.fvHomeCard .fvCarWrap{margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:#f3f6fa}'
+      + '.fvHomeCard .fvhTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 4px;font-size:10px;color:var(--muted);font-weight:650}'
+      + '.fvHomeCard .fvhBadge{letter-spacing:.04em;font-weight:700;color:var(--ink)}'
+      + '.fvHomeCard .fvhMain{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:center;padding:6px 16px 12px}'
+      + '.fvHomeCard .fvhGear{display:inline-block;font-size:12px;font-weight:800;color:var(--blue,#2f6bff);letter-spacing:.05em;background:var(--field,#f2f4f8);border-radius:8px;padding:3px 10px;margin-bottom:2px}'
+      + '.fvHomeCard .fvhSpeed{font-size:38px;font-weight:800;line-height:1.05;letter-spacing:-.03em;margin-top:2px;color:var(--ink)}'
+      + '.fvHomeCard .fvhSpeed small{font-size:11px;font-weight:600;color:var(--muted);margin-left:3px}'
+      + '.fvHomeCard .fvhSocLine{display:flex;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:800;color:var(--ink)}'
+      + '.fvHomeCard .fvhRange{font-size:12px;font-weight:700;color:var(--muted)}'
+      + '.fvHomeCard .fvhTrack{height:8px;border-radius:99px;background:var(--line,#e8eaef);overflow:hidden;margin:8px 0 6px}'
+      + '.fvHomeCard .fvhTrack i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#22c55e,#4ade80);transition:width .4s}'
+      + '.fvHomeCard .fvhTiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px 10px}'
+      + '.fvHomeCard .fvhTile{background:var(--field,#f4f5f7);border-radius:12px;padding:9px 6px;text-align:center}'
+      + '.fvHomeCard .fvhTile b{display:block;font-size:14px;font-weight:750;color:var(--ink)}'
+      + '.fvHomeCard .fvhTile span{display:block;font-size:9px;color:var(--muted);margin-top:3px;font-weight:600}'
+      + '.fvHomeCard details.fvhMore{border-top:1px solid var(--line)}'
+      + '.fvHomeCard details.fvhMore summary{list-style:none;cursor:pointer;padding:11px 16px;font-size:11px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:space-between}'
+      + '.fvHomeCard details.fvhMore summary::-webkit-details-marker{display:none}'
+      + '.fvHomeCard details.fvhMore .fvhMoreSub{font-size:9.5px;font-weight:600;color:var(--muted);margin-left:auto;margin-right:8px}'
+      + '.fvHomeCard details.fvhMore .chev{font-size:14px;color:var(--muted);display:inline-block;transition:transform .2s}'
+      + '.fvHomeCard details.fvhMore[open] .chev{transform:rotate(90deg)}'
+      + '.fvBolNote{font-size:10px;color:var(--muted);padding:0 15px 10px;line-height:1.5}';
+    document.head.appendChild(st);
+  }
+
   var home = document.querySelector('main.page[data-page="home"]');
   var canAnchor = $('homeCanCard');
   if (home && canAnchor && !$('fvVehCard')) {
     var sec = document.createElement('section');
-    sec.className = 'card fvCard'; sec.id = 'fvVehCard';
+    sec.className = 'card fvCard fvHomeCard'; sec.id = 'fvVehCard';
     sec.innerHTML = ''
-      + '<div class="fvHead"><div class="fvTitle">' + T.vehTitle + '</div><div class="fvNote" id="fvVehNote">' + T.vehNote + '</div></div>'
-      + '<div class="fvGrid">'
-      + '<div class="fvCell"><div class="fvV" id="fvGear">--</div><div class="fvK">' + T.gear + '</div></div>'
-      + '<div class="fvCell"><div class="fvV" id="fvSpeed">--</div><div class="fvK">' + T.speed + '</div></div>'
-      + '<div class="fvCell"><div class="fvV" id="fvAmb">--</div><div class="fvK">' + T.amb + '</div></div>'
+      + '<div class="fvhTop"><span class="fvhBadge">' + T.vehTitle + '</span><span id="fvVehNote" style="text-align:right;font-size:9px;font-weight:600">' + T.vehNote + '</span></div>'
+      + '<div class="fvhMain">'
+      + '<div><div class="fvhGear" id="fvGear">--</div><div class="fvhSpeed" id="fvSpeed">--</div></div>'
+      + '<div><div class="fvhSocLine"><span id="fvSoc">--</span><span class="fvhRange" id="fvRange">--</span></div>'
+      + '<div class="fvhTrack"><i id="fvSocBar"></i></div>'
+      + '<div style="display:flex;justify-content:space-between;font-size:9px;color:rgba(255,255,255,.72);font-weight:600"><span>' + (ZH ? '剩余电量' : 'Battery') + '</span><span>' + (ZH ? '预计续航' : 'Range') + '</span></div></div>'
       + '</div>'
-      + '<div class="fvGrid" style="border-top:0">'
-      + '<div class="fvCell"><div class="fvV" id="fvSoc">--</div><div class="fvK">' + T.soc + '</div></div>'
-      + '<div class="fvCell"><div class="fvV" id="fvRange">--</div><div class="fvK">' + T.range + '</div></div>'
-      + '<div class="fvCell"><div class="fvV" id="fvBattTemp">--</div><div class="fvK">' + T.battTemp + '</div></div>'
+      + '<div class="fvhTiles">'
+      + '<div class="fvhTile"><b id="fvBattTemp">--</b><span>' + T.battTemp + '</span></div>'
+      + '<div class="fvhTile"><b id="fvAmb">--</b><span>' + (ZH ? '车外温度' : 'Outside') + '</span></div>'
+      + '<div class="fvhTile"><b id="fvSoh">--</b><span>' + T.soh + '</span></div>'
       + '</div>'
+      + '<details class="fvhMore"><summary><span>' + (ZH ? '更多车况明细' : 'More vehicle details') + '</span><span class="fvhMoreSub" id="fvBolHome"></span><span class="chev">›</span></summary>'
       + '<div class="fvRows">'
       + '<div class="fvRow"><b>' + T.power + '</b><span id="fvPower">--</span></div>'
-      + '<div class="fvRow"><b>' + T.soh + '</b><span id="fvSoh">--</span></div>'
       + '<div class="fvRow"><b>' + T.full + ' / ' + T.rem + '</b><span id="fvEnergy">--</span></div>'
       + '<div class="fvRow"><b>' + T.hv + '</b><span id="fvHv">--</span></div>'
       + '<div class="fvRow"><b>' + T.cell + '</b><span id="fvCellDelta">--</span></div>'
@@ -3957,33 +3988,41 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
       + '<div class="fvTire"><div class="tk">RL</div><div class="tv" id="fvTireRL">--</div><div class="tt" id="fvTireRLT">--</div></div>'
       + '<div class="fvTire"><div class="tk">RR</div><div class="tv" id="fvTireRR">--</div><div class="tt" id="fvTireRRT">--</div></div>'
       + '</div>'
-      + '<div class="fvSubHead">' + T.doors + ' / ' + T.on + ' ' + T.off + '</div>'
       + '<div class="fvChips" id="fvChips"></div>'
-      + '<div class="fvSubHead">' + T.bol + ' · <span id="fvBolMode">--</span></div>'
-      + '<div class="fvBol">'
-      + '<input id="fvBolInput" type="number" inputmode="decimal" min="30" max="150" step="0.1" placeholder="' + T.bolPh + '"/>'
-      + '<button id="fvBolSet">' + T.bolSet + '</button>'
-      + '<button id="fvBolAuto" class="ghost">' + T.bolAuto + '</button>'
-      + '</div>'
-      + '<div class="fvMsg" id="fvBolMsg"></div>';
+      + '<div id="fvMoreDetailsInner"></div>'
+      + '</details>';
     canAnchor.parentNode.insertBefore(sec, canAnchor);
-    $('fvBolSet').onclick = function(){
-      var v = parseFloat($('fvBolInput').value);
-      if (!isFinite(v) || v < 30 || v > 150) { $('fvBolMsg').textContent = T.bolBad; return; }
-      $('fvBolMsg').textContent = '…';
-      fetch('/api/vehicle/reference?kwh=' + encodeURIComponent(v.toFixed(1)), {method:'POST'})
-        .then(function(r){ return r.json(); })
-        .then(function(d){ $('fvBolMsg').textContent = d && d.ok ? T.bolOk : T.bolFail; renderVeh(d); })
-        .catch(function(){ $('fvBolMsg').textContent = T.bolFail; });
-    };
-    $('fvBolAuto').onclick = function(){
-      $('fvBolMsg').textContent = '…';
-      fetch('/api/vehicle/reference?kwhX10=0', {method:'POST'})
-        .then(function(r){ return r.json(); })
-        .then(function(d){ $('fvBolMsg').textContent = d && d.ok ? T.bolOk : T.bolFail; renderVeh(d); })
-        .catch(function(){ $('fvBolMsg').textContent = T.bolFail; });
-    };
   }
+
+  // BoL 容量标定卡片：放到设置页（不再出现在首页）
+  var bolCard = document.createElement('section');
+  bolCard.className = 'card fvCard'; bolCard.id = 'fvBolCard';
+  bolCard.innerHTML = ''
+    + '<div class="fvHead"><div class="fvTitle">' + (ZH ? '电池满充容量标定（BoL）' : 'Full-pack capacity calibration (BoL)') + '</div><div class="fvNote" id="fvBolMode">--</div></div>'
+    + '<div class="fvBol">'
+    + '<input id="fvBolInput" type="number" inputmode="decimal" min="30" max="150" step="0.1" placeholder="' + T.bolPh + '"/>'
+    + '<button id="fvBolSet">' + T.bolSet + '</button>'
+    + '<button id="fvBolAuto" class="ghost">' + T.bolAuto + '</button>'
+    + '</div>'
+    + '<div class="fvMsg" id="fvBolMsg"></div>'
+    + '<div class="fvBolNote">' + (ZH ? '仅用于估算满充/剩余能量（SoH 参考）。留空或点「恢复自动」即按 BMS 数据自动计算，日常无需手动填写。' : 'Only affects full/remaining energy estimation. Leave blank or tap Auto to use BMS data automatically.') + '</div>';
+  var setPageBol = document.querySelector('main.page[data-page="settings"]'); if (setPageBol) setPageBol.appendChild(bolCard);
+  if ($('fvBolSet')) $('fvBolSet').onclick = function(){
+    var v = parseFloat($('fvBolInput').value);
+    if (!isFinite(v) || v < 30 || v > 150) { $('fvBolMsg').textContent = T.bolBad; return; }
+    $('fvBolMsg').textContent = '…';
+    fetch('/api/vehicle/reference?kwh=' + encodeURIComponent(v.toFixed(1)), {method:'POST'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ $('fvBolMsg').textContent = d && d.ok ? T.bolOk : T.bolFail; renderVeh(d); })
+      .catch(function(){ $('fvBolMsg').textContent = T.bolFail; });
+  };
+  if ($('fvBolAuto')) $('fvBolAuto').onclick = function(){
+    $('fvBolMsg').textContent = '…';
+    fetch('/api/vehicle/reference?kwhX10=0', {method:'POST'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ $('fvBolMsg').textContent = d && d.ok ? T.bolOk : T.bolFail; renderVeh(d); })
+      .catch(function(){ $('fvBolMsg').textContent = T.bolFail; });
+  };
 
   var lastVeh = null;
   function renderVeh(v){
@@ -4041,6 +4080,8 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
     var box = $('fvChips'); if (box) box.innerHTML = chips.join('') || '<span class="fvChip">' + T.noData + '</span>';
     $('fvBolMode').textContent = v.bolManual ? (T.bolManualOn + ' ' + (Number(v.bolRefX10) / 10).toFixed(1) + ' kWh') : (T.bolAutoOn + (v.bolRefX10 ? (' ' + (Number(v.bolRefX10) / 10).toFixed(1) + ' kWh') : ''));
     $('fvBolInput').placeholder = T.bolPh;
+    if ($('fvSocBar')) $('fvSocBar').style.width = (v.socSeen ? Math.max(0, Math.min(100, Number(v.socPct))) : 0) + '%';
+    if ($('fvBolHome')) $('fvBolHome').textContent = $('fvBolMode').textContent;
     $('fvVehNote').textContent = T.vehNote + (v.socSeen || v.gearSeen || v.hvSeen ? '' : (' · ' + T.stale));
   }
 
@@ -4218,7 +4259,9 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
       + '</div>';
     var bolInput = $('fvBolInput');
     var anchor = bolInput ? bolInput.closest('.fvSubHead') : null;
-    if (anchor && anchor.parentNode === vehCard) vehCard.insertBefore(extra, anchor);
+    var slot22 = $('fvMoreDetailsInner');
+    if (slot22) slot22.appendChild(extra);
+    else if (anchor && anchor.parentNode === vehCard) vehCard.insertBefore(extra, anchor);
     else vehCard.appendChild(extra);
   }
   function renderVehicleExtra(v){
@@ -4611,7 +4654,7 @@ function errText(e){ var m = (e && e.message) || String(e || ''); var map = { 'b
 var page = document.querySelector('main.page[data-page="settings"]');
 if (page && !$('p4SettingsNew')) {
   Array.prototype.slice.call(page.children).forEach(function(el){
-    if (el.id === 'fvBoardCard' || el.id === 'fv22ModuleCard') return;
+    if (el.id === 'fvBoardCard' || el.id === 'fv22ModuleCard' || el.id === 'fvBolCard') return;
     el.classList.add('p4-hide-legacy');
   });
   var root = document.createElement('div'); root.id = 'p4SettingsNew';
@@ -4627,6 +4670,7 @@ if (page && !$('p4SettingsNew')) {
   page.appendChild(root);
   var modCard = $('fv22ModuleCard'); if (modCard) root.appendChild(modCard);
   var boardCard = $('fvBoardCard'); if (boardCard) root.appendChild(boardCard);
+  var bolCardNew = $('fvBolCard'); if (bolCardNew) { var bc = $('fvBoardCard'); if (bc && bc.parentNode === root) root.insertBefore(bolCardNew, bc); else root.appendChild(bolCardNew); }
   $('p4OpenNet').onclick = function(){ openPanel('p4NetPanel'); };
   $('p4OpenOta').onclick = function(){ openPanel('p4OtaPanel'); loadOtaInfo(); };
   $('p4OpenTools').onclick = function(){ openPanel('p4ToolsPanel'); loadCapture(); };

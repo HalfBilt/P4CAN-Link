@@ -72,6 +72,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     private let otaLock = NSLock()
     private var otaEvents: [String] = []
+    private var otaConfirmed: Int = 0
     private var otaWaiters: [(String) -> Void] = []
 
     private var nextTxnId = 1
@@ -375,11 +376,21 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         if line.hasPrefix("p ota ") {
             let t = line.split(separator: " ").map(String.init)
             if t.count >= 4, let w = Int(t[2]), let total = Int(t[3]) {
+                otaLock.lock(); otaConfirmed = w; otaLock.unlock()
                 post { [weak self] in self?.onOtaProgress?(w, total) }
             }
             return
         }
         if line.hasPrefix("ok ota ") || line.hasPrefix("err ota ") {
+            if line.hasPrefix("ok ota state=") {
+                for kv in line.split(separator: " ") where kv.hasPrefix("written=") {
+                    if let w = Int(kv.dropFirst(8)) { otaLock.lock(); otaConfirmed = w; otaLock.unlock() }
+                }
+            } else if line.hasPrefix("err ota expect=") {
+                if let w = Int(line.dropFirst("err ota expect=".count).trimmingCharacters(in: .whitespaces)) {
+                    otaLock.lock(); otaConfirmed = w; otaLock.unlock()
+                }
+            }
             otaLock.lock()
             if let w = otaWaiters.first {
                 otaWaiters.removeFirst()
@@ -576,6 +587,30 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
 
     // MARK: - OTA
 
+    private func currentOtaConfirmed() -> Int {
+        otaLock.lock(); defer { otaLock.unlock() }
+        return otaConfirmed
+    }
+
+    private func setOtaConfirmed(_ v: Int) {
+        otaLock.lock(); otaConfirmed = v; otaLock.unlock()
+    }
+
+    private func queryOtaWritten(_ timeout: TimeInterval) -> Int {
+        otaLock.lock(); otaEvents.removeAll { $0.hasPrefix("ok ota state=") }; otaLock.unlock()
+        _ = sendCmd("ota status")
+        let until = Date().addingTimeInterval(timeout)
+        while Date() < until {
+            guard let line = nextOtaEvent(0.25) else { continue }
+            if line.hasPrefix("ok ota state=") {
+                for kv in line.split(separator: " ") where kv.hasPrefix("written=") {
+                    if let w = Int(kv.dropFirst(8)) { setOtaConfirmed(w); return w }
+                }
+            }
+        }
+        return currentOtaConfirmed()
+    }
+
     func otaStart(_ firmware: Data) {
         apiQueue.async { [weak self] in
             guard let self = self else { return }
@@ -583,7 +618,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 self.post { self.onOtaDone?(false, "未连接或文件无效") }
                 return
             }
-            self.otaLock.lock(); self.otaEvents.removeAll(); self.otaLock.unlock()
+            self.otaLock.lock(); self.otaEvents.removeAll(); self.otaConfirmed = 0; self.otaLock.unlock()
             // CRC32 (IEEE)
             var crc: UInt32 = 0xFFFFFFFF
             firmware.withUnsafeBytes { (ptr: UnsafeRawBufferPointer) in
@@ -597,64 +632,111 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             crc ^= 0xFFFFFFFF
             let hex = String(format: "%08x", crc)
             _ = self.sendCmd("ota begin size=\(firmware.count) crc=\(hex)")
-            guard let begin = self.nextOtaEvent(12.0), begin.hasPrefix("ok ota begin") else {
-                let msg = self.nextOtaEvent(0.1) ?? "开始超时"
-                self.post { self.onOtaDone?(false, msg) }
+            var beginLine: String? = self.nextOtaEvent(15.0)
+            while let l = beginLine, l.hasPrefix("ok ota state=") { beginLine = self.nextOtaEvent(15.0) }
+            guard let begin = beginLine, begin.hasPrefix("ok ota begin") else {
+                self.post { self.onOtaDone?(false, beginLine ?? "开始超时") }
                 return
             }
             let payloadMax = min(480, max(16, self.maxWriteLength(false) - 4))
-            var offset = 0
-            var aborted = false
+            let windowBytes = 16 * 1024
             var failMsg = ""
-            var lastProgress = Date()
-            while offset < firmware.count && !aborted {
-                let n = min(payloadMax, firmware.count - offset)
-                var frame = Data(count: 4 + n)
-                let off = UInt32(offset)
-                frame[0] = UInt8(off & 0xFF)
-                frame[1] = UInt8((off >> 8) & 0xFF)
-                frame[2] = UInt8((off >> 16) & 0xFF)
-                frame[3] = UInt8((off >> 24) & 0xFF)
-                frame.replaceSubrange(4..<(4 + n), with: firmware.subdata(in: offset..<(offset + n)))
-                if !self.writeRawNoResp(ota, frame) {
-                    failMsg = "写入失败 @\(offset)"
-                    aborted = true
-                    break
-                }
-                offset += n
-                lastProgress = Date()
-                while let ev = self.nextOtaEvent(0.0) {
-                    if ev.hasPrefix("err ota expect=") {
-                        offset = Int(ev.replacingOccurrences(of: "err ota expect=", with: "").trimmingCharacters(in: .whitespaces)) ?? offset
-                        lastProgress = Date()
-                    } else if ev.hasPrefix("err ota ") {
-                        failMsg = ev
-                        aborted = true
+            var lastProgressPush = Date.distantPast
+
+            var pass = 0
+            while pass < 5 {
+                pass += 1
+                var offset = self.queryOtaWritten(2.5)
+                var confirmed = offset
+                var lastConfirmChange = Date()
+                var aborted = false
+
+                while offset < firmware.count && !aborted {
+                    let c = self.currentOtaConfirmed()
+                    if c != confirmed { confirmed = c; lastConfirmChange = Date() }
+                    if offset - c > windowBytes {
+                        Thread.sleep(forTimeInterval: 0.003)
+                        if Date().timeIntervalSince(lastConfirmChange) > 30 {
+                            let real = self.queryOtaWritten(2.5)
+                            if real <= confirmed && (offset - real) > windowBytes {
+                                failMsg = "OTA 进度停滞超时（已确认 \(real)/\(firmware.count)）"
+                                aborted = true
+                                break
+                            }
+                            offset = real
+                            lastConfirmChange = Date()
+                        }
+                        continue
                     }
+                    // 系统发送缓冲未就绪时等待，避免 CoreBluetooth 静默丢包
+                    if let p = self.peripheral, !p.isReadyToSendWriteWithoutResponse {
+                        Thread.sleep(forTimeInterval: 0.002)
+                        continue
+                    }
+                    let n = min(payloadMax, firmware.count - offset)
+                    var frame = Data(count: 4 + n)
+                    let off = UInt32(offset)
+                    frame[0] = UInt8(off & 0xFF)
+                    frame[1] = UInt8((off >> 8) & 0xFF)
+                    frame[2] = UInt8((off >> 16) & 0xFF)
+                    frame[3] = UInt8((off >> 24) & 0xFF)
+                    frame.replaceSubrange(4..<(4 + n), with: firmware.subdata(in: offset..<(offset + n)))
+                    if !self.writeRawNoResp(ota, frame) {
+                        failMsg = "写入失败 @\(offset)"
+                        aborted = true
+                        break
+                    }
+                    offset += n
+
+                    while let ev = self.nextOtaEvent(0.0) {
+                        if ev.hasPrefix("err ota expect=") {
+                            if let e = Int(ev.replacingOccurrences(of: "err ota expect=", with: "").trimmingCharacters(in: .whitespaces)) {
+                                if e >= 0 && e <= firmware.count { offset = e }
+                            }
+                        } else if ev.hasPrefix("err ota ") && ev != "err ota busy" {
+                            failMsg = ev
+                            aborted = true
+                            break
+                        }
+                    }
+                    if Date().timeIntervalSince(lastProgressPush) > 0.3 {
+                        lastProgressPush = Date()
+                        let doneB = min(offset, self.currentOtaConfirmed())
+                        self.post { self.onOtaProgress?(doneB, firmware.count) }
+                    }
+                    Thread.sleep(forTimeInterval: 0.0015)
                 }
-                if Date().timeIntervalSince(lastProgress) > 20 {
-                    failMsg = "进度停滞超时"
-                    aborted = true
-                    break
+                if aborted { break }
+
+                // 轮询确认固件已写满所有字节
+                let confirmDeadline = Date().addingTimeInterval(30)
+                var written = self.queryOtaWritten(1.5)
+                while written < firmware.count && Date() < confirmDeadline {
+                    Thread.sleep(forTimeInterval: 0.3)
+                    written = self.queryOtaWritten(1.5)
                 }
-                if (offset / max(1, payloadMax)) % 16 == 0 {
-                    self.post { self.onOtaProgress?(offset, firmware.count) }
-                    Thread.sleep(forTimeInterval: 0.006)
+                if written < firmware.count { continue }
+
+                // 不清空 otaEvents，直接读取 ota done 结果
+                _ = self.sendCmd("ota done")
+                let doneDeadline = Date().addingTimeInterval(45)
+                var doneOk = false
+                var canRetry = false
+                while Date() < doneDeadline {
+                    guard let d = self.nextOtaEvent(1.0) else { continue }
+                    if d.hasPrefix("ok ota done") { doneOk = true; break }
+                    if d.hasPrefix("err ota short") || d.hasPrefix("err ota expect=") { canRetry = true; break }
+                    if d.hasPrefix("err ota ") { failMsg = d; break }
                 }
+                if doneOk {
+                    self.post { self.onOtaDone?(true, "升级完成，设备重启中") }
+                    return
+                }
+                if !canRetry && !failMsg.isEmpty { break }
             }
-            if aborted {
-                _ = self.sendCmd("ota abort")
-                self.post { self.onOtaDone?(false, failMsg) }
-                return
-            }
-            self.otaLock.lock(); self.otaEvents.removeAll(); self.otaLock.unlock()
-            _ = self.sendCmd("ota done")
-            let done = self.nextOtaEvent(45.0)
-            if let d = done, d.hasPrefix("ok ota done") {
-                self.post { self.onOtaDone?(true, "升级完成，设备重启中") }
-            } else {
-                self.post { self.onOtaDone?(false, done ?? "完成确认超时") }
-            }
+            _ = self.sendCmd("ota abort")
+            let m = failMsg.isEmpty ? "固件数据未写满（可重试或改用 Wi-Fi 升级）" : failMsg
+            self.post { self.onOtaDone?(false, m) }
         }
     }
 

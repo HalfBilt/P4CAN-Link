@@ -1,5 +1,25 @@
 # 更新日志 / Changelog
 
+## 固件 v2.5.11 / App 2.6.3（OTA 修复 · 连接状态条 · 界面逻辑分组 · 新图标 · JSON 自动热更新）
+
+- **OTA 上传完报错根因与修复（固件 + Android + iOS）**：
+  - 根因：蓝牙 OTA 无滑动窗口流控，发送端 ~150KB/s 猛发超过板端 `Update.write()` 与队列（24 槽）承载，队列丢帧后 `err ota expect` 风暴再占满通知通道；发送端清空事件队列丢掉迟到错误、未等固件确认写满就发 `ota done`，于是 100% 后报 `err ota short` / CRC / 完成确认超时；iOS 未检查 `isReadyToSendWriteWithoutResponse`；板子重启后 `/api/ota/status` 的 `otaSuccess` 是 RAM 变量复位为 false，网页轮询重启后状态误判失败。
+  - 修复：固件 OTA 队列扩到 48、`expect` 通知限速 250ms、进度 2KB 上报、45s 无写入空闲超时；`ota done` 成功写入 `otaSuccess=true` 并连同结果写入 NVS（命名空间 `p4ota`），重启后查询仍报 `ok:true`（网页 OTA 重启后等待不再误报）。
+  - Android / iOS `otaStart` 重写：16KB 滑动窗口（按固件确认字节数推进）、收到 `expect` 回退重发、发完后轮询 `ota status` 直到 `written==size` 才发 `ota done`、`done` 短写自动续传重试（最多 5 轮）、iOS 严格检查 `isReadyToSendWriteWithoutResponse`。
+  - 新增 **Wi-Fi 直连刷写固件**（App 内在线 OTA 与本地选 `.bin` 均自动优先走 `POST http://<板子IP>/update` multipart 上传，几秒到几十秒完成；不可达时自动回退蓝牙），不再强制要求蓝牙已连接。
+  - 首次拿到本版固件：旧固件仍带旧 OTA 代码，请先用网页端 Wi-Fi OTA（浏览器打开板子 IP → 系统 → 上传 OTA 固件）或 USB 线刷一次 v2.5.11，之后 App 内在线/蓝牙 OTA 即走新逻辑。
+- **App 顶部改为连接方式状态条**：不再反复弹「板子未响应 · 请检查连接」；固定一行显示当前通道——「双通道在线 · Wi-Fi 直连 + 蓝牙」「Wi-Fi 直连 · IP」「蓝牙连接 · 设备名」或「未连接板子」，右侧按钮按当前通道打开对应详情页。单次接口失败不再闪烁切换横条。
+- **设置逻辑重组（有关联的项放在一起）**：
+  - 自动化：分为「辅助驾驶自动化」（SmartShift / NAG / 自动转向灯 / TLSSC）、「车身与灯光自动化」（动态刹车灯 / 开门双闪）、「电池与温控自动化」（电池预热）。
+  - 控制：辅助页把连续 AP+触发方式、DMS 开关+详情、ISA 开关+详情、召唤 TLSSC 连续排在一起；行车页分「踏板与动力响应」「换挡与车身联动」并紧邻 SmartShift 详情入口；更多页把 18 个平铺入口分为「智驾与提醒抑制 / 灯光、换挡与舒适 / TLSSC、蓝牙与系统 / 诊断与维护」四组。
+  - 车况：顺序调整为 电池状态（含温度曲线）→ 充电状态 → 电池详情（含 BoL）→ 能耗与热管理 → 轮胎压力 → 0-100 加速。
+- **网页首页改版与容量标定移位**：首页车辆卡改为「白车图 + 挡位/车速 + SOC 电量条/续航 + 电池均温/车外温度/SoH 三宫格 + 折叠明细」；BoL 满充容量标定移到「设置」页（车控总开关下方），首页不再出现输入框。
+- **App 图标与首页 CAN 卡**：更换为亮色红车 P4CAN 图标（Android 普通/圆形/自适应与 iOS 全尺寸）；首页 CAN 卡补齐内边距与等高分栏，状态文案精简避免换行错位。
+- **界面 JSON 自动热更新**：App 启动后自动检查 `p4-ui-update.json`，有新版且当前无弹窗/操作时自动应用并刷新；请求加防缓存参数；界面包 v19 `minShell=16`（App 2.6.1 / 2.6.2 用户可直接热更新界面，无需重装 APK/IPA）。
+- **App 在线更新不依赖公开 Release**：新增仓库根目录 `app-update.json` 版本清单，APK 存放于 `Final-Build/` 并从 raw 链接下载（公开仓库无需 Token，也不需要创建 Release）。
+- **固件新增兼容只读接口**：`/api/system/chip-temp`、`/api/system/last-run`、`/api/system/reboot-record`、`/api/eap-nr/stats`（映射到本仓库已有诊断与 TLSSC-NR 数据）。其余 baicyber 专属功能因需要未公开的 CAN 配置位定义/专属硬件或会与本机注入冲突，未移植。
+- **版本**：固件 `v2.5.11-Link`，App `2.6.3`（versionCode/build 20），Shell 18，界面包 v19（`minShell=16`）。仅内部测试，不发布公开 Release。
+
 ## App 2.6.2（对齐 baicyber：运行日志、诊断与恢复、详细设置补齐、原生文件导出）
 
 - **背景**：对照 `baicyber/P4can-No-Reboot` 的 App 界面，补齐我方缺失的日志、状态信息与设置项；只移植能由本仓库现有固件接口（138 个 `/api/*`）支撑的部分，不引入其专属固件依赖。

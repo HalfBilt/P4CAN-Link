@@ -3154,6 +3154,8 @@ static void otaRecordFailure(const char *stage, const char *message, uint8_t err
 }
 
 static String otaStatusJson() {
+    static bool otaLastResultLoaded = false;
+    if (!otaLastResultLoaded) { otaLastResultLoaded = true; otaLoadLastResultFromNvs(); }
     String resp;
     JsonWriterArduino jw(resp);
     jw.boolean("ok", otaSuccess && !otaError);
@@ -3187,6 +3189,7 @@ static void httpOtaUpload() {
         otaUploadEnded = false;
         otaInProgress = true;
         otaSuccess    = false;
+        otaSaveLastResultToNvs(false, 0u);
         otaError      = false;
         otaBytes      = 0;
         otaTotal      = 0;
@@ -3209,6 +3212,7 @@ static void httpOtaUpload() {
 
         if (!prepareCanForMaintenance()) {
             otaRecordFailure("maintenance", "CAN stop not confirmed; OTA refused. Reboot required.", 0);
+            otaSaveLastResultToNvs(false, 0u);
             return;
         }
         vTaskDelay(pdMS_TO_TICKS(2));
@@ -3236,6 +3240,7 @@ static void httpOtaUpload() {
             otaSuccess = true;
             otaStage   = "complete";
             otaTotal   = otaBytes;
+            otaSaveLastResultToNvs(true, otaBytes);
             P4CAN_SERIAL_PRINTF("[OTA] Success: %u bytes\n", up.totalSize);
         } else if (!otaError) {
             otaRecordFailure("end", Update.errorString(), Update.getError());
@@ -5440,6 +5445,7 @@ static void httpServiceSettingsRestore(){bool enabled;if(!httpBoolArg("enabled",
 
 #include "automatic_shift/gear_shift_web.h"
 #include "lighting/lighting_web.h"
+#include "compat_diag.h"
 
 static void httpFsdSettingsStats() {
   const uint32_t epoch=canTxEpochSnapshot(), now=(uint32_t)millis();
@@ -8029,6 +8035,10 @@ static void webTask(void *arg) {
     server.on("/api/pedalmap/set", HTTP_POST, httpPedalMapSet);
     server.on("/api/system/stats", HTTP_GET, httpSystemStats);
     server.on("/api/system/boot-capture.csv", HTTP_GET, httpBootCaptureCsv);
+    server.on("/api/system/chip-temp", HTTP_GET, httpCompatChipTemp);
+    server.on("/api/system/last-run", HTTP_GET, httpCompatLastRun);
+    server.on("/api/system/reboot-record", HTTP_GET, httpCompatRebootRecord);
+    server.on("/api/eap-nr/stats", HTTP_GET, httpCompatEapNr);
     server.on("/api/system/can-errors.json", HTTP_GET, httpCanErrorsJson);
     server.on("/api/system/cana-tx.csv", HTTP_GET, httpCanATxTraceCsv);
     server.on("/api/system/canb-tx.csv", HTTP_GET, httpCanBTxTraceCsv);

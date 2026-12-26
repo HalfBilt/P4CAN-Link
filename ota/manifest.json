@@ -1,19 +1,19 @@
 {
-  "version": "v2.5.10",
-  "fwVersion": "v2.5.10-Link",
-  "notes": "P4CAN Link v2.5.10：BLE ui 紧凑包新增板子 STA IP（sip）供 App 自动发现 Wi-Fi 地址，拆分 br/brm 字段修复总线就绪显示；App 2.6.1 自动跟随热点 IP + 局域网扫描。",
+  "version": "v2.5.11",
+  "fwVersion": "v2.5.11-Link",
+  "notes": "P4CAN Link v2.5.11-Link：修复蓝牙 OTA 丢帧/确认超时（窗口流控+断点续传）、OTA 成功后重启状态持久化（网页不再误报刷写失败）；新增 last-run/reboot-record/chip-temp/eap-nr 兼容只读接口。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.10.bin",
-      "size": 1781280,
-      "sha256": "16104dfac46d058612a318a3e1d2bd12056a518ef7cd689699e6db365d6a76e5",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.10.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.5.11.bin",
+      "size": 1786656,
+      "sha256": "76a4ed088877ceac6c32d9cb3ae55262616ba268ce48a8c34fad1095e3d0e804",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.5.11.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.5.10.bin",
-      "size": 1775376,
-      "sha256": "2897c4fc43ea3954a51e485e92e9ed7fa6b5ad0b9d5fda537f57b78c05bcba9b",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.10.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.5.11.bin",
+      "size": 1781024,
+      "sha256": "ebc6c0381c47a4a647458716001638e7f220bf5d54b5baf95691816fe9295a0b",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.5.11.bin"
     }
   ]
 }

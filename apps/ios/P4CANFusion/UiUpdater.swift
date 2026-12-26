@@ -5,7 +5,7 @@ import CryptoKit
 /// 文件格式：{"version": Int, "minShell": Int, "logTitle": String, "html": Base64(String), "sha256": Hex}
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
-    static let shellVersion = 17
+    static let shellVersion = 18
 
     struct BundleInfo {
         let version: Int
@@ -47,7 +47,7 @@ final class UiUpdater {
 
     func currentMeta() -> [String: Any] {
         _ = loadHtml()
-        return cachedMeta ?? ["version": 18, "logTitle": "内置默认界面"]
+        return cachedMeta ?? ["version": 19, "logTitle": "内置默认界面"]
     }
 
     func currentVersion() -> Int {
@@ -223,6 +223,7 @@ final class UiUpdater {
         }
         var req = URLRequest(url: url)
         req.timeoutInterval = 30
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         req.setValue("P4CAN-Link-App/\(UiUpdater.shellVersion)", forHTTPHeaderField: "User-Agent")
         if let extraAccept = extraAccept { req.setValue(extraAccept, forHTTPHeaderField: "Accept") }
         if !token.isEmpty, let host = url.host,

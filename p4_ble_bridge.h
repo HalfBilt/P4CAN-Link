@@ -69,7 +69,7 @@ struct P4BleOtaMsg {
 static QueueHandle_t p4BleOtaQueue = nullptr;
 static volatile bool p4BleOtaActive = false;
 static uint32_t p4BleOtaSize = 0, p4BleOtaWritten = 0, p4BleOtaCrc = 0, p4BleOtaCrcExpected = 0;
-static uint32_t p4BleOtaLastNotify = 0, p4BleOtaStartMs = 0;
+static uint32_t p4BleOtaLastNotify = 0, p4BleOtaStartMs = 0, p4BleOtaLastWriteMs = 0, p4BleOtaLastExpectMs = 0;
 
 static inline size_t p4BleChunkSize() {
   const uint16_t mtu = p4BleMtu;
@@ -381,7 +381,12 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
   P4BleOtaMsg msg;
   while (p4BleOtaActive && xQueueReceive(p4BleOtaQueue, &msg, 0) == pdTRUE) {
     if (msg.offset != p4BleOtaWritten) {
-      p4BleNotifyFmt("err ota expect=%lu\n", (unsigned long)p4BleOtaWritten);
+      // 限速发送 expect，避免重传风暴占满通知通道；App 收到后会回退到该偏移重发。
+      const uint32_t ms = (uint32_t)millis();
+      if ((uint32_t)(ms - p4BleOtaLastExpectMs) >= 250u) {
+        p4BleOtaLastExpectMs = ms;
+        p4BleNotifyFmt("err ota expect=%lu\n", (unsigned long)p4BleOtaWritten);
+      }
       continue;
     }
     if ((size_t)p4BleOtaWritten + msg.len > p4BleOtaSize) {
@@ -401,7 +406,8 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
     }
     p4BleOtaCrc = p4BleCrc32Update(p4BleOtaCrc, msg.data, msg.len);
     p4BleOtaWritten += (uint32_t)msg.len;
-    if (notifyProgress && (p4BleOtaWritten - p4BleOtaLastNotify >= 4096u || p4BleOtaWritten == p4BleOtaSize)) {
+    p4BleOtaLastWriteMs = (uint32_t)millis();
+    if (notifyProgress && (p4BleOtaWritten - p4BleOtaLastNotify >= 2048u || p4BleOtaWritten == p4BleOtaSize)) {
       p4BleOtaLastNotify = p4BleOtaWritten;
       p4BleNotifyFmt("p ota %lu %lu\n", (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
     }
@@ -433,10 +439,13 @@ static void p4BleOtaBegin(const String &args) {
     return;
   }
   if (!prepareCanForMaintenance()) {
+    otaSaveLastResultToNvs(false, 0u);
     p4BleNotifyLine("err ota maintenance\n");
     return;
   }
   otaInProgress = true;
+  otaSuccess = false;
+  otaSaveLastResultToNvs(false, 0u);
   if (!Update.begin(size, U_FLASH)) {
     otaInProgress = false;
     p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
@@ -448,7 +457,9 @@ static void p4BleOtaBegin(const String &args) {
   p4BleOtaCrc = 0;
   p4BleOtaCrcExpected = crc;
   p4BleOtaLastNotify = 0;
-  p4BleOtaStartMs = millis();
+  p4BleOtaStartMs = (uint32_t)millis();
+  p4BleOtaLastWriteMs = p4BleOtaStartMs;
+  p4BleOtaLastExpectMs = 0;
   p4BleOtaActive = true;
   p4BleNotifyFmt("ok ota begin size=%lu\n", (unsigned long)size);
 }
@@ -488,6 +499,11 @@ static void p4BleOtaHandle(const String &rest) {
       p4BleOtaActive = false;
       Update.abort();
       otaInProgress = false;
+      otaSuccess = false;
+      otaError = true;
+      otaStage = "crc";
+      strncpy(otaErrMsg, "OTA CRC mismatch", sizeof(otaErrMsg) - 1);
+      otaSaveLastResultToNvs(false, p4BleOtaWritten);
       return;
     }
     if (!Update.end(true)) {
@@ -497,6 +513,13 @@ static void p4BleOtaHandle(const String &rest) {
       return;
     }
     p4BleOtaActive = false;
+    otaSuccess = true;
+    otaError = false;
+    otaStage = "complete";
+    otaBytes = p4BleOtaWritten;
+    otaTotal = p4BleOtaWritten;
+    otaErrMsg[0] = '\0';
+    otaSaveLastResultToNvs(true, p4BleOtaWritten);
     p4BleNotifyFmt("ok ota done bytes=%lu ms=%lu\n",
                    (unsigned long)p4BleOtaWritten, (unsigned long)(millis() - p4BleOtaStartMs));
     vTaskDelay(pdMS_TO_TICKS(600));
@@ -920,10 +943,13 @@ static void p4BleBridgeTask(void *) {
     if (p4BleOtaActive) {
       p4BleOtaDrainQueue(true);
       // 30 秒没有任何进度 → 自动放弃，避免半截固件占住 OTA 状态。
-      if (p4BleOtaActive && (uint32_t)(now - p4BleOtaStartMs) > 600000u) {
+      // 45 秒没有任何有效字节写入才算真正停滞（按 App 窗口流控，正常刷写远大于总时长）。
+      if (p4BleOtaActive && (uint32_t)(millis() - p4BleOtaLastWriteMs) > 45000u) {
         p4BleOtaActive = false;
         Update.abort();
         otaInProgress = false;
+        otaSuccess = false;
+        otaSaveLastResultToNvs(false, p4BleOtaWritten);
         p4BleNotifyLine("err ota timeout\n");
       }
     }
@@ -965,7 +991,7 @@ static void p4BleBridgeTask(void *) {
 static void p4BleBridgeStartTask() {
   if (p4BleBridgeTaskHandle) return;
   if (!p4BleCmdQueue) p4BleCmdQueue = xQueueCreate(16, sizeof(P4BleCmdMsg));
-  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(24, sizeof(P4BleOtaMsg));
+  if (!p4BleOtaQueue) p4BleOtaQueue = xQueueCreate(48, sizeof(P4BleOtaMsg));
   if (!p4BleCmdQueue || !p4BleOtaQueue) {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;

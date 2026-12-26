@@ -108,6 +108,7 @@ public class BleBridge {
     private final BlockingQueue<HttpTxn> httpQueue = new LinkedBlockingQueue<>();
     private final Object httpTxnLock = new Object();
     private final BlockingQueue<String> otaEvents = new LinkedBlockingQueue<>();
+    private final java.util.concurrent.atomic.AtomicInteger otaConfirmed = new java.util.concurrent.atomic.AtomicInteger(0);
 
     // 接收解析状态
     private final ByteArrayOutputStream rxLine = new ByteArrayOutputStream();
@@ -589,6 +590,9 @@ public class BleBridge {
         }
         if (line.startsWith("p ota ")) {
             String[] t = line.split(" ");
+            if (t.length >= 4) {
+                try { otaConfirmed.set(Integer.parseInt(t[2])); } catch (NumberFormatException ignored) { }
+            }
             if (t.length >= 4 && listener != null) {
                 try {
                     final int written = Integer.parseInt(t[2]);
@@ -600,6 +604,16 @@ public class BleBridge {
             return;
         }
         if (line.startsWith("ok ota ") || line.startsWith("err ota ")) {
+            if (line.startsWith("ok ota state=")) {
+                for (String kv : line.split(" ")) {
+                    if (kv.startsWith("written=")) {
+                        try { otaConfirmed.set(Integer.parseInt(kv.substring(8))); } catch (NumberFormatException ignored) { }
+                    }
+                }
+            }
+            if (line.startsWith("err ota expect=")) {
+                try { otaConfirmed.set(Integer.parseInt(line.substring("err ota expect=".length()).trim())); } catch (NumberFormatException ignored) { }
+            }
             otaEvents.offer(line);
             return;
         }
@@ -726,6 +740,30 @@ public class BleBridge {
     }
 
     // ── OTA ─────────────────────────────────────────────────────────────────
+    private static boolean passExhausted(String m) { return m == null || m.isEmpty(); }
+
+    private int queryWritten(int timeoutMs) {
+        try {
+            otaEvents.removeIf(x -> x.startsWith("ok ota state="));
+            sendCmd("ota status");
+            long until = System.currentTimeMillis() + timeoutMs;
+            while (System.currentTimeMillis() < until) {
+                String line = otaEvents.poll(250, TimeUnit.MILLISECONDS);
+                if (line == null) continue;
+                if (line.startsWith("ok ota state=")) {
+                    for (String kv : line.split(" ")) {
+                        if (kv.startsWith("written=")) {
+                            int w = Integer.parseInt(kv.substring(8));
+                            otaConfirmed.set(w);
+                            return w;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        return otaConfirmed.get();
+    }
+
     public void otaStart(byte[] firmware, Listener l) {
         if (!ready || firmware == null || firmware.length < 1024) {
             if (l != null) main.post(() -> l.onOtaDone(false, "未连接或文件无效"));
@@ -735,83 +773,135 @@ public class BleBridge {
             boolean ok = false;
             String msg = "";
             try {
-                otaEvents.clear();
+                final int totalSize = firmware.length;
                 CRC32 crc = new CRC32();
                 crc.update(firmware);
                 String hex = String.format("%08x", crc.getValue());
-                sendCmd("ota begin size=" + firmware.length + " crc=" + hex);
-                String r = otaEvents.poll(12, TimeUnit.SECONDS);
+                otaEvents.clear();
+                otaConfirmed.set(0);
+                sendCmd("ota begin size=" + totalSize + " crc=" + hex);
+                String r = otaEvents.poll(15, TimeUnit.SECONDS);
+                while (r != null && r.startsWith("ok ota state=")) {
+                    r = otaEvents.poll(15, TimeUnit.SECONDS);
+                }
                 if (r == null || !r.startsWith("ok ota begin")) {
-                    msg = r == null ? "开始超时" : (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（4MB），请确认选的是 OTA .bin 而不是 merged 整包" : r);
+                    msg = r == null ? "OTA 开始超时（板子未确认 ota begin）" :
+                            (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（4MB），请确认选的是 OTA .bin 而不是 merged 整包" : r);
                     final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
                     return;
                 }
                 final int payloadMax = Math.min(480, Math.max(16, mtu - 7));
+                final int windowBytes = 16 * 1024;   // 未确认字节最多 16KB，防止手机/固件队列溢出丢帧
                 int offset = 0;
-                int framesSinceEvent = 0;
-                long lastProgressAt = System.currentTimeMillis();
                 boolean aborted = false;
-                while (offset < firmware.length && !aborted) {
-                    int n = Math.min(payloadMax, firmware.length - offset);
-                    byte[] frame = new byte[4 + n];
-                    frame[0] = (byte) (offset & 0xFF);
-                    frame[1] = (byte) ((offset >> 8) & 0xFF);
-                    frame[2] = (byte) ((offset >> 16) & 0xFF);
-                    frame[3] = (byte) ((offset >> 24) & 0xFF);
-                    System.arraycopy(firmware, offset, frame, 4, n);
-                    // OTA 数据帧用无应答写入 + 固件 err ota expect 纠偏，速度比逐帧等 ACK 快数倍。
-                    if (!writeRaw(otaChar, frame, false)) {
-                        msg = "写入失败 @" + offset;
-                        aborted = true;
+                int pass = 0;
+                long lastConfirmChangeAt = System.currentTimeMillis();
+                int lastSeenConfirmed = 0;
+                long lastUiProgressAt = 0;
+
+                while (pass < 5 && !aborted) {
+                    pass++;
+                    int confirmedNow = queryWritten(2500);
+                    offset = confirmedNow;
+                    lastSeenConfirmed = confirmedNow;
+                    lastConfirmChangeAt = System.currentTimeMillis();
+
+                    // 1) 按窗口流控发送剩余数据；收到 expect 时回退到固件确认的位置重发
+                    while (offset < totalSize && !aborted) {
+                        int conf = otaConfirmed.get();
+                        if (conf != lastSeenConfirmed) {
+                            lastSeenConfirmed = conf;
+                            lastConfirmChangeAt = System.currentTimeMillis();
+                        }
+                        if (offset - conf > windowBytes) {
+                            Thread.sleep(3);
+                            if (System.currentTimeMillis() - lastConfirmChangeAt > 30000) {
+                                int real = queryWritten(2500);
+                                if (real <= lastSeenConfirmed && (offset - real) > windowBytes) {
+                                    msg = "OTA 进度停滞超时（已确认 " + real + "/" + totalSize + " 字节）";
+                                    aborted = true;
+                                    break;
+                                }
+                                offset = real;
+                                lastConfirmChangeAt = System.currentTimeMillis();
+                            }
+                            continue;
+                        }
+                        int n = Math.min(payloadMax, totalSize - offset);
+                        byte[] frame = new byte[4 + n];
+                        frame[0] = (byte) (offset & 0xFF);
+                        frame[1] = (byte) ((offset >> 8) & 0xFF);
+                        frame[2] = (byte) ((offset >> 16) & 0xFF);
+                        frame[3] = (byte) ((offset >> 24) & 0xFF);
+                        System.arraycopy(firmware, offset, frame, 4, n);
+                        if (!writeRaw(otaChar, frame, false)) {
+                            Thread.sleep(10);
+                            if (!writeRaw(otaChar, frame, false)) {
+                                msg = "写入失败 @" + offset;
+                                aborted = true;
+                                break;
+                            }
+                        }
+                        offset += n;
+
+                        String ev = otaEvents.poll();
+                        while (ev != null) {
+                            if (ev.startsWith("err ota expect=")) {
+                                int exp = Integer.parseInt(ev.substring("err ota expect=".length()).trim());
+                                if (exp >= 0 && exp <= totalSize) offset = exp;
+                            } else if (ev.startsWith("err ota ") && !ev.equals("err ota busy")) {
+                                msg = ev;
+                                aborted = true;
+                                break;
+                            }
+                            ev = otaEvents.poll();
+                        }
+                        long nowMs = System.currentTimeMillis();
+                        if (nowMs - lastUiProgressAt > 300) {
+                            lastUiProgressAt = nowMs;
+                            final int doneBytes = Math.min(offset, otaConfirmed.get());
+                            if (l != null) main.post(() -> l.onOtaProgress(doneBytes, firmware.length));
+                        }
+                        Thread.sleep(2);
+                    }
+                    if (aborted) break;
+
+                    // 2) 发送全部交给系统后，轮询固件确认 written==size 再发 ota done（不再清空 otaEvents）
+                    long confirmDeadline = System.currentTimeMillis() + 30000;
+                    int written = queryWritten(1500);
+                    while (written < totalSize && System.currentTimeMillis() < confirmDeadline && !aborted) {
+                        Thread.sleep(300);
+                        written = queryWritten(1500);
+                    }
+                    if (written < totalSize) {
+                        // 回到外层按 written 续传剩余字节
+                        continue;
+                    }
+
+                    // 3) 发送 ota done 并等待 ok（短写则续传重试）
+                    sendCmd("ota done");
+                    long doneDeadline = System.currentTimeMillis() + 45000;
+                    boolean doneOk = false, doneShort = false;
+                    while (System.currentTimeMillis() < doneDeadline) {
+                        String d = otaEvents.poll(1, TimeUnit.SECONDS);
+                        if (d == null) continue;
+                        if (d.startsWith("ok ota done")) { doneOk = true; break; }
+                        if (d.startsWith("err ota short") || d.startsWith("err ota expect=")) { doneShort = true; break; }
+                        if (d.startsWith("err ota ")) { msg = d; doneOk = false; doneShort = false; break; }
+                    }
+                    if (doneOk) {
+                        ok = true;
+                        msg = "升级完成，设备重启中";
                         break;
                     }
-                    offset += n;
-                    framesSinceEvent++;
-                    lastProgressAt = System.currentTimeMillis();
-                    String ev = otaEvents.poll();
-                    while (ev != null) {
-                        if (ev.startsWith("err ota expect=")) {
-                            offset = Integer.parseInt(ev.substring("err ota expect=".length()).trim());
-                            lastProgressAt = System.currentTimeMillis();
-                        } else if (ev.startsWith("err ota ")) {
-                            msg = ev;
-                            aborted = true;
-                        }
-                        ev = otaEvents.poll();
-                    }
-                    if ((framesSinceEvent & 0x0F) == 0) {
-                        if (l != null) {
-                            final int done = offset;
-                            main.post(() -> l.onOtaProgress(done, firmware.length));
-                        }
-                        Thread.sleep(6);
-                    } else {
-                        Thread.sleep(3);
-                    }
-                    if (System.currentTimeMillis() - lastProgressAt > 20000) {
-                        msg = "进度停滞超时";
-                        aborted = true;
-                    }
-                }
-                if (aborted) {
-                    sendCmd("ota abort");
-                    final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
-                    return;
-                }
-                otaEvents.clear();
-                sendCmd("ota done");
-                String done = otaEvents.poll(45, TimeUnit.SECONDS);
-                if (done != null && done.startsWith("ok ota done")) {
-                    ok = true;
-                    msg = "升级完成，设备重启中";
-                } else {
-                    msg = done == null ? "完成确认超时" : done;
+                    if (!doneShort && msg.startsWith("err ota ")) break; // crc/write 等硬错误
+                    // 短写或确认超时：外层循环会查询 written 并续传
                 }
             } catch (Exception e) {
                 msg = "OTA 异常: " + e.getMessage();
             }
             final boolean fok = ok;
-            final String fmsg = msg;
+            final String fmsg = ok ? "升级完成，设备重启中" : ((msg.isEmpty() || passExhausted(msg)) ? "固件 OTA 未完成：数据未写满（可重试或改用 Wi-Fi 升级）" : msg);
             if (l != null) main.post(() -> l.onOtaDone(fok, fmsg));
         }, "p4ble-ota").start();
     }

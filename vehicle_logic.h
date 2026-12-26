@@ -5737,3 +5737,30 @@ static const char       *otaStage = "idle";
 static uint8_t           otaUpdateError = 0;
 static uint32_t          otaAttempt = 0;
 static bool              otaUploadEnded = false;
+
+// 记住最近一次 OTA 结果：板子刷完自动重启后 RAM 清零，网页/App 查询 /api/ota/status
+// 仍然需要看到 ok=true，否则会把「刷写成功已重启」误报成「刷写失败」。
+static void otaSaveLastResultToNvs(bool ok, uint32_t bytes) {
+  Preferences p;
+  if (p.begin("p4ota", false)) {
+    p.putUChar("lastOk", ok ? 1 : 0);
+    p.putUInt("lastBytes", bytes);
+    p.end();
+  }
+}
+static void otaLoadLastResultFromNvs() {
+  Preferences p;
+  if (!p.begin("p4ota", true)) return;
+  const uint8_t ok = p.getUChar("lastOk", 0);
+  const uint32_t bytes = p.getUInt("lastBytes", 0);
+  p.end();
+  if (ok && !otaInProgress && otaAttempt == 0u) {
+    otaSuccess = true;
+    otaError = false;
+    otaBytes = bytes;
+    otaTotal = bytes;
+    otaStage = "complete";
+    otaUpdateError = 0;
+    otaErrMsg[0] = '\0';
+  }
+}

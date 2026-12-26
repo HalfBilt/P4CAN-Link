@@ -846,6 +846,37 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         return res;
     }
 
+    private static final String APP_UPDATE_JSON_URL =
+            "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/app-update.json";
+
+    private JSONObject fetchAppUpdateManifest() {
+        try {
+            String txt = httpGetText(APP_UPDATE_JSON_URL + "?_t=" + System.currentTimeMillis(), githubToken(), "application/json");
+            JSONObject m = new JSONObject(txt);
+            String ver = m.optString("version", "");
+            if (ver.isEmpty()) return null;
+            JSONObject a = m.optJSONObject("android");
+            if (a == null || a.optString("url", "").isEmpty()) return null;
+            JSONObject o = new JSONObject();
+            int[] latest = parseVersion(ver), cur = parseVersion(appVersionName());
+            o.put("ok", true);
+            o.put("available", cmpVersion(latest, cur) > 0);
+            o.put("version", ver);
+            o.put("tag", "v" + ver);
+            o.put("current", appVersionName());
+            o.put("notes", m.optString("notes", ""));
+            o.put("url", a.optString("url", ""));
+            o.put("canInstall", true);
+            o.put("apkUrl", a.optString("url", ""));
+            o.put("apkName", a.optString("name", "P4CAN-Link.apk"));
+            o.put("size", a.optLong("size", 0));
+            o.put("sha256", a.optString("sha256", ""));
+            return o;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private JSONObject fetchLatestRelease() throws Exception {
         String token = githubToken();
         String txt = httpGetText("https://api.github.com/repos/" + REPO + "/releases?per_page=10", "", "application/vnd.github+json");
@@ -1027,7 +1058,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     break;
                 }
                 case "checkUiUpdate": {
-                    String url = DEFAULT_UPDATE_URL;
+                    String url = DEFAULT_UPDATE_URL + "?_t=" + System.currentTimeMillis();
                     uiUpdater.fetchRemote(url, "", (bundle, error) -> {
                         if (error != null) {
                             resolveJs(cbId, true, errObj(error.getMessage()));
@@ -1091,6 +1122,11 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     break;
                 }
                 case "checkAppUpdate": {
+                    JSONObject mres = fetchAppUpdateManifest();
+                    if (mres != null) {
+                        resolveJs(cbId, true, mres);
+                        break;
+                    }
                     JSONObject rel = fetchLatestRelease();
                     String tag = rel.optString("tag");
                     int[] latest = parseVersion(tag);
@@ -1131,10 +1167,6 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     final String url = args.optString("url", "");
                     final String sha = args.optString("sha256", "");
                     final long expected = args.optLong("size", 0);
-                    if (!bleReady) {
-                        resolveJs(cbId, true, errObj("ble-not-connected"));
-                        break;
-                    }
                     if (otaRunning) {
                         resolveJs(cbId, true, errObj("ota-running"));
                         break;
@@ -1149,28 +1181,12 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         if (!sha.isEmpty() && !sha.equalsIgnoreCase(sha256Hex(data))) {
                             throw new IOException("SHA-256 校验失败，固件可能损坏或被篡改");
                         }
+                        otaRunning = true;
                         JSONObject o = new JSONObject();
                         o.put("ok", true);
                         o.put("size", data.length);
                         resolveJs(cbId, true, o);
-                        mainHandler.post(() -> {
-                            emitOta("write", 0, data.length);
-                            ble.otaStart(data, new BleBridge.Listener() {
-                                @Override public void onState(String text) { }
-                                @Override public void onReady(String info) { }
-                                @Override public void onDisconnected() { }
-                                @Override public void onOtaProgress(int written, int total) { emitOta("write", written, total); }
-                                @Override public void onOtaDone(boolean ok, String message) {
-                                    otaRunning = false;
-                                    statusView.setText(ok ? "OTA 完成，设备重启中" : "OTA 失败: " + message);
-                                    emitOtaDone(ok, message);
-                                    if (ok) {
-                                        ble.disconnect();
-                                        mainHandler.postDelayed(() -> { if (!isFinishing()) autoConnectSaved(); }, 12000);
-                                    }
-                                }
-                            });
-                        });
+                        startFirmwareUpload(data, args.optString("name", "firmware.bin"));
                     } catch (Exception e) {
                         otaRunning = false;
                         emitOtaDone(false, e.getMessage());
@@ -1470,6 +1486,105 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         }
     }
 
+    private void startFirmwareUpload(byte[] data, String name) {
+        otaRunning = true;
+        statusView.setText("OTA 准备中…");
+        emitOta("write", 0, data.length);
+        new Thread(() -> {
+            final boolean tryWifi = wifiProbe(wifiHost());
+            if (tryWifi) {
+                try {
+                    statusView.setText("Wi-Fi OTA 上传中…");
+                    final String err = uploadViaHttpAndGetError(wifiHost(), data);
+                    if (err == null) {
+                        otaRunning = false;
+                        statusView.setText("OTA 完成，设备重启中");
+                        emitOta("wifi", data.length, data.length);
+                        emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启");
+                        mainHandler.postDelayed(() -> { if (!isFinishing()) loadLocalDashboard(); }, 9000);
+                        return;
+                    }
+                    // 若板端因 CAN 未停等原因一开始就拒绝（未进入写入），可直接回退蓝牙；否则提示重启后再试
+                    if (!bleReady) {
+                        otaRunning = false;
+                        statusView.setText("OTA 失败: " + err);
+                        emitOtaDone(false, err);
+                        return;
+                    }
+                    emitOta("write", 0, data.length);
+                    statusView.setText("尝试蓝牙 OTA…");
+                    ble.otaStart(data, MainActivity.this);
+                    return;
+                } catch (Exception e) {
+                    otaRunning = false;
+                    final String em = "OTA 异常：" + e.getMessage();
+                    statusView.setText(em);
+                    emitOtaDone(false, em);
+                    return;
+                }
+            }
+            if (!bleReady) {
+                otaRunning = false;
+                emitOtaDone(false, "Wi-Fi 不可达且蓝牙未连接：请先连接板子热点或蓝牙");
+                return;
+            }
+            statusView.setText("蓝牙 OTA 开始中…");
+            ble.otaStart(data, MainActivity.this);
+        }, "p4-wifi-ota").start();
+    }
+
+    private String uploadViaHttpAndGetError(String host, byte[] data) {
+        try {
+            String head = "--P4CANOTA\r\nContent-Disposition: form-data; name=\"update\"; filename=\"firmware.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+            String tail = "\r\n--P4CANOTA--\r\n";
+            byte[] h = head.getBytes(StandardCharsets.UTF_8), t = tail.getBytes(StandardCharsets.UTF_8);
+            final long total = h.length + data.length + t.length;
+            java.net.HttpURLConnection c = wifiConnectionTo(host, "/update", "POST", null, null, 6000, 240000);
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=P4CANOTA");
+            c.setRequestProperty("Connection", "close");
+            c.setFixedLengthStreamingMode((int) total);
+            c.setDoOutput(true);
+            java.io.OutputStream os = c.getOutputStream();
+            os.write(h);
+            final int chunk = 8192;
+            long written = 0, lastEmit = 0;
+            for (int off = 0; off < data.length; off += chunk) {
+                int n = Math.min(chunk, data.length - off);
+                os.write(data, off, n);
+                written += n;
+                if (written - lastEmit >= 32768 || written == data.length) {
+                    lastEmit = written;
+                    final long fw = written;
+                    mainHandler.post(() -> { emitOta("wifi", fw, data.length); statusView.setText("Wi-Fi OTA: " + (fw * 100 / data.length) + "%"); });
+                }
+            }
+            os.write(t);
+            os.flush();
+            os.close();
+            int code = c.getResponseCode();
+            String body = "";
+            try (InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream()) {
+                if (is != null) {
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096]; int n;
+                    while ((n = is.read(buf)) > 0 && bo.size() < 8192) bo.write(buf, 0, n);
+                    body = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+                }
+            } finally {
+                c.disconnect();
+            }
+            try {
+                JSONObject o = new JSONObject(body);
+                if (code == 200 && o.optBoolean("ok", false)) return null;
+                return "Wi-Fi OTA 被板端拒绝：" + o.optString("error", "HTTP " + code) + "（阶段 " + o.optString("stage", "") + "）";
+            } catch (Exception e) {
+                return "Wi-Fi OTA 响应异常（HTTP " + code + "）";
+            }
+        } catch (Exception e) {
+            return "Wi-Fi OTA 连接失败：" + (e.getMessage() != null ? e.getMessage() : "网络错误");
+        }
+    }
+
     @Override
     public void onOtaProgress(int written, int total) {
         if (total > 0) statusView.setText("蓝牙 OTA: " + (written * 100 / total) + "% (" + written + "/" + total + ")");
@@ -1506,19 +1621,25 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
     // ── 固件升级（蓝牙 OTA）────────────────────────────────────────────────
     private void onOtaButton() {
-        if (!bleReady) {
-            toast("请先连接蓝牙再升级固件");
-            showScanDialog();
-            return;
-        }
         if (otaRunning) {
             toast("固件升级正在进行中");
             return;
         }
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        startActivityForResult(intent, REQ_OTA_FILE);
+        toast("正在检测板子连接…");
+        new Thread(() -> {
+            final boolean canNet = bleReady || wifiProbe(wifiHost());
+            mainHandler.post(() -> {
+                if (!canNet) {
+                    toast("请先连接板子 Wi-Fi 热点或蓝牙再升级固件");
+                    showScanDialog();
+                    return;
+                }
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                startActivityForResult(intent, REQ_OTA_FILE);
+            });
+        }, "p4-ota-precheck").start();
     }
 
     private void handlePickedFirmware(Uri uri) {
@@ -1539,17 +1660,13 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 return;
             }
             new AlertDialog.Builder(this)
-                    .setTitle("蓝牙刷写固件")
+                    .setTitle("固件升级")
                     .setMessage("固件大小: " + data.length + " 字节\n\n" +
-                            "注意：\n1. 请确认固件对应板载无线模块（P4+C6 请选 C6 版本）。\n" +
-                            "2. 刷写约需数分钟，请保持手机亮屏并靠近板子。\n" +
-                            "3. 完成后板子自动重启，配置保留。\n\n开始升级？")
+                            "1. 自动优先使用 Wi-Fi 直连刷写，失败回退蓝牙。\n" +
+                            "2. 确认固件匹配板载无线模块（P4+C6 选 C6 固件）。\n" +
+                            "3. 刷写期间保持手机亮屏、靠近板子；完成后板子自动重启。\n\n开始升级？")
                     .setNegativeButton("取消", null)
-                    .setPositiveButton("开始升级", (d, w) -> {
-                        otaRunning = true;
-                        statusView.setText("OTA 开始中…");
-                        ble.otaStart(data, MainActivity.this);
-                    })
+                    .setPositiveButton("开始升级", (d, w) -> startFirmwareUpload(data, "local-ota.bin"))
                     .show();
         } catch (Exception e) {
             toast("读取固件失败: " + e.getMessage());
@@ -1593,7 +1710,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     }
 
     private void startRemoteUiCheck(boolean manual) {
-        String url = prefs.getString("ui_update_url", DEFAULT_UPDATE_URL);
+        String base = prefs.getString("ui_update_url", DEFAULT_UPDATE_URL);
+        String url = base + (base.contains("?") ? "&" : "?") + "_t=" + System.currentTimeMillis();
         String token = prefs.getString("github_token", "");
         statusView.setText("正在检查界面更新…");
         uiUpdater.fetchRemote(url, token, (bundle, error) -> {
