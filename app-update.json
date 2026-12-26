@@ -1,18 +1,18 @@
 {
   "version": "3.0.0",
   "build": 30000,
-  "notes": "App 2.6.3：OTA Wi-Fi 直连刷写+蓝牙 OTA 流控修复、顶部改为连接方式状态条（蓝牙/Wi-Fi/双通道）、控制/车况/自动化逻辑分组、新图标、界面 JSON 自动热更新。此后日常界面修改只需热更新 JSON，无需重装 IPA/APK。",
+  "notes": "3.0.0：全链路版本统一（固件 v3.0.0-Link / App 3.0.0 build 30000 / 界面 v30000），继承蓝牙串行队列、Wi-Fi 稳定与 OTA 自适应加固。",
   "android": {
-    "name": "P4CAN-Link.Android.v2.6.3.apk",
-    "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/Final-Build/P4CAN-Link.Android.v2.6.3.apk",
-    "sha256": "df2d6cfb2a2b69f072f6087ba7bcaf339c434ceafe384d2fa741438289a796f0",
-    "size": 562956
+    "name": "P4CAN-Link.Android.v3.0.0.apk",
+    "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.0/P4CAN-Link.Android.v3.0.0.apk",
+    "sha256": "5451bcc3fcad0d2b79790ce23f8a43de26df37321360e6ccc50994c7830e0336",
+    "size": 564868
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v2.6.3-unsigned.ipa",
-    "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/Final-Build/P4CAN-Link.iOS.v2.6.3-unsigned.ipa",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/raw/main/Final-Build/P4CAN-Link.iOS.v2.6.3-unsigned.ipa",
-    "sha256": "a5f2ead6ce75f74284ed43f176be74d14d22da7ed252274c47840b91efd37805",
-    "size": 1706781
+    "name": "P4CAN-Link.iOS.v3.0.0-unsigned.ipa",
+    "url": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.0/P4CAN-Link.iOS.v3.0.0-unsigned.ipa",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.0/P4CAN-Link.iOS.v3.0.0-unsigned.ipa",
+    "sha256": "d240f675b04aa87701fec43bc9ad366845c35fc37b00da9cc2a0f88f6986ded0",
+    "size": 1716252
   }
 }
