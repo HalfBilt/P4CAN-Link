@@ -1,0 +1,18 @@
+{
+  "version": "2.6.3",
+  "build": 20,
+  "notes": "App 2.6.3：OTA Wi-Fi 直连刷写+蓝牙 OTA 流控修复、顶部改为连接方式状态条（蓝牙/Wi-Fi/双通道）、控制/车况/自动化逻辑分组、新图标、界面 JSON 自动热更新。此后日常界面修改只需热更新 JSON，无需重装 IPA/APK。",
+  "android": {
+    "name": "P4CAN-Link.Android.v2.6.3.apk",
+    "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/Final-Build/P4CAN-Link.Android.v2.6.3.apk",
+    "sha256": "df2d6cfb2a2b69f072f6087ba7bcaf339c434ceafe384d2fa741438289a796f0",
+    "size": 562956
+  },
+  "ios": {
+    "name": "P4CAN-Link.iOS.v2.6.3-unsigned.ipa",
+    "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/Final-Build/P4CAN-Link.iOS.v2.6.3-unsigned.ipa",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/raw/main/Final-Build/P4CAN-Link.iOS.v2.6.3-unsigned.ipa",
+    "sha256": "a5f2ead6ce75f74284ed43f176be74d14d22da7ed252274c47840b91efd37805",
+    "size": 1706781
+  }
+}
