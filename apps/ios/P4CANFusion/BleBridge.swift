@@ -669,7 +669,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                         continue
                     }
                     // 系统发送缓冲未就绪时等待，避免 CoreBluetooth 静默丢包
-                    if let p = self.peripheral, !p.isReadyToSendWriteWithoutResponse {
+                    if let p = self.peripheral, !p.canSendWriteWithoutResponse {
                         Thread.sleep(forTimeInterval: 0.002)
                         continue
                     }
