@@ -376,6 +376,21 @@ static bool p4BleSetQuick(const String &key, bool on, String &errOut) {
 }
 
 // ── OTA 控制 ────────────────────────────────────────────────────────────────
+// BLE OTA 中止/失败后的安全恢复：如果已暂停三路 CAN 维护态，必须重启板子恢复 CAN。
+static void p4BleOtaAbortAndRecover(const char *notifyLine) {
+  if (notifyLine && notifyLine[0] != '\0') p4BleNotifyLine(notifyLine);
+  if (p4BleOtaActive) {
+    p4BleOtaActive = false;
+    Update.abort();
+  }
+  otaInProgress = false;
+  if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
+  if (canMaintenanceStopped) {
+    vTaskDelay(pdMS_TO_TICKS(150));
+    restartP4CanSafely();
+  }
+}
+
 static void p4BleOtaDrainQueue(bool notifyProgress) {
   if (!p4BleOtaQueue) return;
   P4BleOtaMsg msg;
@@ -390,18 +405,12 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
       continue;
     }
     if ((size_t)p4BleOtaWritten + msg.len > p4BleOtaSize) {
-      p4BleNotifyLine("err ota overflow\n");
-      p4BleOtaActive = false;
-      Update.abort();
-      otaInProgress = false;
+      p4BleOtaAbortAndRecover("err ota overflow\n");
       return;
     }
     const size_t w = Update.write(msg.data, msg.len);
     if (w != msg.len) {
-      p4BleNotifyLine("err ota write\n");
-      p4BleOtaActive = false;
-      Update.abort();
-      otaInProgress = false;
+      p4BleOtaAbortAndRecover("err ota write\n");
       return;
     }
     p4BleOtaCrc = p4BleCrc32Update(p4BleOtaCrc, msg.data, msg.len);
@@ -447,8 +456,8 @@ static void p4BleOtaBegin(const String &args) {
   otaSuccess = false;
   otaSaveLastResultToNvs(false, 0u);
   if (!Update.begin(size, U_FLASH)) {
-    otaInProgress = false;
     p4BleNotifyFmt("err ota begin code=%d\n", (int)Update.getError());
+    p4BleOtaAbortAndRecover(nullptr);
     return;
   }
   if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
@@ -496,20 +505,17 @@ static void p4BleOtaHandle(const String &rest) {
     if (p4BleOtaCrc != p4BleOtaCrcExpected) {
       p4BleNotifyFmt("err ota crc got=%08lx expect=%08lx\n",
                      (unsigned long)p4BleOtaCrc, (unsigned long)p4BleOtaCrcExpected);
-      p4BleOtaActive = false;
-      Update.abort();
-      otaInProgress = false;
       otaSuccess = false;
       otaError = true;
       otaStage = "crc";
       strncpy(otaErrMsg, "OTA CRC mismatch", sizeof(otaErrMsg) - 1);
       otaSaveLastResultToNvs(false, p4BleOtaWritten);
+      p4BleOtaAbortAndRecover(nullptr);
       return;
     }
     if (!Update.end(true)) {
       p4BleNotifyFmt("err ota end code=%d\n", (int)Update.getError());
-      p4BleOtaActive = false;
-      otaInProgress = false;
+      p4BleOtaAbortAndRecover(nullptr);
       return;
     }
     p4BleOtaActive = false;
@@ -525,13 +531,7 @@ static void p4BleOtaHandle(const String &rest) {
     vTaskDelay(pdMS_TO_TICKS(600));
     restartP4CanSafely();
   } else if (cmd == "abort") {
-    if (p4BleOtaActive) {
-      p4BleOtaActive = false;
-      Update.abort();
-      otaInProgress = false;
-    }
-    if (p4BleOtaQueue) xQueueReset(p4BleOtaQueue);
-    p4BleNotifyLine("ok ota abort\n");
+    p4BleOtaAbortAndRecover("ok ota abort\n");
   } else {
     p4BleNotifyLine("err ota cmd\n");
   }
@@ -738,17 +738,13 @@ static void p4BleHandleLine(String line) {
 }
 
 // ── 回调公共实现（与协议栈无关）──────────────────────────────────────────────
+static volatile bool p4BleLinkDownPending = false;
+
 static void p4BleOnLinkDown() {
   p4BleConnected = false;
-  // 断链即回收未完成事务，避免通道被半截请求占住。
-  if (p4BleTxn.active) p4BleTxnReset(false);
-  if (p4BleOtaActive) {
-    p4BleOtaActive = false;
-    Update.abort();
-    otaInProgress = false;
-  }
-  // 重新广播，等待下一次连接。
-  if (BLEDevice::getInitialized()) BLEDevice::startAdvertising();
+  // 仅置标志位，由 p4BleBridgeTask 主循环回收事务、中止 OTA 并重开广播，
+  // 避免在 NimBLE/Bluedroid 回调线程并发释放 p4BleTxn.body 或调用 Update.abort()。
+  p4BleLinkDownPending = true;
 }
 
 static void p4BleOnCmdWrite(BLECharacteristic *c) {
@@ -924,6 +920,15 @@ static void p4BleBridgeTask(void *) {
       const bool hostUp = BLEDevice::getInitialized();
       if (!hostUp && p4BleBridgeStarted) p4BleBridgeTeardown();
     }
+    if (p4BleLinkDownPending) {
+      p4BleLinkDownPending = false;
+      p4BleLineLen = 0;
+      if (p4BleTxn.active) p4BleTxnReset(false);
+      if (p4BleOtaActive || canMaintenanceStopped) {
+        p4BleOtaAbortAndRecover(nullptr);
+      }
+      if (BLEDevice::getInitialized() && !p4BleConnected) BLEDevice::startAdvertising();
+    }
     if (!p4BleBridgeStarted) {
       if (p4NetworkAllowsBle() && !otaInProgress) {
         if (BLEDevice::getInitialized() || BLEDevice::init(P4BLE_DEVICE_NAME)) {
@@ -942,15 +947,11 @@ static void p4BleBridgeTask(void *) {
     // 1) OTA 帧优先处理（刷写期间不让 HTTP 隧道插队）
     if (p4BleOtaActive) {
       p4BleOtaDrainQueue(true);
-      // 30 秒没有任何进度 → 自动放弃，避免半截固件占住 OTA 状态。
       // 45 秒没有任何有效字节写入才算真正停滞（按 App 窗口流控，正常刷写远大于总时长）。
       if (p4BleOtaActive && (uint32_t)(millis() - p4BleOtaLastWriteMs) > 45000u) {
-        p4BleOtaActive = false;
-        Update.abort();
-        otaInProgress = false;
         otaSuccess = false;
         otaSaveLastResultToNvs(false, p4BleOtaWritten);
-        p4BleNotifyLine("err ota timeout\n");
+        p4BleOtaAbortAndRecover("err ota timeout\n");
       }
     }
 
@@ -996,7 +997,7 @@ static void p4BleBridgeStartTask() {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;
   }
-  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 2,
+  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 1,
                               &p4BleBridgeTaskHandle, 0) != pdPASS) {
     p4BleBridgeTaskHandle = nullptr;
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] task create failed");

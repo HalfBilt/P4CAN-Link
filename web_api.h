@@ -7760,9 +7760,7 @@ static bool p4ApplyQuickSet(const String &key, bool on, String &errOut) {
     return true;
   }
   if (key == "doorHz") {
-    doorhazard::Config next = doorHzCfg;
-    next.enabled = on;
-    if (!doorHazardConfigSave(next)) { errOut = "save-failed"; return false; }
+    if (!doorHazardApplyEnabled(on)) { errOut = "save-failed"; return false; }
     return true;
   }
   if (key == "module") {

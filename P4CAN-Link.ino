@@ -80,7 +80,7 @@
 #include "json_writer_arduino.h"
 
 // 上游 v3.35.3 基线 + P4can-No-Reboot 免重启 + 灯光/领航/副驾座椅记忆 + Wi-Fi 稳定性增强
-#define FW_VERSION "v2.5.11-Link"
+#define FW_VERSION "v2.5.12-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -302,6 +302,7 @@ void setup() {
     wifiApBootStart();
     const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) restartP4CanSafely();
+    p4BleBridgeStartTask();
     return;
   }
   P4CAN_SERIAL_PRINTLN("Driver-wake power detected. Starting CAN init immediately...");

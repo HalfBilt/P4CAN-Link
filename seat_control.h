@@ -20,6 +20,10 @@
 #include "seat_control_pure.h"
 #include "seat_lumbar_pure.h"
 
+#ifndef P4_TLSSC_NR_PRIORITY_YIELD
+#define P4_TLSSC_NR_PRIORITY_YIELD(nowMs) (false)
+#endif
+
 #define SEAT_NS            "seat"
 #define SEAT_KEY_AUTO      "auto"
 #define SEAT_KEY_RET       "ret"
@@ -318,6 +322,7 @@ static void seatAutoTriggerLocked(uint32_t now, bool transport, bool parked) {
 static void seatControlService() {
   // 上电 0x331 补发窗口内让路：那几十帧决定车机会不会重启。
   const uint32_t now = (uint32_t)millis();
+  if (P4_TLSSC_NR_PRIORITY_YIELD(now)) return;
   if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, 0) != pdTRUE) return;
 
   const uint32_t epoch = canTxBarrierState.epoch;
