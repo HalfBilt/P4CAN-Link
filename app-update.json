@@ -1,20 +1,20 @@
 {
   "version": "3.0.9",
   "build": 30009,
-  "notes": "3.0.8：上行链路与网络传输优化，Android/iOS 端 index.html 同步；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。如从 3.0.7 之前升级，仍需先 USB 线刷一次带 PSRAM 两阶段 OTA 的固件。",
+  "notes": "3.0.9：新增车辆白色图片资源与 iOS 工程资源引用，板端 /api/state 增加 CAN 总线 txOk/txFail/rxDrop/busErr/busOff/tec/rec 诊断字段，界面同步优化；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.0.8.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/947311449",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.8/P4CAN-Link.Android.v3.0.8.apk",
-    "sha256": "5341ad567e937e89b09490ef150bd373b7a8d725242e368aa070aea1f4174f34",
-    "size": 508280
+    "name": "P4CAN-Link.Android.v3.0.9.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/948459146",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.9/P4CAN-Link.Android.v3.0.9.apk",
+    "sha256": "757f8ccbcc02f731f7f91f9536aca5d0f9d93106fd8a8239d77c1edac427cb80",
+    "size": 532106
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.0.8-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/947311575",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.0.8",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.8/P4CAN-Link.iOS.v3.0.8-unsigned.ipa",
-    "sha256": "372b84baa8d1e3570af5e448c74af9c6d4824dfe02fa08e9551cd0ef14cff98e",
-    "size": 1673650
+    "name": "P4CAN-Link.iOS.v3.0.9-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/948459285",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.0.9",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.9/P4CAN-Link.iOS.v3.0.9-unsigned.ipa",
+    "sha256": "fd089ad295025711613c0c8b90599ca62335b5a4d358a480e53d254f785f1603",
+    "size": 1672710
   }
 }

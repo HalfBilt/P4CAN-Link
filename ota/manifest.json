@@ -1,13 +1,13 @@
 {
-  "version": "v3.0.8",
-  "fwVersion": "v3.0.8-Link",
-  "notes": "3.0.8：上行链路与网络传输优化，Android/iOS 端 index.html 同步；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。如从 3.0.7 之前升级，仍需先 USB 线刷一次带 PSRAM 两阶段 OTA 的固件。",
+  "version": "v3.0.9",
+  "fwVersion": "v3.0.9-Link",
+  "notes": "3.0.9：新增车辆白色图片资源与 iOS 工程资源引用，板端 /api/state 增加 CAN 总线 txOk/txFail/rxDrop/busErr/busOff/tec/rec 诊断字段，界面同步优化；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.8.bin",
-      "size": 1710496,
-      "sha256": "d03bfc20aa75595fcdc56e86790a8eece9a0ed11feb7af95765a33c1e675039e",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.8.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.9.bin",
+      "size": 1710720,
+      "sha256": "7e5552e1b7fd453fd8f692bee78977ac2cceefd134955245b0cc66194fb6db77",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.9.bin"
     }
   ]
 }
