@@ -1,6 +1,6 @@
 {
-  "version": "3.0.9",
-  "build": 30009,
+  "version": "3.0.10",
+  "build": 30010,
   "notes": "3.0.9：新增车辆白色图片资源与 iOS 工程资源引用，板端 /api/state 增加 CAN 总线 txOk/txFail/rxDrop/busErr/busOff/tec/rec 诊断字段，界面同步优化；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.9.apk",

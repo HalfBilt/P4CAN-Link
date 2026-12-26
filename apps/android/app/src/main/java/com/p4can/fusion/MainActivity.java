@@ -235,7 +235,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     String html = injectGlue(uiUpdater.loadHtml());
                     return textResponse(200, "text/html", "no-store", html.getBytes(StandardCharsets.UTF_8));
                 }
-                // 2. 字体走本地 assets，无需蓝牙传输
+                // 2. 静态资源（字体与图片）走本地 assets，无需蓝牙传输
                 if (path.startsWith("/fonts/")) {
                     String asset = "fonts/" + path.substring("/fonts/".length());
                     try {
@@ -243,6 +243,20 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         return new WebResourceResponse("font/woff2", null, 200, "OK",
                                 headers("public, max-age=86400"), new ByteArrayInputStream(data));
                     } catch (Exception ignored) {
+                    }
+                }
+                if (path.endsWith(".webp") || path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".svg")) {
+                    String asset = path.startsWith("/") ? path.substring(1) : path;
+                    if (!asset.contains("..")) {
+                        try {
+                            byte[] data = readAssetBytes(asset);
+                            String mime = path.endsWith(".webp") ? "image/webp"
+                                    : path.endsWith(".png") ? "image/png"
+                                    : path.endsWith(".svg") ? "image/svg+xml" : "image/jpeg";
+                            return new WebResourceResponse(mime, null, 200, "OK",
+                                    headers("public, max-age=86400"), new ByteArrayInputStream(data));
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
                 // 3. 兜底：少数未经 fetch 的本地请求（如下载 CSV、图片）直接同步走蓝牙 HTTP 隧道

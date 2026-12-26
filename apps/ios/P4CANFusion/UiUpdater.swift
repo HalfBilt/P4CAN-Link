@@ -47,7 +47,7 @@ final class UiUpdater {
 
     func currentMeta() -> [String: Any] {
         _ = loadHtml()
-        return cachedMeta ?? ["version": 30009, "logTitle": "内置默认界面"]
+        return cachedMeta ?? ["version": 30010, "logTitle": "内置默认界面"]
     }
 
     func currentVersion() -> Int {

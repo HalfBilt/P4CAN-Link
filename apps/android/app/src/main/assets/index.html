@@ -459,6 +459,14 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 .ble-connected-card .icon svg{width:20px;height:20px}
 .ble-tips{font-size:12px;color:var(--muted);line-height:1.55;padding:4px 6px 0}
 .ble-tips b{color:var(--ink);font-weight:700}
+.adv-fold{border-top:.5px solid var(--line)}
+.adv-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:13.5px;font-weight:600;color:var(--blue);cursor:pointer;user-select:none}
+.adv-fold>summary::-webkit-details-marker{display:none}
+.adv-fold>summary:after{content:"展开 ⌄";font-size:12px;color:var(--muted);font-weight:550}
+.adv-fold[open]>summary:after{content:"收起 ⌃"}
+.adv-fold-body{padding-bottom:6px;border-top:.5px solid var(--line);background:rgba(118,118,128,.03)}
+.qedit-grp{font-size:12.5px;font-weight:650;color:var(--muted);padding:14px 6px 6px}
+.qedit-grp:first-child{padding-top:4px}
 
 </style>
 </head>
@@ -557,55 +565,68 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <button data-cat="drive">动力与温控</button>
   </div>
 
-  <!-- 灯光与车门：车身灯光 + 车门双闪/联动（唯一主入口） -->
+  <!-- 灯光与车门：分组清晰，常用开关置顶 -->
   <div class="cat-panel" data-cat-panel="light">
+    <div class="sec-head" style="padding-top:6px"><div class="sec-title">远光与爆闪</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
     <div class="card">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">车灯与领航</div><div class="card-sub">远光控制、动态刹车灯与后雾灯领航</div></div>
-      <div class="row"><div class="row-main"><div class="row-title">AP 强制远光</div><div class="row-sub">启用后在 Autopilot 内向前推一次拨杆强制远光，再推一次停止并恢复自适应远光</div></div><label class="switch"><input type="checkbox" id="ctlLightAp"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">远光爆闪手势（三连拉 + 长拉）</div><div class="row-sub">3 秒内连拉 3 次左拨杆，松开后再单独长拉约 0.8 秒启动 70ms 远光爆闪；爆闪中单拉一次停止，最长 30 秒自动停止</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeGesture"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">远光爆闪（立即启停）</div><div class="row-sub">手动开启/关闭 70ms 高频远光爆闪（仅当前生效，重启不保留）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeActive"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">喇叭联动远光</div><div class="row-sub">轻按喇叭快速闪 2 下远光，长按连闪，松手立即停止</div></div><label class="switch"><input type="checkbox" id="ctlLightHorn"><span></span></label></div>
-      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">动态刹车灯（0x3E9）</div><div class="seg" id="ctlLightBrakeSeg"><button data-val="0">关闭</button><button data-val="1">轻踩</button><button data-val="2">深踩</button></div></div>
-      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">后雾灯领航模式</div><div class="seg" id="ctlLightPilotSeg"><button data-val="0">关闭</button><button data-val="1">手势 / 一键 20 闪</button><button data-val="2">领航脉冲</button><button data-val="3">领航常亮</button></div></div>
-      <div class="row"><div class="row-main"><div class="row-title">倒车后雾灯照明</div><div class="row-sub">挂入 R 挡时自动通过 0x273 点亮后雾灯辅助照明，退挡自动关闭</div></div><label class="switch"><input type="checkbox" id="ctlLightRevFog"><span></span></label></div>
-      <div class="btn-row" style="padding-top:0"><button class="btn ghost" id="ctlLightFogBurst" style="grid-column:1/-1">触发后雾灯爆闪（20 次）</button></div>
-      <div class="row clickable" data-open-detail="lighting"><div class="row-main"><div class="row-title">灯光模板与发送统计</div><div class="row-sub">查看 0x273 / 0x3E9 模板状态与计数</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row"><div class="row-main"><div class="row-title">AP 强制远光</div><div class="row-sub">AP 下前推拨杆强制远光，再推恢复自动</div></div><label class="switch"><input type="checkbox" id="ctlLightAp"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">喇叭联动远光</div><div class="row-sub">轻按快闪 2 下，长按连闪，松手即停</div></div><label class="switch"><input type="checkbox" id="ctlLightHorn"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">远光爆闪手势</div><div class="row-sub">左拨杆三连拉后长拉 0.8s 启停（最长 30s）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeGesture"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">立即远光爆闪</div><div class="row-sub">手动开关 70ms 高频爆闪（重启不保留）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeActive"><span></span></label></div>
     </div>
-    <div class="status-line" id="ctlLightStatus">读取中…</div>
+
+    <div class="sec-head"><div class="sec-title">刹车灯与后雾灯</div><span class="sec-note">BODY 灯光控制</span></div>
+    <div class="card">
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">动态刹车灯</div><div class="seg" id="ctlLightBrakeSeg"><button data-val="0">关闭</button><button data-val="1">轻踩</button><button data-val="2">深踩</button></div></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">后雾灯领航模式</div><div class="seg" id="ctlLightPilotSeg"><button data-val="0">关闭</button><button data-val="1">手势·20闪</button><button data-val="2">领航脉冲</button><button data-val="3">领航常亮</button></div></div>
+      <div class="row"><div class="row-main"><div class="row-title">倒车后雾灯照明</div><div class="row-sub">挂 R 挡自动点亮后雾灯辅助照明</div></div><label class="switch"><input type="checkbox" id="ctlLightRevFog"><span></span></label></div>
+      <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="ctlLightFogBurst">触发后雾灯 20 闪</button></div>
+      <div class="row clickable" data-open-detail="lighting"><div class="row-main"><div class="row-title">模板状态与发送统计</div><div class="row-sub">0x273 / 0x3E9 就绪与计数详情</div></div><span class="row-val">详情 ›</span></div>
+    </div>
 
     <div class="sec-head"><div class="sec-title">车门联动</div><span class="sec-note">0x3C2 闭环控制</span></div>
     <div class="card">
       <div class="row"><div class="row-main"><div class="row-title">开门自动双闪</div><div class="row-sub" id="autoDoorHzState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoDoorHz"><span></span></label></div>
-      <div class="field"><label>触发车门</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="dhzFL" checked>左前</label><label><input type="checkbox" id="dhzFR" checked>右前</label><label><input type="checkbox" id="dhzRL" checked>左后</label><label><input type="checkbox" id="dhzRR" checked>右后</label></div></div>
-      <div class="field"><label>最短点亮时长</label><div class="seg" id="autoDoorHzHold"><button data-hold="0">关门即灭</button><button data-hold="2">2 秒</button><button data-hold="5">5 秒</button><button data-hold="10">10 秒</button><button data-hold="30">30 秒</button><button data-hold="forever">一直闪</button></div></div>
-      <div class="status-line" id="autoDoorHzDetail">通过原车 0x3C2 双闪按键帧闭环控制，车主手动操作会立即让出控制权。</div>
-      <div class="row" style="border-top:1px solid var(--line)"><div class="row-main"><div class="row-title">开门自动取消</div><div class="row-sub" id="ctlDoorCancelSub">主驾开门时自动取消当前辅助保持状态</div></div><label class="switch"><input type="checkbox" id="ctlDoorCancel"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">开门自动取消</div><div class="row-sub" id="ctlDoorCancelSub">主驾开门时自动取消当前辅助保持状态</div></div><label class="switch"><input type="checkbox" id="ctlDoorCancel"><span></span></label></div>
+      <details class="adv-fold">
+        <summary>双闪触发车门与点亮时长</summary>
+        <div class="adv-fold-body">
+          <div class="field"><label>触发车门</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="dhzFL" checked>左前</label><label><input type="checkbox" id="dhzFR" checked>右前</label><label><input type="checkbox" id="dhzRL" checked>左后</label><label><input type="checkbox" id="dhzRR" checked>右后</label></div></div>
+          <div class="field"><label>最短点亮时长</label><div class="seg" id="autoDoorHzHold"><button data-hold="0">关门即灭</button><button data-hold="2">2 秒</button><button data-hold="5">5 秒</button><button data-hold="10">10 秒</button><button data-hold="30">30 秒</button><button data-hold="forever">一直闪</button></div></div>
+          <div class="status-line" id="autoDoorHzDetail">通过原车 0x3C2 双闪按键帧闭环控制，车主手动操作会立即让出控制权。</div>
+        </div>
+      </details>
     </div>
   </div>
 
-  <!-- 座椅：主/副驾四轴 + 主/副驾四向腰托 + 两档记忆 -->
+  <!-- 座椅：一键记忆置顶，四轴+四向腰托紧随，原始坐标折叠 -->
   <div class="cat-panel" data-cat-panel="seat" hidden>
     <div class="seg seat-tabs" id="seatSideSeg"><button data-side="R" class="on">副驾座椅</button><button data-side="L">主驾座椅</button></div>
     <div class="card seat-status-card">
-      <div class="seat-sensor" id="seatSensor"></div>
-      <div class="status-line" id="seatActionLine" style="padding-top:0">读取中…</div>
-      <div class="seat-axes">
-        <div class="seat-axis-row"><b>当前位置（轨 / 背 / 高 / 倾）</b><span id="seatCurAxes">--</span></div>
-        <div class="seat-axis-row"><b>已存有人位</b><span id="seatOccAxes">未保存</span></div>
-        <div class="seat-axis-row"><b>已存无人位</b><span id="seatUnoccAxes">未保存</span></div>
-        <div class="seat-axis-row"><b>发送成功 / 失败 · 让行</b><span id="seatTxStats">--</span></div>
-      </div>
-      <div class="row" style="border-top:1px solid var(--line)"><div class="row-main"><div class="row-title">自动便利进出（副驾）</div><div class="row-sub">检测到副驾有人且系好安全带后，自动调至有人位置（仅 P 挡动作）</div></div><label class="switch"><input type="checkbox" id="seatAuto"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">离座且解带自动回无人位</div><div class="row-sub">P 挡静止、无人且解开安全带 1.5 秒后自动回到无人位置</div></div><label class="switch"><input type="checkbox" id="seatReturn"><span></span></label></div>
-      <div class="btn-row">
+      <div class="btn-row" style="padding-bottom:8px">
         <button class="btn primary" id="seatRecallOcc">恢复有人位</button>
         <button class="btn primary" id="seatRecallUnocc">恢复无人位</button>
-        <button class="btn" id="seatSaveOcc">保存为有人位</button>
-        <button class="btn" id="seatSaveUnocc">保存为无人位</button>
-        <button class="btn danger" id="seatStop" style="flex-basis:100%">停止调节</button>
+        <button class="btn" id="seatSaveOcc">存为有人位</button>
+        <button class="btn" id="seatSaveUnocc">存为无人位</button>
+        <button class="btn danger" id="seatStop" style="flex-basis:100%">立即停止移动</button>
       </div>
+      <div class="row"><div class="row-main"><div class="row-title">副驾自动便利进出</div><div class="row-sub">P 挡有人且系带后自动调至有人位</div></div><label class="switch"><input type="checkbox" id="seatAuto"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">离座自动回无人位</div><div class="row-sub">P 挡无人且解带 1.5s 后回无人位</div></div><label class="switch"><input type="checkbox" id="seatReturn"><span></span></label></div>
+      <details class="adv-fold">
+        <summary>传感器状态与坐标详情</summary>
+        <div class="adv-fold-body">
+          <div class="seat-sensor" id="seatSensor" style="padding-top:10px"></div>
+          <div class="status-line" id="seatActionLine" style="padding-top:0">读取中…</div>
+          <div class="seat-axes">
+            <div class="seat-axis-row"><b>当前位置（轨 / 背 / 高 / 倾）</b><span id="seatCurAxes">--</span></div>
+            <div class="seat-axis-row"><b>已存有人位</b><span id="seatOccAxes">未保存</span></div>
+            <div class="seat-axis-row"><b>已存无人位</b><span id="seatUnoccAxes">未保存</span></div>
+            <div class="seat-axis-row"><b>发送成功 / 失败 · 让行</b><span id="seatTxStats">--</span></div>
+          </div>
+        </div>
+      </details>
     </div>
-    <div class="sec-head"><div class="sec-title">手动微调（按住移动）</div><div class="sec-note">0x4F3 · 松手即停</div></div>
+    <div class="sec-head"><div class="sec-title">手动微调（按住移动）</div><div class="sec-note">松手即停 · 实体键优先</div></div>
     <div class="card">
       <div class="jog-grid">
         <div class="jog-box"><div class="jog-label">前后导轨</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="fwd">向前</button><button class="jog-btn" data-seat-mask="back">向后</button></div></div>
@@ -619,21 +640,22 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
           <button class="jog-btn" data-seat-mask="lumbarUp">上</button><button class="jog-btn" data-seat-mask="lumbarDown">下</button><button class="jog-btn" data-seat-mask="lumbarOut">顶出</button><button class="jog-btn" data-seat-mask="lumbarIn">收回</button>
         </div>
       </div>
-      <div class="seat-hint">使用流程：先按住方向键把座椅调到目标位置，点「保存为无人位」或「保存为有人位」；恢复时点对应按钮即可自动闭环移动。随时操作车内实体座椅按键，本功能会立即让出控制权并停止发送。</div>
+      <div class="seat-hint">调到满意位置后点上方「存为有人位/无人位」即可一键恢复；操作车内实体按键会自动让行停止。</div>
     </div>
   </div>
 
-  <!-- 动力与温控：踏板动力 / 电池预热 -->
+  <!-- 动力与温控 -->
   <div class="cat-panel" data-cat-panel="drive" hidden>
+    <div class="sec-head" style="padding-top:6px"><div class="sec-title">踏板与动能回收</div></div>
     <div class="card">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">踏板与动力响应</div><div class="card-sub">加速踏板映射与动能回收策略</div></div>
-      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">踏板映射</div><div class="seg" id="ctlPedalMap"><button data-val="STOCK">原厂</button><button data-val="CHILL">舒适</button><button data-val="SPORT">运动</button><button data-val="PERFORMANCE">性能</button></div></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">加速踏板映射</div><div class="seg" id="ctlPedalMap"><button data-val="STOCK">原厂</button><button data-val="CHILL">舒适</button><button data-val="SPORT">运动</button><button data-val="PERFORMANCE">性能</button></div></div>
       <div class="row"><div class="row-main"><div class="row-title">AP 驾驶模式 / 动能回收</div><div class="row-sub" id="ctlApDriveSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlApDrive"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">AP 动能回收强度</div><div class="seg" id="ctlApRegenSeg"><button data-val="STANDARD">标准</button><button data-val="REDUCED">减弱</button><button data-val="MINIMAL">最小</button></div></div>
       <div class="status-line" id="ctlDriveStatus"></div>
     </div>
+    <div class="sec-head"><div class="sec-title">电池温控</div></div>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">电池预热</div><div class="row-sub" id="autoPreheatState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoPreheat"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">主动电池预热</div><div class="row-sub" id="autoPreheatState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoPreheat"><span></span></label></div>
       <div class="field"><label>目标温度（20.0 ~ 50.0 °C）</label><div style="display:flex;gap:8px"><input class="input" id="autoPreheatTarget" type="number" min="20" max="50" step="0.5"><button class="btn sm" id="autoPreheatSave">保存目标</button></div></div>
       <div class="row clickable" data-open-detail="preheat"><div class="row-main"><div class="row-title">预热状态与发送统计</div><div class="row-sub">电池均温 · 加热功率 · 冷却液流量</div></div><span class="row-val">详情 ›</span></div>
     </div>
@@ -646,120 +668,157 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="page-title">实时车况</div>
     <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px"><span class="sec-note" id="carLive" style="color:var(--green)">● 实时更新</span><button class="btn sm ghost" id="carRefresh">刷新</button></div>
   </div>
-
-  <div class="card">
-    <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池状态</div></div>
-    <div class="batt-stats">
-      <div class="batt-stat"><div class="v" id="carSoc">--</div><div class="k">剩余电量</div></div>
-      <div class="batt-stat"><div class="v" id="carRange">--</div><div class="k">预计续航</div></div>
-      <div class="batt-stat"><div class="v" id="carBattTemp">--</div><div class="k">电池均温</div></div>
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 16px 10px;gap:10px">
-      <div style="font-size:13px;font-weight:700">电池温度曲线</div>
-      <div class="seg" style="width:150px;padding:3px"><button data-hist="30" class="on">30 分钟</button><button data-hist="60">1 小时</button></div>
-    </div>
-    <div class="hist-wrap"><svg class="hist-svg" id="carHistSvg" viewBox="0 0 320 132" preserveAspectRatio="none"></svg><div class="hist-note" id="carHistNote">等待温度样本…</div></div>
+  <div class="seg" id="carPills" style="margin-bottom:12px">
+    <button data-car-tab="overview" class="on">日常概览</button>
+    <button data-car-tab="detail">深度遥测</button>
   </div>
 
-  <div class="card">
-    <div class="card-pad" style="padding-bottom:4px"><div class="card-title">充电状态</div><div class="card-sub" id="carChargeSub">CAN 只读</div></div>
-    <div class="kv"><b>充电功率（当前 / 最大 AC）</b><span id="carChgPower">--</span></div>
-    <div class="kv"><b>充电限流 / 终止 SOC</b><span id="carChgLimit">--</span></div>
-    <div class="chips" id="carChips"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池详情</div></div>
-    <div class="kv"><b>电池健康 SoH</b><span id="carSoh">--</span></div>
-    <div class="kv"><b>满充 / 剩余能量</b><span id="carEnergy">--</span></div>
-    <div class="kv"><b>高压电压 / 电流</b><span id="carHv">--</span></div>
-    <div class="kv"><b>电池功率</b><span id="carPower">--</span></div>
-    <div class="kv"><b>电芯压差</b><span id="carCell">--</span></div>
-    <div class="kv"><b>电池加热</b><span id="carHeat">--</span></div>
-    <div class="field" style="padding-top:12px"><label>满充参考容量 BoL · <span id="carBolMode">--</span></label>
-      <div style="display:flex;gap:8px"><input class="input" id="carBolInput" type="number" inputmode="decimal" min="30" max="150" step="0.1" placeholder="手动校准 kWh（30~150，留空自动）"><button class="btn primary sm" id="carBolSet">标定</button><button class="btn sm" id="carBolAuto">自动</button></div>
+  <div class="car-panel" data-car-panel="overview">
+    <div class="card">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池状态</div></div>
+      <div class="batt-stats">
+        <div class="batt-stat"><div class="v" id="carSoc">--</div><div class="k">剩余电量</div></div>
+        <div class="batt-stat"><div class="v" id="carRange">--</div><div class="k">预计续航</div></div>
+        <div class="batt-stat"><div class="v" id="carBattTemp">--</div><div class="k">电池均温</div></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 16px 10px;gap:10px">
+        <div style="font-size:13px;font-weight:700">电池温度曲线</div>
+        <div class="seg" style="width:150px;padding:3px"><button data-hist="30" class="on">30 分钟</button><button data-hist="60">1 小时</button></div>
+      </div>
+      <div class="hist-wrap"><svg class="hist-svg" id="carHistSvg" viewBox="0 0 320 132" preserveAspectRatio="none"></svg><div class="hist-note" id="carHistNote">等待温度样本…</div></div>
     </div>
-    <div class="status-line" id="carBolMsg" style="min-height:16px"></div>
-  </div>
 
-  <div class="card">
-    <div class="card-pad" style="padding-bottom:4px"><div class="card-title">能耗与热管理</div></div>
-    <div class="kv"><b>额定能耗（UI_ratedWHpM）</b><span id="carRatedWh">--</span></div>
-    <div class="kv"><b>理想续航（UI_idealRange）</b><span id="carIdealRange">--</span></div>
-    <div class="kv"><b>可用能量 uSOE</b><span id="carUsoe">--</span></div>
-    <div class="kv"><b>距充满还需（0x352）</b><span id="carToCharge">--</span></div>
-    <div class="kv"><b>热管理散热 / 冷却液流量</b><span id="carThermal">--</span></div>
-    <div class="kv"><b>进液目标温度（冷 / 热 / 被动）</b><span id="carInlet">--</span></div>
-  </div>
-
-  <div class="card tire-card">
-    <div class="tire-head">
-      <div><div class="card-title">轮胎压力</div><div class="card-sub">四轮实时胎压与胎温 · 低于 2.50 bar 自动提醒</div></div>
-      <button class="btn sm" id="carTireUnit">bar ⌄</button>
+    <div class="card tire-card" style="margin-top:12px">
+      <div class="tire-head">
+        <div><div class="card-title">轮胎压力</div><div class="card-sub">四轮实时胎压与胎温 · 低于 2.50 bar 自动提醒</div></div>
+        <button class="btn sm" id="carTireUnit">bar ⌄</button>
+      </div>
+      <div class="tire-grid">
+        <div class="tire"><div class="tire-top"><span class="k">左前</span><span class="pos">FL</span></div><div class="v" id="carTireFL">--</div><div class="t">--</div></div>
+        <div class="tire"><div class="tire-top"><span class="k">右前</span><span class="pos">FR</span></div><div class="v" id="carTireFR">--</div><div class="t">--</div></div>
+        <div class="tire"><div class="tire-top"><span class="k">左后</span><span class="pos">RL</span></div><div class="v" id="carTireRL">--</div><div class="t">--</div></div>
+        <div class="tire"><div class="tire-top"><span class="k">右后</span><span class="pos">RR</span></div><div class="v" id="carTireRR">--</div><div class="t">--</div></div>
+      </div>
     </div>
-    <div class="tire-grid">
-      <div class="tire"><div class="tire-top"><span class="k">左前</span><span class="pos">FL</span></div><div class="v" id="carTireFL">--</div><div class="t">--</div></div>
-      <div class="tire"><div class="tire-top"><span class="k">右前</span><span class="pos">FR</span></div><div class="v" id="carTireFR">--</div><div class="t">--</div></div>
-      <div class="tire"><div class="tire-top"><span class="k">左后</span><span class="pos">RL</span></div><div class="v" id="carTireRL">--</div><div class="t">--</div></div>
-      <div class="tire"><div class="tire-top"><span class="k">右后</span><span class="pos">RR</span></div><div class="v" id="carTireRR">--</div><div class="t">--</div></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">充电状态</div><div class="card-sub" id="carChargeSub">CAN 只读</div></div>
+      <div class="kv"><b>充电功率（当前 / 最大 AC）</b><span id="carChgPower">--</span></div>
+      <div class="kv"><b>充电限流 / 终止 SOC</b><span id="carChgLimit">--</span></div>
+      <div class="chips" id="carChips"></div>
+    </div>
+
+    <div class="card accel-card" style="margin-top:12px">
+      <div class="accel-top">
+        <div><div class="accel-big" id="accelBest">--<small>s</small></div><div class="accel-k">最佳 0-100 km/h 加速成绩</div></div>
+        <button class="btn sm ghost" id="accelReset">清除最佳</button>
+      </div>
+      <div class="accel-grid">
+        <div class="accel-cell"><div class="v" id="accelLast">--</div><div class="k">最近 0-100</div></div>
+        <div class="accel-cell"><div class="v" id="accel60">--</div><div class="k">0-60 km/h</div></div>
+        <div class="accel-cell"><div class="v" id="accelLive">--</div><div class="k">实时计时</div></div>
+      </div>
+      <div class="card-sub" style="margin-top:10px">静止起步自动计时，达 100 km/h 自动停止并保存至板子 NVS。请仅在封闭场地测试。</div>
     </div>
   </div>
 
-  <div class="card accel-card">
-    <div class="accel-top">
-      <div><div class="accel-big" id="accelBest">--<small>s</small></div><div class="accel-k">最佳 0-100 km/h 加速成绩</div></div>
-      <button class="btn sm ghost" id="accelReset">清除最佳</button>
+  <div class="car-panel" data-car-panel="detail" hidden>
+    <div class="card">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池健康与电芯</div></div>
+      <div class="kv"><b>电池健康 SoH</b><span id="carSoh">--</span></div>
+      <div class="kv"><b>满充 / 剩余能量</b><span id="carEnergy">--</span></div>
+      <div class="kv"><b>高压电压 / 电流</b><span id="carHv">--</span></div>
+      <div class="kv"><b>电池功率</b><span id="carPower">--</span></div>
+      <div class="kv"><b>电芯压差</b><span id="carCell">--</span></div>
+      <div class="kv"><b>电池加热</b><span id="carHeat">--</span></div>
+      <details class="adv-fold">
+        <summary>满充参考容量（BoL）手动标定</summary>
+        <div class="adv-fold-body">
+          <div class="field" style="padding-top:12px"><label>当前 BoL 模式 · <span id="carBolMode">--</span></label>
+            <div style="display:flex;gap:8px"><input class="input" id="carBolInput" type="number" inputmode="decimal" min="30" max="150" step="0.1" placeholder="手动校准 kWh（30~150，留空自动）"><button class="btn primary sm" id="carBolSet">标定</button><button class="btn sm" id="carBolAuto">自动</button></div>
+          </div>
+          <div class="status-line" id="carBolMsg" style="min-height:16px"></div>
+        </div>
+      </details>
     </div>
-    <div class="accel-grid">
-      <div class="accel-cell"><div class="v" id="accelLast">--</div><div class="k">最近 0-100</div></div>
-      <div class="accel-cell"><div class="v" id="accel60">--</div><div class="k">0-60 km/h</div></div>
-      <div class="accel-cell"><div class="v" id="accelLive">--</div><div class="k">实时计时</div></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">能耗与热管理</div></div>
+      <div class="kv"><b>额定能耗（UI_ratedWHpM）</b><span id="carRatedWh">--</span></div>
+      <div class="kv"><b>理想续航（UI_idealRange）</b><span id="carIdealRange">--</span></div>
+      <div class="kv"><b>可用能量 uSOE</b><span id="carUsoe">--</span></div>
+      <div class="kv"><b>距充满还需（0x352）</b><span id="carToCharge">--</span></div>
+      <div class="kv"><b>热管理散热 / 冷却液流量</b><span id="carThermal">--</span></div>
+      <div class="kv"><b>进液目标温度（冷 / 热 / 被动）</b><span id="carInlet">--</span></div>
     </div>
-    <div class="card-sub" style="margin-top:10px">从静止起步自动开始计时，达到 100 km/h 自动停止；成绩保存在板子 NVS 中。请仅在封闭场地安全测试。</div>
   </div>
 </main>
 
 <!-- ══════════ 智驾 ══════════ -->
 <main class="page" id="page-auto" data-tab="auto">
   <div class="page-title">智驾</div>
-  <div class="sec-head"><div class="sec-title">核心辅助驾驶</div><span class="sec-note">辅助驾驶与变道控制</span></div>
-  <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">AP 方向盘提醒抑制（Nag Killer）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
-    <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">抑制模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A 标准</button><button data-nagmode="1">B 轻柔</button><button data-nagmode="3">C 响应</button><button data-nagmode="7">H 接管</button></div></div>
-    <div class="status-line" id="autoNagDetail"></div>
-    <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">方向盘提醒抑制详细参数</div><div class="row-sub">方法/波形 · 扭矩右滚轮 · TSL9 序列/输入辅助</div></div><span class="row-val">设置 ›</span></div>
-    <div class="row clickable" data-open-detail="nagh"><div class="row-main"><div class="row-title">人工接管策略（Mode H）</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 策略/阈值 · 视觉救援</div></div><span class="row-val">设置 ›</span></div>
-  </div>
-  <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">连续 AP（变道后自动续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
-    <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">续接触发方式</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
-  </div>
-  <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
-    <div class="btn-row" style="padding-top:0"><button class="btn ghost" id="autoSmartShiftPreset">应用平顺预设（smooth）</button></div>
-    <div class="row clickable" data-open-detail="smartshift"><div class="row-main"><div class="row-title">SmartShift 换挡门限与方式</div><div class="row-sub">安全带/刹车门 · 协议 · 滚轮/转向换挡</div></div><span class="row-val">设置 ›</span></div>
-  </div>
-  <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">自动转向灯</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
-    <div class="field"><label>触发延迟（毫秒，0~30000）</label><div style="display:flex;gap:8px"><input class="input" id="autoBlinkDelay" type="number" min="0" max="30000" step="100"><button class="btn sm" id="autoBlinkSave">保存</button></div></div>
-    <div class="row clickable" data-open-detail="blink"><div class="row-main"><div class="row-title">自动转向灯详细参数</div><div class="row-sub">NOA 稳定时间 · 取消暂停 · 发送模式</div></div><span class="row-val">设置 ›</span></div>
-  </div>
-  <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">TLSSC 免重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
-    <div class="row"><div class="row-main"><div class="row-title">红绿灯召唤（TLSSC）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
-    <div class="row"><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
-    <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
-    <div class="btn-row" style="padding-top:0"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
-    <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">TLSSC 高速门控与 NOA 屏蔽</div><div class="row-sub">0x331 回放策略与统计详情</div></div><span class="row-val">设置 ›</span></div>
+  <div class="seg" id="autoPills" style="margin-bottom:12px">
+    <button data-auto-tab="core" class="on">常用智驾</button>
+    <button data-auto-tab="summon">召唤与红绿灯</button>
+    <button data-auto-tab="adv">进阶注入</button>
   </div>
 
-  <div class="sec-head"><div class="sec-title">进阶辅助与监测</div><span class="sec-note">监测 / 变道 / 注入策略</span></div>
-  <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
-    <div class="row clickable" data-open-detail="dms"><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
-    <div class="row clickable" data-open-detail="lane"><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 全路况/盲区</div></div><span class="row-val">设置 ›</span></div>
-    <div class="row clickable" data-open-detail="vision"><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
-    <div class="row clickable" data-open-detail="r79"><div class="row-main"><div class="row-title">R79 模式</div><div class="row-sub">HW3 · bit18 · Mode1 等待/重注 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
+  <!-- 常用智驾：95% 日常开关与模式都在这一屏 -->
+  <div class="auto-panel" data-auto-panel="core">
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">AP 方向盘提醒抑制（Nag Killer）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">抑制模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A 标准</button><button data-nagmode="1">B 轻柔</button><button data-nagmode="3">C 响应</button><button data-nagmode="7">H 接管</button></div></div>
+      <div class="status-line" id="autoNagDetail"></div>
+      <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">详细参数与波形设置</div><div class="row-sub">扭矩/TSL9 方法 · 右滚轮 · 零速暂停</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="nagh"><div class="row-main"><div class="row-title">人工接管策略（Mode H）</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 阈值</div></div><span class="row-val">设置 ›</span></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">连续 AP（变道后自动续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">续接触发方式</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">自动转向灯</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
+      <details class="adv-fold">
+        <summary>触发延迟与详细参数</summary>
+        <div class="adv-fold-body">
+          <div class="field" style="padding-top:10px"><label>触发延迟（毫秒，0~30000）</label><div style="display:flex;gap:8px"><input class="input" id="autoBlinkDelay" type="number" min="0" max="30000" step="100"><button class="btn sm" id="autoBlinkSave">保存</button></div></div>
+          <div class="row clickable" data-open-detail="blink"><div class="row-main"><div class="row-title">更多转向灯参数</div><div class="row-sub">NOA 稳定时间 · 取消暂停 · 发送模式</div></div><span class="row-val">设置 ›</span></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
+      <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoSmartShiftPreset">应用平顺预设（smooth）</button></div>
+      <div class="row clickable" data-open-detail="smartshift"><div class="row-main"><div class="row-title">换挡门限与方式设置</div><div class="row-sub">安全带/刹车门 · 协议 · 滚轮/转向换挡</div></div><span class="row-val">设置 ›</span></div>
+    </div>
+  </div>
+
+  <!-- 召唤与红绿灯 -->
+  <div class="auto-panel" data-auto-panel="summon" hidden>
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">TLSSC 免重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">红绿灯召唤（TLSSC）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
+      <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
+      <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">TLSSC 高速门控与 NOA 屏蔽</div><div class="row-sub">0x331 回放策略与统计详情</div></div><span class="row-val">设置 ›</span></div>
+    </div>
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
+      <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
+    </div>
+  </div>
+
+  <!-- 进阶注入与监测 -->
+  <div class="auto-panel" data-auto-panel="adv" hidden>
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
+      <div class="row clickable" data-open-detail="dms"><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row clickable" data-open-detail="lane"><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 全路况/盲区</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="vision"><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="r79"><div class="row-main"><div class="row-title">R79 模式</div><div class="row-sub">HW3 · bit18 · Mode1 等待/重注 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
+    </div>
   </div>
 </main>
 
@@ -1366,8 +1425,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.9') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.9') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.10') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.10') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1478,15 +1537,25 @@ async function loadDrive() {
    总览 / 快捷控制
    ══════════════════════════════════════════════════════════════════════════ */
 const QUICK_META = {
-  tlssc: { title: 'TLSSC 免重启', icon: 'shield', cls: '' },
-  blinkA: { title: '自动转向灯', icon: 'turn', cls: 'amber' },
-  preheat: { title: '电池预热', icon: 'heat', cls: 'green' },
-  brake: { title: '动态刹车灯', icon: 'brake', cls: 'red' },
-  horn: { title: '喇叭联动远光', icon: 'horn', cls: '' },
-  revfog: { title: '倒车后雾灯', icon: 'fog', cls: 'purple' },
-  smartshift: { title: '自动换挡', icon: 'gear', cls: '' },
-  nag: { title: '方向盘提醒抑制', icon: 'hand', cls: 'green' },
-  doorHz: { title: '开门自动双闪', icon: 'door', cls: 'amber' }
+  nag: { title: '方向盘提醒抑制', icon: 'hand', cls: 'green', group: '智驾辅助' },
+  contAp: { title: '连续 AP', icon: 'loop', cls: '', group: '智驾辅助' },
+  smartshift: { title: '自动换挡', icon: 'gear', cls: '', group: '智驾辅助' },
+  blinkA: { title: '自动转向灯', icon: 'turn', cls: 'amber', group: '智驾辅助' },
+  tlssc: { title: 'TLSSC 免重启', icon: 'shield', cls: '', group: '智驾辅助' },
+  sru: { title: '无限距离召唤', icon: 'radar', cls: 'purple', group: '智驾辅助' },
+  dms: { title: '驾驶员监测 DMS', icon: 'eye', cls: '', group: '智驾辅助' },
+  doorHz: { title: '开门自动双闪', icon: 'door', cls: 'amber', group: '灯光与车门' },
+  doorCancel: { title: '开门自动取消', icon: 'door', cls: '', group: '灯光与车门' },
+  apBeam: { title: 'AP 强制远光', icon: 'beam', cls: '', group: '灯光与车门' },
+  strobeActive: { title: '远光爆闪', icon: 'flash', cls: 'amber', group: '灯光与车门' },
+  brake: { title: '动态刹车灯', icon: 'brake', cls: 'red', group: '灯光与车门' },
+  horn: { title: '喇叭联动远光', icon: 'horn', cls: '', group: '灯光与车门' },
+  revfog: { title: '倒车后雾灯', icon: 'fog', cls: 'purple', group: '灯光与车门' },
+  fogBurst: { title: '后雾灯 20 闪', icon: 'flash', cls: 'red', group: '灯光与车门', action: true },
+  preheat: { title: '电池预热', icon: 'heat', cls: 'green', group: '动力与温控' },
+  apDrive: { title: 'AP 动能回收', icon: 'regen', cls: 'green', group: '动力与温控' },
+  seatOcc: { title: '副驾有人位', icon: 'seat', cls: '', group: '副驾座椅', action: true },
+  seatUnocc: { title: '副驾无人位', icon: 'seat', cls: 'purple', group: '副驾座椅', action: true }
 };
 const QUICK_ICONS = {
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg>',
@@ -1497,24 +1566,41 @@ const QUICK_ICONS = {
   fog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h9a3 3 0 0 1 0 6H4zM4 18h12M4 21h8"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 5v14M6 12h6a3 3 0 0 0 3-3V5M15 12h3"/><circle cx="6" cy="5" r="1.6"/><circle cx="18" cy="5" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="19" r="1.6"/></svg>',
   hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6m0-1V4a1.5 1.5 0 0 1 3 0v7m0-2V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 6-6 6s-5-2-6-5l-1-3a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg>',
-  door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V5a2 2 0 0 1 2-2h7l5 4v14M5 21h14M9 21V9h6v12"/><path d="M13 14h.01"/></svg>'
+  door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V5a2 2 0 0 1 2-2h7l5 4v14M5 21h14M9 21V9h6v12"/><path d="M13 14h.01"/></svg>',
+  loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  radar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 1 7 0M5.5 5.5a9.5 9.5 0 0 1 13 0M8.5 15.5a5 5 0 0 0 7 0"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>',
+  beam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6H7a5 5 0 0 0 0 12h3a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z"/><path d="M15 8h6M15 12h6M15 16h6"/></svg>',
+  flash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  regen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><path d="M11 9.5L8.5 12h3l-1 2.5"/></svg>',
+  seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v9a2 2 0 0 0 2 2h7a2 2 0 0 1 2 2v2"/><path d="M7 11h6"/><path d="M5 19h9"/></svg>'
 };
-let quickKeys = ['tlssc', 'blinkA', 'preheat', 'doorHz', 'nag', 'smartshift'];
+let quickKeys = ['nag', 'contAp', 'blinkA', 'tlssc', 'preheat', 'doorHz'];
 try { const saved = JSON.parse(localStorage.getItem('p4fusion.quick') || 'null'); if (Array.isArray(saved) && saved.length >= 1) quickKeys = saved.filter(k => QUICK_META[k]); } catch (e) {}
-if (quickKeys.length < 1) quickKeys = ['tlssc', 'blinkA', 'preheat', 'doorHz'];
+if (quickKeys.length < 1) quickKeys = ['nag', 'contAp', 'blinkA', 'tlssc', 'preheat', 'doorHz'];
 
 function quickState(key) {
   const on = (v) => v ? '已开启' : '已关闭';
   switch (key) {
-    case 'tlssc': return { on: !!(S.tlssc && S.tlssc.enabled), sub: S.tlssc ? (S.tlssc.enabled ? '已开启' : '已关闭') : '读取中…', disabled: false };
+    case 'tlssc': return { on: !!(S.tlssc && S.tlssc.enabled), sub: S.tlssc ? on(S.tlssc.enabled) : '读取中…', disabled: false };
     case 'blinkA': return { on: !!(S.blinkA && S.blinkA.enabled), sub: S.blinkA ? on(S.blinkA.enabled) : '读取中…', disabled: false };
     case 'preheat': return { on: !!(S.preheat && S.preheat.enabled), sub: S.preheat ? (S.preheat.enabled ? ('目标 ' + n0(S.preheat.targetC) + '°C') : '已关闭') : '读取中…', disabled: S.preheat && S.preheat.supported === false };
     case 'brake': return { on: !!(S.lighting && Number(S.lighting.dynamicBrakeMode) > 0), sub: S.lighting ? (Number(S.lighting.dynamicBrakeMode) === 2 ? '深踩触发' : (Number(S.lighting.dynamicBrakeMode) === 1 ? '轻踩触发' : '已关闭')) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
     case 'horn': return { on: !!(S.lighting && S.lighting.hornFlash), sub: S.lighting ? on(S.lighting.hornFlash) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
     case 'revfog': return { on: !!(S.lighting && S.lighting.reverseRearFog), sub: S.lighting ? on(S.lighting.reverseRearFog) : '读取中…', disabled: S.lighting && S.lighting.bodyTxSupported === false };
+    case 'apBeam': return { on: !!(S.lighting && S.lighting.apForcedHighBeam), sub: S.lighting ? on(S.lighting.apForcedHighBeam) : '读取中…', disabled: S.lighting && (S.lighting.bodyTxSupported === false || S.lighting.stalkSupported === false) };
+    case 'strobeActive': return { on: !!(S.lighting && S.lighting.strobeActive), sub: S.lighting ? (S.lighting.strobeActive ? '爆闪中' : '点按启动') : '读取中…', disabled: S.lighting && (S.lighting.bodyTxSupported === false || S.lighting.stalkSupported === false) };
+    case 'fogBurst': return { on: !!(S.lighting && S.lighting.rearFogBurstActive), sub: S.lighting ? (S.lighting.rearFogBurstActive ? '爆闪中…' : '点按触发 20 闪') : '点按触发', disabled: S.lighting && S.lighting.bodyTxSupported === false };
     case 'smartshift': return { on: !!(S.smartshift && S.smartshift.gearAutomationEnabled), sub: S.smartshift ? on(S.smartshift.gearAutomationEnabled) : '读取中…', disabled: S.smartshift && S.smartshift.topologySupported === false };
     case 'nag': return { on: !!(S.nagCfg && S.nagCfg.enabled), sub: S.nagCfg ? (S.nagCfg.enabled ? ('模式 ' + nagModeFull(S.nagCfg)) : '已关闭') : '读取中…', disabled: false };
+    case 'contAp': return { on: !!(S.contAp && S.contAp.enabled), sub: S.contAp ? on(S.contAp.enabled) : '读取中…', disabled: S.contAp && S.contAp.supported === false };
+    case 'dms': return { on: !!(S.dms && S.dms.enabled), sub: S.dms ? on(S.dms.enabled) : '读取中…', disabled: S.dms && S.dms.supported === false };
+    case 'sru': return { on: !!(S.sru && S.sru.enabled), sub: S.sru ? on(S.sru.enabled) : '读取中…', disabled: S.sru && S.sru.supported === false };
     case 'doorHz': return { on: !!(S.doorHz && S.doorHz.enabled), sub: S.doorHz ? on(S.doorHz.enabled) : '读取中…', disabled: false };
+    case 'doorCancel': return { on: !!(S.features && S.features.doorCancel), sub: S.features ? on(S.features.doorCancel) : '读取中…', disabled: S.features && S.features.bodyControlsSupported === false };
+    case 'apDrive': return { on: !!(S.features && S.features.apDriveProfile), sub: S.features ? on(S.features.apDriveProfile) : '读取中…', disabled: S.features && S.features.apDriveProfileSupported === false };
+    case 'seatOcc': return { on: false, sub: (S.seat && S.seat.right && S.seat.right.occSlot && S.seat.right.occSlot.valid) ? '点按一键恢复' : '先在座椅页保存', disabled: S.seat && S.seat.supported === false };
+    case 'seatUnocc': return { on: false, sub: (S.seat && S.seat.right && S.seat.right.unoccSlot && S.seat.right.unoccSlot.valid) ? '点按一键恢复' : '先在座椅页保存', disabled: S.seat && S.seat.supported === false };
   }
   return { on: false, sub: '', disabled: true };
 }
@@ -1536,7 +1622,10 @@ function syncQuickGrid() {
 const FAST_KEYS = {
   tlssc: 'tlssc', blinkA: 'blinkA', preheat: 'preheat',
   brake: 'brake', horn: 'horn', revfog: 'revfog',
-  smartshift: 'smartshift', nag: 'nag', doorHz: 'doorHz'
+  apBeam: 'perm', strobeActive: 'strobeActive',
+  smartshift: 'smartshift', nag: 'nag', contAp: 'contAp',
+  dms: 'dms', sru: 'sru', doorHz: 'doorHz',
+  doorCancel: 'doorCancel', apDrive: 'apDrive'
 };
 function setQuickOptimistic(key, want) {
   switch (key) {
@@ -1546,13 +1635,31 @@ function setQuickOptimistic(key, want) {
     case 'brake': S.lighting = Object.assign({}, S.lighting || {}, { dynamicBrakeMode: want ? 1 : 0 }); break;
     case 'horn': S.lighting = Object.assign({}, S.lighting || {}, { hornFlash: want }); break;
     case 'revfog': S.lighting = Object.assign({}, S.lighting || {}, { reverseRearFog: want }); break;
+    case 'apBeam': S.lighting = Object.assign({}, S.lighting || {}, { apForcedHighBeam: want }); break;
+    case 'strobeActive': S.lighting = Object.assign({}, S.lighting || {}, { strobeActive: want }); break;
     case 'smartshift': S.smartshift = Object.assign({}, S.smartshift || {}, { gearAutomationEnabled: want }); break;
     case 'nag': S.nagCfg = Object.assign({}, S.nagCfg || {}, { enabled: want }); break;
+    case 'contAp': S.contAp = Object.assign({}, S.contAp || {}, { enabled: want }); break;
+    case 'dms': S.dms = Object.assign({}, S.dms || {}, { enabled: want }); break;
+    case 'sru': S.sru = Object.assign({}, S.sru || {}, { enabled: want }); break;
     case 'doorHz': S.doorHz = Object.assign({}, S.doorHz || {}, { enabled: want }); break;
+    case 'doorCancel': S.features = Object.assign({}, S.features || {}, { doorCancel: want }); break;
+    case 'apDrive': S.features = Object.assign({}, S.features || {}, { apDriveProfile: want }); break;
   }
 }
 async function quickToggle(btn, key) {
   if (!btn || btn.classList.contains('disabled') || btn.classList.contains('busy')) return;
+  if (key === 'fogBurst' || key === 'seatOcc' || key === 'seatUnocc') {
+    btn.classList.add('busy');
+    try {
+      if (key === 'fogBurst') { S.lighting = await apiPost('/api/lighting/update?rearFogBurst=1'); renderLighting(); toast('已触发后雾灯 20 闪'); }
+      else if (key === 'seatOcc') { S.seat = await apiPost('/api/seat/action?action=recall&side=R&slot=occ'); renderSeat(); toast('副驾正在移向有人位'); }
+      else if (key === 'seatUnocc') { S.seat = await apiPost('/api/seat/action?action=recall&side=R&slot=unocc'); renderSeat(); toast('副驾正在移向无人位'); }
+      setOffline(false);
+    } catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); }
+    finally { btn.classList.remove('busy'); syncQuickGrid(); }
+    return;
+  }
   const fk = FAST_KEYS[key];
   if (!fk) return;
   const want = !quickState(key).on;
@@ -1786,6 +1893,7 @@ function renderFeatures() {
   const regen = String(f.apDriveProfileRegenName || 'STANDARD').toUpperCase();
   setSeg('ctlApRegenSeg', regen, 'val');
   qsa('#ctlApRegenSeg button').forEach(b => { b.disabled = !apOk; });
+  syncQuickGrid();
 }
 function renderAux() {
   const c = S.contAp, d = S.dms, s = S.summon, r = S.sru;
@@ -1802,6 +1910,7 @@ function renderAux() {
     const stTxt = r.supported === false ? '当前车型不支持' : (!r.enabled ? '已关闭 · 消除车端距离校验' : (r.state === 'active' ? ('生效中 · 手机距离 ' + (r.stockM || 0) + ' m' + (r.goalFresh ? (' · 目标 ' + (r.goalM || 0) + ' m') : '')) : '已开启 · 等待召唤信号'));
     if ($('ctlSruSub')) $('ctlSruSub').textContent = stTxt;
   }
+  syncQuickGrid();
 }
 function renderDrive() {
   const p = S.pedalmap, pr = S.profile || {}, pmOk = pr.pedalMapSupported !== false;
@@ -2533,7 +2642,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '3.0.10') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -2612,10 +2721,18 @@ function renderAppEvent(d) {
 /* ── 快捷控制编辑 sheet ── */
 function openQuickEdit() {
   const keys = Object.keys(QUICK_META);
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">编辑快捷控制</div><div class="card-sub" id="qeditSub">自由勾选需要显示在首页的功能（不限上限，自动铺满排版）</div></div>'
-    + keys.map(k => '<div class="row"><div class="row-main"><div class="row-title">' + esc(QUICK_META[k].title) + '</div></div><label class="switch"><input type="checkbox" data-qedit="' + k + '"' + (quickKeys.includes(k) ? ' checked' : '') + '><span></span></label></div>').join('')
-    + '<div class="btn-row"><button class="btn ghost" id="qeditAll">全选</button><button class="btn primary" id="qeditSave">保存</button></div></div>';
-  openSheet('qedit', '快捷控制', html, () => {
+  const groups = ['智驾辅助', '灯光与车门', '动力与温控', '副驾座椅'];
+  const grpHtml = groups.map(g => {
+    const gKeys = keys.filter(k => QUICK_META[k].group === g);
+    if (!gKeys.length) return '';
+    return '<div class="qedit-grp">' + esc(g) + '</div><div class="card">'
+      + gKeys.map(k => '<div class="row"><div class="row-main"><div class="row-title">' + esc(QUICK_META[k].title) + (QUICK_META[k].action ? ' <span class="tag">一键</span>' : '') + '</div></div><label class="switch"><input type="checkbox" data-qedit="' + k + '"' + (quickKeys.includes(k) ? ' checked' : '') + '><span></span></label></div>').join('')
+      + '</div>';
+  }).join('');
+  const html = '<div class="card-sub" id="qeditSub" style="padding:0 6px 8px">自由勾选需要显示在首页的功能（共 ' + keys.length + ' 项，自动铺满排版）</div>'
+    + grpHtml
+    + '<div class="btn-row" style="padding:14px 2px 4px"><button class="btn ghost" id="qeditAll">全选</button><button class="btn primary" id="qeditSave">保存</button></div>';
+  openSheet('qedit', '编辑快捷控制', html, () => {
     const syncSub = () => {
       const cnt = qsa('input[data-qedit]', $('sheetBody')).filter(x => x.checked).length;
       if ($('qeditSub')) $('qeditSub').textContent = '已选 ' + cnt + ' / ' + keys.length + ' 项 · 自动 2 列铺满排版';
@@ -3339,6 +3456,8 @@ function openDetail(name) {
 function bindStatic() {
   qsa('#tabbar .tab').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
   qsa('#catPills button').forEach(b => { b.onclick = () => { S.cat = b.dataset.cat; qsa('#catPills button').forEach(x => x.classList.toggle('on', x === b)); qsa('.cat-panel').forEach(p => { p.hidden = p.dataset.catPanel !== S.cat; }); refresh(true); }; });
+  qsa('#carPills button').forEach(b => { b.onclick = () => { const k = b.dataset.carTab; qsa('#carPills button').forEach(x => x.classList.toggle('on', x === b)); qsa('.car-panel').forEach(p => { p.hidden = p.dataset.carPanel !== k; }); }; });
+  qsa('#autoPills button').forEach(b => { b.onclick = () => { const k = b.dataset.autoTab; qsa('#autoPills button').forEach(x => x.classList.toggle('on', x === b)); qsa('.auto-panel').forEach(p => { p.hidden = p.dataset.autoPanel !== k; }); }; });
   $('quickEditBtn').onclick = openQuickEdit;
   $('homeBlePill').onclick = () => { if (Native.available) openConnSheet(!S.native.connected && !wifiReachable()); else if (S.offline) { setOffline(false); refresh(true); } else openConnSheet(false); };
   $('devBlePill').onclick = () => openConnSheet(!S.native.connected && !wifiReachable());
@@ -3543,7 +3662,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.9') + ' · UI v' + (S.native.uiVersion || 30009);
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.10') + ' · UI v' + (S.native.uiVersion || 30010);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

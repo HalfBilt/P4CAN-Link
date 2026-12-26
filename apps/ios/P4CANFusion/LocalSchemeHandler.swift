@@ -81,6 +81,20 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
                 return
             }
         }
+        if path.hasSuffix(".webp") || path.hasSuffix(".png") || path.hasSuffix(".jpg") || path.hasSuffix(".jpeg") || path.hasSuffix(".svg") {
+            let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
+            if !trimmed.contains("..") {
+                let ns = trimmed as NSString
+                let base = ns.deletingPathExtension
+                let ext = ns.pathExtension
+                if let fileUrl = Bundle.main.url(forResource: base, withExtension: ext),
+                   let data = try? Data(contentsOf: fileUrl) {
+                    let mime = ext == "webp" ? "image/webp" : (ext == "png" ? "image/png" : (ext == "svg" ? "image/svg+xml" : "image/jpeg"))
+                    respond(urlSchemeTask, status: 200, mime: mime, data: data, cacheControl: "public, max-age=86400")
+                    return
+                }
+            }
+        }
         if path.hasPrefix("/api/"), let bridge = bridge, bridge.ready {
             if isOtaRunning?() == true {
                 let errData = "{\"ok\":false,\"error\":\"ota-active\"}".data(using: .utf8) ?? Data()
