@@ -3,7 +3,7 @@
 面向 **2022 款 Model Y（Model Y Legacy）** 定制的特斯拉 CAN 扩展固件、网页后台与 Android / iOS 双通道 App。  
 硬件平台为 **ESP32-P4 + ESP32-C6**（32 MB Flash，v3.2 板卡），接入车身三路 CAN：`BODY`、`CHASSIS`、`PARTY`。
 
-- **正式版本**：固件 `v3.0.5-Link`（2022 Model Y 精简专版，蓝牙/Wi-Fi/OTA 全面稳定性加固） / App `3.0.5`（Shell 18） / 界面热更新包 `v30005`
+- **正式版本**：固件 `v3.0.6-Link`（2022 Model Y 精简专版，蓝牙/Wi-Fi/OTA 全面稳定性加固） / App `3.0.6`（Shell 18） / 界面热更新包 `v30006`
 - **项目地址**：https://github.com/HalfBilt/P4CAN-Link
 - **开源协议**：GPL-3.0-or-later，详见 [LICENSE](LICENSE) 与 [THIRD_PARTY.md](THIRD_PARTY.md)
 - **适用车型**：2022 款 Model Y（Profile 3，HW3，怀挡拨杆，热泵）
@@ -185,8 +185,8 @@
 
 ### 4.2 安装手机 App
 
-- **Android**：安装 `Final-Build/P4CAN-Link.Android.v3.0.5.apk`（已签名），首次授予蓝牙和附近设备权限，点击「扫描并连接」即可。
-- **iOS**：`Final-Build/P4CAN-Link.iOS.v3.0.5-unsigned.ipa` 为未签名包，使用 Sideloadly / AltStore / 爱思助手等工具用个人 Apple ID 签名安装。
+- **Android**：安装 `Final-Build/P4CAN-Link.Android.v3.0.6.apk`（已签名），首次授予蓝牙和附近设备权限，点击「扫描并连接」即可。
+- **iOS**：`Final-Build/P4CAN-Link.iOS.v3.0.6-unsigned.ipa` 为未签名包，使用 Sideloadly / AltStore / 爱思助手等工具用个人 Apple ID 签名安装。
 
 ---
 

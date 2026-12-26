@@ -4174,7 +4174,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
   if (window.__fusionV22) return; window.__fusionV22 = true;
   var ZH = (document.documentElement.lang || '').toLowerCase().indexOf('zh') === 0;
   var T = ZH ? {
-    seatTitle:'座椅调节与记忆', seatSub:'主驾 / 副驾四轴调节、主驾腰托与两档记忆。按住方向键移动，松手即停；操作实体按键会自动让出控制权。',
+    seatTitle:'座椅调节与记忆', seatSub:'主驾 / 副驾四轴调节、主/副驾四向腰托与两档记忆。按住方向键移动，松手即停；操作实体按键会自动让出控制权。',
     right:'副驾', left:'主驾', tmpl:'模板 0x4F3', seen:'已见', unseen:'未见', restraint:'副驾占位', occ:'有人', unocc:'无人', buckled:'已系安全带', unbuckled:'未系安全带', wait:'等待中',
     cur:'当前位置（轨 / 背 / 高 / 倾）', occSlot:'已存有人位', unoccSlot:'已存无人位', tx:'发送成功 / 失败 · 让行', notSaved:'未保存', waitPos:'等待位置反馈…',
     autoSeat:'自动便利进出（副驾）', autoSeatSub:'有人且系好安全带后自动调至有人位（仅 P 挡）', retSeat:'离座且解带自动回无人位', retSeatSub:'P 挡静止、无人且解开安全带 1.5 秒后自动回位',
@@ -4189,7 +4189,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
     extraHead:'能耗 · 热管理 · 加速计时', rated:'额定能耗 / 理想续航', usoe:'可用能量 uSOE / 距充满', thermal:'热管理（散热 / 冷却液流量）', inlet:'进液目标（冷 / 热 / 被动）', charge:'充电（AC / 最大 / 限流 / 终止 SOC）', accel:'0-100 km/h 加速（最佳 / 最近 / 0-60）',
     enabled:'已开启', disabled:'已关闭', okSaved:'已保存', failed:'操作失败', parkReq:'请先挂入 P 挡', noStalk:'当前车型不支持'
   } : {
-    seatTitle:'Seat Adjust & Memory', seatSub:'Driver / passenger 4-axis adjust, driver lumbar and two memory slots. Hold arrows to move, release to stop.',
+    seatTitle:'Seat Adjust & Memory', seatSub:'Driver / passenger 4-axis adjust, 4-way lumbar and two memory slots. Hold arrows to move, release to stop.',
     right:'Passenger', left:'Driver', tmpl:'Template 0x4F3', seen:'seen', unseen:'not seen', restraint:'Passenger sensor', occ:'Occupied', unocc:'Empty', buckled:'Belt on', unbuckled:'Belt off', wait:'waiting',
     cur:'Current position (track / back / lift / tilt)', occSlot:'Saved occupied slot', unoccSlot:'Saved empty slot', tx:'TX ok / fail · yields', notSaved:'Not saved', waitPos:'Waiting for position...',
     autoSeat:'Passenger auto easy-entry', autoSeatSub:'Occupied + seatbelt on -> recall occupied slot (P gear only)', retSeat:'Return when empty & unbuckled', retSeatSub:'P gear, empty and unbuckled for 1.5 s -> recall empty slot',
@@ -4425,7 +4425,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
     $('fv22SeatSaveOcc').disabled = !supported || !posOk; $('fv22SeatSaveUnocc').disabled = !supported || !posOk;
     $('fv22SeatStop').disabled = !supported;
     document.querySelectorAll('.fv22JogBtn').forEach(function(b){ b.disabled = !supported; });
-    if ($('fv22SeatLumbarWrap')) $('fv22SeatLumbarWrap').hidden = (seatSide !== 'L');
+    if ($('fv22SeatLumbarWrap')) $('fv22SeatLumbarWrap').hidden = false;
   }
   window.fetchSeatMemory = seatFetch;
   buildSeatPanel();
