@@ -1,13 +1,13 @@
 {
-  "version": "v3.0.7",
-  "fwVersion": "v3.0.7-Link",
-  "notes": "3.0.7：固件改为 PSRAM 两阶段 OTA（先在 PSRAM 收满整包，再离线写 Flash，解决 Wi-Fi/蓝牙 OTA 卡 10%）；上传 100% 后需等待约 15–20 秒板端离线写 Flash 并自动重启。首次升级务必先用 USB 线刷本版 FULLFLASH 固件，之后无线 OTA 才会走新逻辑。",
+  "version": "v3.0.8",
+  "fwVersion": "v3.0.8-Link",
+  "notes": "3.0.8：上行链路与网络传输优化，Android/iOS 端 index.html 同步；延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。如从 3.0.7 之前升级，仍需先 USB 线刷一次带 PSRAM 两阶段 OTA 的固件。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.7.bin",
-      "size": 1706576,
-      "sha256": "674feb0af44055df80db3c7b2ca68951e3d46d24e3423728bfad43f7de57d674",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.7.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.8.bin",
+      "size": 1710496,
+      "sha256": "d03bfc20aa75595fcdc56e86790a8eece9a0ed11feb7af95765a33c1e675039e",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.8.bin"
     }
   ]
 }
