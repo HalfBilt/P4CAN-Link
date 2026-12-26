@@ -395,7 +395,12 @@ static void p4BleOtaAbortAndRecover(const char *notifyLine) {
 static void p4BleOtaDrainQueue(bool notifyProgress) {
   if (!p4BleOtaQueue) return;
   P4BleOtaMsg msg;
+  uint32_t writtenFrames = 0;
   while (p4BleOtaActive && xQueueReceive(p4BleOtaQueue, &msg, 0) == pdTRUE) {
+    // ESP32-P4 擦一个 4KB Flash 扇区需 30~100 ms。连续排空 64 帧会占死 Core 0，
+    // 饿死 esp-hosted Wi-Fi / SoftAP 任务，导致「OTA 卡住 -> Wi-Fi 断开」。
+    // 每 2 帧让出 1 tick，保证 Wi-Fi 信标与 BLE 主机任务始终有调度窗口。
+    if ((++writtenFrames % 2u) == 0u) vTaskDelay(1);
     if (msg.offset != p4BleOtaWritten) {
       // 限速发送 expect，避免重传风暴占满通知通道；App 收到后会回退到该偏移重发。
       const uint32_t ms = (uint32_t)millis();
@@ -449,11 +454,9 @@ static void p4BleOtaBegin(const String &args) {
     return;
   }
   if (p4BleTxn.active) p4BleTxnReset(false);
-  bool maintOk = false;
-  for (int attempt = 0; attempt < 4; ++attempt) {
-    if (prepareCanForMaintenance()) { maintOk = true; break; }
-    vTaskDelay(pdMS_TO_TICKS(150));
-  }
+  // 对齐 No-Reboot 基线：维护态只请求一次，避免多次重试在 GATT 回调路径上
+  // 长时间阻塞 BLE 主机任务（prepareCanForMaintenance 内部最长可等 4 秒）。
+  const bool maintOk = prepareCanForMaintenance();
   if (!maintOk) {
     otaSaveLastResultToNvs(false, 0u);
     p4BleNotifyLine("err ota maintenance\n");
@@ -1040,9 +1043,9 @@ static void p4BleBridgeStartTask() {
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] queue alloc failed");
     return;
   }
-  // 优先级 2：高于 webTask(1)，避免网页全量请求把 BLE 命令队列拖死；
-  // 低于 canSup(3)/tlsscNr(3)，不影响防重启优先让行。
-  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 2,
+  // 与 webTask(1) 同优先级：OTA 期间 Update.write() 擦 Flash 会长时间占用 CPU，
+  // 若本任务优先级更高会饿死 Core 0 上的 esp-hosted Wi-Fi 任务导致热点掉线。
+  if (xTaskCreatePinnedToCore(p4BleBridgeTask, "bleBridge", 8192, nullptr, 1,
                               &p4BleBridgeTaskHandle, 0) != pdPASS) {
     p4BleBridgeTaskHandle = nullptr;
     P4CAN_SERIAL_PRINTLN("[BLE-BRIDGE] task create failed");

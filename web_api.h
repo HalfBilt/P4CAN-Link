@@ -3185,7 +3185,8 @@ static void httpOtaUpload() {
     if (up.status == UPLOAD_FILE_START) {
         // WebServer resets this client to 5 s before parsing. Set the payload
         // read's idle timeout here, without changing other HTTP requests.
-        server.client().setTimeout(45000);
+        // 对齐 No-Reboot 基线 30 s；更长只会让卡死的 TCP 连接拖到 App 侧超时。
+        server.client().setTimeout(30000);
         ++otaAttempt;
         otaUploadEnded = false;
         otaInProgress = true;
@@ -3200,28 +3201,14 @@ static void httpOtaUpload() {
         otaErrMsg[0]  = '\0';
         P4CAN_SERIAL_PRINTF("[OTA] Start: %s\n", up.filename.c_str());
 
-        // C6/C5 单射频稳定性保护：禁止休眠、暂停 NAPT 转发并暂停 STA 重连，确保 AP 链路不中断。
-        WiFi.setSleep(false);
-        if (p4UpConnected || p4UpNapt) {
-            WiFi.AP.enableNAPT(false);
-            p4UpNapt = false;
-        }
-        if (p4UpConnecting) {
-            WiFi.disconnect(false, false);
-            p4UpConnecting = false;
-        }
-
-        bool canStopped = false;
-        for (int attempt = 0; attempt < 4 && !canStopped; ++attempt) {
-            canStopped = prepareCanForMaintenance();
-            if (!canStopped) vTaskDelay(pdMS_TO_TICKS(150));
-        }
-        if (!canStopped) {
+        // 对齐 No-Reboot 基线：OTA 期间不碰 Wi-Fi 接口（不 setSleep、不 enableNAPT、
+        // 不 disconnect）。esp-hosted 单射频下这些调用会重置 SoftAP/STA 链路，
+        // 正是「上传中卡死然后 Wi-Fi 断开」的直接原因。
+        if (!prepareCanForMaintenance()) {
             otaRecordFailure("maintenance", "CAN stop not confirmed; OTA refused. Reboot required.", 0);
             otaSaveLastResultToNvs(false, 0u);
             return;
         }
-        vTaskDelay(pdMS_TO_TICKS(2));
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
             otaRecordFailure("begin", Update.getError() ? Update.errorString() : "Update begin failed without an error code", Update.getError());
             P4CAN_SERIAL_PRINTF("[OTA] begin() failed: %s\n", otaErrMsg);

@@ -1,6 +1,6 @@
 {
-  "version": "3.0.1",
-  "build": 30001,
+  "version": "3.0.2",
+  "build": 30002,
   "notes": "3.0.1：抄回 No-Reboot 极简 Wi-Fi 基线（无探针/无扫描/无切模式），修复 BLE 回调阻塞与 Wi-Fi 掉线。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.1.apk",
