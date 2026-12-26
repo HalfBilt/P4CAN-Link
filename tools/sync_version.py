@@ -95,8 +95,8 @@ def main():
                      "          echo \"APP_VERSION=$APP_VERSION\" >> $GITHUB_ENV\n")
         text = text.replace("      - name: Rename APK\n", read_step + "      - name: Rename APK\n", 1)
         text = text.replace("      - name: Package IPA\n", read_step + "      - name: Package IPA\n", 1)
-        text = text.replace('P4CAN-Link.Android.v2.6.3.apk', 'P4CAN-Link.Android.v${APP_VERSION}.apk')
-        text = text.replace('P4CAN-Link.iOS.v2.6.3-unsigned.ipa', 'P4CAN-Link.iOS.v${APP_VERSION}-unsigned.ipa')
+        text = text.replace('P4CAN-Link.Android.v2.6.3.apk', 'P4CAN-Link.Android.v${{ env.APP_VERSION }}.apk')
+        text = text.replace('P4CAN-Link.iOS.v2.6.3-unsigned.ipa', 'P4CAN-Link.iOS.v${{ env.APP_VERSION }}-unsigned.ipa')
         wf.write_bytes(text.encode('utf-8'))
         print('  .github/workflows/build-apps.yml: dynamic version')
 
