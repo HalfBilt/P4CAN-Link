@@ -1,19 +1,19 @@
 {
-  "version": "v3.0.4",
-  "fwVersion": "v3.0.4-Link",
-  "notes": "3.0.4: 对齐官方 P4Link 蓝牙协议与单包流控模型（4e00 UUID、普通 Notify、MTU 247、191B 上限、ENOMEM 重试），修复超时后流解析错位，移除 S3XY 外设避免 BLEDevice::deinit 拆断手机链路。",
+  "version": "v3.0.5",
+  "fwVersion": "v3.0.5-Link",
+  "notes": "3.0.5: 蓝牙 OTA 改 UPDATE_SIZE_UNKNOWN 延迟逐扇区擦除（避免整块擦除卡 16-32s），扇区边界让出 CPU；Wi-Fi OTA 4KB 扇区限速上传与停机重试，修复上传中断与断连。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.4.bin",
-      "size": 1710640,
-      "sha256": "e3c17c3bb404f0a3c50e0e809dc52c4d41eee28bf9fb6bf566d64cc5ba4b5fe6",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.4.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.5.bin",
+      "size": 1704752,
+      "sha256": "fb4b00a3c85eddb5d4e890aa291e1e1abb31975b14a43be202899cbdbf523eb6",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.5.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v3.0.4.bin",
-      "size": 1704944,
-      "sha256": "ddb2d85ccb12149c9c894246afe96c8a491d21b2e7412e06e1e7c4d34708775b",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.4.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v3.0.5.bin",
+      "size": 1699056,
+      "sha256": "71891f3bcf55098862f7e9dc69d49b6f45006597a8836aa0baa4411310f53d66",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v3.0.5.bin"
     }
   ]
 }
