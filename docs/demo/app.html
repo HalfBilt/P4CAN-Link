@@ -536,12 +536,12 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
         <div class="jog-box"><div class="jog-label">整体高度</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="liftUp">升高</button><button class="jog-btn" data-seat-mask="liftDown">降低</button></div></div>
         <div class="jog-box"><div class="jog-label">坐垫倾角</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="tiltUp">抬高</button><button class="jog-btn" data-seat-mask="tiltDown">降低</button></div></div>
       </div>
-      <div class="sec-head" style="padding:8px 16px 2px"><div class="sec-title" style="font-size:14px">腰托</div><div class="sec-note">按住调节</div></div>
-      <div class="lumbar-grid">
-        <button class="jog-btn" data-seat-mask="lumbarUp">上</button><button class="jog-btn" data-seat-mask="lumbarDown">下</button><button class="jog-btn" data-seat-mask="lumbarOut">顶出</button><button class="jog-btn" data-seat-mask="lumbarIn">收回</button>
+      <div id="seatLumbarWrap">
+        <div class="sec-head" style="padding:8px 16px 2px"><div class="sec-title" style="font-size:14px">主驾腰托</div><div class="sec-note">22 款仅主驾配备 · 按住调节</div></div>
+        <div class="lumbar-grid">
+          <button class="jog-btn" data-seat-mask="lumbarUp">上</button><button class="jog-btn" data-seat-mask="lumbarDown">下</button><button class="jog-btn" data-seat-mask="lumbarOut">顶出</button><button class="jog-btn" data-seat-mask="lumbarIn">收回</button>
+        </div>
       </div>
-      <div class="sec-head" style="padding:8px 16px 8px"><div class="sec-title" style="font-size:14px">座椅按摩</div><div class="sec-note">腰托气囊节奏</div></div>
-      <div class="massage-seg"><div class="seg" id="seatMassageSeg"><button data-massage="0">关闭</button><button data-massage="1">深压</button><button data-massage="2">波浪</button><button data-massage="3">揉捏</button><button data-massage="4">脉动</button><button data-massage="5">对角</button></div></div>
       <div class="seat-hint">使用流程：先按住方向键把座椅调到目标位置，点「保存为无人位」或「保存为有人位」；恢复时点对应按钮即可自动闭环移动。随时操作车内实体座椅按键，本功能会立即让出控制权并停止发送。</div>
     </div>
   </div>
@@ -561,9 +561,8 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
       <div class="row clickable" data-open-detail="preheat"><div class="row-main"><div class="row-title">预热状态与发送统计</div><div class="row-sub">电池均温 · 加热功率 · 冷却液流量</div></div><span class="row-val">详情 ›</span></div>
     </div>
     <div class="card">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">外设与地区</div><div class="card-sub">蓝牙扩展按键与地图区域预设</div></div>
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">蓝牙外设</div><div class="card-sub">蓝牙扩展按键管理</div></div>
       <div class="row clickable" data-open-detail="s3xy"><div class="row-main"><div class="row-title">S3XY 蓝牙按钮</div><div class="row-sub">蓝牙主机开关 · 自动回连 · 配对状态 · 扫描/清除</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="country"><div class="row-main"><div class="row-title">国家 / 地图预设</div><div class="row-sub">国家代码覆写 · 地图区域</div></div><span class="row-val">设置 ›</span></div>
     </div>
   </div>
 </main>
@@ -695,12 +694,9 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="card">
     <div class="row"><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
     <div class="row clickable" data-open-detail="dms"><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
-    <div class="row"><div class="row-main"><div class="row-title">ISA 限速提示抑制</div><div class="row-sub" id="ctlIsaSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlIsa"><span></span></label></div>
-    <div class="row clickable" data-open-detail="isa"><div class="row-main"><div class="row-title">ISA 改写路由与发送统计</div><div class="row-sub">改写次数 · 成功/失败</div></div><span class="row-val">详情 ›</span></div>
     <div class="row clickable" data-open-detail="lane"><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 越野/盲区</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-open-detail="vision"><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
     <div class="row clickable" data-open-detail="r79"><div class="row-main"><div class="row-title">R79 模式</div><div class="row-sub">HW3 · bit18 · Mode1 等待/重注 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
-    <div class="row clickable" data-open-detail="fsd"><div class="row-main"><div class="row-title">FSD 可视化</div><div class="row-sub">FSD 注入开关 · AP 期间挂起</div></div><span class="row-val">设置 ›</span></div>
   </div>
 </main>
 
@@ -936,7 +932,7 @@ const DEMO = {
     right: { action: 0, result: 0, posFresh: true, txOk: 5, txFail: 0, yields: 0, lumbarMask: 0, massage: 0, massageStep: 0, massageCycles: 0, pos: { valid: true, track: 120, back: 860, lift: 210, tilt: 420 }, occSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 }, unoccSlot: { valid: false, track: 0, back: 0, lift: 0, tilt: 0 } } },
   features: { ok: true, lab: false, preheat: true, doorCancel: true, bodyControlsSupported: true, advancedEapSupported: true, nagTorqueSupported: true, preheatSupported: true, pedalMapSupported: true, apDriveProfileSupported: true, apDriveProfile: false, apDriveProfileRegenName: 'STANDARD', apDriveProfileRegenRaw: 20, s3xy: false },
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
-  wifi: { ok: true, fwVersion: 'v2.5.11-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
+  wifi: { ok: true, fwVersion: 'v2.6.0-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
   capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
@@ -1232,9 +1228,9 @@ function connModeInfo() {
   const bleOn = !!nat.connected || !!(nat.available && window.__p4bleConnected);
   if (S.demo) return { cls: 'mode-wifi', text: '预览模式 · 模拟数据', btn: '', kind: 'demo' };
   if (!nat.available) return { cls: !S.offline ? 'mode-ble' : 'mode-off', text: !S.offline ? '网页直连 · 已连接板子 HTTP' : '网页未连接板子 · 点右侧重试', btn: !S.offline ? '刷新' : '重试', kind: 'web' };
-  if (bleOn && wifiOn) return { cls: 'mode-both', text: '双通道在线 · Wi-Fi 直连 + 蓝牙（优先 Wi-Fi）', btn: '详情', kind: 'both' };
+  if (bleOn && wifiOn) return { cls: 'mode-both', text: '双通道在线 · Wi-Fi 直连 ' + wifiHostNow() + '（优先）', btn: '详情', kind: 'both' };
   if (wifiOn) return { cls: 'mode-wifi', text: 'Wi-Fi 直连 · ' + wifiHostNow(), btn: '详情', kind: 'wifi' };
-  if (bleOn) return { cls: 'mode-ble', text: '蓝牙连接 · ' + (nat.device || 'P4CAN-Link') + '（蓝牙通道）', btn: '详情', kind: 'ble' };
+  if (bleOn) return { cls: 'mode-ble', text: '蓝牙通道 · ' + (nat.device || 'P4CAN-Link') + '（Wi-Fi 不可用已自动回退）', btn: '详情', kind: 'ble' };
   const st = nat.state || '';
   if (nat.state && /连接|握手|MTU|服务|扫描/.test(st)) return { cls: 'mode-off', text: '正在连接：' + st, btn: '详情', kind: 'connecting' };
   return { cls: 'mode-off', text: '未连接板子 · 可连 Wi-Fi 热点或蓝牙', btn: '连接', kind: 'off' };
@@ -1673,7 +1669,7 @@ function renderAux() {
     $('ctlContApSub').textContent = c.supported === false ? '当前车型不支持' : ((c.enabled ? '已开启' : '已关闭') + ' · ' + (c.methodName || '未设置') + (c.state ? ' · ' + c.state : ''));
   }
   if (d) { setSwitch($('ctlDms'), d.enabled, d.supported === false); $('ctlDmsSub').textContent = d.supported === false ? '当前车型不支持' : ((d.enabled ? '已开启' : '已关闭') + (d.active ? ' · 生效中' : '')); }
-  if (i) { setSwitch($('ctlIsa'), i.enabled, i.supported === false); $('ctlIsaSub').textContent = i.supported === false ? '当前车型不支持' : ((i.enabled ? '已开启' : '已关闭') + (i.active ? ' · 生效中' : '')); }
+  if (i && $('ctlIsa')) { setSwitch($('ctlIsa'), i.enabled, i.supported === false); if ($('ctlIsaSub')) $('ctlIsaSub').textContent = i.supported === false ? '当前车型不支持' : ((i.enabled ? '已开启' : '已关闭') + (i.active ? ' · 生效中' : '')); }
   if (s) { setSwitch($('ctlSummonTlssc'), s.tlssc, false); $('ctlSummonSub').textContent = s.tlssc ? '已开启 · 召唤时保持 TLSSC' : '已关闭'; }
 }
 function renderDrive() {
@@ -1718,8 +1714,7 @@ function renderSeat() {
   $('seatSaveOcc').disabled = !supported || !posOk; $('seatSaveUnocc').disabled = !supported || !posOk;
   $('seatStop').disabled = !supported;
   qsa('.jog-btn').forEach(b => { b.disabled = !supported; });
-  qsa('#seatMassageSeg button').forEach(b => { b.disabled = !supported; });
-  setSeg('seatMassageSeg', sd.massage || 0, 'massage');
+  if ($('seatLumbarWrap')) $('seatLumbarWrap').hidden = (S.seatSide !== 'L');
   syncQuickGrid();
 }
 let seatHoldTimer = 0, seatHoldMask = 0, seatHoldInFlight = false;
@@ -3234,7 +3229,7 @@ function bindStatic() {
   $('ctlContAp').onchange = (e) => fastToggleAction(e.target, 'contAp', optField('contAp', 'enabled'), renderAux);
   qsa('#ctlContApMethod button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/continuous-ap/config?enabled=' + (S.contAp && S.contAp.enabled ? 1 : 0) + '&method=' + b.dataset.val, d => { S.contAp = d; renderAux(); }); });
   $('ctlDms').onchange = (e) => fastToggleAction(e.target, 'dms', optField('dms', 'enabled'), renderAux);
-  $('ctlIsa').onchange = (e) => fastToggleAction(e.target, 'isa', optField('isa', 'enabled'), renderAux);
+  if ($('ctlIsa')) $('ctlIsa').onchange = (e) => fastToggleAction(e.target, 'isa', optField('isa', 'enabled'), renderAux);
   $('ctlSummonTlssc').onchange = (e) => toggleAction(e.target, '/api/summon/tlssc-' + (e.target.checked ? 'enable' : 'disable'), d => { S.summon = d; renderAux(); });
   // drive & smartshift
   const smartRender = () => { renderSmartShift(); renderDrive(); };
@@ -3336,9 +3331,11 @@ function compactToState(d) {
 function applyState(d, full) {
   if (d && d.c === 1) d = compactToState(d);
   if (!d) return;
-  // 板子 STA IP（热点里的新地址）：蓝牙紧凑包 sip / 全量包 uplink.ip
+  // 板子动态 IP 自动跟随：优先 STA IP（sip / uplink.ip），其次切换后的 AP IP（如 100.100.1.1）
   const sip = d.sip || (d.uplink && d.uplink.ip) || '';
+  const apIp = (d.wifi && d.wifi.ip) || '';
   if (sip) notifyBoardIp(sip);
+  else if (apIp && apIp !== '192.168.4.1') notifyBoardIp(apIp);
   if (d.profile) S.profile = Object.assign(S.profile || {}, d.profile);
   if (d.vehicle) S.vehicle = Object.assign(S.vehicle || {}, d.vehicle);
   if (d.board) S.board = Object.assign(S.board || {}, d.board);
