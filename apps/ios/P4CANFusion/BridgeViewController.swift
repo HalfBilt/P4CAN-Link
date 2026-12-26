@@ -45,6 +45,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.90, green: 0.94, blue: 0.99, alpha: 1)
         buildUi()
+        schemeHandler.isOtaRunning = { [weak self] in self?.otaRunning == true }
         wireBridge()
         webViewLoaded = true
         loadDashboard()
@@ -823,8 +824,10 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private func wifiHttp(_ method: String, _ path: String, body: String?, ct: String) -> (Int, Data, String) {
         let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
         guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
+        let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
+        let reqTimeout: TimeInterval = isSlowPath ? 20.0 : 6.0
         var req = URLRequest(url: url)
-        req.timeoutInterval = 6.0
+        req.timeoutInterval = reqTimeout
         req.httpMethod = method
         req.setValue("P4CAN-Link-App/\(appVersionName())", forHTTPHeaderField: "User-Agent")
         if let b = body, !b.isEmpty, method != "GET" {
@@ -842,7 +845,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             sem.signal()
         }
         task.resume()
-        _ = sem.wait(timeout: .now() + 7.0)
+        _ = sem.wait(timeout: .now() + reqTimeout + 1.0)
         return (code, data, mime)
     }
 

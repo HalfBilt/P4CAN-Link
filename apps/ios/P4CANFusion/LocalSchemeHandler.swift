@@ -11,6 +11,7 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
 
     var htmlProvider: () -> String = { "" }
     weak var bridge: BleBridge?
+    var isOtaRunning: (() -> Bool)?
 
     private func isStopped(_ task: WKURLSchemeTask) -> Bool {
         lock.lock()
@@ -81,12 +82,17 @@ final class LocalSchemeHandler: NSObject, WKURLSchemeHandler {
             }
         }
         if path.hasPrefix("/api/"), let bridge = bridge, bridge.ready {
+            if isOtaRunning?() == true {
+                let errData = "{\"ok\":false,\"error\":\"ota-active\"}".data(using: .utf8) ?? Data()
+                respond(urlSchemeTask, status: 503, mime: "application/json", data: errData, cacheControl: "no-store")
+                return
+            }
             let method = urlSchemeTask.request.httpMethod ?? "GET"
             var pathAndQuery = path
             if let q = url.query, !q.isEmpty { pathAndQuery += "?" + q }
             apiQueue.async { [weak self] in
                 guard let self = self else { return }
-                if let r = bridge.http(method, pathAndQuery, body: nil, timeout: 20.0) {
+                if let r = bridge.http(method, pathAndQuery, body: nil, timeout: 25.0) {
                     let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
                     self.respond(urlSchemeTask, status: r.code, mime: mime, data: r.body, cacheControl: "no-store")
                 } else {

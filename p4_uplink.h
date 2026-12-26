@@ -392,6 +392,11 @@ static String p4UpScanJson() {
     n = started;
   }
   if (n == WIFI_SCAN_RUNNING) {
+    if (p4UpUiScanActive && (uint32_t)(millis() - p4UpUiScanStartMs) > 15000u) {
+      WiFi.scanDelete();
+      p4UpUiScanActive = false;
+      return "{\"ok\":true,\"scanning\":false,\"networks\":[]}";
+    }
     p4UpUiScanActive = true;
     return "{\"ok\":true,\"scanning\":true,\"networks\":[]}";
   }
@@ -752,7 +757,7 @@ static uint32_t p4UpLoop() {
   // 启动/手动保存/定时重连触发点
   if (p4UpPending) {
     if (!p4UpManualTrigger && now < P4_UP_BOOT_GRACE_MS) {
-      if (WiFi.getMode() != WIFI_AP) p4UpEnterPureAp();
+      p4UpPauseStaQuietly();
       return 1000u;
     }
     p4UpPending = false;

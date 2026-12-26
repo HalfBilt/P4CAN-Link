@@ -566,7 +566,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 String replyCt = guessReplyType(path);
                 java.net.HttpURLConnection conn = null;
                 try {
-                    conn = wifiConnection(path, method, body, ct, 1500, 6000);
+                    boolean isSlowPath = path != null && (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"));
+                    conn = wifiConnection(path, method, body, ct, 1800, isSlowPath ? 20000 : 6000);
                     if (conn != null) {
                         code = conn.getResponseCode();
                         java.io.InputStream is = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
@@ -1175,6 +1176,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         break;
                     }
                     otaRunning = true;
+                    otaFromJs = true;
                     try {
                         byte[] data = httpDownload(url, githubToken(), "application/octet-stream", expected,
                                 (w, t) -> emitOta("download", w, t));
@@ -1668,8 +1670,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 toast("首字节不是 0xE9，请确认选择的是 OTA 固件 .bin（非 merged 整包）");
                 return;
             }
-            if (data.length > 4 * 1024 * 1024) {
-                toast("固件超过 4MB，看起来是 merged 整包；蓝牙 OTA 请选择 OTA .bin");
+            if (data.length > 5 * 1024 * 1024) {
+                toast("固件超过 5MB，看起来是 merged 整包；蓝牙 OTA 请选择 OTA .bin");
                 return;
             }
             new AlertDialog.Builder(this)

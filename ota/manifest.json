@@ -1,19 +1,19 @@
 {
-  "version": "v2.7.1",
-  "fwVersion": "v2.7.1-Link",
-  "notes": "v2.7.1: 修复板子 Wi-Fi 热点掉线、蓝牙隧道扫描超时、状态不刷新与 OTA 冲突。",
+  "version": "v2.8.0",
+  "fwVersion": "v2.8.0-Link",
+  "notes": "v2.8.0: 借鉴 P4can-Bluetooth 串行队列与首包自适应 OTA，全面加固蓝牙/Wi-Fi/状态刷新稳定性。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.7.1.bin",
-      "size": 1798224,
-      "sha256": "173ba682f2aeba8127e095bfc049ae43603c47cd4e4cee51ec2e512d93a77182",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.7.1.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v2.8.0.bin",
+      "size": 1798448,
+      "sha256": "8ea6adc9bf93cf44584be4ec92b922d42c07adf02d400ec8c59f43811956e9d9",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v2.8.0.bin"
     },
     {
-      "name": "P4CAN-Link.C6.en.OTA.v2.7.1.bin",
-      "size": 1792528,
-      "sha256": "39ba70f7ae7d525e0c409696d037942d01f60e8947c030bc6d311a3e5eb0722c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.7.1.bin"
+      "name": "P4CAN-Link.C6.en.OTA.v2.8.0.bin",
+      "size": 1792736,
+      "sha256": "3d759bc78d5ee3fb9ab0dfda6554164c07133acf35e0bc038b1860a09f187a30",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.en.OTA.v2.8.0.bin"
     }
   ]
 }

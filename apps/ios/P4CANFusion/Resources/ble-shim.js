@@ -232,14 +232,22 @@
     }
   });
 
-  const bleCall = (method, path, body, contentType, timeoutMs) => new Promise((resolve, reject) => {
+  // 借鉴 P4can-Bluetooth：JS 侧严格串行化 BLE 事务，避免后台轮询与用户点击同时起表导致假超时
+  let bleChain = Promise.resolve();
+  const bleEnqueue = (task) => {
+    const run = bleChain.then(task, task);
+    bleChain = run.then(() => {}, () => {});
+    return run;
+  };
+
+  const bleCall = (method, path, body, contentType, timeoutMs) => bleEnqueue(() => new Promise((resolve, reject) => {
     const id = seq++;
     let timer = 0;
     const wrap = (fn) => (v) => { clearTimeout(timer); fn(v); };
     pending.set(id, { resolve: wrap(resolve), reject: wrap(reject), contentType });
     timer = setTimeout(() => {
       if (pending.delete(id)) reject(new Error('ble-tunnel-timeout'));
-    }, timeoutMs || 7000);
+    }, timeoutMs || 10000);
     try {
       const isState = path === '/api/state' || (path.indexOf('/api/state?') === 0 && path.indexOf('full=1') < 0);
       const isCmd = path.indexOf('/api/cmd?') === 0 || path === '/api/cmd';
@@ -253,14 +261,24 @@
         }
         window.P4BLE.cmd(id, line);
       } else {
-        window.P4BLE.request(id, method, path, body == null ? '' : String(body), contentType || '');
+        // 借鉴 P4can-Bluetooth：短表单 POST 直接拼入 URL query 并将 body 置空，绕开 apib 多包分片，单包直达更稳
+        let reqPath = path;
+        let reqBody = body == null ? '' : String(body);
+        const ct = String(contentType || '').toLowerCase();
+        if (method === 'POST' && reqBody && reqBody.length <= 360 &&
+            reqBody.indexOf('\n') < 0 && reqBody.indexOf('\r') < 0 &&
+            (ct.indexOf('application/x-www-form-urlencoded') >= 0 || (!ct && /^[a-zA-Z0-9_%=&.,+\-]+$/.test(reqBody)))) {
+          reqPath = path + (path.indexOf('?') >= 0 ? '&' : '?') + reqBody;
+          reqBody = '';
+        }
+        window.P4BLE.request(id, method, reqPath, reqBody, contentType || '');
       }
     } catch (e) {
       clearTimeout(timer);
       pending.delete(id);
       reject(e);
     }
-  });
+  }));
 
   const bleReady = () => !!window.__p4bleConnected && !!window.P4BLE;
 
@@ -268,7 +286,7 @@
     // 1) Wi-Fi 可达时，所有 /api/*（含状态轮询与快捷命令）优先走 Wi-Fi 直连；
     //    一旦失败立即标记 Wi-Fi 不可达，秒级无感回退到蓝牙通道（后台继续定时重探）。
     if (wifi.reachable && hasNet()) {
-      const wifiTimeout = Math.min(timeoutMs || 6000, 3500);
+      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 20000) : Math.min(timeoutMs || 6000, 5000);
       return wifiCall(method, path, body, contentType, wifiTimeout).catch(() => {
         setReachable(false);
         wifi.lastProbe = 0;

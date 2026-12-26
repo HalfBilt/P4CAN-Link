@@ -190,7 +190,9 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        ready = false
         state("连接失败：\(error?.localizedDescription ?? "未知错误")")
+        post { [weak self] in self?.onDisconnected?() }
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
@@ -267,6 +269,7 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == BleBridge.rspUUID else { return }
         guard let value = characteristic.value, !value.isEmpty else { return }
         feed(value)
     }
@@ -567,7 +570,8 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         httpLock.unlock()
 
         var command = "api \(id) \(method) \(path)"
-        let bodyStr = (body == nil) ? "" : body!
+        // 先剔除 \r\n 再计算 bodyLen，保证实发字节数与声明长度严格一致
+        let bodyStr = (body ?? "").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
         let bodyData = bodyStr.data(using: .utf8) ?? Data()
         if bodyData.count > 8192 {
             httpLock.lock(); httpWaiters.removeValue(forKey: id); httpLock.unlock()
@@ -580,12 +584,11 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         }
         if !bodyStr.isEmpty {
             // 固件在收满 bodyLen 字节后会立即执行，不需要再发 apie。
-            // 按完整 Unicode 标量切分，保证多字节 UTF-8 不被截断，并剔除原始换行符。
+            // 按完整 Unicode 标量切分，保证多字节 UTF-8 不被截断。
             let budget = max(48, min(240, maxWriteLength(true) - 24))
             var chunk = ""
             var chunkBytes = 0
             for ch in bodyStr {
-                if ch == "\n" || ch == "\r" { continue }
                 let s = String(ch)
                 let n = s.utf8.count
                 if chunkBytes + n > budget && !chunk.isEmpty {
@@ -666,7 +669,18 @@ final class BleBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
                 self.post { self.onOtaDone?(false, beginLine ?? "开始超时") }
                 return
             }
-            let payloadMax = min(480, max(16, self.maxWriteLength(false) - 4))
+            // 借鉴 P4can-Bluetooth：首包写入后立即查 ota status 确认推进，若底层静默丢大包则自动减半 payloadMax
+            var payloadMax = min(480, max(16, self.maxWriteLength(false) - 4))
+            for _ in 0..<4 {
+                let n = min(payloadMax, firmware.count)
+                var firstFrame = Data(count: 4 + n)
+                firstFrame.replaceSubrange(4..<(4 + n), with: firmware.subdata(in: 0..<n))
+                _ = self.writeRawNoResp(ota, firstFrame)
+                Thread.sleep(forTimeInterval: 0.08)
+                if self.queryOtaWritten(1.5) > 0 { break }
+                if payloadMax <= 20 { break }
+                payloadMax = max(20, payloadMax / 2)
+            }
             let windowBytes = 8 * 1024
             var failMsg = ""
             var lastProgressPush = Date.distantPast

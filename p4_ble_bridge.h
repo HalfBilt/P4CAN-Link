@@ -155,7 +155,7 @@ static bool p4BleHttpReadLine(WiFiClient &c, String &line, uint32_t deadlineMs) 
 
 static bool p4BleHttpRequest(const char *method, const String &path,
                              const uint8_t *body, size_t bodyLen,
-                             P4BleHttpResult &out, uint32_t timeoutMs = 12000u) {
+                             P4BleHttpResult &out, uint32_t timeoutMs = 20000u) {
   out.code = 0;
   out.body = nullptr;
   out.len = 0;
@@ -751,6 +751,8 @@ static volatile bool p4BleLinkDownPending = false;
 
 static void p4BleOnLinkDown() {
   p4BleConnected = false;
+  // 断连后立刻归位默认 MTU=23，避免跨客户端重连时沿用旧 MTU 导致分片截断
+  p4BleMtu = 23;
   // 仅置标志位，由 p4BleBridgeTask 主循环回收事务、中止 OTA 并重开广播，
   // 避免在 NimBLE/Bluedroid 回调线程并发释放 p4BleTxn.body 或调用 Update.abort()。
   p4BleLinkDownPending = true;
@@ -1009,8 +1011,8 @@ static void p4BleBridgeTask(void *) {
       }
     }
 
-    // 3) HTTP 隧道 15 秒无 end 自动回收
-    if (p4BleTxn.active && (uint32_t)(now - p4BleTxn.startedMs) > 15000u) {
+    // 3) HTTP 隧道 25 秒无 end 自动回收（兼容 Wi-Fi 扫描与 full=1 慢请求）
+    if (p4BleTxn.active && (uint32_t)(now - p4BleTxn.startedMs) > 25000u) {
       p4BleTxnReset(false);
       p4BleNotifyLine("err api timeout\n");
     }

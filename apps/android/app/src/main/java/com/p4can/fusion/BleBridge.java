@@ -350,12 +350,16 @@ public class BleBridge {
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 connecting = false;
                 state("服务发现失败: " + status);
+                closeGattQuietly();
+                if (listener != null) main.post(() -> listener.onDisconnected());
                 return;
             }
             BluetoothGattService svc = g.getService(SVC);
             if (svc == null) {
                 connecting = false;
                 state("未找到 PCAN 服务（固件是否为 P4CAN Link？）");
+                closeGattQuietly();
+                if (listener != null) main.post(() -> listener.onDisconnected());
                 return;
             }
             cmdChar = svc.getCharacteristic(CMD);
@@ -365,6 +369,8 @@ public class BleBridge {
             if (cmdChar == null || rspChar == null) {
                 connecting = false;
                 state("PCAN 特征不完整");
+                closeGattQuietly();
+                if (listener != null) main.post(() -> listener.onDisconnected());
                 return;
             }
             g.setCharacteristicNotification(rspChar, true);
@@ -437,12 +443,14 @@ public class BleBridge {
             // Android 13（API 33）起系统优先走带 value 的新回调；旧回调在部分机型上
             // c.getValue() 为空，会导致握手与所有响应都收不到。
             if (Build.VERSION.SDK_INT >= 33) return;
+            if (c == null || !RSP.equals(c.getUuid())) return;
             byte[] v = c.getValue();
             if (v != null && v.length > 0) feed(v);
         }
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
+            if (c == null || !RSP.equals(c.getUuid())) return;
             if (value != null && value.length > 0) feed(value);
         }
     };
@@ -686,7 +694,9 @@ public class BleBridge {
             awaitingId = id;
             StringBuilder cmd = new StringBuilder();
             cmd.append("api ").append(id).append(' ').append(method).append(' ').append(path);
-            byte[] bodyBytes = body == null ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
+            // 先剔除 \r\n 再计算 bodyLen，保证实发字节数与声明长度严格一致
+            String cleanBody = body == null ? "" : body.replace("\r", "").replace("\n", "");
+            byte[] bodyBytes = cleanBody.isEmpty() ? new byte[0] : cleanBody.getBytes(StandardCharsets.UTF_8);
             if (bodyBytes.length > 8192) return null;
             if (bodyBytes.length > 0) {
                 cmd.append(' ').append(bodyBytes.length);
@@ -698,14 +708,10 @@ public class BleBridge {
                 final int budget = Math.max(48, Math.min(240, mtu - 3 - 24));
                 StringBuilder chunk = new StringBuilder();
                 int chunkBytes = 0;
-                for (int i = 0; i < body.length(); ) {
-                    int cp = body.codePointAt(i);
+                for (int i = 0; i < cleanBody.length(); ) {
+                    int cp = cleanBody.codePointAt(i);
                     String s = new String(Character.toChars(cp));
                     byte[] sb = s.getBytes(StandardCharsets.UTF_8);
-                    if (sb[0] == '\n' || sb[0] == '\r') {
-                        i += Character.charCount(cp);
-                        continue; // never put raw newlines inside a text command line
-                    }
                     if (chunkBytes + sb.length > budget && chunk.length() > 0) {
                         sendCmd("apib " + id + " " + chunk);
                         chunk.setLength(0);
@@ -787,11 +793,22 @@ public class BleBridge {
                 }
                 if (r == null || !r.startsWith("ok ota begin")) {
                     msg = r == null ? "OTA 开始超时（板子未确认 ota begin）" :
-                            (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（4MB），请确认选的是 OTA .bin 而不是 merged 整包" : r);
+                            (r.equals("err ota args") ? "固件大小超出蓝牙 OTA 限制（5MB），请确认选的是 OTA .bin 而不是 merged 整包" : r);
                     final String em = msg; if (l != null) main.post(() -> l.onOtaDone(false, em));
                     return;
                 }
-                final int payloadMax = Math.min(480, Math.max(16, mtu - 7));
+                // 借鉴 P4can-Bluetooth：首包写入后立即查 ota status 确认推进，若底层静默丢大包则自动减半 payloadMax
+                int payloadMax = Math.min(480, Math.max(16, mtu - 7));
+                for (int probe = 0; probe < 4; probe++) {
+                    int n = Math.min(payloadMax, totalSize);
+                    byte[] firstFrame = new byte[4 + n];
+                    System.arraycopy(firmware, 0, firstFrame, 4, n);
+                    writeRaw(otaChar, firstFrame, false);
+                    Thread.sleep(80);
+                    if (queryWritten(1500) > 0) break;
+                    if (payloadMax <= 20) break;
+                    payloadMax = Math.max(20, payloadMax / 2);
+                }
                 final int windowBytes = 8 * 1024;    // 未确认字节最多 8KB，避免 Flash 擦除期间队列溢出丢帧
                 int offset = 0;
                 boolean aborted = false;

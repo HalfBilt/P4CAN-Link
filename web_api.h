@@ -3210,7 +3210,12 @@ static void httpOtaUpload() {
             p4UpConnecting = false;
         }
 
-        if (!prepareCanForMaintenance()) {
+        bool canStopped = false;
+        for (int attempt = 0; attempt < 4 && !canStopped; ++attempt) {
+            canStopped = prepareCanForMaintenance();
+            if (!canStopped) vTaskDelay(pdMS_TO_TICKS(150));
+        }
+        if (!canStopped) {
             otaRecordFailure("maintenance", "CAN stop not confirmed; OTA refused. Reboot required.", 0);
             otaSaveLastResultToNvs(false, 0u);
             return;
@@ -3268,7 +3273,7 @@ static void httpOtaFinish() {
     bool ok = otaSuccess && !otaError;
     server.sendHeader("Connection", "close");
     server.send(200, "application/json", otaStatusJson());
-    if (ok) {
+    if (ok || canMaintenanceStopped) {
         delay(700);
         restartP4CanSafely();
     }
@@ -7532,7 +7537,7 @@ static String p4BleUiJson() {
     "\"soc\":%.1f,\"socOk\":%d,\"rng\":%.1f,\"rngOk\":%d,\"gr\":\"%s\",\"grOk\":%d,"
     "\"amb\":%.1f,\"ambOk\":%d,\"pt\":%.1f,\"ptOk\":%d,"
     "\"chip\":%.1f,\"chipOk\":%d,\"peak\":%.1f,\"warn\":%d,\"hot\":%d,\"heap\":%u,\"up\":%lu,"
-    "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%u,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,"
+    "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%u,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,\"sru\":%d,"
     "\"perm\":%d,\"sg\":%d,\"sa\":%d,\"pil\":%d,"
     "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upCg\":%d,\"upNapt\":%d,\"upCf\":%d,\"upRtt\":%lu,"
     "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
@@ -7547,7 +7552,7 @@ static String p4BleUiJson() {
     (unsigned)(ESP.getFreeHeap() / 1024u), (unsigned long)(now / 1000u),
     tlssNrEnabled ? 1 : 0, blinkAEnabled ? 1 : 0, preheatEnabled ? 1 : 0, (unsigned)lightingBrakeMode,
     lightingHornFlash ? 1 : 0, lightingReverseRearFog ? 1 : 0, gearAuto ? 1 : 0, nagOn ? 1 : 0,
-    doorHzCfg.enabled ? 1 : 0, moduleControlEnabled ? 1 : 0,
+    doorHzCfg.enabled ? 1 : 0, moduleControlEnabled ? 1 : 0, sruEnabled ? 1 : 0,
     lightingPermission ? 1 : 0, lightingStrobeGesture ? 1 : 0, lightingState.hs2.armed ? 1 : 0,
     (unsigned)lightingPilotMode,
     p4UpEnabled ? 1 : 0, p4UpConnected ? 1 : 0, p4UpGwOk ? 1 : 0, p4UpNetOk ? 1 : 0,
@@ -7795,6 +7800,11 @@ static bool p4ApplyQuickSet(const String &key, bool on, String &errOut) {
   if (key == "module") {
     const char *err = nullptr;
     if (!moduleSwitchSet(on, &err)) { errOut = err ? err : "failed"; return false; }
+    return true;
+  }
+  if (key == "sru") {
+    if (activeProfileIsYl()) { errOut = "yl-unsupported"; return false; }
+    if (!sruSetEnabled(on)) { errOut = "save-failed"; return false; }
     return true;
   }
   if (key == "contAp") {
