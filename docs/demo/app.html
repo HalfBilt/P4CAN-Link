@@ -237,12 +237,17 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .dev-bus .s.on i{background:#22c55e}
 .dev-bus .s.wait i{background:#f59e0b}
 .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;padding:12px 0 4px}
-.stat-cell{text-align:center;min-width:0}
+.stat-cell{text-align:center;min-width:0;padding:6px 2px;border-radius:10px;transition:background .12s ease}
+.stat-cell.tap{cursor:pointer}
+.stat-cell.tap:active{background:var(--field)}
 .stat-cell .v{font-size:14px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat-cell .k{font-size:10.5px;color:var(--muted);margin-top:2px}
 .stat-cell .v.ok{color:var(--green)}
 .stat-cell .v.warn{color:var(--amber)}
 .stat-cell .v.off{color:var(--muted)}
+.repo-foot{display:flex;align-items:center;justify-content:center;gap:6px;margin:18px auto 4px;padding:8px 14px;border:0;background:transparent;color:var(--muted);font-size:11.5px;font-weight:600;cursor:pointer;border-radius:999px}
+.repo-foot:active{background:var(--field);color:var(--ink)}
+.repo-foot svg{width:14px;height:14px;flex:0 0 auto}
 
 .dev-fw{margin-top:12px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
 .dev-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line2);border-bottom:1px solid var(--line2)}
@@ -413,7 +418,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="connect-hero" id="connectHero" hidden>
     <div class="connect-hero-main">
       <div class="connect-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
-      <div><div class="connect-hero-title">连接 P4CAN Link</div><div class="connect-hero-sub" id="connectHeroSub">蓝牙直连车辆，无需连接 Wi-Fi</div></div>
+      <div><div class="connect-hero-title">连接 P4CAN Link</div><div class="connect-hero-sub" id="connectHeroSub">蓝牙自动同步 IP 切换 Wi-Fi，无 Wi-Fi 自动回退蓝牙</div></div>
     </div>
     <div class="connect-hero-btns">
       <button class="btn solid" id="connectHeroScan">扫描并连接</button>
@@ -438,20 +443,20 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="sec-head"><div class="sec-title">智驾与注入状态</div><span class="sec-note" id="homeApSub">—</span></div>
   <div class="card" style="padding:0 16px 4px">
     <div class="stat-grid" id="homeAutoStats">
-      <div class="stat-cell"><div class="v" id="hsAp">--</div><div class="k">AP 状态</div></div>
-      <div class="stat-cell"><div class="v" id="hsTorque">--</div><div class="k">原厂扭矩</div></div>
-      <div class="stat-cell"><div class="v" id="hsNag">--</div><div class="k">NAG</div></div>
-      <div class="stat-cell"><div class="v" id="hsBlink">--</div><div class="k">转向灯</div></div>
-      <div class="stat-cell"><div class="v" id="hsTlssc">--</div><div class="k">TLSSC</div></div>
-      <div class="stat-cell"><div class="v" id="hsAlc">--</div><div class="k">越野 ALC</div></div>
-      <div class="stat-cell"><div class="v" id="hsS3xy">--</div><div class="k">S3XY 蓝牙</div></div>
-      <div class="stat-cell"><div class="v" id="hsR79">--</div><div class="k">R79 注入</div></div>
+      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsAp">--</div><div class="k">AP 状态</div></div>
+      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsTorque">--</div><div class="k">原厂扭矩</div></div>
+      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsNag">--</div><div class="k">NAG</div></div>
+      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsBlink">--</div><div class="k">转向灯</div></div>
+      <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsTlssc">--</div><div class="k">TLSSC</div></div>
+      <div class="stat-cell tap" data-open-detail="lane"><div class="v" id="hsAlc">--</div><div class="k">越野 ALC</div></div>
+      <div class="stat-cell tap" data-open-detail="s3xy"><div class="v" id="hsS3xy">--</div><div class="k">S3XY 蓝牙</div></div>
+      <div class="stat-cell tap" data-open-detail="r79"><div class="v" id="hsR79">--</div><div class="k">R79 注入</div></div>
     </div>
     <div class="kv" style="padding:8px 0 10px"><b>R79 最近发送</b><span id="hsR79Tx">--</span></div>
   </div>
 
-  <div class="card home-bus-card">
-    <div style="padding:12px 14px 2px;display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="card-title" style="font-size:14.5px">CAN 总线</div><span class="sec-note" id="hsCanNote" style="font-size:10.5px">未接 CAN 线显示等待报文</span></div>
+  <div class="card home-bus-card" id="homeBusCard" style="cursor:pointer">
+    <div style="padding:12px 14px 2px;display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="card-title" style="font-size:14.5px">CAN 总线</div><span class="sec-note" id="hsCanNote" style="font-size:10.5px">检测中…</span></div>
     <div class="dev-buses" id="homeBuses"></div>
   </div>
 
@@ -469,6 +474,8 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="left"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg></div><div><div class="title">芯片温度</div><div class="sub" id="homeDevSub">ESP32-P4 · 板卡健康</div></div></div>
     <button class="right" id="homeDevDetail"><span id="homeChipTemp">--</span> ›</button>
   </div>
+
+  <button class="repo-foot" data-ext-url="https://github.com/HalfBilt/P4CAN-Link"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg><span>github.com/HalfBilt/P4CAN-Link</span><span>›</span></button>
 </main>
 
 <!-- ══════════ 车控 ══════════ -->
@@ -506,7 +513,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
   </div>
 
-  <!-- 座椅：主/副驾四轴 + 腰托 + 按摩 + 记忆 -->
+  <!-- 座椅：主/副驾四轴 + 主驾腰托 + 两档记忆 -->
   <div class="cat-panel" data-cat-panel="seat" hidden>
     <div class="seg seat-tabs" id="seatSideSeg"><button data-side="R" class="on">副驾座椅</button><button data-side="L">主驾座椅</button></div>
     <div class="card seat-status-card">
@@ -546,7 +553,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
   </div>
 
-  <!-- 动力与温控：踏板动力 / 电池预热 / 地区与蓝牙按键 -->
+  <!-- 动力与温控：踏板动力 / 电池预热 / S3XY 蓝牙按键 -->
   <div class="cat-panel" data-cat-panel="drive" hidden>
     <div class="card">
       <div class="card-pad" style="padding-bottom:4px"><div class="card-title">踏板与动力响应</div><div class="card-sub">加速踏板映射与动能回收策略</div></div>
@@ -774,10 +781,15 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div id="devBootLog"><div class="boot-row"><span class="r">暂无记录</span></div></div>
   </div>
 
-  <div class="sec-head"><div class="sec-title">关于与致谢</div></div>
+  <div class="sec-head"><div class="sec-title">关于与开源</div><span class="sec-note">GPL-3.0</span></div>
   <div class="card">
-    <div class="card-pad" style="padding-bottom:6px"><div class="card-title">P4CAN Link <span id="aboutVer" style="font-size:12px;color:var(--muted);font-weight:600"></span></div><div class="card-sub">2022 款 Model Y（Model Y Legacy）定制 · ESP32-P4 + ESP32-C6 · 32MB · v3.2 板卡</div></div>
-    <div class="credits" id="creditsBox"></div>
+    <div class="card-pad" style="padding-bottom:8px">
+      <div class="card-title">P4CAN Link <span id="aboutVer" style="font-size:12px;color:var(--muted);font-weight:600"></span></div>
+      <div class="card-sub">2022 款 Model Y（Legacy）专版 · 蓝牙/Wi-Fi 智能双通道 · ESP32-P4 + C6</div>
+    </div>
+    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link"><div class="row-main"><div class="row-title">GitHub 项目主页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>
+    <div class="row clickable" data-ext-path="issues"><div class="row-main"><div class="row-title">问题反馈与建议</div><div class="row-sub">提交 Bug、适配反馈或使用交流（Issues）</div></div><span class="row-val blue">反馈 ›</span></div>
+    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link/blob/main/THIRD_PARTY.md"><div class="row-main"><div class="row-title">开源致谢与出处</div><div class="row-sub">基于 P4can-universal-noreboot-plus / P4-CAN 社区项目二次开发</div></div><span class="row-val blue">查看 ›</span></div>
   </div>
 </main>
 
@@ -802,7 +814,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v2.6.3（2022 款白色 Model Y 定制）
+   P4CAN Link App UI v2.6.4（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -1258,27 +1270,41 @@ function handleApiError(e) {
   renderConnBar();
 }
 
+/* ── 外部链接打开 ── */
+const REPO_URL = 'https://github.com/HalfBilt/P4CAN-Link';
+async function openExternalUrl(url) {
+  if (!url) return;
+  if (Native.available) {
+    try { await Native.invoke('openExternal', { url }); return; }
+    catch (e) { toast('无法打开外部链接：' + errText(e), true); return; }
+  }
+  try { window.open(url, '_blank', 'noopener'); } catch (e) { location.href = url; }
+}
+
 /* ── 连接状态 UI ── */
 function updateConnUI() {
   const nat = S.native;
   const wifiOn = wifiReachable();
-  const wifiOnly = !!nat.available && !nat.connected && wifiOn;
   let connected, text;
   if (S.demo) { connected = true; text = '预览模式'; }
-  else if (nat.available) { connected = !!nat.connected || wifiOn; text = connected ? (nat.connected ? 'P4-CAN · 已连接' : 'P4-CAN · Wi-Fi 直连') : '未连接 · 点击连接'; }
-  else { connected = !S.offline; text = connected ? 'P4-CAN · 网页直连' : '未连接 · 点击重试'; }
+  else if (nat.available) {
+    connected = !!nat.connected || wifiOn;
+    text = connected ? (nat.connected ? (wifiOn ? 'Wi-Fi + 蓝牙' : '蓝牙直连') : 'Wi-Fi 直连') : '未连接 · 点击连接';
+  } else { connected = !S.offline; text = connected ? '网页直连' : '未连接 · 点击重试'; }
   $('homeBleDot').className = 'ble-dot' + (connected ? ' on' : (nat.available && nat.state ? ' warn' : ''));
   $('homeBleText').textContent = text;
   {
     const connecting = nat.available && !connected && /连接|握手|MTU|服务|扫描/.test(nat.state || '');
     const pill = $('devBlePill');
-    if (pill) pill.innerHTML = '<i class="ble-dot' + (connected ? ' on' : (connecting ? ' warn' : '')) + '"></i>' + (connected ? (wifiOnly ? 'Wi-Fi 已连接' : '已连接') : (nat.available ? (connecting ? '连接中' : '未连接') : '网页直连'));
+    if (pill) pill.innerHTML = '<i class="ble-dot' + (connected ? ' on' : (connecting ? ' warn' : '')) + '"></i>' + (connected ? (wifiOn ? (nat.connected ? 'Wi-Fi+蓝牙' : 'Wi-Fi 直连') : '蓝牙已连') : (nat.available ? (connecting ? '连接中' : '未连接') : '网页直连'));
   }
-  $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : '')) : 'Wi-Fi 直连 · 优先使用') : '网页直连模式') : (nat.state || '未连接'));
+  $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (wifiOn ? ('Wi-Fi 优先 · ' + wifiHostNow() + (nat.connected ? ' · 蓝牙在线' : '')) : ('蓝牙通道' + (nat.device ? ' · ' + nat.device : ''))) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowBleSub')) $('rowBleSub').textContent = S.demo ? '预览模式（未连接真实设备）' : (connected ? (nat.connected ? ('已连接' + (nat.device ? ' · ' + nat.device : (nat.available ? '' : ' · 网页直连'))) : '蓝牙未连接 · 当前使用 Wi-Fi 直连') : '未连接 · 点击扫描设备');
-  if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 使用蓝牙 · ' + wifiHostNow())));
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.3') + ' · 界面 v' + (nat.uiVersion || 19) + (nat.uiCustom ? '（JSON）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = 'v' + (nat.appVersion || '2.6.3');
+  if ($('rowNetSub')) $('rowNetSub').textContent = S.demo ? '预览模式 · 模拟数据' : (wifiOn ? ('可用 · 优先 Wi-Fi · ' + wifiHostNow()) : (wifiScanning() ? '正在扫描局域网…' : ('不可用 · 自动回退蓝牙 · ' + wifiHostNow())));
+  const uiVer = nat.uiVersion || 20;
+  const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '2.6.4') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '2.6.4') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1287,7 +1313,7 @@ function updateConnUI() {
     if (showHero) {
       const saved = nat.savedDevice || '';
       $('connectHeroSaved').hidden = !saved;
-      $('connectHeroSub').textContent = nat.available ? (saved ? '上次连接的设备已保存，可直接连接' : '蓝牙直连车辆，无需连接 Wi-Fi') : '当前为网页直连模式 · 点击重试连接板子';
+      $('connectHeroSub').textContent = nat.available ? (saved ? '上次连接的设备已保存，连接后自动同步 Wi-Fi IP' : '蓝牙自动同步 IP 切换 Wi-Fi，无 Wi-Fi 自动回退蓝牙') : '当前为网页直连模式 · 点击重试连接板子';
       $('connectHeroScan').textContent = nat.available ? '扫描并连接' : '重新连接';
     }
   }
@@ -1504,32 +1530,40 @@ function renderHomeStatus() {
   })();
   const setV = (id, text, cls) => { const el = $(id); if (!el) return; el.textContent = text; el.className = 'v' + (cls ? (' ' + cls) : ''); };
   setV('hsAp', ap.t, ap.cls);
-  if ($('homeApSub')) $('homeApSub').textContent = ap.sub;
+  if ($('homeApSub')) {
+    const modOff = S.moduleEnabled === false;
+    $('homeApSub').textContent = modOff ? '⚠ 维修模式（已暂停车控）' : ap.sub;
+    $('homeApSub').style.color = modOff ? 'var(--red)' : '';
+  }
   const tq = hasNew ? (Number(a.tq) || 0) : Math.round((Number(S.nag && S.nag.torque) || 0) * 100);
   setV('hsTorque', (tq / 100).toFixed(2) + ' Nm', Math.abs(tq) > 1 ? 'warn' : '');
   const nagOn = a.nagOn != null ? a.nagOn : !!(S.nagCfg && S.nagCfg.enabled);
-  setV('hsNag', !nagOn ? 'OFF' : (apAct ? 'ACTIVE' : 'STANDBY'), !nagOn ? 'off' : (apAct ? 'ok' : 'warn'));
+  setV('hsNag', !nagOn ? '关闭' : (apAct ? '生效中' : '待命'), !nagOn ? 'off' : (apAct ? 'ok' : 'warn'));
   setV('hsBlink', (S.blinkA && S.blinkA.enabled) ? '开启' : '关闭', (S.blinkA && S.blinkA.enabled) ? 'ok' : 'off');
   setV('hsTlssc', (S.tlssc && S.tlssc.enabled) ? '开启' : '关闭', (S.tlssc && S.tlssc.enabled) ? 'ok' : 'off');
   setV('hsAlc', a.alc ? '开启' : '关闭', a.alc ? 'ok' : 'off');
-  setV('hsS3xy', a.sx ? ((a.sxc || 0) + '/' + (a.sxp || 0)) : 'BT OFF', a.sx ? ((a.sxp && a.sxc >= a.sxp) ? 'ok' : 'warn') : 'off');
-  const r79ok = !!a.r79s && a.r79s === 'ACTIVE';
-  setV('hsR79', a.r79s || '--', r79ok ? 'ok' : (a.r79s ? 'warn' : 'off'));
+  setV('hsS3xy', a.sx ? ((a.sxc || 0) + '/' + (a.sxp || 0)) : '未开启', a.sx ? ((a.sxp && a.sxc >= a.sxp) ? 'ok' : 'warn') : 'off');
+  const r79Map = { ACTIVE: '生效中', STANDBY: '待命', OFF: '关闭', READY: '就绪' };
+  const r79Raw = String(a.r79s || '').toUpperCase();
+  const r79ok = r79Raw === 'ACTIVE';
+  setV('hsR79', r79Map[r79Raw] || a.r79s || '--', r79ok ? 'ok' : (r79Raw && r79Raw !== 'OFF' ? 'warn' : 'off'));
   if ($('hsR79Tx')) $('hsR79Tx').textContent = (!a.r79a || a.r79a >= 999999) ? ('暂无 · 成功 ' + (a.r79ok || 0) + ' / 失败 ' + (a.r79f || 0))
     : (Math.round(a.r79a) + ' ms 前 · 成功 ' + (a.r79ok || 0) + ' / 失败 ' + (a.r79f || 0));
   const box = $('homeBuses');
   if (box) {
     const buses = (Array.isArray(a.buses) && a.buses.length) ? a.buses : (S.board && Array.isArray(S.board.buses) && S.board.buses.length ? S.board.buses : null);
+    let onlineCnt = 0;
     box.innerHTML = [0, 1, 2].map(i => {
       const x = buses ? buses[i] : null;
       let label = '读取中', cls = '';
       if (x) {
-        if (x.online) { label = '在线 ' + Math.round(x.ageMs || 0) + 'ms'; cls = ' on'; }
+        if (x.online) { onlineCnt++; label = '在线 ' + Math.round(x.ageMs || 0) + 'ms'; cls = ' on'; }
         else if (x.ready) { label = '等待报文'; cls = ' wait'; }
         else { label = '离线'; }
       }
       return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc((x && x.name) || ['BODY', 'CHASSIS', 'PARTY'][i]) + '</div><div class="s' + cls + '"><i></i>' + label + '</div></div>';
     }).join('');
+    if ($('hsCanNote')) $('hsCanNote').textContent = buses ? (onlineCnt + '/3 路在线' + (onlineCnt ? '' : ' · 未接车')) : '等待连接';
   }
 }
 function renderBoard() {
@@ -1687,9 +1721,8 @@ const SEAT_MASKS = {
   L: { fwd: 0x000004, back: 0x000008, recline: 0x000040, upright: 0x000080, tiltUp: 0x000400, tiltDown: 0x000800, liftUp: 0x004000, liftDown: 0x008000, lumbarUp: 0x00010000, lumbarDown: 0x00020000, lumbarOut: 0x00200000, lumbarIn: 0x00100000 },
   R: { fwd: 0x000001, back: 0x000002, recline: 0x000010, upright: 0x000020, tiltUp: 0x000100, tiltDown: 0x000200, liftUp: 0x001000, liftDown: 0x002000, lumbarUp: 0x00040000, lumbarDown: 0x00080000, lumbarOut: 0x00800000, lumbarIn: 0x00400000 }
 };
-const SEAT_ACT_NAMES = ['空闲', '移向有人位', '移向无人位', '手动调节', '按摩中'];
+const SEAT_ACT_NAMES = ['空闲', '移向有人位', '移向无人位', '手动调节'];
 const SEAT_RES_NAMES = ['待命', '已到达目标', '已在目标位置', '物理按键已让行', '超时停止', '已取消', '总线未就绪', '未保存目标'];
-const MASSAGE_NAMES = ['关闭', '深压', '波浪', '揉捏', '脉动', '对角'];
 function fmtAxes(a) { return a && a.valid ? (a.track + ' / ' + a.back + ' / ' + a.lift + ' / ' + a.tilt) : '未保存'; }
 function seatSideObj() { const s = S.seat || {}; return S.seatSide === 'L' ? (s.left || {}) : (s.right || {}); }
 function renderSeat() {
@@ -2235,13 +2268,14 @@ async function saveApWifi() {
 
 /* ── 固件升级 sheet ── */
 function openOtaSheet() {
-  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">板载固件</div><div class="card-sub" id="otaCur">读取中…</div></div>'
-    + '<div class="btn-row"><button class="btn primary" id="otaCheck">在线检查新固件</button><button class="btn" id="otaPick">选择本地 .bin 升级</button></div>'
+  const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">板载固件（OTA）</div><div class="card-sub" id="otaCur">读取中…</div></div>'
+    + '<div class="btn-row"><button class="btn primary" id="otaCheck">在线检查新固件</button><button class="btn" id="otaPick">选择本地 .bin</button></div>'
     + '<div class="progress" id="otaProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="otaProgressBar"></div></div>'
-    + '<div class="status-line" id="otaStatus">支持蓝牙 OTA；请选择 C6 OTA 固件（.bin，非 merged 整包），刷写期间保持手机亮屏并靠近板子。</div>'
+    + '<div class="status-line" id="otaStatus">支持蓝牙与 Wi-Fi OTA；请选择 C6 OTA 固件（.bin，非 merged 整包），刷写期间请保持亮屏并靠近板子。</div>'
     + '<div class="list-box" id="otaAssets" style="display:none;margin:0 16px 12px"></div>'
-    + '<div class="mini-note" id="otaMsg">在线检查会读取仓库 ota/manifest.json 固件清单；无需填写 Token，可直接在线检查与升级。</div></div>';
-  openSheet('ota', '固件升级', html, () => { const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--'; $('otaCur').textContent = '当前固件：' + fw + ' · 板载 ESP32-C6 无线协处理器'; $('otaCheck').onclick = checkFirmwareOnline; $('otaPick').onclick = pickFirmwareLocal; });
+    + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">查看 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
+    + '<div class="mini-note" id="otaMsg">后续固件更新直接在本页点击「在线检查新固件」即可一键刷写，无需连接电脑。</div></div>';
+  openSheet('ota', '固件升级', html, () => { const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--'; $('otaCur').textContent = '当前固件：' + fw + ' · 2022 Model Y 专版'; $('otaCheck').onclick = checkFirmwareOnline; $('otaPick').onclick = pickFirmwareLocal; });
 }
 async function checkFirmwareOnline() {
   const btn = $('otaCheck'); btn.disabled = true; $('otaMsg').textContent = '正在检查最新固件清单…';
@@ -2292,19 +2326,20 @@ function openUpdateSheet() {
   const html = '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">软件与界面</div>'
     + '<div class="card-sub" id="updCur"></div></div>'
     + '<div class="btn-row"><button class="btn primary" id="updCheckAll" style="grid-column:1/-1">检查全部更新</button></div>'
-    + '<div class="status-line" id="updMsg" style="padding-top:0">公开仓库在线检查，无需填写地址或 Token；App 与界面包分别检查、分别更新。</div></div>'
-    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">界面包更新</div><div class="card-sub" id="updUiState"></div></div>'
+    + '<div class="status-line" id="updMsg" style="padding-top:0">后续页面优化可直接热更新界面包，无需重装 App；启动时也会自动静默检查。</div></div>'
+    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">界面包热更新</div><div class="card-sub" id="updUiState"></div></div>'
     + '<div class="status-line" id="updUiMsg" style="padding-top:0">尚未检查</div>'
     + '<div class="btn-row"><button class="btn primary" id="updUiApply" style="display:none;grid-column:1/-1">更新界面包</button></div>'
     + '<div class="btn-row"><button class="btn" id="updUiImport">导入本地 JSON</button><button class="btn danger" id="updUiReset">恢复内置界面</button></div></div>'
-    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">App 更新</div><div class="card-sub" id="updAppState"></div></div>'
+    + '<div class="card"><div class="card-pad" style="padding-bottom:6px"><div class="card-title">App 安装包更新</div><div class="card-sub" id="updAppState"></div></div>'
     + '<div class="status-line" id="updAppMsg" style="padding-top:0">尚未检查</div>'
     + '<div class="progress" id="appProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#2f6bff,#6aa4ff);border-radius:999px" id="appProgressBar"></div></div>'
     + '<div class="list-box" id="appResult" style="display:none;margin:0 16px 12px"></div>'
-    + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 需在 Safari 打开下载页后通过 Sideloadly / AltStore / 爱思助手等签名安装（系统限制无法应用内直接安装）。</div></div>';
+    + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
+    + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '2.6.3') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
-    const uiCur = '界面 v' + (st.uiVersion || 19) + (st.uiCustom ? '（JSON 更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '2.6.4') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2715,23 +2750,6 @@ function openR79Detail() {
   });
 }
 
-function openFsdDetail() {
-  const html = '<div class="card" id="dtFsdCard"><div class="status-line">读取 FSD 设置…</div></div>';
-  openSheet('detail', 'FSD 可视化', html, async () => {
-    let f = {};
-    try { f = await apiJson('/api/fsd/stats'); } catch (e) { handleApiError(e); }
-    const en = !!f.enabled;
-    const h = '<div class="card">'
-      + dRow('启用 FSD 可视化注入', '非批准地区显示 FSD 可视化（需要 FSD 订阅）；会阻止 AP 激活', dSw('dtFsdEn', en))
-      + dRow('AP 期间挂起 FSD', 'Autopilot 激活时暂停注入，确认退出 AP 后恢复', dSw('dtFsdSus', f.suspendDuringAp))
-      + dInfo('dtFsdStat', 'AP 阻止 / 发送成功 / 失败', (f.apBlocked ? '已阻止' : '未阻止') + ' / ' + (f.txOk || 0) + ' / ' + (f.txFail || 0))
-      + '</div>';
-    $('dtFsdCard').outerHTML = h;
-    const send = (enabled, suspend) => dPost('/api/fsd/update?enabled=' + (enabled ? 1 : 0) + '&values=' + (enabled ? 2 : 0) + '&suspendDuringAp=' + (suspend ? 1 : 0), 'FSD 设置已保存');
-    $('dtFsdEn').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/fsd/update?enabled=' + (want ? 1 : 0) + '&values=' + (want ? 2 : 0) + '&suspendDuringAp=' + ($('dtFsdSus').checked ? 1 : 0), 'FSD 可视化已' + (want ? '开启' : '关闭')).then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
-    $('dtFsdSus').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/fsd/update?enabled=' + ($('dtFsdEn').checked ? 1 : 0) + '&values=' + ($('dtFsdEn').checked ? 2 : 0) + '&suspendDuringAp=' + (want ? 1 : 0), 'AP 挂起设置已保存').then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
-  });
-}
 
 function openVisionDetail() {
   const html = '<div class="card" id="dtVisCard"><div class="status-line">读取视觉限速设置…</div></div>';
@@ -2781,21 +2799,6 @@ function openLaneDetail() {
   });
 }
 
-function openCountryDetail() {
-  const html = '<div class="card" id="dtCtyCard"><div class="status-line">读取国家/地图设置…</div></div>';
-  openSheet('detail', '国家 / 地图', html, async () => {
-    let c = {};
-    try { c = await apiJson('/api/country/stats'); } catch (e) { handleApiError(e); }
-    const h = '<div class="card">'
-      + dSegRow('国家预设', 'R79 激活时覆盖 0x238 / 0x7FF', 'dtCtyMode', [[0, 'STOCK'], [1, 'US'], [2, 'KOREA'], [3, 'NEW ZEALAND']], c.countryMode || 0)
-      + dSegRow('地图区域', '独立于国家设置，影响 0x7FF page 3', 'dtCtyMap', [[0, 'STOCK'], [1, 'US'], [2, 'KOREA']], c.mapMode || 0)
-      + dInfo('dtCtyStat', '门控 / 发送成功 / 失败', (c.gateAllowed ? '放行' : '等待') + ' / ' + (c.countryTxOk || 0) + ' / ' + (c.countryTxFail || 0))
-      + '</div>';
-    $('dtCtyCard').outerHTML = h;
-    dSegPost('dtCtyMode', v => '/api/country/update?countryMode=' + v, '国家预设已更新');
-    dSegPost('dtCtyMap', v => '/api/country/update?mapMode=' + v, '地图区域已更新');
-  });
-}
 
 function openServiceDetail() {
   const html = '<div class="card" id="dtSvcCard"><div class="status-line">读取服务模式状态…</div></div>';
@@ -3103,21 +3106,6 @@ function openDmsDetail() {
     dToggle('dtDmsEn', v => '/api/driver-monitoring/config?enabled=' + v, 'DMS 已开启', 'DMS 已关闭', d => { S.dms = Object.assign({}, S.dms || {}, d); renderAux(); });
   });
 }
-function openIsaDetail() {
-  const html = '<div class="card" id="dtIsaCard"><div class="status-line">读取 ISA 提示音抑制设置…</div></div>';
-  openSheet('detail', 'ISA 提示音抑制', html, async () => {
-    let c = {};
-    try { c = await apiJson('/api/isa-suppression/config'); } catch (e) { handleApiError(e); }
-    const h = '<div class="card">'
-      + dRow('启用 ISA 提示音抑制', '改写 0x399 ISA 速度提示音相关位（需车型支持）', dSw('dtIsaEn', c.enabled, c.supported === false))
-      + dInfo('dtIsaSup', '车型支持 / 当前生效', (c.supported === false ? '不支持' : '支持') + ' / ' + (c.active ? '生效中' : '未生效'))
-      + dInfo('dtIsaRoute', '改写路由', c.route || '--')
-      + dInfo('dtIsaCnt', '已改写帧 / 发送成功 / 失败', (c.modified || 0) + ' / ' + (c.txOk || 0) + ' / ' + (c.txFail || 0))
-      + '</div><div class="mini-note">ISA 提示音抑制仅改写对应总线报文；当前车型不支持时开启会被拒绝。</div>';
-    $('dtIsaCard').outerHTML = h;
-    dToggle('dtIsaEn', v => '/api/isa-suppression/config?enabled=' + v, 'ISA 抑制已开启', 'ISA 抑制已关闭', d => { S.isa = Object.assign({}, S.isa || {}, d); renderAux(); });
-  });
-}
 
 function openCanGpioDetail() {
   const html = '<div class="card" id="dtGpioCard"><div class="status-line">读取 CAN GPIO…</div></div>';
@@ -3146,15 +3134,12 @@ function openDetail(name) {
     case 'tlssc': return openTlsscDetail();
     case 'preheat': return openPreheatDetail();
     case 'r79': return openR79Detail();
-    case 'fsd': return openFsdDetail();
     case 'vision': return openVisionDetail();
     case 'lane': return openLaneDetail();
-    case 'country': return openCountryDetail();
     case 'service': return openServiceDetail();
     case 's3xy': return openS3xyDetail();
     case 'nagh': return openNagHDetail();
     case 'dms': return openDmsDetail();
-    case 'isa': return openIsaDetail();
     case 'diag': return openDiagDetail();
     case 'cangpio': return openCanGpioDetail();
   }
@@ -3179,6 +3164,7 @@ function bindStatic() {
     else openBleSheet(true);
   };
   $('homeDevDetail').onclick = () => switchTab('device');
+  if ($('homeBusCard')) $('homeBusCard').onclick = () => switchTab('device');
   $('homeUplinkBanner').onclick = () => { switchTab('device'); openWifiSheet(); };
   qsa('[data-detail]').forEach(r => { r.onclick = () => openDetail(r.dataset.detail); });
   qsa('[data-sheet]').forEach(r => { r.onclick = () => { const n = r.dataset.sheet; if (n === 'ble') openBleSheet(!S.native.connected); else if (n === 'net') openNetSheet(); else if (n === 'wifi') openWifiSheet(); else if (n === 'ap') openApSheet(); else if (n === 'ota') openOtaSheet(); else if (n === 'update') openUpdateSheet(); else if (n === 'log') openLogSheet(); else if (n === 'maint') openMaintSheet(); }; });
@@ -3224,12 +3210,10 @@ function bindStatic() {
     ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(evt => btn.addEventListener(evt, () => seatStopHold()));
   });
   window.addEventListener('blur', () => seatStopHold());
-  qsa('#seatMassageSeg button').forEach(b => { b.onclick = () => { const m = Number(b.dataset.massage) || 0; segmentedAction(b.parentElement, '/api/seat/action?action=massage&side=' + S.seatSide + '&mode=' + m, d => { if (d && d.seat) S.seat = d.seat; renderSeat(); }, m ? ('按摩：' + MASSAGE_NAMES[m]) : '已停止按摩'); }; });
   // aux
   $('ctlContAp').onchange = (e) => fastToggleAction(e.target, 'contAp', optField('contAp', 'enabled'), renderAux);
   qsa('#ctlContApMethod button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/continuous-ap/config?enabled=' + (S.contAp && S.contAp.enabled ? 1 : 0) + '&method=' + b.dataset.val, d => { S.contAp = d; renderAux(); }); });
   $('ctlDms').onchange = (e) => fastToggleAction(e.target, 'dms', optField('dms', 'enabled'), renderAux);
-  if ($('ctlIsa')) $('ctlIsa').onchange = (e) => fastToggleAction(e.target, 'isa', optField('isa', 'enabled'), renderAux);
   $('ctlSummonTlssc').onchange = (e) => toggleAction(e.target, '/api/summon/tlssc-' + (e.target.checked ? 'enable' : 'disable'), d => { S.summon = d; renderAux(); });
   // drive & smartshift
   const smartRender = () => { renderSmartShift(); renderDrive(); };
@@ -3369,7 +3353,8 @@ function applyState(d, full) {
   if ($('homeModelSub')) $('homeModelSub').textContent = isLegacyY ? '2022 款 · Model Y Legacy' : (pn ? (pn + ' · ' + ((S.profile && S.profile.topologyName) || '')) : '');
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
-  if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙 OTA 与在线检查';
+  if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '2.6.4') + ' · UI v' + (S.native.uiVersion || 21);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
@@ -3483,22 +3468,18 @@ async function init() {
       buses: [{ name: 'BODY', online: true, ready: true, ageMs: 96 }, { name: 'CHASSIS', online: true, ready: true, ageMs: 180 }, { name: 'PARTY', online: true, ready: true, ageMs: 340 }] };
   }
   document.addEventListener('click', (ev) => {
-    const el = ev.target && ev.target.closest ? ev.target.closest('[data-open-detail]') : null;
+    const t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) return;
+    const ext = t.closest('[data-ext-url]');
+    if (ext) { ev.preventDefault(); openExternalUrl(ext.getAttribute('data-ext-url')); return; }
+    const extp = t.closest('[data-ext-path]');
+    if (extp) { ev.preventDefault(); openExternalUrl(REPO_URL + '/' + extp.getAttribute('data-ext-path')); return; }
+    const jmp = t.closest('[data-jump-tab]');
+    if (jmp) { ev.preventDefault(); switchTab(jmp.getAttribute('data-jump-tab')); return; }
+    const el = t.closest('[data-open-detail]');
     if (el) { ev.preventDefault(); openDetail(el.getAttribute('data-open-detail')); }
   });
   renderQuickGrid();
-  const credits = [
-    '@06066060606060 — P4can-universal-unlock：P4-CAN 通用底层框架与 v3.29.3 基线。',
-    '@baicyber — P4can-No-Reboot：0x331 TLSSC 缓存回放免重启思路、唤醒诊断与蓝牙管理架构。',
-    '@kl79613 — P4Can-automatic-shifting：SmartShift 自动换挡核心引擎（MIT）。',
-    '@lipanlp — Tesla-P4CAN-Ultra：动力电池健康监控、芯片温控与板卡启动黑匣子参考（GPL-3.0）。',
-    '@lingxin7377 — P4CAN-ProMax：驻车空调干燥等功能思路参考。',
-    '@dalathegreat — Battery-Emulator：特斯拉 BMS CAN 帧解码参考。',
-    'flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。',
-    'Kaiser-DMr/p4can-firmware-ban-reboot-fix：座椅控制修复（主副驾/腰托/按摩）、开门自动双闪、模块总开关参考。',
-    '基础固件与上游贡献者：VictorHall6055（P4can-universal-noreboot-plus）及 P4-CAN 社区。'
-  ];
-  $('creditsBox').textContent = credits.join('\n');
   bindStatic(); updateConnUI();
   if (Native.available) {
     initNativeEvents();
