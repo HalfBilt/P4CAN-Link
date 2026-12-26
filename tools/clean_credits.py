@@ -5,9 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = [
     (ROOT / 'zh-CN/dashboard_source.zh-CN.html', True),
-    (ROOT / 'zh-CN/dashboard_demo.zh-CN.html', True),
     (ROOT / 'dashboard_source.html', False),
-    (ROOT / 'dashboard_demo.html', False),
 ]
 
 ZH_BODY = (

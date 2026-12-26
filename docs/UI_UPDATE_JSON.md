@@ -31,13 +31,13 @@
 修改以下任一处界面文件后（本项目使用的是**中文正式版仪表盘**）：
 
 - 主界面 HTML：`apps/app_ui.html`
-- 主题 CSS：修改 `scripts/fusion-theme.css` 后先运行 `python ../scripts/apply_theme.py` 应用到 HTML
+- 主题 CSS：修改 `tools/fusion-theme.css` 后先运行 `python tools/apply_theme.py` 应用到 HTML
 
 执行：
 
 ```bash
 # 在仓库根目录运行；--version 不填时若已有 p4-ui-update.json 会自动在旧版本号 +1
-python tools/make_ui_update.py --version 8 --min-shell 7 --log "优化功能页卡片间距与深色对比度"
+python tools/make_ui_update.py --min-shell 16 --log "重构 App 选项结构与设备页分组"
 ```
 
 默认输出到仓库根目录的 `p4-ui-update.json`（同时可用 `--html` 指定其它 HTML、`--out` 指定输出路径）。

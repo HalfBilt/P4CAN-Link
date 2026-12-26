@@ -203,8 +203,11 @@ class CaptureLink(unittest.TestCase):
             base = Path(directory)
             (base / 'vendor/twai').mkdir(parents=True)
             (base / 'tools').mkdir()
-            for name in ('P4_TWAI_SOURCE.json', 'P4_TWAI_DRIVER_SOURCE.json',
-                         'p4_twai_hal_v1.c', 'p4_twai_driver.c',
+            (base / 'docs' / 'baselines').mkdir(parents=True)
+            for name in ('P4_TWAI_SOURCE.json', 'P4_TWAI_DRIVER_SOURCE.json'):
+                src_p = (ROOT / 'docs' / 'baselines' / name) if (ROOT / 'docs' / 'baselines' / name).is_file() else (ROOT / name)
+                shutil.copyfile(src_p, base / 'docs' / 'baselines' / name)
+            for name in ('p4_twai_hal_v1.c', 'p4_twai_driver.c',
                          'vendor/twai/twai_hal_v1.c.txt', 'vendor/twai/twai.c.txt',
                          'tools/p4_twai_driver_patch.json'):
                 shutil.copyfile(ROOT/name, base/name)

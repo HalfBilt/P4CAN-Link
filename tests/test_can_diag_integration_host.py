@@ -67,7 +67,8 @@ with tempfile.TemporaryDirectory() as d:
 # observational wrappers, preserving original argument/return expressions.
 import hashlib,json,re
 from diagnostic_inverse import approved_base_bytes
-baseline=json.loads((ROOT/'DIAGNOSTIC_BASELINE.json').read_text())
+baseline_path=(ROOT/'docs'/'baselines'/'DIAGNOSTIC_BASELINE.json') if (ROOT/'docs'/'baselines'/'DIAGNOSTIC_BASELINE.json').is_file() else (ROOT/'DIAGNOSTIC_BASELINE.json')
+baseline=json.loads(baseline_path.read_text())
 assert baseline['basePackage']=='P4-CAN-Universal-v3.31.5'
 for name,expectedHash in baseline['protectedFiles'].items():
  text=approved_base_bytes(name,(ROOT/name).read_bytes()).decode().replace('\r\n','\n')

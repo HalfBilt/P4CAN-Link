@@ -5,7 +5,8 @@ with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',headless=True)
  page=browser.new_page(viewport=dict(width=1280,height=1000));errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
- url=(root/'dashboard_demo.html').as_uri()
+ demo_html=(root/'docs'/'demo'/'web.html') if (root/'docs'/'demo'/'web.html').is_file() else (root/'dashboard_demo.html')
+ url=demo_html.as_uri()
  page.goto(url);page.wait_for_function('universalBootReady')
  assert not page.locator('body').evaluate("e=>e.classList.contains('setup-active')")
  page.evaluate("openPanel('panelFsd');fetchFsdSettings()")

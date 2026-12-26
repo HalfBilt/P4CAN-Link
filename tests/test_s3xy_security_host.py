@@ -174,7 +174,8 @@ class SecurityHost(unittest.TestCase):
   sketch=ROOT/(ROOT.name+'.ino')
   actual=re.search(r'^#define FW_VERSION "([^"\n]+)"',sketch.read_text(),re.M).group(1)
   self.assertEqual(actual,version)
-  baseline=json.loads((ROOT/'SOURCE_BASELINE.json').read_text())
+  baseline_path=(ROOT/'docs'/'baselines'/'SOURCE_BASELINE.json') if (ROOT/'docs'/'baselines'/'SOURCE_BASELINE.json').is_file() else (ROOT/'SOURCE_BASELINE.json')
+  baseline=json.loads(baseline_path.read_text())
   self.assertEqual(baseline['basePackage'],'P4-CAN-Universal-v3.30.1')
   # This diagnostic patch intentionally adds transport/guard/web observations.
   # Retain byte-level protection for all other inherited production headers/C.

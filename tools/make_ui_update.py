@@ -23,8 +23,8 @@ def main() -> None:
                     help='用作手机端界面的 HTML 文件（默认使用 5-Tab 专用 App 界面）')
     ap.add_argument('--version', type=int, default=None,
                     help='界面版本号（正整数，需大于手机当前版本才会提示更新；缺省自动递增）')
-    ap.add_argument('--min-shell', type=int, default=7,
-                    help='要求的最低原生壳版本（默认 5，即 v2.3 原生壳）')
+    ap.add_argument('--min-shell', type=int, default=16,
+                    help='要求的最低原生壳版本（默认 16，适配 v2.6.x 原生壳）')
     ap.add_argument('--log', '--log-title', dest='log_title', default='',
                     help='更新说明（App 弹窗中展示）')
     ap.add_argument('--out', type=Path, default=ROOT / 'p4-ui-update.json',
@@ -39,7 +39,7 @@ def main() -> None:
     out_path = args.out.resolve()
     version = args.version
     if version is None:
-        version = 7
+        version = 20
         if out_path.is_file():
             try:
                 prev = json.loads(out_path.read_text(encoding='utf-8'))

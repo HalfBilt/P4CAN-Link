@@ -8,9 +8,7 @@ CLOSE = '</style>'
 
 TARGETS = [
     ROOT / 'zh-CN/dashboard_source.zh-CN.html',
-    ROOT / 'zh-CN/dashboard_demo.zh-CN.html',
     ROOT / 'dashboard_source.html',
-    ROOT / 'dashboard_demo.html',
 ]
 
 

@@ -5,7 +5,8 @@ root=Path(__file__).resolve().parents[1];stats=dict(ok=True,enabled=False,suspen
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',headless=True)
  page=b.new_page(viewport=dict(width=430,height=1000));errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.goto((root/'dashboard_demo.html').as_uri());page.wait_for_timeout(300)
+ demo_html=(root/'docs'/'demo'/'web.html') if (root/'docs'/'demo'/'web.html').is_file() else (root/'dashboard_demo.html')
+ page.goto(demo_html.as_uri());page.wait_for_timeout(300)
  def api(route):
   from urllib.parse import urlparse,parse_qs
   url=urlparse(route.request.url)

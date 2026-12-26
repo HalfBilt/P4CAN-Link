@@ -27,8 +27,13 @@ STATE_SYMBOLS = ('sBuses', 'sMux', 'sReady', 'sBootId', 'sInvalidBus', 'sEpoch',
 GUARD = '\n#include "p4_twai_diag.h"\n#if !CONFIG_IDF_TARGET_ESP32P4\n#error "Package TWAI error capture is pinned to ESP32-P4"\n#endif\n'
 
 
+def _baseline_path(root, name):
+    p = root / 'docs' / 'baselines' / name
+    return p if p.is_file() else (root / name)
+
+
 def verify_sources(root):
-    manifest = json.loads((root / 'P4_TWAI_SOURCE.json').read_text())
+    manifest = json.loads(_baseline_path(root, 'P4_TWAI_SOURCE.json').read_text())
     original = (root / 'vendor/twai/twai_hal_v1.c.txt').read_bytes()
     if manifest['commit'] != UPSTREAM_COMMIT or manifest['tag'] != 'v5.5.5':
         raise ValueError('Unexpected TWAI upstream identity')
@@ -48,7 +53,7 @@ def verify_sources(root):
         raise ValueError('HAL behavior changed outside the capture-only adapter')
     if source.count('p4_twai_capture_error(hal_ctx, &type, &dir, &seg)') != 1:
         raise ValueError('Capture adapter must have one existing ECC consumer')
-    driver_manifest = json.loads((root / 'P4_TWAI_DRIVER_SOURCE.json').read_text())
+    driver_manifest = json.loads(_baseline_path(root, 'P4_TWAI_DRIVER_SOURCE.json').read_text())
     driver_original = (root / 'vendor/twai/twai.c.txt').read_bytes()
     if driver_manifest['commit'] != UPSTREAM_COMMIT or driver_manifest['tag'] != 'v5.5.5':
         raise ValueError('Unexpected native TWAI upstream identity')
@@ -228,8 +233,8 @@ def verify_image(root, elf_path):
     if len(configs) != 1 or not configs[0].as_posix().endswith(suffix):
         raise ValueError('Missing/ambiguous native TWAI SDK configuration dependency')
     sdk = Path(configs[0].as_posix().removesuffix(suffix))
-    manifest = json.loads((root / 'P4_TWAI_SOURCE.json').read_text())
-    driver_manifest = json.loads((root / 'P4_TWAI_DRIVER_SOURCE.json').read_text())
+    manifest = json.loads(_baseline_path(root, 'P4_TWAI_SOURCE.json').read_text())
+    driver_manifest = json.loads(_baseline_path(root, 'P4_TWAI_DRIVER_SOURCE.json').read_text())
     sdk_headers = dict(manifest['sdkHeaders'])
     for relative, expected in driver_manifest['sdkHeaders'].items():
         if relative in sdk_headers and sdk_headers[relative] != expected:

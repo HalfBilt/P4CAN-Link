@@ -4,7 +4,7 @@ param(
     [string]$Hosted = 'C6',
     [string[]]$Languages = @('zh-CN', 'en')
 )
-# P4CAN-Fusion 一键构建入口（默认构建 P4+C6 v3.2 中文版与英文版到 Final-Build/）
+# P4CAN-Link 一键构建入口（默认构建 P4+C6 v3.2 中文版与英文版到 Final-Build/）
 $ErrorActionPreference = 'Stop'
 $sketch = $PSScriptRoot
 $python = (Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
