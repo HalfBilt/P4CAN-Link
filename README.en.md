@@ -74,7 +74,7 @@ Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30170 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30180 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

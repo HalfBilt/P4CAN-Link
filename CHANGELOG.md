@@ -1,5 +1,11 @@
 # 更新日志 / Changelog
 
+## 界面热更新 v30180（仅 UI，无需重装 App / 重刷固件）
+
+- **首页快捷控制增强**：新增「泊车免安全带」（`apBeltFree`）、「安全带提醒抑制」（`comfortBelt`）与「车控总开关」（`moduleSwitch`，关闭前二次确认）三个快捷项；分组调整为「舒适与座椅」「安全维护」，新增「恢复推荐」按钮，默认快捷组合更新为 `preheat / nag / blinkA / sru / doorHz / apBeltFree / strobeActive / fogBurst`；`renderAutopark` / `renderComfort` / `renderModuleSwitch` 同步刷新快捷网格。
+- **车控页精简**：移除灯光与车门页顶部的「立即远光爆闪 / 后雾灯 20 闪」双操作卡（改为首页快捷入口），合并重复的灯光详情入口并补充 `0x249 / 0x273 / 0x3E9 / 0x3E3` 说明；热管理回路折叠箭头文案与默认收起状态对齐。
+- **发布范围**：仅四份 HTML 与 `p4-ui-update.json`（`version=30180, minShell=21`），原生壳与固件不变。
+
 ## App v3.1.7（正式版 · BLE 广播自愈与双闪兜底关闭） / 固件 v3.1.7-Link
 
 - **BLE 广播存活与幽灵连接自愈（`p4_ble_bridge.h`）**：首选连接间隔调整为 20–50 ms 适配 ESP32-C6 Wi-Fi/BLE 单射频共存；断连后延迟 250 ms 重开广播避免 ESP-Hosted 未释放连接句柄导致的 `EBUSY` 永久失联；每 2.5 s 巡检广播状态与 NimBLE 连接句柄，连续 2 次幽灵连接触发 `p4BleOnLinkDown()` 自愈，广播意外停止自动重启；`/api/ble-bridge/stats` 新增 `advActive` / `advKicks` / `ghostResets`。

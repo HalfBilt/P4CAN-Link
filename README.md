@@ -230,7 +230,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 修改 `apps/app_ui.html`，并同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`（四份 HTML 应保持一致）。
 2. 生成仓库根目录热更新包 `p4-ui-update.json`（`--version` 需严格大于手机当前界面版本号，`--min-shell` 不低于所需原生壳版本）：
    ```bash
-   python tools/make_ui_update.py --version 30170 --min-shell 21 --log "v3.1.7 正式版：BLE 广播与幽灵连接自愈、双闪全车无人兜底、舒适回显避让"
+   python tools/make_ui_update.py --version 30180 --min-shell 21 --log "v30180 界面热更新：首页快捷控制增强与车控页精简"
    ```
 3. 将 `p4-ui-update.json` 推送至仓库（App 启动自动静默拉取），或直接发送到手机在 `设备 → App 与界面热更新 → 从本地文件导入 JSON 界面` 导入生效；仅在修改原生壳代码（`MainActivity.java` / `BridgeViewController.swift`）、默认热更新地址或 App 版本号时才需重新打包 APK / IPA。
 4. Android / iOS 原生壳发布包由 GitHub Actions（`.github/workflows/build-apps.yml`）在推送 `apps/**` 后自动构建；固件与 App 同步更新时应将 `ota/manifest.json`、`app-update.json`、`version.json` 与 `p4-ui-update.json` 一并更新并归档到 Release。
@@ -292,7 +292,7 @@ P4CAN-Fusion/
 │   ├── ios/                       # iOS 原生壳（Shell 22）与 ble-shim.js
 │   └── README.md                  # 手机端架构、原生桥与构建细则
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与 OTA 包
-├── p4-ui-update.json              # App 界面在线热更新包（v30170, minShell=21）
+├── p4-ui-update.json              # App 界面在线热更新包（v30180, minShell=21）
 ├── app-update.json                # App 原生壳版本检查清单（v3.1.7）
 ├── version.json                   # 统一版本元信息（3.1.7 / 30170 / Shell 22）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图

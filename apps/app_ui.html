@@ -785,24 +785,6 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 
   <!-- 灯光与车门 -->
   <div class="cat-panel" data-cat-panel="light">
-    <div class="act-grid">
-      <div class="act-card amber">
-        <div class="act-top">
-          <div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-          <label class="switch"><input type="checkbox" id="ctlLightStrobeActive"><span></span></label>
-        </div>
-        <div><div class="act-title">立即远光爆闪</div><div class="act-sub" id="ctlLightStrobeCardSub">70ms 高频爆闪（重启不保留）</div></div>
-      </div>
-      <div class="act-card red">
-        <div class="act-top">
-          <div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9l2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9l2.12-2.12"/></svg></div>
-          <span class="sec-note" style="color:#dc2626;font-weight:650">一键触发</span>
-        </div>
-        <div><div class="act-title">后雾灯 20 闪</div><div class="act-sub">快速警示后车</div></div>
-        <button class="act-btn" id="ctlLightFogBurst">立即触发</button>
-      </div>
-    </div>
-
     <div class="sec-head" style="padding-top:2px"><div class="sec-title">远光控制</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div><div class="row-main"><div class="row-title">AP 强制远光</div><div class="row-sub">AP 下前推拨杆强制远光，再推恢复自适应远光</div></div><label class="switch"><input type="checkbox" id="ctlLightAp"><span></span></label></div>
@@ -819,7 +801,6 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
           <div class="status-line" id="ctlLightStrobeParamInfo">当前：半周期 70 ms（约 7.1 Hz）· 连拉 3 次触发 · 不限时（单拉 1 次停止）</div>
         </div>
       </details>
-      <div class="row clickable" data-open-detail="lighting"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div><div class="row-main"><div class="row-title">远光与灯光完整设置</div><div class="row-sub">查看模板就绪（拨杆/车身）、0x3E3 反馈与发送统计</div></div><span class="row-val">详情 ›</span></div>
     </div>
 
     <div class="sec-head"><div class="sec-title">刹车灯与后雾灯</div><span class="sec-note">BODY 灯光控制</span></div>
@@ -827,7 +808,7 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">动态刹车灯</div><div class="seg" id="ctlLightBrakeSeg"><button data-val="0">关闭</button><button data-val="1">轻踩</button><button data-val="2">深踩</button></div></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">后雾灯领航模式</div><div class="seg" id="ctlLightPilotSeg"><button data-val="0">关闭</button><button data-val="1">手势·20闪</button><button data-val="2">领航脉冲</button><button data-val="3">领航常亮</button></div></div>
       <div class="row"><div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h16M7 8l-3 4 3 4m10-8l3 4-3 4"/></svg></div><div class="row-main"><div class="row-title">倒车后雾灯照明</div><div class="row-sub">挂 R 挡自动点亮后雾灯辅助照明</div></div><label class="switch"><input type="checkbox" id="ctlLightRevFog"><span></span></label></div>
-      <div class="row clickable" data-open-detail="lighting"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">模板状态与发送统计</div><div class="row-sub">0x273 / 0x3E9 就绪与计数详情</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row clickable" data-open-detail="lighting"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">灯光模板状态与发送统计</div><div class="row-sub">0x249 / 0x273 / 0x3E9 / 0x3E3 就绪与发送计数</div></div><span class="row-val">详情 ›</span></div>
     </div>
 
     <div class="sec-head"><div class="sec-title">车门联动</div><span class="sec-note">0x3C2 闭环控制</span></div>
@@ -917,7 +898,7 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
         <summary class="row">
           <div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg></div>
           <div class="row-main"><div class="row-title">热管理 · 冷却液回路</div><div class="row-sub" id="thSummary">Octovalve 八通阀与双泵实时回路</div></div>
-          <span class="row-val dev-fold-arrow">收起 ⌄</span>
+          <span class="row-val dev-fold-arrow">展开 ⌄</span>
         </summary>
         <div class="dev-fold-body" style="padding:0">
           <svg class="preheatThermalSvg" viewBox="0 0 360 372" role="img" aria-label="热管理冷却液回路">
@@ -2000,8 +1981,11 @@ const QUICK_META = {
   fogBurst: { title: '后雾灯 20 闪', icon: 'flash', cls: 'red', group: '灯光与车门', action: true },
   preheat: { title: '电池预热', icon: 'heat', cls: 'green', group: '动力与温控' },
   apDrive: { title: 'AP 动能回收', icon: 'regen', cls: 'green', group: '动力与温控' },
-  seatOcc: { title: '副驾有人位', icon: 'seat', cls: '', group: '副驾座椅', action: true },
-  seatUnocc: { title: '副驾无人位', icon: 'seat', cls: 'purple', group: '副驾座椅', action: true }
+  apBeltFree: { title: '泊车免安全带', icon: 'park', cls: 'green', group: '舒适与座椅' },
+  comfortBelt: { title: '安全带提醒抑制', icon: 'belt', cls: '', group: '舒适与座椅' },
+  seatOcc: { title: '副驾有人位', icon: 'seat', cls: '', group: '舒适与座椅', action: true },
+  seatUnocc: { title: '副驾无人位', icon: 'seat', cls: 'purple', group: '舒适与座椅', action: true },
+  moduleSwitch: { title: '车控总开关', icon: 'power', cls: 'red', group: '安全维护' }
 };
 const QUICK_ICONS = {
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg>',
@@ -2019,11 +2003,15 @@ const QUICK_ICONS = {
   beam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6H7a5 5 0 0 0 0 12h3a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z"/><path d="M15 8h6M15 12h6M15 16h6"/></svg>',
   flash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   regen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><path d="M11 9.5L8.5 12h3l-1 2.5"/></svg>',
-  seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v9a2 2 0 0 0 2 2h7a2 2 0 0 1 2 2v2"/><path d="M7 11h6"/><path d="M5 19h9"/></svg>'
+  seat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v9a2 2 0 0 0 2 2h7a2 2 0 0 1 2 2v2"/><path d="M7 11h6"/><path d="M5 19h9"/></svg>',
+  park: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></svg>',
+  belt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/></svg>',
+  power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></svg>'
 };
-let quickKeys = ['nag', 'contAp', 'blinkA', 'tlssc', 'preheat', 'doorHz'];
+const QUICK_DEFAULT = ['preheat', 'nag', 'blinkA', 'sru', 'doorHz', 'apBeltFree', 'strobeActive', 'fogBurst'];
+let quickKeys = QUICK_DEFAULT.slice();
 try { const saved = JSON.parse(localStorage.getItem('p4fusion.quick') || 'null'); if (Array.isArray(saved) && saved.length >= 1) quickKeys = saved.filter(k => QUICK_META[k]); } catch (e) {}
-if (quickKeys.length < 1) quickKeys = ['nag', 'contAp', 'blinkA', 'tlssc', 'preheat', 'doorHz'];
+if (quickKeys.length < 1) quickKeys = QUICK_DEFAULT.slice();
 
 function quickState(key) {
   const on = (v) => v ? '已开启' : '已关闭';
@@ -2045,8 +2033,11 @@ function quickState(key) {
     case 'doorHz': return { on: !!(S.doorHz && S.doorHz.enabled), sub: S.doorHz ? on(S.doorHz.enabled) : '读取中…', disabled: false };
     case 'doorCancel': return { on: !!(S.features && S.features.doorCancel), sub: S.features ? on(S.features.doorCancel) : '读取中…', disabled: S.features && S.features.bodyControlsSupported === false };
     case 'apDrive': return { on: !!(S.features && S.features.apDriveProfile), sub: S.features ? on(S.features.apDriveProfile) : '读取中…', disabled: S.features && S.features.apDriveProfileSupported === false };
+    case 'apBeltFree': return { on: !!(S.autopark && S.autopark.beltFreeEnabled), sub: S.autopark ? on(S.autopark.beltFreeEnabled) : '读取中…', disabled: S.autopark && S.autopark.supported === false };
+    case 'comfortBelt': return { on: !!(S.comfort && S.comfort.beltEnabled), sub: S.comfort ? on(S.comfort.beltEnabled) : '读取中…', disabled: S.comfort && S.comfort.bodyTxSupported === false };
     case 'seatOcc': return { on: false, sub: (S.seat && S.seat.right && S.seat.right.occSlot && S.seat.right.occSlot.valid) ? '点按一键恢复' : '先在座椅页保存', disabled: S.seat && S.seat.supported === false };
     case 'seatUnocc': return { on: false, sub: (S.seat && S.seat.right && S.seat.right.unoccSlot && S.seat.right.unoccSlot.valid) ? '点按一键恢复' : '先在座椅页保存', disabled: S.seat && S.seat.supported === false };
+    case 'moduleSwitch': return { on: !!(S.moduleSwitch && S.moduleSwitch.enabled), sub: S.moduleSwitch ? (S.moduleSwitch.enabled ? '正常发送' : '已暂停发送') : '读取中…', disabled: false };
   }
   return { on: false, sub: '', disabled: true };
 }
@@ -2095,12 +2086,20 @@ function setQuickOptimistic(key, want) {
 }
 async function quickToggle(btn, key) {
   if (!btn || btn.classList.contains('disabled') || btn.classList.contains('busy')) return;
-  if (key === 'fogBurst' || key === 'seatOcc' || key === 'seatUnocc') {
+  if (key === 'fogBurst' || key === 'seatOcc' || key === 'seatUnocc' || key === 'apBeltFree' || key === 'comfortBelt' || key === 'moduleSwitch') {
+    const want = !quickState(key).on;
+    if (key === 'moduleSwitch' && !want) {
+      const yes = await confirmDialog('暂停车控发送', '将关闭「车控总开关」：板子不再发送任何车控 CAN 帧（仅 P 挡允许关闭）。\n蓝牙、网页、只读遥测与诊断不受影响。\n\n确定关闭？', '关闭车控');
+      if (!yes) return;
+    }
     btn.classList.add('busy');
     try {
       if (key === 'fogBurst') { S.lighting = await apiPost('/api/lighting/update?rearFogBurst=1'); renderLighting(); toast('已触发后雾灯 20 闪'); }
       else if (key === 'seatOcc') { S.seat = await apiPost('/api/seat/action?action=recall&side=R&slot=occ'); renderSeat(); toast('副驾正在移向有人位'); }
       else if (key === 'seatUnocc') { S.seat = await apiPost('/api/seat/action?action=recall&side=R&slot=unocc'); renderSeat(); toast('副驾正在移向无人位'); }
+      else if (key === 'apBeltFree') { S.autopark = await apiPost('/api/autopark/config?beltFree=' + (want ? 1 : 0)); renderAutopark(); toast(want ? '泊车免安全带已开启' : '泊车免安全带已关闭'); }
+      else if (key === 'comfortBelt') { const mask = Number((S.comfort && S.comfort.beltMask) || 0); const p = { beltEnabled: want ? '1' : '0' }; if (want && mask === 0) p.beltMask = '31'; await updateComfort(p); toast(want ? '安全带提醒抑制已开启' : '安全带提醒抑制已关闭'); }
+      else if (key === 'moduleSwitch') { S.moduleSwitch = await apiPost('/api/system/module-switch?enabled=' + (want ? 1 : 0)); renderModuleSwitch(); toast(want ? '车控发送已恢复' : '车控发送已暂停'); }
       setOffline(false);
     } catch (e) { toast('操作失败：' + errText(e), true); handleApiError(e); }
     finally { btn.classList.remove('busy'); syncQuickGrid(); }
@@ -2326,7 +2325,6 @@ function renderLighting() {
   const noStalk = !bodyOk || !stalkOk;
   setSwitch($('ctlLightAp'), l.apForcedHighBeam, noStalk);
   setSwitch($('ctlLightStrobeGesture'), l.strobeGesture, noStalk);
-  setSwitch($('ctlLightStrobeActive'), l.strobeActive, noStalk);
   setSwitch($('ctlLightStrobeActiveRow'), l.strobeActive, noStalk);
   setSwitch($('ctlLightHorn'), l.hornFlash, !bodyOk);
   setSwitch($('ctlLightRevFog'), l.reverseRearFog, !bodyOk);
@@ -2341,11 +2339,10 @@ function renderLighting() {
   $('ctlLightStrobeHalfInput').disabled = noStalk;
   $('ctlLightStrobeHalfSave').disabled = noStalk;
   qsa('#ctlLightStrobeHalfSeg button, #ctlLightStrobePullsSeg button, #ctlLightStrobeMaxSeg button').forEach(b => { b.disabled = noStalk; });
-  $('ctlLightStrobeCardSub').textContent = halfMs + 'ms（' + hz + 'Hz）· ' + maxTxt;
   $('ctlLightStrobeGestureSub').textContent = '3 秒内左拨杆连拉 ' + pulls + ' 次启停 ' + halfMs + 'ms 远光爆闪（0x249），再拉 1 次停止';
   $('ctlLightStrobeActiveSub').textContent = '手动开启/关闭 ' + halfMs + 'ms（' + hz + 'Hz）爆闪（' + maxTxt + '，重启不保留）';
   $('ctlLightStrobeParamInfo').textContent = '当前：半周期 ' + halfMs + ' ms（约 ' + hz + ' Hz）· 连拉 ' + pulls + ' 次触发 · ' + maxTxt + '（单拉 1 次停止）';
-  qsa('#ctlLightBrakeSeg button, #ctlLightPilotSeg button, #ctlLightFogBurst').forEach(b => { b.disabled = !bodyOk; });
+  qsa('#ctlLightBrakeSeg button, #ctlLightPilotSeg button').forEach(b => { b.disabled = !bodyOk; });
   let st;
   if (!bodyOk) st = '当前车型 BODY 总线只监听，灯光发送已禁用';
   else if (!stalkOk) st = '当前车型不支持拨杆触发（远光类功能不可用）';
@@ -2453,6 +2450,7 @@ function renderAutopark() {
   }
   if ($('apWalkStartBtn')) $('apWalkStartBtn').disabled = !sup || !a.walkAwayArmed || !a.autoparkReady;
   if ($('apWalkAbortBtn')) $('apWalkAbortBtn').disabled = !sup;
+  syncQuickGrid();
 }
 function renderSmartShift() {
   const s = S.smartshift; if (!s) return;
@@ -2599,6 +2597,7 @@ function renderComfort() {
       ['tpl3C2', 'tpl3C3', 'tpl31A', 'tpl3A1'].filter(k => c[k]).length + '/4';
     st.className = 'status-line' + (c.acDryActive ? ' good' : (!tx ? ' warn' : ''));
   }
+  syncQuickGrid();
 }
 async function updateComfort(params) {
   if (!S.comfort) S.comfort = { bodyTxSupported: true };
@@ -2754,6 +2753,7 @@ function renderModuleSwitch() {
   const m = S.moduleSwitch; if (!m) return;
   setSwitch($('devModuleSwitch'), m.enabled, false);
   $('devModuleSub').textContent = m.enabled ? '已开启 · 正常发送车控指令（关闭需挂入 P 挡）' : '已停用 · 已暂停所有车控 CAN 发送；蓝牙 / 网页 / 只读遥测不受影响';
+  syncQuickGrid();
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -3599,7 +3599,7 @@ function renderAppEvent(d) {
 /* ── 快捷控制编辑 sheet ── */
 function openQuickEdit() {
   const keys = Object.keys(QUICK_META);
-  const groups = ['智驾辅助', '灯光与车门', '动力与温控', '副驾座椅'];
+  const groups = ['智驾辅助', '灯光与车门', '动力与温控', '舒适与座椅', '安全维护'];
   const grpHtml = groups.map(g => {
     const gKeys = keys.filter(k => QUICK_META[k].group === g);
     if (!gKeys.length) return '';
@@ -3609,7 +3609,7 @@ function openQuickEdit() {
   }).join('');
   const html = '<div class="card-sub" id="qeditSub" style="padding:0 6px 8px">自由勾选需要显示在首页的功能（共 ' + keys.length + ' 项，自动铺满排版）</div>'
     + grpHtml
-    + '<div class="btn-row" style="padding:14px 2px 4px"><button class="btn ghost" id="qeditAll">全选</button><button class="btn primary" id="qeditSave">保存</button></div>';
+    + '<div class="btn-row" style="padding:14px 2px 4px"><button class="btn ghost" id="qeditReset">恢复推荐</button><button class="btn ghost" id="qeditAll">全选</button><button class="btn primary" id="qeditSave">保存</button></div>';
   openSheet('qedit', '编辑快捷控制', html, () => {
     const syncSub = () => {
       const cnt = qsa('input[data-qedit]', $('sheetBody')).filter(x => x.checked).length;
@@ -3617,6 +3617,7 @@ function openQuickEdit() {
     };
     syncSub();
     qsa('input[data-qedit]', $('sheetBody')).forEach(x => { x.onchange = syncSub; });
+    $('qeditReset').onclick = () => { qsa('input[data-qedit]', $('sheetBody')).forEach(x => { x.checked = QUICK_DEFAULT.includes(x.dataset.qedit); }); syncSub(); };
     $('qeditAll').onclick = () => { qsa('input[data-qedit]', $('sheetBody')).forEach(x => { x.checked = true; }); syncSub(); };
     $('qeditSave').onclick = () => {
       const picked = qsa('input[data-qedit]', $('sheetBody')).filter(x => x.checked).map(x => x.dataset.qedit);
@@ -4400,7 +4401,7 @@ function bindStatic() {
   const LIGHT_FAST = { apForcedHighBeam: 'perm', strobeGesture: 'strobeGesture', strobeActive: 'strobeActive', hornFlash: 'horn', reverseRearFog: 'revfog' };
   const lightToggle = (id, key) => { $(id).onchange = (e) => fastToggleAction(e.target, LIGHT_FAST[key], optField('lighting', key), renderLighting); };
   lightToggle('ctlLightAp', 'apForcedHighBeam'); lightToggle('ctlLightStrobeGesture', 'strobeGesture');
-  lightToggle('ctlLightStrobeActive', 'strobeActive'); lightToggle('ctlLightStrobeActiveRow', 'strobeActive');
+  lightToggle('ctlLightStrobeActiveRow', 'strobeActive');
   lightToggle('ctlLightHorn', 'hornFlash'); lightToggle('ctlLightRevFog', 'reverseRearFog');
   qsa('#ctlLightStrobeHalfSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?strobeHalfMs=' + b.dataset.ms, d => { S.lighting = d; renderLighting(); }); });
   $('ctlLightStrobeHalfSave').onclick = async () => {
@@ -4413,7 +4414,6 @@ function bindStatic() {
   qsa('#ctlLightStrobeMaxSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?strobeMaxSec=' + b.dataset.sec, d => { S.lighting = d; renderLighting(); }); });
   qsa('#ctlLightBrakeSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?dynamicBrakeMode=' + b.dataset.val, d => { S.lighting = d; renderLighting(); }); });
   qsa('#ctlLightPilotSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?pilotMode=' + b.dataset.val, d => { S.lighting = d; renderLighting(); }); });
-  $('ctlLightFogBurst').onclick = async () => { try { S.lighting = await apiPost('/api/lighting/update?rearFogBurst=1'); renderLighting(); toast('已触发后雾灯爆闪（20 次）'); } catch (e) { toast('触发失败：' + errText(e), true); handleApiError(e); } };
   // seat
   qsa('#seatSideSeg button').forEach(b => { b.onclick = () => { S.seatSide = b.dataset.side; renderSeat(); }; });
   $('seatAuto').onchange = (e) => toggleAction(e.target, '/api/seat/config?auto=' + (e.target.checked ? 1 : 0) + '&returnUnoccupied=' + ($('seatReturn').checked ? 1 : 0), d => { S.seat = d; renderSeat(); });

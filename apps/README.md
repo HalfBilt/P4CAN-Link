@@ -38,7 +38,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
   - `apps/ios/P4CANFusion/Resources/index.html`
   - `apps/android/app/src/main/assets/index.html`
   - `docs/demo/app.html`
-- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30170`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30170`）、根目录 `version.json`（`3.1.7 / 30170 / Shell 22`），并运行 `python tools/make_ui_update.py --version 30170 --min-shell 21`。
+- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30170`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30170`）、根目录 `version.json`（`3.1.7 / 30170 / Shell 22`），并运行 `python tools/make_ui_update.py --version 30180 --min-shell 21`。
 - **Android 编译**：`cd apps/android && .\gradlew.bat clean assembleRelease`（或 `assembleDebug`）。
 - **iOS 编译**：Xcode 打开 `apps/ios/P4CANFusion.xcodeproj`，`Shift + Cmd + K` 清理后 `Run` 到真机；CI 命令行打包见 `.github/workflows/build-apps.yml`。
 - **无板卡预览**：浏览器直接打开 `apps/app_ui.html?demo=1`。
