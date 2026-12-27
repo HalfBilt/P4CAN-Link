@@ -72,6 +72,12 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private static final String LOCAL_HOST = "p4ble.local";
     private static final String DEFAULT_UPDATE_URL =
             "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json";
+    /** 国内网络下 raw.githubusercontent.com 经常不可达，依次自动回退到 CDN 与 Release。 */
+    private static final String[] UI_UPDATE_FALLBACK_URLS = new String[] {
+            DEFAULT_UPDATE_URL,
+            "https://fastly.jsdelivr.net/gh/HalfBilt/P4CAN-Link@main/p4-ui-update.json",
+            "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.9/p4-ui-update.json"
+    };
     private static final String OTA_MANIFEST_URL =
             "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/manifest.json";
     private static final int REQ_PERMISSIONS = 1001;
@@ -1104,7 +1110,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 case "getUpdateSource": {
                     JSONObject o = new JSONObject();
                     o.put("ok", true);
-                    o.put("url", DEFAULT_UPDATE_URL);
+                    o.put("url", prefs.getString("ui_update_url", DEFAULT_UPDATE_URL));
                     o.put("token", "");
                     resolveJs(cbId, true, o);
                     break;
@@ -1114,8 +1120,12 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     break;
                 }
                 case "checkUiUpdate": {
-                    String url = DEFAULT_UPDATE_URL + "?_t=" + System.currentTimeMillis();
-                    uiUpdater.fetchRemote(url, "", (bundle, error) -> {
+                    long ts = System.currentTimeMillis();
+                    List<String> urls = new ArrayList<>();
+                    for (String u : uiUpdateSourceList()) {
+                        urls.add(u + (u.contains("?") ? "&" : "?") + "_t=" + ts);
+                    }
+                    uiUpdater.fetchRemote(urls, prefs.getString("github_token", ""), (bundle, error) -> {
                         if (error != null) {
                             resolveJs(cbId, true, errObj(error.getMessage()));
                             return;
@@ -2110,12 +2120,25 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 .show();
     }
 
+    private List<String> uiUpdateSourceList() {
+        List<String> urls = new ArrayList<>();
+        String custom = prefs.getString("ui_update_url", "");
+        if (custom != null && !custom.trim().isEmpty()) urls.add(custom.trim());
+        for (String u : UI_UPDATE_FALLBACK_URLS) {
+            if (!urls.contains(u)) urls.add(u);
+        }
+        return urls;
+    }
+
     private void startRemoteUiCheck(boolean manual) {
-        String base = prefs.getString("ui_update_url", DEFAULT_UPDATE_URL);
-        String url = base + (base.contains("?") ? "&" : "?") + "_t=" + System.currentTimeMillis();
+        long ts = System.currentTimeMillis();
+        List<String> urls = new ArrayList<>();
+        for (String base : uiUpdateSourceList()) {
+            urls.add(base + (base.contains("?") ? "&" : "?") + "_t=" + ts);
+        }
         String token = prefs.getString("github_token", "");
         statusView.setText("正在检查界面更新…");
-        uiUpdater.fetchRemote(url, token, (bundle, error) -> {
+        uiUpdater.fetchRemote(urls, token, (bundle, error) -> {
             statusView.setText(bleReady ? "蓝牙已连接" : "未连接");
             if (error != null) {
                 if (manual) {
@@ -2179,7 +2202,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
 
         new AlertDialog.Builder(this)
                 .setTitle("JSON 界面更新源设置")
-                .setMessage("支持 raw.githubusercontent.com 链接或 Releases 下载链接。\n私有仓库建议直接下载 JSON 文件后用「本地文件导入」，完全免配置。")
+                .setMessage("留空则使用内置多源自动回退（GitHub Raw → jsDelivr CDN → Release）。\n亦可填写自定义 JSON 地址，或直接用「本地文件导入」。")
                 .setView(box)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("保存", (d, w) -> {

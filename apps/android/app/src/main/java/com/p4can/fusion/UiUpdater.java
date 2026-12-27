@@ -18,6 +18,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -28,8 +30,8 @@ import java.util.Locale;
  * - 随时可以「恢复内置界面」。
  */
 public class UiUpdater {
-    public static final int SHELL_VERSION = 22;
-    public static final int BUILTIN_UI_VERSION = 30190;
+    public static final int SHELL_VERSION = 23;
+    public static final int BUILTIN_UI_VERSION = 30200;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);
@@ -187,15 +189,28 @@ public class UiUpdater {
     }
 
     public void fetchRemote(final String url, final String token, final FetchCallback cb) {
+        List<String> urls = new ArrayList<>();
+        urls.add(url);
+        fetchRemote(urls, token, cb);
+    }
+
+    /** 依次尝试多个更新源，任一成功即返回；全部失败时抛出最后一个错误。 */
+    public void fetchRemote(final List<String> urls, final String token, final FetchCallback cb) {
         new Thread(() -> {
             UiBundle result = null;
             Exception err = null;
-            try {
-                byte[] data = downloadUiJson(url, token);
-                result = parseAndValidate(data);
-            } catch (Exception e) {
-                err = e;
+            for (String url : urls) {
+                if (url == null || url.trim().isEmpty()) continue;
+                try {
+                    byte[] data = downloadUiJson(url.trim(), token);
+                    result = parseAndValidate(data);
+                    err = null;
+                    break;
+                } catch (Exception e) {
+                    err = e;
+                }
             }
+            if (result == null && err == null) err = new Exception("没有可用的界面更新源");
             final UiBundle fr = result;
             final Exception fe = err;
             main.post(() -> cb.onResult(fr, fe));
@@ -254,8 +269,8 @@ public class UiUpdater {
             URL u = new URL(current);
             HttpURLConnection conn = (HttpURLConnection) u.openConnection();
             conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(12000);
-            conn.setReadTimeout(30000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(25000);
             conn.setRequestProperty("User-Agent", "P4CAN-Link-App/" + SHELL_VERSION);
             conn.setRequestProperty("Cache-Control", "no-cache");
             if (accept != null) conn.setRequestProperty("Accept", accept);

@@ -431,13 +431,36 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         present(a, animated: true)
     }
 
+    private var uiUpdateDefaultUrl: String {
+        "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json"
+    }
+
+    /// 国内网络 raw.githubusercontent.com 经常不可达，依次自动回退到 CDN 与 Release。
+    private var uiUpdateFallbackUrls: [String] {
+        [
+            uiUpdateDefaultUrl,
+            "https://fastly.jsdelivr.net/gh/HalfBilt/P4CAN-Link@main/p4-ui-update.json",
+            "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.9/p4-ui-update.json"
+        ]
+    }
+
+    private func uiUpdateSourceList() -> [String] {
+        let defaults = UserDefaults.standard
+        var urls: [String] = []
+        if let custom = defaults.string(forKey: "uiUpdateUrl"), !custom.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            urls.append(custom.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        for u in uiUpdateFallbackUrls where !urls.contains(u) { urls.append(u) }
+        return urls
+    }
+
     private func startRemoteUiCheck() {
         let defaults = UserDefaults.standard
-        let baseUrl = defaults.string(forKey: "uiUpdateUrl") ?? "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json"
-        let url = baseUrl + (baseUrl.contains("?") ? "&" : "?") + "_t=" + String(Int(Date().timeIntervalSince1970 * 1000))
+        let ts = String(Int(Date().timeIntervalSince1970 * 1000))
+        let urls = uiUpdateSourceList().map { $0 + ($0.contains("?") ? "&" : "?") + "_t=" + ts }
         let token = defaults.string(forKey: "githubToken") ?? ""
         statusLabel.text = "正在检查界面更新…"
-        uiUpdater.fetchRemote(urlString: url, token: token) { [weak self] result in
+        uiUpdater.fetchRemote(urls: urls, token: token) { [weak self] result in
             guard let self = self else { return }
             self.statusLabel.text = self.ready ? "已连接 · 蓝牙隧道就绪" : "未连接"
             switch result {
@@ -467,7 +490,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private func showUpdateUrlDialog() {
         let defaults = UserDefaults.standard
         let a = UIAlertController(title: "JSON 界面更新源设置",
-                                  message: "支持 raw.githubusercontent.com 或 GitHub Releases 链接。\n公开仓库可直接在线检查更新，无需填写 Token。",
+                                  message: "留空则使用内置多源自动回退（GitHub Raw → jsDelivr CDN → Release）。\n亦可填写自定义 JSON 地址，或直接用「本地文件导入」。",
                                   preferredStyle: .alert)
         a.addTextField { tf in
             tf.placeholder = "JSON 下载 URL"
@@ -1298,7 +1321,6 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         var args: [String: Any] = [:]
         if let ad = argsText.data(using: .utf8), let ao = try? JSONSerialization.jsonObject(with: ad), let adict = ao as? [String: Any] { args = adict }
         let defaults = UserDefaults.standard
-        let defaultUiUrl = "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/p4-ui-update.json"
 
         switch method {
         case "getState":
@@ -1359,14 +1381,15 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         case "getUpdateSource":
             resolveApp(cbId: cbId, ok: true, payload: [
                 "ok": true,
-                "url": defaultUiUrl,
+                "url": defaults.string(forKey: "uiUpdateUrl") ?? uiUpdateDefaultUrl,
                 "token": ""
             ])
         case "setUpdateSource":
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
         case "checkUiUpdate":
-            let bustUrl = defaultUiUrl + "?_t=" + String(Int(Date().timeIntervalSince1970 * 1000))
-            uiUpdater.fetchRemote(urlString: bustUrl, token: "") { [weak self] result in
+            let ts = String(Int(Date().timeIntervalSince1970 * 1000))
+            let bustUrls = uiUpdateSourceList().map { $0 + ($0.contains("?") ? "&" : "?") + "_t=" + ts }
+            uiUpdater.fetchRemote(urls: bustUrls, token: defaults.string(forKey: "githubToken") ?? "") { [weak self] result in
                 guard let self = self else { return }
                 switch result {
                 case .failure(let err):

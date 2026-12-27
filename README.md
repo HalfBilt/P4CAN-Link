@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.1.9`（Shell `22` / 内置界面 `v30190` 正式版） / 固件 `v3.1.9-Link` |
+| **正式版本** | App `v3.2.0`（Shell `23` / 内置界面 `v30200` 正式版） / 固件 `v3.1.9-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（Wi-Fi 优先直连，离线毫秒级回退蓝牙隧道；文件导出走原生后台直下） |
@@ -15,8 +15,11 @@
 
 ---
 
-## 最新版本更新摘要（v3.1.9）
+## 最新版本更新摘要（App v3.2.0 / 固件 v3.1.9-Link）
 
+- **热更新多源自动回退（Shell 23）**：Android / iOS 原生壳依次尝试 GitHub Raw → `fastly.jsdelivr.net` CDN → Release 资产，单源连接超时 8 s，解决国内手机网络下 `raw.githubusercontent.com` 不可达导致「检索不到热更新」的问题；自动与手动检查均兼容自定义更新源。
+- **Apple HIG + Liquid Glass 视觉重构与自动深浅色切换**：App 与中英文网页后台统一 iOS / Apple HIG 层级（仅悬浮功能层使用磨砂玻璃，内容卡片保持高对比实底），自动跟随系统浅色/深色并补齐无障碍适配；`tools/update_readme_screenshots.py --dark` 一键刷新浅/深两套 README 预览图；内置与在线热更新界面 `v30200`（`minShell=21`）。
+- **固件 v3.1.9-Link 主要能力（沿用）**：
 - **极速冷启动重排（`P4CAN-Link.ino`）**：仅先加载 `serviceSettingsLoad` + `tlssNrLoad` 两项轻量 NVS 配置就初始化三路 CAN、启动 CAN 收发任务与最高优先级 `tlsscNrTask`（prio 4）抢占 `0x331`，其余 20+ 项配置后移至 CAN 上线之后，压缩手套箱供电冷上电抢占总线耗时。
 - **P 挡一键车身快捷控制（`body_quick_ctrl.h`）**：新增 `GET/POST /api/body/quick`，仅实现经 `Model3CAN.dbc` 验证的 `0x273 UI_mirrorFoldRequest`（折叠 / 展开后视镜）；严格仅 P 挡静止（≤0.5 km/h）发送 3 帧 80 ms 脉冲 + 1 帧释放，1.5 s 冷却，遵循 `0x331` 优先级让行；手套箱/后备箱/充电口盖位定义待实车抓包确认后再接入，不猜测写入。
 - **Wi-Fi 延迟启动与 BLE 按需唤醒**：新增上电延迟启动热点（默认 15 s、0–60 s 可配 `bootDelaySec`），为 `0x331` 抢占让出窗口；BLE 新增 `wifi wake` / `wifi sleep` 与 `/api/wifi/sleep?wake=1`，App 设备页新增「唤醒热点」按钮；冷启动前 30 s 快广播（40–60 ms）上车秒连，之后自动降频至 160–200 ms。
@@ -305,13 +308,13 @@ P4CAN-Fusion/
 ├── apps/
 │   ├── app_ui.html                # Android / iOS 共用 5-Tab App 界面源码（主源）
 │   ├── car-modely-white.webp      # 2022 款珍珠白 Model Y 实车图资源
-│   ├── android/                   # Android 原生壳（Shell 22）与 ble-shim.js
-│   ├── ios/                       # iOS 原生壳（Shell 22）与 ble-shim.js
+│   ├── android/                   # Android 原生壳（Shell 23）与 ble-shim.js
+│   ├── ios/                       # iOS 原生壳（Shell 23）与 ble-shim.js
 │   └── README.md                  # 手机端架构、原生桥与构建细则
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与 OTA 包
 ├── p4-ui-update.json              # App 界面在线热更新包（v30200, minShell=21）
-├── app-update.json                # App 原生壳版本检查清单（v3.1.9）
-├── version.json                   # 统一版本元信息（3.1.9 / 30190 / Shell 22）
+├── app-update.json                # App 原生壳版本检查清单（v3.2.0）
+├── version.json                   # 统一版本元信息（3.2.0 / 30200 / Shell 23）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图
 ├── tools/                         # 固件编译、网页打包、UI 热更新与协议校验脚本
 ├── tests/                         # 纯函数逻辑单元测试
@@ -326,7 +329,7 @@ P4CAN-Fusion/
 ## 9. 常见问题排查（FAQ）
 
 1. **手机装了新版 App 但界面没变？**
-   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30190`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」；同时确认在线热更新包 `minShell=21` 与当前原生壳匹配。
+   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30200`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」；同时确认在线热更新包 `minShell=21` 与当前原生壳匹配。
 2. **Wi-Fi 环境下本地 OTA 无法选择 `.bin`？**
    - 确认手机已连上板子热点或与板子在同一局域网后，直接点击「选择本地 `.bin` 文件」；OTA 仅接受 `.OTA.bin`，整包 `.FULLFLASH.merged.bin` 请用 USB 线刷。
 3. **首页车辆提示“维修模式已开启”且所有开关无效？**

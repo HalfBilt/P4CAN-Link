@@ -5,8 +5,8 @@ import CryptoKit
 /// 文件格式：{"version": Int, "minShell": Int, "logTitle": String, "html": Base64(String), "sha256": Hex}
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
-    static let shellVersion = 22
-    static let builtinUiVersion = 30190
+    static let shellVersion = 23
+    static let builtinUiVersion = 30200
 
     struct BundleInfo {
         let version: Int
@@ -157,37 +157,62 @@ final class UiUpdater {
     // MARK: - 远程下载（支持 raw URL 与 GitHub Release URL；私有仓库可带 Token）
 
     func fetchRemote(urlString: String, token: String, completion: @escaping (Result<BundleInfo, Error>) -> Void) {
-        let cleanUrl = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        fetchRemote(urls: [urlString], token: token, completion: completion)
+    }
 
-        let handleDownload: (Data?, URLResponse?, Error?) -> Void = { data, resp, err in
-            DispatchQueue.main.async {
-                if let err = err { completion(.failure(err)); return }
+    /// 依次尝试多个更新源，任一成功即返回；全部失败时返回最后一个错误。
+    func fetchRemote(urls: [String], token: String, completion: @escaping (Result<BundleInfo, Error>) -> Void) {
+        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidates = urls.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !candidates.isEmpty else {
+            completion(.failure(UpdaterError.badJson("没有可用的界面更新源")))
+            return
+        }
+        let worker = DispatchQueue.global(qos: .userInitiated)
+        worker.async {
+            var lastError: Error = UpdaterError.badJson("没有可用的界面更新源")
+            for cleanUrl in candidates {
+                let semaphore = DispatchSemaphore(value: 0)
+                var got: Data?
+                var resp: URLResponse?
+                var err: Error?
+                self.downloadOnce(cleanUrl, token: cleanToken) { data, response, error in
+                    got = data; resp = response; err = error
+                    semaphore.signal()
+                }
+                semaphore.wait()
+                if let err = err { lastError = err; continue }
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                guard code == 200, let data = data else {
+                guard code == 200, let data = got else {
                     let hint = code == 404 ? "（请检查网络连接，或改用本地 JSON 文件导入）" : ""
-                    completion(.failure(UpdaterError.httpStatus(code, hint)))
-                    return
+                    lastError = UpdaterError.httpStatus(code, hint)
+                    continue
                 }
                 do {
-                    completion(.success(try UiUpdater.parseAndValidate(data)))
+                    let bundle = try UiUpdater.parseAndValidate(data)
+                    DispatchQueue.main.async { completion(.success(bundle)) }
+                    return
                 } catch {
-                    completion(.failure(error))
+                    lastError = error
                 }
             }
+            DispatchQueue.main.async { completion(.failure(lastError)) }
         }
+    }
 
+    private func downloadOnce(_ cleanUrl: String, token cleanToken: String,
+                              completion: @escaping (Data?, URLResponse?, Error?) -> Void) {
         if !cleanToken.isEmpty && cleanUrl.hasPrefix("https://github.com/") {
             resolveReleaseAssetUrl(cleanUrl, token: cleanToken) { [weak self] resolved in
-                guard let self = self else { return }
+                guard let self = self else { completion(nil, nil, UpdaterError.badJson("已释放")); return }
                 if let resolved {
-                    self.plainGet(resolved, token: cleanToken, extraAccept: "application/octet-stream", completion: handleDownload)
+                    self.plainGet(resolved, token: cleanToken, extraAccept: "application/octet-stream", completion: completion)
                 } else {
-                    self.plainGet(cleanUrl, token: cleanToken, completion: handleDownload)
+                    self.plainGet(cleanUrl, token: cleanToken, completion: completion)
                 }
             }
         } else {
-            plainGet(cleanUrl, token: cleanToken, completion: handleDownload)
+            plainGet(cleanUrl, token: cleanToken, completion: completion)
         }
     }
 
@@ -230,7 +255,7 @@ final class UiUpdater {
             return
         }
         var req = URLRequest(url: url)
-        req.timeoutInterval = 30
+        req.timeoutInterval = 20
         req.cachePolicy = .reloadIgnoringLocalCacheData
         req.setValue("P4CAN-Link-App/\(UiUpdater.shellVersion)", forHTTPHeaderField: "User-Agent")
         if let extraAccept = extraAccept { req.setValue(extraAccept, forHTTPHeaderField: "Accept") }

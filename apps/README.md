@@ -1,6 +1,6 @@
-# P4CAN Link 手机 App（v3.1.9 正式版 · Shell 22）
+# P4CAN Link 手机 App（v3.2.0 正式版 · Shell 23）
 
-Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30190`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。配套固件为 `v3.1.9-Link`。
+Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30200`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。配套固件为 `v3.1.9-Link`。
 
 ## 1. 5-Tab 功能结构
 
@@ -38,7 +38,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
   - `apps/ios/P4CANFusion/Resources/index.html`
   - `apps/android/app/src/main/assets/index.html`
   - `docs/demo/app.html`
-- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30190`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30190`）、根目录 `version.json`（`3.1.9 / 30190 / Shell 22`），并运行 `python tools/make_ui_update.py --version 30190 --min-shell 21`。
+- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30200`、`shellVersion = 23`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30200`、`SHELL_VERSION = 23`）、根目录 `version.json`（`3.2.0 / 30200 / Shell 23`），并运行 `python tools/make_ui_update.py --version 30200 --min-shell 21`。
 - **Android 编译**：`cd apps/android && .\gradlew.bat clean assembleRelease`（或 `assembleDebug`）。
 - **iOS 编译**：Xcode 打开 `apps/ios/P4CANFusion.xcodeproj`，`Shift + Cmd + K` 清理后 `Run` 到真机；CI 命令行打包见 `.github/workflows/build-apps.yml`。
 - **无板卡预览**：浏览器直接打开 `apps/app_ui.html?demo=1`。

@@ -1,5 +1,11 @@
 # 更新日志 / Changelog
 
+## App v3.2.0（正式版 · 热更新多源回退 + Apple HIG 视觉重构） / 固件沿用 v3.1.9-Link
+
+- **热更新多源自动回退（Shell 23）**：Android `UiUpdater.java` / `MainActivity.java` 与 iOS `UiUpdater.swift` / `BridgeViewController.swift` 新增依次尝试多个更新源（GitHub Raw → `fastly.jsdelivr.net` CDN → v3.1.9 Release 资产），单源连接超时 8 s / 请求 20–25 s，任一成功即应用；自动热更新检查与手动检查均读取用户自定义更新源；解决国内手机网络下 `raw.githubusercontent.com` 不可达导致「检索不到热更新」的问题。
+- **Apple HIG + Liquid Glass 视觉重构与自动深浅色切换**：App 与中英文网页后台统一 iOS / Apple HIG 视觉层级（仅顶栏、悬浮底栏、抽屉、弹窗与 Toast 等悬浮功能层使用 Liquid Glass 磨砂，内容卡片保持高对比实底），完整自动跟随系统 `prefers-color-scheme: dark`，正文与强调色对比度达 WCAG AA ≥ 4.5:1，补齐减弱动态效果、降低透明度与增强对比度无障碍适配；新增 `tools/update_readme_screenshots.py --dark`，一键刷新浅色与深色 README 预览图。
+- **界面热更新与版本**：内置界面 `v30200`（`minShell=21`），在线热更新包 `p4-ui-update.json` 同步至 `30200`，四份 HTML 哈希一致（`761544a5…128f3`）；App `3.2.0 / 30200 / Shell 23`，固件仍为 `v3.1.9-Link`。
+
 ## App v3.1.9（正式版 · 极速冷启动 + P 挡快捷车身控制） / 固件 v3.1.9-Link
 
 - **极速冷启动重排（`P4CAN-Link.ino`）**：将 20+ 项 NVS 配置加载后移至 CAN 上线之后，冷启动只先加载 `serviceSettingsLoad` + `tlssNrLoad` 两项轻量配置，立即初始化三路 CAN、启动 CAN 收发任务与 `tlsscNrTask`（prio 4）抢占 `0x331`，再启动其余业务任务，压缩冷上电到首帧 `0x331` 总线抢占耗时。
