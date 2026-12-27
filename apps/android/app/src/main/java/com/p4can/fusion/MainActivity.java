@@ -2165,7 +2165,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     .setMessage((bundle.logTitle.isEmpty() ? "" : bundle.logTitle + "\n\n") +
                             "当前界面版本: v" + curVer + "\n更新内容将通过 JSON 下发，无需重新安装 App。")
                     .setNegativeButton("暂不", null)
-                    .setPositiveButton("立即更新", (d, w) -> applyUiBundleAndReload(bundle, "remote:" + url))
+                    .setPositiveButton("立即更新", (d, w) -> applyUiBundleAndReload(bundle, "remote-multi"))
                     .show();
         });
     }
