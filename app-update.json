@@ -1,20 +1,20 @@
 {
   "version": "3.0.22",
   "build": 30022,
-  "notes": "3.0.21（仅 App 端更新，固件仍为 v3.0.20-Link）：智驾页文案与首页统计标签精简调整，移除 AP 顶部横幅，内置界面版本升至 30021。无需重新刷写固件。",
+  "notes": "3.0.22：TLSSC 免重启补发任务提至最高优先级并统一 0x331 回显避免双路径冲突、维修模式恢复唤醒补发；CAN 遥测/灯光参考/蓝牙桥接与 Web API 同步优化。延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.0.21.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/949544980",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.21/P4CAN-Link.Android.v3.0.21.apk",
-    "sha256": "155ebdd810cd3cad188386763bbf47fc1b9a4a0a949dd66a98b911c1d039893c",
-    "size": 558706
+    "name": "P4CAN-Link.Android.v3.0.22.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/949790172",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.22/P4CAN-Link.Android.v3.0.22.apk",
+    "sha256": "a6151280634a84bc7fc4547336b82972fd9183beb2fbfb3c0eef82aa9cc07872",
+    "size": 559314
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.0.21-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/949545131",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.0.21",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.21/P4CAN-Link.iOS.v3.0.21-unsigned.ipa",
-    "sha256": "f597a9aa7f0b96682c6689129d4f4569de20d4e54ba3414a6a7bf9cb1a2e023c",
-    "size": 1705017
+    "name": "P4CAN-Link.iOS.v3.0.22-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/949790339",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.0.22",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.0.22/P4CAN-Link.iOS.v3.0.22-unsigned.ipa",
+    "sha256": "36ccd07d27852634514ea1b6e9a51a31bc0956a6e50db4b3df2a21113f43ddfc",
+    "size": 1705630
   }
 }
