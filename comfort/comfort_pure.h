@@ -231,6 +231,19 @@ static inline bool comfortPatchHvacDryPure(uint8_t *d, uint8_t dlc, uint8_t blow
   return memcmp(before, d, 5u) != 0;
 }
 
+static inline bool comfortPatchHvacOffPure(uint8_t *d, uint8_t dlc) {
+  if (!d || dlc < 5u) return false;
+  uint8_t before[5] = {};
+  memcpy(before, d, 5u);
+  comfortSetByteBitsPure(d[2], 0u, 4u, 0u);             // BlowerSegment = 0
+  comfortSetByteBitsPure(d[2], 6u, 2u, 1u);             // ACDisable = OFF
+  comfortSetByteBitsPure(d[3], 0u, 2u, 0u);             // ManualDefogState = NONE
+  comfortSetByteBitsPure(d[3], 2u, 3u, 0u);             // UserPowerState = OFF
+  comfortSetByteBitsPure(d[3], 5u, 3u, 1u);             // SecondRowState = OFF
+  comfortSetByteBitsPure(d[4], 1u, 2u, 0u);             // KeepClimateOn = OFF
+  return memcmp(before, d, 5u) != 0;
+}
+
 // ── 0x243 VCRIGHT_hvacStatus (mux0) ──
 struct ComfortHvacStatusPure {
   bool acRunning = false;

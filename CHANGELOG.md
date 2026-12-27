@@ -1,5 +1,17 @@
 # 更新日志 / Changelog
 
+## App v3.1.3（正式版 · 导出防卡死加固 + 舒适与车况增强） / 固件 v3.1.3-Link
+
+- **抓包导出彻底加固（ESP32-C6 SDIO 拥塞）**：固件 `/api/capture/export.csv` 在临界区内原子快照 `total/cap`，支持 `?pause=1` 导出前暂停录制，每批 32 行主动让出 3 ms、检测客户端断开立即退出，避免持续向死 socket 刷包拖死 C6 SDIO；`/api/capture/frames` 预分配 String 容量。Android / iOS 原生直下 Wi-Fi 路径也改为 600 行/片分段拉取（首片带 `pause=1`），BLE 路径沿用 120 行/片；旧壳 / 浏览器回退同样改为 600 行分页 + 导出前暂停，杜绝大流拥塞。
+- **BLE 紧凑包同步舒适状态**：`p4BleUiJson()` 新增 `cb/cbm/cd/cda/cdm/cdb/cbtx` 字段，App 在蓝牙通道下也能实时显示安全带抑制与空调干燥状态。
+- **舒适功能增强**：
+  - `0x2F3` 模板缓存 30 分钟（锁车静置期间不丢失），干燥运行每 250 ms 主动注入保活，结束发送 3 帧关机帧让风机平滑停止；
+  - 新增 1–7 档吹风风量（`acDryBlower`，默认 4 档），NVS 配置位扩展并去掉 `canTxBarrierMutex` 抢锁，避免开关偶发 503；
+  - SOC 低于 20% 跳过自动干燥（`low-soc` 保护电池）；潮湿记忆窗口 10→15 分钟；开启安全带抑制且未勾选座位时默认全选 5 座。
+- **TPMS 解析修正**：`0x219` 放开总线限制并校验合法胎压/胎温范围，新增 `tempMs` 独立胎温时间戳；`0x31F` 按 `UI_tirePressures` 仅解析 4 路胎压（不再误填胎温），新增 `tireXXTempSeen` 字段；胎压保留窗口 5→60 分钟，车况页胎温仅在收到真实传感帧时显示。
+- **App 界面增强**：车况页以「高压实时功率」深色卡片替换 0-100 加速卡，展示母线电压/电流、电芯压差、SoH、MCU/AP/环境温度及车门灯光摘要；智驾页新增「TSL9 Hands-On」一键直切；抓包页新增「实时预览」勾选（默认关，避免轮询帧列表拖慢）。
+- **版本**：App `3.1.3 / 30130 / Shell 21`，内置界面 `v30130`、热更新包 `minShell=21`；固件 `v3.1.3-Link`（OTA 1724784 B）。
+
 ## App v3.1.2（正式版 · 原生直下导出 + App 舒适开关） / 固件沿用 v3.1.1-Link
 
 - **彻底修复抓包 CSV / 运行日志导出卡死**：v3.1.1 虽已做固件分片，但 App 仍由 WebView JS 循环 `fetch` 并把每片 Base64 经原生桥回传，BLE 下多次跨桥与 Android `appIo` 单线程文件写入会长时间独占线程，导致界面冻结甚至只能重启。参考 `Xingheee/p4can-companion-no-reboot` 的原生 `downloadData` 直下模式，新增 `downloadAndSave`：

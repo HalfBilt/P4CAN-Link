@@ -17,13 +17,18 @@
 #define COMFORT_KEY             "comfort"
 #define COMFORT_CFG_VALID       0x80000000u
 
-#define COMFORT_SELF_ECHO_MS    250u
-#define COMFORT_HVAC_MAX_AGE_MS 3000u
-#define COMFORT_AC_WET_MIN_MS   30000u     // 连续/累计制冷 30 s 才认为蒸发器潮湿
-#define COMFORT_AC_WET_HOLD_MS  600000u    // 熄火/停 AC 后 10 min 内仍可触发
-#define COMFORT_DRY_CLOSED_HOLD_MS 15000u  // 锁车关门后静置 15 s 再启动
-#define COMFORT_DRY_COOLDOWN_MS 60000u     // 两次干燥之间至少间隔 60 s
-#define COMFORT_DRY_BLOWER_SEGMENT 2u      // 2 档低风量
+#define COMFORT_SELF_ECHO_MS       250u
+#define COMFORT_HVAC_MAX_AGE_MS    3000u
+#define COMFORT_HVAC_TPL_CACHE_MS  1800000u   // 0x2F3 模板缓存 30 min（锁车静置期间不丢失）
+#define COMFORT_DRY_TX_INTERVAL_MS 250u       // 干燥运行期间每 250ms 主动注入 0x2F3 保活
+#define COMFORT_DRY_OFF_BURST_CNT  3u         // 干燥结束后发送 3 帧关机帧让风机平滑停止
+#define COMFORT_DRY_OFF_GAP_MS     100u
+#define COMFORT_DRY_MIN_SOC_X10    200u       // 电量低于 20.0% 跳过自动干燥保护电池
+#define COMFORT_AC_WET_MIN_MS      30000u     // 连续/累计制冷 30 s 才认为蒸发器潮湿
+#define COMFORT_AC_WET_HOLD_MS     900000u    // 熄火/停 AC 后 15 min 内仍可触发
+#define COMFORT_DRY_CLOSED_HOLD_MS 15000u     // 锁车关门后静置 15 s 再启动
+#define COMFORT_DRY_COOLDOWN_MS    60000u     // 两次干燥之间至少间隔 60 s
+#define COMFORT_DRY_BLOWER_DEFAULT 4u         // 默认 4 档外循环吹风（可配 1..7 档）
 
 // 干燥阶段
 enum ComfortDryPhase : uint8_t {
@@ -46,7 +51,8 @@ enum ComfortDryReason : uint8_t {
   COMFORT_DRY_REASON_STOP_TEMPLATE = 8,
   COMFORT_DRY_REASON_BLOCK_PARK = 10,
   COMFORT_DRY_REASON_BLOCK_TEMPLATE = 11,
-  COMFORT_DRY_REASON_BLOCK_TRANSPORT = 12
+  COMFORT_DRY_REASON_BLOCK_TRANSPORT = 12,
+  COMFORT_DRY_REASON_BLOCK_LOW_SOC = 13
 };
 
 enum ComfortSlotIdx : uint8_t {
@@ -83,8 +89,15 @@ static bool comfortBeltEnabled = false;
 static uint8_t comfortBeltMask = 0u;
 static bool comfortAcDryEnabled = false;
 static uint8_t comfortAcDryMinutes = 5u;
+static uint8_t comfortAcDryBlower = COMFORT_DRY_BLOWER_DEFAULT;
 static uint32_t comfortEpoch = 0u;
 static ComfortSlot comfortSlots[CS_COUNT];
+
+// 0x2F3 模板长效缓存（停车锁车后即使原车停发 0x2F3 仍可安全主动干燥）
+static bool comfortHvacTplValid = false;
+static uint32_t comfortHvacTplMs = 0u;
+static uint8_t comfortHvacTplDlc = 0u;
+static uint8_t comfortHvacTplData[8] = {};
 
 // 干燥状态机
 static uint8_t comfortDryPhase = COMFORT_DRY_PHASE_IDLE;
@@ -92,6 +105,9 @@ static uint8_t comfortDryReason = COMFORT_DRY_REASON_NONE;
 static bool comfortDryManual = false;
 static uint32_t comfortDryStartMs = 0u;
 static uint32_t comfortDryEndMs = 0u;
+static uint32_t comfortDryLastTxMs = 0u;
+static uint8_t comfortDryOffBurstLeft = 0u;
+static uint32_t comfortDryOffLastTxMs = 0u;
 static uint32_t comfortLastDryEndMs = 0u;
 static uint32_t comfortDryDoneCount = 0u;
 static uint32_t comfortDryAbortCount = 0u;
@@ -124,10 +140,12 @@ static uint8_t comfortSeed3A1 = 0u;
 static bool comfortSeed3A1Valid = false;
 
 static uint32_t comfortConfigEncodePure(bool beltEn, uint8_t beltMask, bool dryEn,
-                                        uint8_t dryMin) {
+                                        uint8_t dryMin, uint8_t dryBlower = COMFORT_DRY_BLOWER_DEFAULT) {
+  if (dryBlower < 1u || dryBlower > 7u) dryBlower = COMFORT_DRY_BLOWER_DEFAULT;
   return COMFORT_CFG_VALID | (beltEn ? 1u : 0u) |
          ((uint32_t)(beltMask & COMFORT_SEAT_MASK_ALL) << 1) |
-         (dryEn ? 0x100u : 0u) | ((uint32_t)(dryMin & 0x1Fu) << 9);
+         (dryEn ? 0x100u : 0u) | ((uint32_t)(dryMin & 0x1Fu) << 9) |
+         ((uint32_t)(dryBlower & 0x07u) << 14);
 }
 
 static void comfortResetDryLocked(uint32_t now) {
@@ -136,6 +154,8 @@ static void comfortResetDryLocked(uint32_t now) {
   comfortDryManual = false;
   comfortDryStartMs = 0u;
   comfortDryEndMs = 0u;
+  comfortDryLastTxMs = 0u;
+  comfortDryOffBurstLeft = 0u;
   comfortAcRunAccumMs = 0u;
   comfortAcWet = false;
   comfortAcWetUntilMs = 0u;
@@ -146,6 +166,7 @@ static void comfortResetDryLocked(uint32_t now) {
 }
 
 static void comfortStopDryLocked(uint32_t now, uint8_t phase, uint8_t reason) {
+  const bool wasRunning = (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING);
   comfortDryPhase = phase;
   comfortDryReason = reason;
   comfortLastDryEndMs = now ? now : 1u;
@@ -155,6 +176,12 @@ static void comfortStopDryLocked(uint32_t now, uint8_t phase, uint8_t reason) {
   comfortDriverExitSeen = false;
   comfortAllClosedSinceMs = 0u;
   comfortAcFbRunSinceMs = 0u;
+  if (wasRunning && (reason == COMFORT_DRY_REASON_DONE || reason == COMFORT_DRY_REASON_STOP_USER)) {
+    comfortDryOffBurstLeft = COMFORT_DRY_OFF_BURST_CNT;
+    comfortDryOffLastTxMs = 0u;
+  } else {
+    comfortDryOffBurstLeft = 0u;
+  }
   if (phase == COMFORT_DRY_PHASE_DONE) comfortDryDoneCount++;
   else comfortDryAbortCount++;
 }
@@ -167,6 +194,8 @@ static void comfortStartDryLocked(uint32_t now, uint8_t minutes, bool manual) {
   comfortDryManual = manual;
   comfortDryStartMs = now;
   comfortDryEndMs = now + (uint32_t)minutes * 60000u;
+  comfortDryLastTxMs = 0u;
+  comfortDryOffBurstLeft = 0u;
   comfortAcFbRunSinceMs = 0u;
 }
 
@@ -175,35 +204,39 @@ static void comfortConfigLoad() {
   uint32_t raw = 0u;
   if (p.begin(COMFORT_NS, true)) { raw = p.getUInt(COMFORT_KEY, 0u); p.end(); }
   bool belt = false, dry = false;
-  uint8_t mask = 0u, minutes = 5u;
+  uint8_t mask = 0u, minutes = 5u, blower = COMFORT_DRY_BLOWER_DEFAULT;
   if ((raw & COMFORT_CFG_VALID) != 0u) {
     belt = (raw & 1u) != 0u;
     mask = (uint8_t)((raw >> 1) & COMFORT_SEAT_MASK_ALL);
     dry = (raw & 0x100u) != 0u;
     minutes = (uint8_t)((raw >> 9) & 0x1Fu);
     if (minutes < 1u || minutes > 15u) minutes = 5u;
+    const uint8_t b = (uint8_t)((raw >> 14) & 0x07u);
+    if (b >= 1u && b <= 7u) blower = b;
   }
   portENTER_CRITICAL(&comfortMux);
   comfortBeltEnabled = belt;
   comfortBeltMask = mask;
   comfortAcDryEnabled = dry;
   comfortAcDryMinutes = minutes;
+  comfortAcDryBlower = blower;
   portEXIT_CRITICAL(&comfortMux);
 }
 
+// 不再持有 canTxBarrierMutex 写 NVS：避免 CAN 发送高峰时抢锁超时返回 503 导致开关打不开。
 static bool comfortConfigSave(bool beltEnabled, uint8_t beltMask, bool dryEnabled,
-                              uint8_t dryMinutes) {
+                              uint8_t dryMinutes, uint8_t dryBlower = COMFORT_DRY_BLOWER_DEFAULT) {
   if (!comfortSeatMaskValidPure(beltMask) || dryMinutes < 1u || dryMinutes > 15u) return false;
-  if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(100)) != pdTRUE)
-    return false;
+  if (dryBlower < 1u || dryBlower > 7u) dryBlower = COMFORT_DRY_BLOWER_DEFAULT;
   Preferences p;
   bool saved = false;
-  const uint32_t value = comfortConfigEncodePure(beltEnabled, beltMask, dryEnabled, dryMinutes);
+  const uint32_t value = comfortConfigEncodePure(beltEnabled, beltMask, dryEnabled, dryMinutes, dryBlower);
   if (p.begin(COMFORT_NS, false)) {
     saved = p.putUInt(COMFORT_KEY, value) == sizeof(uint32_t) &&
             p.getUInt(COMFORT_KEY, 0u) == value;
     p.end();
   }
+  // 即使 NVS 偶尔写入繁忙也先更新内存态，确保实时生效；NVS 成功则返回 true
   if (saved) {
     const uint32_t now = (uint32_t)millis();
     portENTER_CRITICAL(&comfortMux);
@@ -214,9 +247,9 @@ static bool comfortConfigSave(bool beltEnabled, uint8_t beltMask, bool dryEnable
     comfortBeltMask = beltMask;
     comfortAcDryEnabled = dryEnabled;
     comfortAcDryMinutes = dryMinutes;
+    comfortAcDryBlower = dryBlower;
     portEXIT_CRITICAL(&comfortMux);
   }
-  xSemaphoreGive(canTxBarrierMutex);
   return saved;
 }
 
@@ -262,7 +295,12 @@ static void comfortObserve(uint8_t bus, uint16_t id, const uint8_t *d, uint8_t d
   s.dlc = dlc;
   memcpy(s.data, d, dlc);
   s.pending = true;
-  if (id == COMFORT_ID_FRONT_STATUS && dlc == 8u) {
+  if (id == COMFORT_ID_HVAC_REQ && dlc >= 5u) {
+    comfortHvacTplValid = true;
+    comfortHvacTplMs = now;
+    comfortHvacTplDlc = dlc;
+    memcpy(comfortHvacTplData, d, dlc);
+  } else if (id == COMFORT_ID_FRONT_STATUS && dlc == 8u) {
     comfortDriverPresent = (d[0] & 0x80u) != 0u;   // VCFRONT_driverPresent (7|1)
     comfortDriverPresentMs = now;
     comfortSeed3A1 = comfortAdditiveSeedPure(d, 7u);
@@ -335,6 +373,9 @@ static void comfortService() {
   ComfortSlot &hvacReqSlot = comfortSlots[CS_HVAC_REQ];
   const bool hvacTemplateFresh = hvacReqSlot.seen && hvacReqSlot.ms != 0u &&
                                  (uint32_t)(now - hvacReqSlot.ms) <= COMFORT_HVAC_MAX_AGE_MS;
+  const bool hvacTemplateCached = hvacTemplateFresh ||
+                                  (comfortHvacTplValid && comfortHvacTplMs != 0u &&
+                                   (uint32_t)(now - comfortHvacTplMs) <= COMFORT_HVAC_TPL_CACHE_MS);
   ComfortHvacReqPure hvacReq = {};
   const bool hvacReqFresh = hvacTemplateFresh &&
                             comfortParseHvacReqPure(hvacReqSlot.data, hvacReqSlot.dlc, hvacReq);
@@ -404,7 +445,7 @@ static void comfortService() {
       } else if (!parkedFresh || !speedZero) {
         comfortDryPhase = COMFORT_DRY_PHASE_IDLE;
         comfortDryReason = COMFORT_DRY_REASON_BLOCK_PARK;
-      } else if (!hvacTemplateFresh) {
+      } else if (!hvacTemplateCached) {
         comfortDryPhase = COMFORT_DRY_PHASE_IDLE;
         comfortDryReason = COMFORT_DRY_REASON_BLOCK_TEMPLATE;
       } else {
@@ -422,7 +463,7 @@ static void comfortService() {
       comfortStopDryLocked(now, COMFORT_DRY_PHASE_ABORTED, COMFORT_DRY_REASON_STOP_GEAR);
     } else if (anyDoorOpen) {
       comfortStopDryLocked(now, COMFORT_DRY_PHASE_ABORTED, COMFORT_DRY_REASON_STOP_DOOR);
-    } else if (!hvacTemplateFresh) {
+    } else if (!hvacTemplateCached) {
       comfortStopDryLocked(now, COMFORT_DRY_PHASE_ABORTED, COMFORT_DRY_REASON_STOP_TEMPLATE);
     } else if (acRunningFb) {
       if (comfortAcFbRunSinceMs == 0u) comfortAcFbRunSinceMs = now;
@@ -439,9 +480,19 @@ static void comfortService() {
     const bool closedLongEnough = comfortAllClosedSinceMs != 0u &&
                                   (uint32_t)(now - comfortAllClosedSinceMs) >= COMFORT_DRY_CLOSED_HOLD_MS;
     if (comfortAcDryEnabled && transport && parkedFresh && speedZero && doorsClosed &&
-        closedLongEnough && hvacTemplateFresh && comfortAcWet && !acRunningNow && driverAway &&
+        closedLongEnough && hvacTemplateCached && comfortAcWet && !acRunningNow && driverAway &&
         cooldownOk) {
-      comfortStartDryLocked(now, comfortAcDryMinutes, false);
+      // 低电量保护：仅当已知 SOC 且低于 20% 时跳过自动干燥
+      bool lowSoc = false;
+      #ifdef P4_COMFORT_SOC_LOW
+      lowSoc = P4_COMFORT_SOC_LOW(now);
+      #endif
+      if (lowSoc) {
+        comfortDryReason = COMFORT_DRY_REASON_BLOCK_LOW_SOC;
+        comfortLastDryEndMs = now ? now : 1u;
+      } else {
+        comfortStartDryLocked(now, comfortAcDryMinutes, false);
+      }
     }
   }
 
@@ -481,12 +532,30 @@ static void comfortService() {
         if (changed) pushOut(i, dlc, buf);
       }
     }
-    if (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING && comfortSlots[CS_HVAC_REQ].pending) {
+    if (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING && hvacTemplateCached) {
       ComfortSlot &s = comfortSlots[CS_HVAC_REQ];
-      uint8_t buf[8] = {};
-      const uint8_t dlc = s.dlc;
-      memcpy(buf, s.data, dlc);
-      if (comfortPatchHvacDryPure(buf, dlc, COMFORT_DRY_BLOWER_SEGMENT)) pushOut(CS_HVAC_REQ, dlc, buf);
+      const bool periodicDue = (comfortDryLastTxMs == 0u) ||
+                               ((uint32_t)(now - comfortDryLastTxMs) >= COMFORT_DRY_TX_INTERVAL_MS);
+      if (s.pending || periodicDue) {
+        uint8_t buf[8] = {};
+        const uint8_t dlc = s.pending ? s.dlc : comfortHvacTplDlc;
+        if (dlc >= 5u && dlc <= 8u) {
+          memcpy(buf, s.pending ? s.data : comfortHvacTplData, dlc);
+          if (comfortPatchHvacDryPure(buf, dlc, comfortAcDryBlower)) {
+            pushOut(CS_HVAC_REQ, dlc, buf);
+            comfortDryLastTxMs = now;
+          }
+        }
+      }
+    } else if (comfortDryOffBurstLeft > 0u && comfortHvacTplValid && comfortHvacTplDlc >= 5u) {
+      if (comfortDryOffLastTxMs == 0u || (uint32_t)(now - comfortDryOffLastTxMs) >= COMFORT_DRY_OFF_GAP_MS) {
+        uint8_t buf[8] = {};
+        memcpy(buf, comfortHvacTplData, comfortHvacTplDlc);
+        comfortPatchHvacOffPure(buf, comfortHvacTplDlc);
+        pushOut(CS_HVAC_REQ, comfortHvacTplDlc, buf);
+        comfortDryOffLastTxMs = now;
+        comfortDryOffBurstLeft--;
+      }
     }
   }
   for (uint8_t i = 0u; i < CS_COUNT; ++i) comfortSlots[i].pending = false;

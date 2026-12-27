@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.1",
-  "fwVersion": "v3.1.1-Link",
-  "notes": "3.1.1 正式版：修正总览续航换算、抓包 CSV 分片导出与运行日志导出；含分座位安全带提醒抑制与空调自动干燥。",
+  "version": "v3.1.3",
+  "fwVersion": "v3.1.3-Link",
+  "notes": "3.1.3 正式版：抓包导出防卡死加固、TPMS 与舒适干燥增强、BLE 紧凑包同步舒适字段；需同步升级 App 到 3.1.3。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.1.bin",
-      "size": 1723248,
-      "sha256": "060297f817796951e803ff02e986b0a1efc629c0fdf3f1f2dfeacd86ce73aa0d",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.1.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.3.bin",
+      "size": 1724784,
+      "sha256": "4207acd472578701302e35424acb6b343747b2540bff69f4248e56d13f132405",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.3.bin"
     }
   ]
 }

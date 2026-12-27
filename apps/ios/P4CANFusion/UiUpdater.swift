@@ -5,8 +5,8 @@ import CryptoKit
 /// 文件格式：{"version": Int, "minShell": Int, "logTitle": String, "html": Base64(String), "sha256": Hex}
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
-    static let shellVersion = 20
-    static let builtinUiVersion = 30120
+    static let shellVersion = 21
+    static let builtinUiVersion = 30130
 
     struct BundleInfo {
         let version: Int

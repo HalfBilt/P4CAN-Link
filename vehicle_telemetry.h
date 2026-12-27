@@ -30,7 +30,8 @@ static inline uint32_t vtGetBitsLe(const uint8_t *d, uint8_t start, uint8_t len)
 struct VtTire {
   uint16_t barX100 = 0;   // 胎压 bar * 100
   int8_t tempC = 0;       // 胎温 °C
-  uint32_t ms = 0;
+  uint32_t ms = 0;        // 胎压时间戳
+  uint32_t tempMs = 0;    // 胎温时间戳（仅由真实带胎温的 0x219 更新，避免 0x31F 误填胎温）
 };
 
 // 温度曲线：每 60s 存一个样本点，保留 60 个点（最近 1 小时），用于 App 车况页曲线。
@@ -131,7 +132,8 @@ static struct {
 
 static uint16_t vtManualRefKwhX10 = 0; // 0 = 自动用 BMS BoL；>0 手动校准满充参考容量(0.1kWh)
 static constexpr uint32_t VT_TEMP_FRESH_MS = 30000UL;
-static constexpr uint32_t VT_TPMS_FRESH_MS = 300000UL;
+// BLE TPMS 静止/低速时可能长时间不广播，延长保留窗口至 60 分钟避免车况页频繁变 --
+static constexpr uint32_t VT_TPMS_FRESH_MS = 3600000UL;
 
 static uint16_t vtManualRefLoadFromPrefs() {
   Preferences p;
@@ -497,27 +499,34 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x219u: { // VCSEC_TPMSData (CHASSIS/BODY): d[0] bits0..1 轮位(0FL 1FR 2RL 3RR), d[1] 压力*0.025bar, d[2] 温度-40
-      if (bus == P4_PARTY || dlc < 5) return;
+    case 0x219u: { // VCSEC_TPMSData: d[0] bits0..1 轮位(0FL 1FR 2RL 3RR), d[1] 压力*0.025bar, d[2] 温度-40
+      if (dlc < 5) return;
       const uint8_t loc = d[0] & 0x03u;
-      if (d[1] == 0x00u || d[1] == 0xFEu || d[1] == 0xFFu) return;
-      const uint16_t barX100 = (uint16_t)(((uint32_t)d[1] * 25u + 5u) / 10u);
+      const uint8_t rawP = d[1];
+      const uint8_t rawT = d[2];
+      // 合法胎压范围 0.50..5.50 bar (raw 20..220)；合法胎温范围 -30..+120°C (raw 10..160)
+      const bool pOk = (rawP >= 20u && rawP <= 220u);
+      const bool tOk = (rawT >= 10u && rawT <= 160u);
+      if (!pOk && !tOk) return;
       portENTER_CRITICAL(&vtMux);
-      vt.tires[loc].barX100 = barX100;
-      if (d[2] != 0x00u && d[2] != 0xFFu) vt.tires[loc].tempC = (int8_t)((int16_t)d[2] - 40);
-      vt.tires[loc].ms = now;
+      if (pOk) {
+        vt.tires[loc].barX100 = (uint16_t)(((uint32_t)rawP * 25u + 5u) / 10u);
+        vt.tires[loc].ms = now;
+      }
+      if (tOk) {
+        vt.tires[loc].tempC = (int8_t)((int16_t)rawT - 40);
+        vt.tires[loc].tempMs = now;
+      }
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x31Fu: { // TPMS_data (CHASSIS/BODY): byte0/1 FL 压力/温度 ... byte6/7 RR（压力*0.025bar，255=SNA）
-      if (bus == P4_PARTY || dlc < 8) return;
+    case 0x31Fu: { // UI_tirePressures / TPMS_data: d[0..3] 依次为 FL/FR/RL/RR 胎压(*0.025 bar)，不含胎温！
+      if (dlc < 4) return;
       portENTER_CRITICAL(&vtMux);
       for (uint8_t w = 0; w < 4u; ++w) {
-        const uint8_t rawP = d[w * 2u];
-        const uint8_t rawT = d[w * 2u + 1u];
-        if (rawP == 0x00u || rawP == 0xFFu || rawP == 0xFEu) continue;
+        const uint8_t rawP = d[w];
+        if (rawP < 20u || rawP > 220u) continue;
         vt.tires[w].barX100 = (uint16_t)(((uint32_t)rawP * 25u + 5u) / 10u);
-        if (rawT != 0x00u && rawT != 0xFFu) vt.tires[w].tempC = (int8_t)((int16_t)rawT - 40);
         vt.tires[w].ms = now;
       }
       portEXIT_CRITICAL(&vtMux);
@@ -715,10 +724,14 @@ static String vehicleTelemetryJson() {
   for (uint8_t i = 0; i < 4; ++i) {
     String kOk = String("tire") + tKeys[i] + "Seen";
     String kBar = String("tire") + tKeys[i] + "Bar";
+    String kTempOk = String("tire") + tKeys[i] + "TempSeen";
     String kTemp = String("tire") + tKeys[i] + "TempC";
-    jw.boolean(kOk.c_str(), fresh(tCopy[i].ms, VT_TPMS_FRESH_MS));
+    const bool pFresh = fresh(tCopy[i].ms, VT_TPMS_FRESH_MS);
+    const bool tFresh = fresh(tCopy[i].tempMs, VT_TPMS_FRESH_MS);
+    jw.boolean(kOk.c_str(), pFresh);
     jw.fixed(kBar.c_str(), tCopy[i].barX100, 2);
-    jw.i32(kTemp.c_str(), tCopy[i].tempC);
+    jw.boolean(kTempOk.c_str(), tFresh);
+    jw.i32(kTemp.c_str(), tFresh ? tCopy[i].tempC : 0);
   }
 
   jw.boolean("mcuTempSeen", cpuOk);

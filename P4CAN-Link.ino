@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.1.1-Link"
+#define FW_VERSION "v3.1.3-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -103,17 +103,26 @@
 #include "lighting/lighting_runtime.h"
 #include "seat_control.h"
 #include "door_hazard.h"
+// 车辆只读遥测放在舒适模块之前，供空调自动干燥读取 SOC 低电量保护阈值。
+#include "vehicle_telemetry.h"
 // 舒适功能（分座位安全带提醒抑制 + 空调自动干燥）：回显改写 BODY 帧。
 #define P4_COMFORT_BODY_TX_SUPPORTED() (!activeProfileIsYl())
 #define P4_COMFORT_DOOR_SNAPSHOT(openBitsOut, msOut) \
   do { portENTER_CRITICAL(&doorHzMux); (openBitsOut) = doorHzRt.openBits; \
        (msOut) = doorHzRt.doorMs; portEXIT_CRITICAL(&doorHzMux); } while (0)
+#define P4_COMFORT_SOC_LOW(nowMs) \
+  ([](uint32_t _n) -> bool { \
+    portENTER_CRITICAL(&vtMux); \
+    const bool _ok = (vt.socMs != 0u && (uint32_t)(_n - vt.socMs) <= 600000UL); \
+    const uint16_t _s = vt.socX10; \
+    portEXIT_CRITICAL(&vtMux); \
+    return _ok && _s < COMFORT_DRY_MIN_SOC_X10; \
+  }(nowMs))
 #include "comfort/comfort_runtime.h"
 #include "module_switch.h"
 #include "summon_range_unlock.h"
 // Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
 #include "p4_uplink.h"
-#include "vehicle_telemetry.h"
 #include "board_diag.h"
 #include "feifan_capture.h"
 #include "p4_ble_bridge.h"

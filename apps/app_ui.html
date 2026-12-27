@@ -224,17 +224,23 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .chip.ok{background:#e6f8f1;color:var(--green-deep)}
 .chip.bad{background:#fdeef0;color:var(--red)}
 
-/* accel */
-.accel-card{padding:16px}
-.accel-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.accel-big{font-size:44px;font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
-.accel-big small{font-size:15px;font-weight:600;margin-left:3px;color:var(--muted)}
-.accel-k{font-size:12px;color:var(--muted);font-weight:550;margin-top:5px}
-.accel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
-.accel-cell{background:var(--field);border-radius:13px;padding:11px 6px;text-align:center}
-.accel-cell .v{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}
-.accel-cell .k{font-size:10.5px;color:var(--muted);font-weight:550;margin-top:2px}
-.accel-run{color:var(--blue)!important}
+/* power & thermal studio card (Xingheee-inspired high-contrast telemetry) */
+.power-card{position:relative;overflow:hidden;padding:16px;background:linear-gradient(155deg,#111827 0%,#172033 58%,#1e293b 100%);color:#f8fafc;box-shadow:0 12px 28px rgba(15,23,42,.18)}
+.power-card:before{content:"";position:absolute;right:-36px;top:-44px;width:156px;height:156px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.22),rgba(56,189,248,0) 70%);pointer-events:none}
+.power-top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.power-big{font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}
+.power-big small{font-size:14px;font-weight:600;margin-left:3px;color:rgba(248,250,252,.66)}
+.power-k{font-size:12px;color:rgba(226,232,240,.72);font-weight:550;margin-top:4px}
+.power-pill{font-size:11.5px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#e2e8f0;white-space:nowrap}
+.power-pill.chg{background:rgba(16,185,129,.22);color:#6ee7b7}
+.power-pill.drv{background:rgba(59,130,246,.24);color:#93c5fd}
+.power-grid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.power-cell{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:10px 8px;text-align:center}
+.power-cell .v{font-size:14.5px;font-weight:750;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.power-cell .k{font-size:10.5px;color:rgba(203,213,225,.72);font-weight:550;margin-top:3px}
+.power-foot{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09);font-size:11.5px;color:rgba(226,232,240,.84)}
+.comfort-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 12px}
+.comfort-grid2 .field{padding:0}
 
 /* device page (UI147 vibrant blue hero card) */
 .dev-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#1f7bff 0%,#155de0 58%,#114ac0 100%);color:#fff;border-radius:24px;padding:18px;box-shadow:0 12px 30px rgba(23,107,250,.26)}
@@ -813,9 +819,12 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
     </div>
     <div class="card" style="margin-top:12px">
       <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M20 12h2M17.7 6.3l1.4-1.4"/><path d="M12 22a5 5 0 0 1-5-5V9a5 5 0 0 1 10 0v8a5 5 0 0 1-5 5z"/></svg></div><div class="row-main"><div class="row-title">空调自动干燥</div><div class="row-sub" id="comfortAcDrySub">读取中…</div></div><label class="switch"><input type="checkbox" id="comfortAcDryEnabled"><span></span></label></div>
-      <div class="field"><label>干燥时长（1 ~ 15 分钟）</label><select class="input" id="comfortAcDryMinutes"></select></div>
+      <div class="comfort-grid2">
+        <div class="field"><label>干燥时长（1 ~ 15 分钟）</label><select class="input" id="comfortAcDryMinutes"></select></div>
+        <div class="field"><label>吹风风量（1 ~ 7 档）</label><select class="input" id="comfortAcDryBlower"></select></div>
+      </div>
       <div class="btn-row" style="padding-top:0">
-        <button class="btn primary" id="comfortDryNowBtn">立即干燥（需 P 挡）</button>
+        <button class="btn primary" id="comfortDryNowBtn">立即干燥（P 挡）</button>
         <button class="btn" id="comfortDryStopBtn">停止干燥</button>
       </div>
       <div class="status-line" id="comfortStatusLine">读取中…</div>
@@ -853,7 +862,7 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
 
     <div class="card tire-card" style="margin-top:12px">
       <div class="tire-head">
-        <div><div class="card-title">四轮胎压与胎温</div><div class="card-sub">低于 2.50 bar 自动标红提醒</div></div>
+        <div><div class="card-title">四轮胎压与胎温</div><div class="card-sub">低于 2.50 bar 标红 · 60 分钟保持 · 胎温仅在收到真实传感帧时显示</div></div>
         <button class="btn sm" id="carTireUnit">bar ⌄</button>
       </div>
       <div class="tpms-stage">
@@ -890,17 +899,20 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
       </div>
     </div>
 
-    <div class="card accel-card pro" style="margin-top:12px">
-      <div class="accel-top">
-        <div><div class="accel-big" id="accelBest">--<small>s</small></div><div class="accel-k">最佳 0-100 km/h 加速成绩</div></div>
-        <button class="btn sm ghost" id="accelReset">清除最佳</button>
+    <div class="card power-card" id="carPowerCard" style="margin-top:12px">
+      <div class="power-top">
+        <div><div class="power-big" id="carOvPower">--<small>kW</small></div><div class="power-k">高压实时功率 · 电池健康与域控温控</div></div>
+        <span class="power-pill" id="carOvPwrTag">等待遥测</span>
       </div>
-      <div class="accel-grid">
-        <div class="accel-cell"><div class="v" id="accelLast">--</div><div class="k">最近 0-100</div></div>
-        <div class="accel-cell"><div class="v" id="accel60">--</div><div class="k">0-60 km/h</div></div>
-        <div class="accel-cell"><div class="v" id="accelLive">--</div><div class="k">实时计时</div></div>
+      <div class="power-grid">
+        <div class="power-cell"><div class="v" id="carOvHv">--</div><div class="k">母线电压 / 电流</div></div>
+        <div class="power-cell"><div class="v" id="carOvCell">--</div><div class="k">电芯压差</div></div>
+        <div class="power-cell"><div class="v" id="carOvSoh">--</div><div class="k">电池健康 SoH</div></div>
+        <div class="power-cell"><div class="v" id="carOvMcu">--</div><div class="k">MCU 芯片温度</div></div>
+        <div class="power-cell"><div class="v" id="carOvAp">--</div><div class="k">AP 域控温度</div></div>
+        <div class="power-cell"><div class="v" id="carOvAmb">--</div><div class="k">车外环境温度</div></div>
       </div>
-      <div class="card-sub" style="margin-top:10px">静止起步自动计时，达 100 km/h 自动停止并保存至板子 NVS。请仅在封闭场地测试。</div>
+      <div class="power-foot" id="carOvBody">车门 / 灯光状态等待 CAN 遥测…</div>
     </div>
   </div>
 
@@ -954,9 +966,10 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
   <div class="auto-panel" data-auto-panel="core">
     <div class="card">
       <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M3.6 9.5L9.7 11.2M20.4 9.5L14.3 11.2"/></svg></div><div class="row-main"><div class="row-title">AP 防打盹（方向盘防提示）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
-      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">防打盹模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A 标准</button><button data-nagmode="1">B 轻柔</button><button data-nagmode="3">C 响应</button><button data-nagmode="7">H 接管</button></div></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">防打盹方式（TSL9 插件直切）</div><div class="seg" id="autoNagMethodSeg"><button data-method="0">方向盘扭矩</button><button data-method="1">TSL9 Hands-On</button></div><div class="row-sub" id="autoTsl9Sub" style="margin-top:6px">TSL9 0x39B / 0x399 协议注入 · 点下方可调序列与路由</div></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">扭矩模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A 标准</button><button data-nagmode="1">B 轻柔</button><button data-nagmode="3">C 响应</button><button data-nagmode="7">H 接管</button></div></div>
       <div class="status-line" id="autoNagDetail"></div>
-      <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">防打盹详细参数</div><div class="row-sub">方向盘扭矩 / TSL9 方式 · 右滚轮 · 零速暂停</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">TSL9 与防打盹高级参数</div><div class="row-sub">TSL9 序列 / 降级窗口 / 0x39B 路由 · 右滚轮 · 零速暂停</div></div><span class="row-val">设置 ›</span></div>
       <div class="row clickable" data-open-detail="nagh"><div class="row-main"><div class="row-title">Mode H 人工接管参数</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 阈值</div></div><span class="row-val">设置 ›</span></div>
     </div>
 
@@ -1056,8 +1069,8 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
 
   <div class="sec-head"><div class="sec-title">独立抓包</div><span class="sec-note">只读 CAN 监听</span></div>
   <div class="card">
-    <div class="card-pad" style="padding-bottom:6px"><div class="card-sub">记录 CAN 帧到环形缓冲；只读监听，不会发送任何帧</div></div>
-    <div class="field"><label>总线</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="capA" checked>CAN A</label><label><input type="checkbox" id="capB" checked>CAN B</label><label><input type="checkbox" id="capC" checked>CAN C</label></div></div>
+    <div class="card-pad" style="padding-bottom:6px"><div class="card-sub">记录 CAN 帧到环形缓冲；导出时自动暂停并分段拉取，避免卡死</div></div>
+    <div class="field"><label>总线与预览</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="capA" checked>CAN A</label><label><input type="checkbox" id="capB" checked>CAN B</label><label><input type="checkbox" id="capC" checked>CAN C</label><label><input type="checkbox" id="capPreview">实时预览</label></div></div>
     <div class="field"><label>ID 过滤（十六进制，可留空）</label><input class="input" id="capId" placeholder="例如 331 或 118" inputmode="text" autocomplete="off"></div>
     <div class="btn-row" style="padding-top:0">
       <button class="btn primary" id="capStart">开始抓包</button>
@@ -1115,7 +1128,7 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.1.2 稳定版（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.1.3 稳定版（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -1612,8 +1625,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.2') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.2') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.3') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.3') + ' · UI v' + uiVer;
   renderCarLiveBadge();
   // connect hero
   const showHero = !connected && !S.demo;
@@ -2085,11 +2098,18 @@ function renderBusCardsHtml(buses) {
 }
 function renderNag() {
   const c = S.nagCfg || {}, n = S.nag || {};
+  const method = Number(c.method) || 0;
   setSwitch($('autoNag'), c.enabled, false);
+  setSeg('autoNagMethodSeg', method, 'method');
   setSeg('autoNagModes', c.mode != null ? c.mode : 0, 'nagmode');
-  qsa('#autoNagModes button').forEach(b => { b.disabled = !c.enabled; });
-  const mText = nagModeFull(c);
-  $('autoNagState').textContent = (c.enabled ? ('已开启 · 当前模式 ' + mText) : ('已关闭 · 预设模式 ' + mText)) + (c.methodName ? (' · ' + c.methodName) : '');
+  qsa('#autoNagModes button').forEach(b => { b.disabled = !c.enabled || method === 1; });
+  const mText = method === 1 ? 'TSL9 Hands-On' : nagModeFull(c);
+  $('autoNagState').textContent = (c.enabled ? ('已开启 · ' + mText) : ('已关闭 · 预设 ' + mText));
+  if ($('autoTsl9Sub')) {
+    $('autoTsl9Sub').textContent = method === 1
+      ? ('TSL9 插件已选中 · 路由 ' + (c.tsl9EffectiveRoute || (c.tsl9LegacyRoute ? 'Chassis 0x399' : 'Body 0x39B')) + ' · ' + (c.tsl9Sequence ? '扩展序列' : 'V8.2 原版') + ' · ' + (c.tsl9Window ? '全会话窗口' : '前 12 秒窗口'))
+      : '当前为方向盘扭矩模式 · 可一键切换 TSL9 0x39B / 0x399 插件';
+  }
   $('autoNagDetail').textContent = 'AP 状态 ' + (n.apState || '--') + ' · 原厂扭矩 ' + n1(n.torque, 2) + ' Nm · 注入成功 ' + (n.txOk || 0) + ' / 失败 ' + (n.txFail || 0);
   syncQuickGrid();
 }
@@ -2128,19 +2148,25 @@ const COMFORT_DRY_REASONS = {
   idle: '空闲', running: '干燥中', done: '上次干燥已完成', 'user-stop': '已手动停止',
   'door-open': '车门打开已中止', 'gear-moved': '挡位/车速变化已中止', 'hvac-on': '压缩机运行已中止',
   'tx-gated': '发送门控未开', 'template-lost': '0x2F3 模板丢失', 'park-required': '需 P 挡且 0 km/h',
-  'hvac-can-absent': '等待原厂 0x2F3 模板', 'body-tx-unsupported': '当前车型不支持 BODY 回写'
+  'hvac-can-absent': '等待原厂 0x2F3 模板', 'body-tx-unsupported': '当前车型不支持 BODY 回写',
+  'low-soc': '电量低于 20%，已跳过自动干燥'
 };
 function renderComfort() {
-  const c = S.comfort;
-  if (!c) return;
+  const c = S.comfort || {};
   const sel = $('comfortAcDryMinutes');
   if (sel && !sel.options.length) {
     for (let m = 1; m <= 15; m++) {
       const o = document.createElement('option'); o.value = String(m); o.textContent = m + ' 分钟'; sel.appendChild(o);
     }
   }
-  const tx = !!c.bodyTxSupported, busy = !!S.comfortBusy, off = busy || !tx;
-  setSwitch($('comfortBeltEnabled'), c.beltEnabled, off, busy);
+  const bSel = $('comfortAcDryBlower');
+  if (bSel && !bSel.options.length) {
+    for (let lv = 1; lv <= 7; lv++) {
+      const o = document.createElement('option'); o.value = String(lv); o.textContent = lv + ' 档' + (lv === 4 ? '（推荐）' : ''); bSel.appendChild(o);
+    }
+  }
+  const tx = c.bodyTxSupported !== false, busy = !!S.comfortBusy, off = busy || !tx;
+  setSwitch($('comfortBeltEnabled'), !!c.beltEnabled, off, busy);
   const mask = Number(c.beltMask) || 0;
   const names = COMFORT_SEATS.filter(([bit]) => mask & bit).map(([, n]) => n);
   qsa('#comfortSeatMask button').forEach(b => {
@@ -2150,18 +2176,20 @@ function renderComfort() {
   });
   if ($('comfortBeltSub')) $('comfortBeltSub').textContent = !tx
     ? '当前车型配置不支持 BODY 回写'
-    : (c.beltEnabled ? ('已开启 · ' + (names.length ? names.join(' / ') : '尚未选择座位')) : '已关闭 · 仅回写勾选座位的安全带状态位');
-  setSwitch($('comfortAcDryEnabled'), c.acDryEnabled, off, busy);
+    : (c.beltEnabled ? ('已开启 · ' + (names.length ? names.join(' / ') : '全座待生效')) : '已关闭 · 点击开关或直接点下方座位即可开启');
+  setSwitch($('comfortAcDryEnabled'), !!c.acDryEnabled, off, busy);
+  const blower = Number(c.acDryBlower) || 4;
   if ($('comfortAcDrySub')) $('comfortAcDrySub').textContent = !tx
     ? '当前车型配置不支持 BODY 回写'
-    : (c.acDryEnabled ? ('已开启 · ' + (c.acDryMinutes || 5) + ' 分钟' + (c.hvacTemplateReady ? '' : ' · 等待 0x2F3 模板')) : '已关闭 · 停稳锁车后自动吹风干燥');
+    : (c.acDryEnabled ? ('已开启 · ' + (c.acDryMinutes || 5) + ' 分钟 / ' + blower + ' 档风' + (c.hvacTemplateReady ? '' : ' · 缓存 0x2F3 中')) : '已关闭 · 停稳关门后自动吹风防霉（低电 <20% 保护）');
   if (sel) { sel.value = String(c.acDryMinutes || 5); sel.disabled = off; }
-  if ($('comfortDryNowBtn')) $('comfortDryNowBtn').disabled = busy || !tx || !!c.acDryActive || !c.parked || !c.hvacTemplateReady;
+  if (bSel) { bSel.value = String(blower); bSel.disabled = off; }
+  if ($('comfortDryNowBtn')) $('comfortDryNowBtn').disabled = busy || !tx || !!c.acDryActive || c.parked === false || c.hvacTemplateReady === false;
   if ($('comfortDryStopBtn')) $('comfortDryStopBtn').disabled = busy || !c.acDryActive;
   const st = $('comfortStatusLine');
   if (st) {
     if (!tx) st.textContent = '当前车型不支持 BODY 回写，舒适功能不可用';
-    else if (c.acDryActive) st.textContent = '空调干燥中 · 剩余 ' + (c.acDryRemainingSec || 0) + ' 秒';
+    else if (c.acDryActive) st.textContent = '空调干燥中（' + blower + ' 档风）· 剩余 ' + (c.acDryRemainingSec || 0) + ' 秒';
     else if (c.acDryReason && c.acDryReason !== 'idle') st.textContent = COMFORT_DRY_REASONS[c.acDryReason] || c.acDryReason;
     else st.textContent = '安全带回写 ' + (c.beltTxOk || 0) + ' 成功 / ' + (c.beltTxFail || 0) + ' 失败 · 模板 ' +
       ['tpl3C2', 'tpl3C3', 'tpl31A', 'tpl3A1'].filter(k => c[k]).length + '/4';
@@ -2169,7 +2197,8 @@ function renderComfort() {
   }
 }
 async function updateComfort(params) {
-  if (S.comfortBusy || !S.comfort) return;
+  if (S.comfortBusy) return;
+  if (!S.comfort) S.comfort = { bodyTxSupported: true };
   S.comfortBusy = true;
   renderComfort();
   try {
@@ -2185,17 +2214,27 @@ async function updateComfort(params) {
   }
 }
 function initComfortEvents() {
-  if ($('comfortBeltEnabled')) $('comfortBeltEnabled').onchange = () => updateComfort({ beltEnabled: $('comfortBeltEnabled').checked ? '1' : '0' });
+  if ($('comfortBeltEnabled')) $('comfortBeltEnabled').onchange = () => {
+    const on = $('comfortBeltEnabled').checked;
+    const mask = Number((S.comfort && S.comfort.beltMask) || 0);
+    const p = { beltEnabled: on ? '1' : '0' };
+    if (on && mask === 0) p.beltMask = '31';
+    updateComfort(p);
+  };
   qsa('#comfortSeatMask button').forEach(b => {
     b.onclick = () => {
-      const c = S.comfort; if (!c || S.comfortBusy || !c.bodyTxSupported) return;
+      const c = S.comfort || { bodyTxSupported: true };
+      if (S.comfortBusy || c.bodyTxSupported === false) return;
       const bit = Number(b.dataset.seatBit) || 0;
       const mask = (Number(c.beltMask) || 0) ^ bit;
-      updateComfort({ beltMask: String(mask) });
+      const p = { beltMask: String(mask) };
+      if (!c.beltEnabled && mask !== 0) p.beltEnabled = '1';
+      updateComfort(p);
     };
   });
   if ($('comfortAcDryEnabled')) $('comfortAcDryEnabled').onchange = () => updateComfort({ acDryEnabled: $('comfortAcDryEnabled').checked ? '1' : '0' });
   if ($('comfortAcDryMinutes')) $('comfortAcDryMinutes').onchange = () => updateComfort({ acDryMinutes: $('comfortAcDryMinutes').value });
+  if ($('comfortAcDryBlower')) $('comfortAcDryBlower').onchange = () => updateComfort({ acDryBlower: $('comfortAcDryBlower').value });
   if ($('comfortDryNowBtn')) $('comfortDryNowBtn').onclick = () => updateComfort({ acDryNow: '1' });
   if ($('comfortDryStopBtn')) $('comfortDryStopBtn').onclick = () => updateComfort({ acDryNow: '0' });
 }
@@ -2308,7 +2347,12 @@ function renderCar() {
   const v = S.vehicle || {};
   renderCarLiveBadge();
   $('carTireUnit').textContent = (S.tireKpa ? 'kPa' : 'bar') + ' ⌄';
-  const tires = [['FL', v.tireflSeen, v.tireflBar, v.tireflTempC], ['FR', v.tirefrSeen, v.tirefrBar, v.tirefrTempC], ['RL', v.tirerlSeen, v.tirerlBar, v.tirerlTempC], ['RR', v.tirerrSeen, v.tirerrBar, v.tirerrTempC]];
+  const tires = [
+    ['FL', v.tireflSeen, v.tireflBar, v.tireflTempSeen, v.tireflTempC],
+    ['FR', v.tirefrSeen, v.tirefrBar, v.tirefrTempSeen, v.tirefrTempC],
+    ['RL', v.tirerlSeen, v.tirerlBar, v.tirerlTempSeen, v.tirerlTempC],
+    ['RR', v.tirerrSeen, v.tirerrBar, v.tirerrTempSeen, v.tirerrTempC]
+  ];
   tires.forEach(t => {
     const el = $('carTire' + t[0]); if (!el) return;
     const box = el.closest('.tire');
@@ -2320,19 +2364,45 @@ function renderCar() {
       el.textContent = '--';
       if (box) box.classList.remove('low');
     }
-    const tempEl = box ? qs('.t', box) : null; if (tempEl) tempEl.textContent = (t[1] && t[3] != null) ? (Number(t[3]) + ' °C') : '--';
+    const tempEl = box ? qs('.t', box) : null;
+    if (tempEl) tempEl.textContent = (t[3] && t[4] != null) ? (Number(t[4]) + ' °C') : '--';
   });
   $('carSoc').innerHTML = v.socSeen ? (n0(v.socPct) + '<small>%</small>') : '--';
   if ($('carSocBar')) $('carSocBar').style.width = v.socSeen ? (Math.max(0, Math.min(100, Number(v.socPct) || 0)) + '%') : '0%';
   $('carRange').innerHTML = v.rangeSeen ? (n0(v.rangeKm) + '<small>km</small>') : '--';
   $('carBattTemp').innerHTML = v.packTempSeen ? (n1(v.packTempAvgC, 1) + '<small>°C</small>') : '--';
-  // accel
-  $('accelBest').innerHTML = (v.accelBestMs ? (Number(v.accelBestMs) / 1000).toFixed(2) : '--') + '<small>s</small>';
-  $('accelLast').textContent = v.accel0100Ms ? fmtMs(v.accel0100Ms) : '--';
-  $('accel60').textContent = v.accel060Ms ? fmtMs(v.accel060Ms) : '--';
-  const live = $('accelLive');
-  live.textContent = v.accelRunning ? ((Number(v.accelElapsedMs || 0) / 1000).toFixed(2) + ' s') : '--';
-  live.classList.toggle('accel-run', !!v.accelRunning);
+  // high-voltage power & chip thermal studio card
+  if ($('carOvPower')) {
+    if (v.hvSeen) {
+      const pwr = Number(v.packPowerKw) || 0;
+      $('carOvPower').innerHTML = (pwr >= 0 ? '+' : '') + pwr.toFixed(1) + '<small>kW</small>';
+      const tag = $('carOvPwrTag');
+      if (tag) {
+        tag.textContent = pwr > 0.2 ? '充电 / 回收' : (pwr < -0.2 ? '驱动输出' : '高压待机');
+        tag.className = 'power-pill' + (pwr > 0.2 ? ' chg' : (pwr < -0.2 ? ' drv' : ''));
+      }
+    } else {
+      $('carOvPower').innerHTML = '--<small>kW</small>';
+      if ($('carOvPwrTag')) { $('carOvPwrTag').textContent = '等待遥测'; $('carOvPwrTag').className = 'power-pill'; }
+    }
+  }
+  if ($('carOvHv')) $('carOvHv').textContent = v.hvSeen ? (n0(v.packVoltage) + 'V / ' + n1(v.packCurrentA, 0) + 'A') : '--';
+  if ($('carOvCell')) $('carOvCell').textContent = v.cellSeen ? (n0(v.cellDeltaMv) + ' mV') : '--';
+  if ($('carOvSoh')) $('carOvSoh').textContent = v.sohSeen ? (n1(v.sohPct, 1) + ' %') : '--';
+  if ($('carOvMcu')) $('carOvMcu').textContent = v.mcuTempSeen ? (n1(v.mcuTempC, 1) + ' °C') : '--';
+  if ($('carOvAp')) $('carOvAp').textContent = v.apTempSeen ? (n1(v.apTempC, 1) + ' °C') : '--';
+  if ($('carOvAmb')) $('carOvAmb').textContent = v.ambientSeen ? (n1(v.ambientC, 1) + ' °C') : '--';
+  if ($('carOvBody')) {
+    const open = [];
+    if (v.doorFlOpen) open.push('左前门'); if (v.doorFrOpen) open.push('右前门');
+    if (v.doorRlOpen) open.push('左后门'); if (v.doorRrOpen) open.push('右后门');
+    if (v.frunkOpen) open.push('前备箱'); if (v.trunkOpen) open.push('后备箱');
+    const lts = [];
+    if (v.lowBeam) lts.push('近光'); if (v.highBeam) lts.push('远光'); if (v.fogLight) lts.push('雾灯'); if (v.hazard) lts.push('双闪'); if (v.brakeLight) lts.push('刹车灯');
+    const doorTxt = v.closureSeen ? (open.length ? ('开启：' + open.join(' / ')) : '车门与前后备箱已闭') : '车门状态等待 CAN';
+    const ltTxt = v.lightsSeen ? (lts.length ? ('灯光：' + lts.join(' / ')) : '外部灯光关闭') : '';
+    $('carOvBody').textContent = doorTxt + (ltTxt ? (' · ' + ltTxt) : '');
+  }
   // energy & thermal
   $('carRatedWh').textContent = v.ratedWhKmSeen ? (n1(v.ratedWhKm, 1) + ' Wh/km') : '--';
   $('carIdealRange').textContent = v.idealRangeSeen ? (n1(v.idealRangeKm, 1) + ' km') : '--';
@@ -2494,11 +2564,38 @@ async function downloadFromBoard(path, filename, label, btn) {
         return;
       }
     }
-    // 旧原生壳 / 浏览器回退：单次整段取回
-    const res = await fetchTextChecked(path);
-    const ct = res.headers.get('Content-Type') || 'text/plain';
-    const buf = new Uint8Array(await res.arrayBuffer());
-    await saveBytesToDevice(buf, name, ct, label);
+    // 抓包 CSV 导出前先暂停录制，避免边写边导卡死
+    const isCapCsv = String(path || '').indexOf('/api/capture/export.csv') === 0;
+    if (isCapCsv && S.capture && S.capture.on) {
+      try { S.capture = await apiPost('/api/capture/stop'); renderCapture(); } catch (e0) {}
+    }
+    // 旧原生壳 / 浏览器回退：抓包 CSV 按 600 行分页拉取，避免 ESP32-C6 SDIO 队列打满卡死
+    if (isCapCsv) {
+      let total = 0;
+      try { const st = await apiJson('/api/capture/status'); total = Math.min(Number(st.total) || 0, Number(st.cap) || 0); } catch (e1) {}
+      const parts = [];
+      const PAGE = 600;
+      if (total > 0) {
+        for (let off = 0; off < total; off += PAGE) {
+          if (btn) btn.textContent = '导出 ' + Math.min(100, Math.round((off / total) * 100)) + '%';
+          const r = await fetchTextChecked('/api/capture/export.csv?offset=' + off + '&limit=' + PAGE + '&pause=1');
+          let txt = await r.text();
+          if (off > 0) { const nl = txt.indexOf(String.fromCharCode(10)); txt = nl >= 0 ? txt.slice(nl + 1) : ''; }
+          if (txt) parts.push(txt);
+          await new Promise(rs => setTimeout(rs, 25));
+        }
+      } else {
+        const r = await fetchTextChecked('/api/capture/export.csv?pause=1');
+        parts.push(await r.text());
+      }
+      const buf = new TextEncoder().encode(parts.join(''));
+      await saveBytesToDevice(buf, name, 'text/csv; charset=utf-8', label);
+    } else {
+      const res = await fetchTextChecked(path);
+      const ct = res.headers.get('Content-Type') || 'text/plain';
+      const buf = new Uint8Array(await res.arrayBuffer());
+      await saveBytesToDevice(buf, name, ct, label);
+    }
   } catch (e) {
     const msg = errText(e);
     const hint = (/413|payload-too-large-for-ble|too-large|export-timeout/i.test(msg))
@@ -2983,8 +3080,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.1.2') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 20);
-    const uiCur = '界面 v' + (st.uiVersion || 30120) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.1.3') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 21);
+    const uiCur = '界面 v' + (st.uiVersion || 30130) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -3858,11 +3955,7 @@ function bindStatic() {
     try { S.vehicle = await apiPost('/api/vehicle/reference?kwhX10=0'); $('carBolInput').value = ''; renderCar(); $('carBolMsg').textContent = '已恢复自动（BMS 满充容量）'; $('carBolMsg').className = 'status-line good'; toast('已恢复自动'); }
     catch (e) { $('carBolMsg').textContent = '操作失败：' + errText(e); $('carBolMsg').className = 'status-line bad'; handleApiError(e); }
   };
-  $('accelReset').onclick = async () => {
-    const yes = await confirmDialog('清除最佳成绩', '将清除板子中保存的最佳 0-100 km/h 加速成绩。确定？', '清除');
-    if (!yes) return;
-    try { S.vehicle = await apiPost('/api/vehicle/accel/reset'); renderCar(); toast('最佳成绩已清除'); } catch (e) { toast('清除失败：' + errText(e), true); handleApiError(e); }
-  };
+
   // lighting
   const LIGHT_FAST = { apForcedHighBeam: 'perm', strobeGesture: 'strobeGesture', strobeActive: 'strobeActive', hornFlash: 'horn', reverseRearFog: 'revfog' };
   const lightToggle = (id, key) => { $(id).onchange = (e) => fastToggleAction(e.target, LIGHT_FAST[key], optField('lighting', key), renderLighting); };
@@ -3912,7 +4005,9 @@ function bindStatic() {
     if (!yes) return; try { S.smartshift = await apiPost('/api/smartshift/update?preset=smooth'); renderSmartShift(); renderDrive(); toast('已应用平顺预设'); } catch (e) { toast('应用失败：' + errText(e), true); handleApiError(e); }
   };
   $('autoNag').onchange = (e) => fastToggleAction(e.target, 'nag', optField('nagCfg', 'enabled'), renderNag);
+  qsa('#autoNagMethodSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/nag/update?method=' + b.dataset.method, d => { if (d) S.nagCfg = Object.assign({}, S.nagCfg || {}, d); renderNag(); }, Number(b.dataset.method) === 1 ? '已切换至 TSL9 Hands-On' : '已切换至方向盘扭矩'); });
   qsa('#autoNagModes button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/nag/mode?m=' + b.dataset.nagmode, d => { if (d && d.mode != null) S.nagCfg = d; renderNag(); }, 'NAG 模式已切换'); });
+  if ($('capPreview')) $('capPreview').onchange = () => { if (!$('capPreview').checked) { S.capFrames = []; renderCapture(); } };
   $('autoBlink').onchange = (e) => fastToggleAction(e.target, 'blinkA', optField('blinkA', 'enabled'), renderBlinkA);
   $('autoBlinkSave').onclick = async () => { const ms = Math.round(Number($('autoBlinkDelay').value)); if (!isFinite(ms) || ms < 0 || ms > 30000) { toast('延迟需在 0~30000 ms 之间', true); return; } try { S.blinkA = await apiPost('/api/blinkA/delay?ms=' + ms); renderBlinkA(); toast('转向灯延迟已保存'); } catch (e) { toast('保存失败：' + errText(e), true); handleApiError(e); } };
   $('autoTlssc').onchange = (e) => fastToggleAction(e.target, 'tlssc', optField('tlssc', 'enabled'), renderTlssc);
@@ -3966,6 +4061,12 @@ function compactToState(d) {
     smartshift: { gearAutomationEnabled: !!d.ss },
     nagCfg: { enabled: !!d.ng },
     doorHz: { enabled: !!d.dh },
+    comfort: (d.cb != null || d.cbm != null || d.cd != null) ? {
+      beltEnabled: !!d.cb, beltMask: Number(d.cbm) || 0,
+      acDryEnabled: !!d.cd, acDryActive: !!d.cda,
+      acDryMinutes: Number(d.cdm) || 5, acDryBlower: Number(d.cdb) || 4,
+      bodyTxSupported: d.cbtx !== 0
+    } : undefined,
     moduleSwitch: { ok: true, enabled: !!d.ms },
     aux: d.sru != null ? { sru: { enabled: !!d.sru } } : undefined,
     uplink: {
@@ -4033,7 +4134,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.2') + ' · UI v' + (S.native.uiVersion || 30120) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.3') + ' · UI v' + (S.native.uiVersion || 30130) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
@@ -4045,8 +4146,8 @@ function applyState(d, full) {
   renderSmartShift(); renderNag(); renderModuleSwitch(); renderAux(); renderComfort();
   if (S.tab === 'car') renderCar();
   if (full) {
-    if (S.capture && S.capture.on) {
-      apiJson('/api/capture/frames?limit=20').then(f => { S.capFrames = f.rows || []; renderCapture(); }).catch(() => {});
+    if (S.capture && S.capture.on && $('capPreview') && $('capPreview').checked) {
+      apiJson('/api/capture/frames?limit=15').then(f => { S.capFrames = f.rows || []; renderCapture(); }).catch(() => {});
     } else S.capFrames = [];
     renderFeatures(); renderAux(); renderSeat(); renderDrive(); renderCapture();
     if (S.sheet === 'wifi') renderWifiSheet();

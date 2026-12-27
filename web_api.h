@@ -4092,7 +4092,9 @@ static void httpCapFrames() {
   const uint32_t firstSeq = ffCapFirstSeq();
   const uint32_t baseSeq = (ffCapTotal >= n) ? (ffCapTotal - n) : 0u;
   (void)firstSeq;
-  String j = "{\"ok\":true,\"first\":";
+  String j;
+  j.reserve(256u + n * 96u);
+  j += "{\"ok\":true,\"first\":";
   j += (unsigned long)baseSeq;
   j += ",\"rows\":[";
   for (uint32_t i = 0; i < n; i++) {
@@ -4122,9 +4124,15 @@ static void httpCapFrames() {
 // 整段或分片导出 CSV。逐行 sendContent，不把几十万行拼进一个 String。
 // ?offset=N&limit=M 供 BLE（单响应上限 96 KB）等窄通道逐片拉取后合并保存。
 static void httpCapCsv() {
+  // 在临界区内原子快照，避免边抓包边导出导致环形缓冲索引错位
+  portENTER_CRITICAL(&ffCapMux);
+  if (server.hasArg("pause") && server.arg("pause") == "1") ffCapOn = false;
   const uint32_t total = ffCapTotal;
   const uint32_t cap = ffCapCap;
-  uint32_t have = ffCapBuf ? (total < cap ? total : cap) : 0u;
+  const bool hasBuf = (ffCapBuf != nullptr && cap > 0u);
+  portEXIT_CRITICAL(&ffCapMux);
+
+  uint32_t have = hasBuf ? (total < cap ? total : cap) : 0u;
   uint32_t offset = 0u, limit = 0u;
   if (server.hasArg("offset")) {
     const long v = server.arg("offset").toInt();
@@ -4155,21 +4163,24 @@ static void httpCapCsv() {
   }
 
   static const char *kHexDigit = "0123456789ABCDEF";
-  static FfCapEntry batch[64];
+  static FfCapEntry batch[32];
   const uint32_t firstSeq = (total > have) ? (total - have) : 0u;
   String chunk;
-  chunk.reserve(2048);
+  chunk.reserve(2560);
   uint32_t done = offset;
-  uint32_t batches = 0;
   while (done < end) {
-    // 只在拷贝这 64 行时持有自旋锁：导出很慢，绝不能把中断关几秒。
+    // 客户端断开立即退出，避免继续向死 socket 刷包拖死 ESP32-C6 SDIO 队列
+    if (!server.client().connected()) break;
     uint32_t n = 0;
     portENTER_CRITICAL(&ffCapMux);
-    while (n < 64u && done + n < end) {
-      batch[n] = ffCapBuf[(firstSeq + done + n) % cap];
-      n++;
+    if (ffCapBuf && ffCapCap == cap) {
+      while (n < 32u && done + n < end) {
+        batch[n] = ffCapBuf[(firstSeq + done + n) % cap];
+        n++;
+      }
     }
     portEXIT_CRITICAL(&ffCapMux);
+    if (n == 0u) break;
 
     for (uint32_t i = 0; i < n; i++) {
       const FfCapEntry &e = batch[i];
@@ -4203,14 +4214,14 @@ static void httpCapCsv() {
       chunk += "\r\n";
     }
     done += n;
-    if (chunk.length() >= 1536) {
+    if (chunk.length() >= 1024) {
       server.sendContent(chunk);
-      chunk = "";
+      chunk.clear();
     }
-    // 每 8 批让一次 CPU/CAN 任务，避免导出把系统拖住。
-    if ((++batches & 0x07u) == 0u) vTaskDelay(1);
+    // 每批 32 行主动让出 3ms，给 ESP-Hosted C6 SDIO / Wi-Fi / BLE / CAN 任务充分调度时间，杜绝导出卡死
+    vTaskDelay(pdMS_TO_TICKS(3));
   }
-  if (chunk.length()) server.sendContent(chunk);
+  if (chunk.length() && server.client().connected()) server.sendContent(chunk);
   server.sendContent("", 0);
 }
 
@@ -7344,6 +7355,14 @@ static String p4BleUiJson() {
     busOnline[b] = (last && busAge[b] <= 2500u) ? 1 : 0;
     if (p4CanOnline[b]) busReadyMask |= (1 << b);
   }
+  portENTER_CRITICAL(&comfortMux);
+  const bool cBeltEn = comfortBeltEnabled;
+  const uint8_t cBeltMask = comfortBeltMask;
+  const bool cDryEn = comfortAcDryEnabled;
+  const bool cDryAct = (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING);
+  const uint8_t cDryMin = comfortAcDryMinutes;
+  const uint8_t cDryBlw = comfortAcDryBlower;
+  portEXIT_CRITICAL(&comfortMux);
   snprintf(buf, sizeof(buf),
     "{\"c\":1,\"fw\":\"%s\",\"pn\":\"%s\",\"tp\":\"%s\","
     "\"soc\":%.1f,\"socOk\":%d,\"rng\":%.1f,\"rngOk\":%d,\"gr\":\"%s\",\"grOk\":%d,"
@@ -7351,6 +7370,7 @@ static String p4BleUiJson() {
     "\"chip\":%.1f,\"chipOk\":%d,\"peak\":%.1f,\"warn\":%d,\"hot\":%d,\"heap\":%u,\"up\":%lu,"
     "\"tl\":%d,\"ba\":%d,\"ph\":%d,\"br\":%u,\"hn\":%d,\"rf\":%d,\"ss\":%d,\"ng\":%d,\"dh\":%d,\"ms\":%d,\"sru\":%d,"
     "\"perm\":%d,\"sg\":%d,\"sa\":%d,\"pil\":%d,"
+    "\"cb\":%d,\"cbm\":%u,\"cd\":%d,\"cda\":%d,\"cdm\":%u,\"cdb\":%u,\"cbtx\":%d,"
     "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upCg\":%d,\"upNapt\":%d,\"upCf\":%d,\"upRtt\":%lu,"
     "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
     "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"ho\":%u,"
@@ -7367,6 +7387,7 @@ static String p4BleUiJson() {
     doorHzCfg.enabled ? 1 : 0, moduleControlEnabled ? 1 : 0, sruEnabled ? 1 : 0,
     lightingPermission ? 1 : 0, lightingStrobeGesture ? 1 : 0, lightingState.hs2.armed ? 1 : 0,
     (unsigned)lightingPilotMode,
+    cBeltEn ? 1 : 0, (unsigned)cBeltMask, cDryEn ? 1 : 0, cDryAct ? 1 : 0, (unsigned)cDryMin, (unsigned)cDryBlw, P4_COMFORT_BODY_TX_SUPPORTED() ? 1 : 0,
     p4UpEnabled ? 1 : 0, p4UpConnected ? 1 : 0, p4UpGwOk ? 1 : 0, p4UpNetOk ? 1 : 0,
     upCg ? 1 : 0, p4UpNapt ? 1 : 0, p4UpSubnetConflictFlag ? 1 : 0, (unsigned long)p4UpLastGwRttMs,
     p4UpJsonEscape(p4UpSsid).c_str(), wifiApJsonEscape(wifiApActiveSsid).c_str(),

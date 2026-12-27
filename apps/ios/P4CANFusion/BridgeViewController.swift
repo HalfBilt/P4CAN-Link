@@ -1534,19 +1534,46 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                     let wifiOk = pc == 200
                     if !wifiOk { lastErr = "HTTP \(pc)" }
                     if wifiOk {
-                        let (code, data, _) = self.wifiHttp("GET", path, body: nil, ct: "")
-                        if code == 200 && data.count <= 8 * 1024 * 1024 {
-                            var body = data
-                            if isCapCsv {
-                                body = self.stripCsvHeader(body)
+                        if isCapCsv {
+                            var wifiRows = 0
+                            if let sj = try? JSONSerialization.jsonObject(with: pdata) as? [String: Any] {
+                                wifiRows = min(Int(sj["total"] as? Int ?? 0), Int(sj["cap"] as? Int ?? 0))
                             }
-                            if !body.isEmpty {
-                                try self.exportHandle?.write(contentsOf: body)
-                                bytes += body.count
+                            let WLIM = 600
+                            var off = 0
+                            var fails = 0
+                            while off < wifiRows {
+                                let q = "/api/capture/export.csv?offset=\(off)&limit=\(WLIM)" + (off == 0 ? "&pause=1" : "")
+                                let (code, data, _) = self.wifiHttp("GET", q, body: nil, ct: "")
+                                if code == 200 {
+                                    fails = 0
+                                    let body = off == 0 ? self.stripCsvHeader(data) : data
+                                    if !body.isEmpty {
+                                        try self.exportHandle?.write(contentsOf: body)
+                                        bytes += body.count
+                                    } else {
+                                        break
+                                    }
+                                    off += WLIM
+                                } else {
+                                    lastErr = "HTTP \(code)"
+                                    fails += 1
+                                    if fails >= 3 { break }
+                                }
                             }
-                            ok = bytes > 0
-                            transport = "wifi"
-                        } else { lastErr = "HTTP \(code)" }
+                            ok = fails < 3
+                            if ok { transport = "wifi" }
+                        } else {
+                            let (code, data, _) = self.wifiHttp("GET", path, body: nil, ct: "")
+                            if code == 200 && data.count <= 8 * 1024 * 1024 {
+                                if !data.isEmpty {
+                                    try self.exportHandle?.write(contentsOf: data)
+                                    bytes += data.count
+                                }
+                                ok = bytes > 0
+                                transport = "wifi"
+                            } else { lastErr = "HTTP \(code)" }
+                        }
                     }
                     if !ok {
                         let statusData = wifiOk ? pdata : self.bridge.http("GET", "/api/capture/status", body: nil, timeout: 6.0)?.body

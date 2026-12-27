@@ -1399,55 +1399,103 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                             Exception lastErr = null;
                             boolean ok = false;
                             boolean wifiOk = false;
-                            // 先用轻量接口探测 Wi-Fi，避免写一半再切换通道产生半成品文件
+                            long wifiCapRows = 0;
+                            // 先用轻量接口探测 Wi-Fi 并获取抓包总行数，避免单次大流把 C6 SDIO 拖死
                             try {
                                 java.net.HttpURLConnection probe = wifiConnection("/api/capture/status", "GET", null, "", 1500, 2500);
                                 if (probe != null) {
                                     int pc = probe.getResponseCode();
-                                    if (pc == 200) wifiOk = true;
-                                    else lastErr = new Exception("HTTP " + pc);
+                                    if (pc == 200) {
+                                        wifiOk = true;
+                                        if (isCapCsv) {
+                                            java.io.InputStream pis = probe.getInputStream();
+                                            java.io.ByteArrayOutputStream pbos = new java.io.ByteArrayOutputStream();
+                                            byte[] pbuf = new byte[512];
+                                            int pn;
+                                            while ((pn = pis.read(pbuf)) > 0) pbos.write(pbuf, 0, pn);
+                                            pis.close();
+                                            JSONObject sj = new JSONObject(new String(pbos.toByteArray(), StandardCharsets.UTF_8));
+                                            long tot = sj.optLong("total", 0), cap = sj.optLong("cap", 0);
+                                            wifiCapRows = Math.min(tot, cap);
+                                        }
+                                    } else lastErr = new Exception("HTTP " + pc);
                                     probe.disconnect();
                                 }
                             } catch (Exception e) { lastErr = e; }
                             if (wifiOk) {
                                 try {
-                                    java.net.HttpURLConnection c = wifiConnection(path, "GET", null, "", 2000, 30000);
-                                    if (c != null) {
-                                        int code = c.getResponseCode();
-                                        if (code == 200) {
+                                    if (isCapCsv) {
+                                        // Wi-Fi 同样按 600 行/片分页拉取（约 35 KB/片），彻底杜绝 ESP32-C6 SDIO 拥塞卡死
+                                        final int WLIM = 600;
+                                        long off = 0;
+                                        int fails = 0;
+                                        while (off < wifiCapRows) {
+                                            String q = "/api/capture/export.csv?offset=" + off + "&limit=" + WLIM + (off == 0 ? "&pause=1" : "");
+                                            java.net.HttpURLConnection c = wifiConnection(q, "GET", null, "", 2000, 12000);
+                                            if (c == null) { fails++; if (fails >= 3) break; continue; }
+                                            int code = c.getResponseCode();
+                                            if (code != 200) {
+                                                lastErr = new Exception("HTTP " + code);
+                                                c.disconnect();
+                                                fails++;
+                                                if (fails >= 3) break;
+                                                continue;
+                                            }
                                             java.io.InputStream is = c.getInputStream();
                                             byte[] buf = new byte[8192];
                                             int n;
-                                            boolean firstChunk = true;
+                                            boolean firstChunk = (off == 0);
+                                            long chunkBytes = 0;
                                             while ((n = is.read(buf)) > 0) {
-                                                byte[] out = buf;
-                                                int off = 0, len = n;
+                                                int sOff = 0, sLen = n;
                                                 if (firstChunk) {
                                                     firstChunk = false;
-                                                    if (isCapCsv) {
-                                                        // 固件已在 offset=0 输出表头，客户端只保留自己写的一次
-                                                        int nl = -1;
-                                                        for (int i = 0; i < n && i < 128; i++) if (buf[i] == '\n') { nl = i; break; }
-                                                        if (nl >= 0 && n >= 4 && buf[0] == 's' && buf[1] == 'e' && buf[2] == 'q' && buf[3] == ',') {
-                                                            off = nl + 1;
-                                                            len = n - off;
-                                                        }
+                                                    int nl = -1;
+                                                    for (int i = 0; i < n && i < 128; i++) if (buf[i] == '\n') { nl = i; break; }
+                                                    if (nl >= 0 && n >= 4 && buf[0] == 's' && buf[1] == 'e' && buf[2] == 'q' && buf[3] == ',') {
+                                                        sOff = nl + 1;
+                                                        sLen = n - sOff;
                                                     }
                                                 }
-                                                if (len > 0) {
+                                                if (sLen > 0) {
                                                     synchronized (exportLock) {
                                                         if (exportStream == null) throw new Exception("stream-closed");
-                                                        exportStream.write(out, off, len);
+                                                        exportStream.write(buf, sOff, sLen);
                                                     }
-                                                    bytes += len;
+                                                    bytes += sLen;
+                                                    chunkBytes += sLen;
                                                 }
-                                                if (bytes > 8L * 1024 * 1024) throw new Exception("too-large");
                                             }
                                             is.close();
-                                            ok = true;
-                                            transport = "wifi";
-                                        } else lastErr = new Exception("HTTP " + code);
-                                        c.disconnect();
+                                            c.disconnect();
+                                            fails = 0;
+                                            off += WLIM;
+                                            if (chunkBytes == 0) break;
+                                        }
+                                        ok = (fails < 3);
+                                        if (ok) transport = "wifi";
+                                    } else {
+                                        java.net.HttpURLConnection c = wifiConnection(path, "GET", null, "", 2000, 20000);
+                                        if (c != null) {
+                                            int code = c.getResponseCode();
+                                            if (code == 200) {
+                                                java.io.InputStream is = c.getInputStream();
+                                                byte[] buf = new byte[8192];
+                                                int n;
+                                                while ((n = is.read(buf)) > 0) {
+                                                    synchronized (exportLock) {
+                                                        if (exportStream == null) throw new Exception("stream-closed");
+                                                        exportStream.write(buf, 0, n);
+                                                    }
+                                                    bytes += n;
+                                                    if (bytes > 8L * 1024 * 1024) throw new Exception("too-large");
+                                                }
+                                                is.close();
+                                                ok = true;
+                                                transport = "wifi";
+                                            } else lastErr = new Exception("HTTP " + code);
+                                            c.disconnect();
+                                        }
                                     }
                                 } catch (Exception e) { lastErr = e; }
                             }
