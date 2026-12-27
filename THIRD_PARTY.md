@@ -67,3 +67,11 @@ flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。
   - **[p4can-bluetooth-wifi-hybrid](https://github.com/Xingheee/p4can-bluetooth-wifi-hybrid)**：Wi-Fi-first 传输与固件内嵌网页后台整合的参考。
   - **[p4can-companion-no-reboot](https://github.com/Xingheee/p4can-companion-no-reboot)**：统一 Wi-Fi + Bluetooth 传输、Wi-Fi 优先连接界面的参考。
   - **边界说明**：本项目仅借鉴其双通道传输思路与界面视觉风格；双通道实现（`p4_ble_bridge.h`、`p4_network.h`、双端 `ble-shim.js`）与全部界面代码均为独立实现，未复制其二进制补丁、签名证书或私有框架，也不与其更新服务器互通。
+
+## 7. 舒适功能（分座位安全带提醒抑制 / 空调自动干燥）
+
+- **实现边界**：`comfort/comfort_pure.h`、`comfort/comfort_runtime.h`、`comfort/comfort_web.h` 与网页端 Comfort 面板均为本项目独立实现（GPL-3.0-or-later），未复制或合并任何第三方功能代码。
+- **baicyber/P4can-No-Reboot**：仅作为协议调研对照。其安全带提醒与空调干燥菜单项属于 TSL BLE 配置字段，三路 CAN 无法触达，因此未移植也未在界面中虚构对应控件；其 feifan P4 原生项（`0x334` 加速、`0x2B6` 越野/关闭 ESP、`0x229` 滚轮换挡）出于风险与现有功能覆盖考虑同样未移植。本项目通过 BODY 原车帧回显改写（`0x3C2` / `0x3C3` / `0x31A` / `0x3A1` / `0x2F3`）独立实现。
+- **lingxin7377/P4CAN-ProMax**：仅作为「驻车空调干燥等功能思路参考」（见第 0 节），未复制其代码或快捷指令实现。
+- **信号定义**：参考 **joshwardell/Model3CAN**（MIT）`Model3CAN.dbc` 的位定义（`0x3C2` / `0x3C3` / `0x31A` / `0x3A1` / `0x2F3` / `0x243`），并与本项目 `seat_control_pure.h`、`tesla_can_fields_pure.h` 的既有解析交叉核对。
+- **验证状态**：仅完成主机单元测试与固件编译验证；回显改写能否真正消除安全带提示音、车端是否接受改写后的 `0x2F3` 空调请求，必须在台架或封闭场地实车确认（见 `comfort/README.md` 与 `comfort/SOURCE.json`）。

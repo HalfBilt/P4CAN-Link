@@ -4119,18 +4119,37 @@ static void httpCapFrames() {
   server.send(200, "application/json", j);
 }
 
-// 整段导出 CSV。逐行 sendContent，不把几十万行拼进一个 String。
+// 整段或分片导出 CSV。逐行 sendContent，不把几十万行拼进一个 String。
+// ?offset=N&limit=M 供 BLE（单响应上限 96 KB）等窄通道逐片拉取后合并保存。
 static void httpCapCsv() {
   const uint32_t total = ffCapTotal;
   const uint32_t cap = ffCapCap;
   uint32_t have = ffCapBuf ? (total < cap ? total : cap) : 0u;
+  uint32_t offset = 0u, limit = 0u;
+  if (server.hasArg("offset")) {
+    const long v = server.arg("offset").toInt();
+    if (v > 0) offset = (uint32_t)v;
+  }
+  if (server.hasArg("limit")) {
+    const long v = server.arg("limit").toInt();
+    if (v > 0) limit = (uint32_t)v;
+  }
+  if (offset >= have) offset = have;
+  uint32_t end = have;
+  if (limit > 0u && (uint64_t)offset + limit < (uint64_t)end) end = offset + limit;
+  const uint32_t rows = end - offset;
   server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_capture.csv");
   server.sendHeader("Cache-Control", "no-store");
-  server.sendHeader("X-P4-CAN-CSV-Rows", String((unsigned long)have));
+  server.sendHeader("X-P4-CAN-CSV-Rows", String((unsigned long)rows));
+  server.sendHeader("X-P4-CAN-CSV-Total", String((unsigned long)have));
+  server.sendHeader("X-P4-CAN-CSV-Offset", String((unsigned long)offset));
+  server.sendHeader("X-P4-CAN-CSV-HasMore", (end < have) ? "1" : "0");
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/csv", "");
-  server.sendContent("seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n");
-  if (have == 0u) {
+  if (offset == 0u) {
+    server.sendContent("seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n");
+  }
+  if (rows == 0u) {
     server.sendContent("", 0);
     return;
   }
@@ -4140,13 +4159,13 @@ static void httpCapCsv() {
   const uint32_t firstSeq = (total > have) ? (total - have) : 0u;
   String chunk;
   chunk.reserve(2048);
-  uint32_t done = 0;
+  uint32_t done = offset;
   uint32_t batches = 0;
-  while (done < have) {
+  while (done < end) {
     // 只在拷贝这 64 行时持有自旋锁：导出很慢，绝不能把中断关几秒。
     uint32_t n = 0;
     portENTER_CRITICAL(&ffCapMux);
-    while (n < 64u && done + n < have) {
+    while (n < 64u && done + n < end) {
       batch[n] = ffCapBuf[(firstSeq + done + n) % cap];
       n++;
     }
@@ -5257,6 +5276,7 @@ static void httpServiceSettingsRestore(){bool enabled;if(!httpBoolArg("enabled",
 
 #include "automatic_shift/gear_shift_web.h"
 #include "lighting/lighting_web.h"
+#include "comfort/comfort_web.h"
 #include "compat_diag.h"
 
 static void httpFsdSettingsStats() {
@@ -7418,6 +7438,7 @@ static void httpFastState() {
     merge("tlssc", tlsscNrStatusJson());
     merge("blinkA", blinkAStatsToJson());
     merge("lighting", lightingStatsJson());
+    merge("comfort", comfortStatsJson());
     merge("preheat", preheatStatsToJson());
     merge("doorHz", doorHazardStatsJson());
     merge("features", v3FeaturePolicyJson());
@@ -7538,6 +7559,7 @@ static void httpFastState() {
   merge("tlssc", tlsscNrStatusJson());
   merge("blinkA", blinkAStatsToJson());
   merge("lighting", lightingStatsJson());
+  merge("comfort", comfortStatsJson());
   merge("preheat", preheatStatsToJson());
   merge("doorHz", doorHazardStatsJson());
   merge("smartshift", albert_gear_web::buildStatusJson());
@@ -7807,6 +7829,8 @@ static void webTask(void *arg) {
   if (!vehicleProfileSetupMode && !vehicleProfileNvsError) {
     server.on("/api/lighting/stats",HTTP_GET,httpLightingStats);
     server.on("/api/lighting/update",HTTP_POST,httpLightingUpdate);
+    server.on("/api/comfort/stats",HTTP_GET,httpComfortStats);
+    server.on("/api/comfort/update",HTTP_POST,httpComfortUpdate);
     server.on("/api/seat/stats", HTTP_GET, httpSeatStats);
     server.on("/api/seat/config", HTTP_POST, httpSeatConfig);
     server.on("/api/seat/action", HTTP_POST, httpSeatAction);

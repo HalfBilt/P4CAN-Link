@@ -381,6 +381,7 @@ static void p4CanDrainExtra() {
     lightingObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     doorHazardObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     seatObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
+    comfortObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     fsdSettingsObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     fsdSettingsExtra(frame,fsdEpoch,fsdMs);
     chinaRestoreEcho(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
@@ -523,6 +524,7 @@ static void canTaskNativeA(void* arg) {
         vehicleTelemetryObservePhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
         doorHazardObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
         seatObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
+        comfortObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
       }
       if((rxf.can_id&0xc0000000UL)==0){
         lightingObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);
@@ -756,6 +758,7 @@ static void canTaskTwai(void* arg) {
         vehicleTelemetryObservePhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
         doorHazardObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         seatObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
+        comfortObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         sruObserve(p4CanBusB(), f.identifier, f.data_length_code, f.data, countryRxEpoch, stockRxMs);
       }
       // Only standard 11-bit DATA frames may reach Tesla decoders or TX paths.

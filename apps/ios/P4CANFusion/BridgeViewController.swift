@@ -38,6 +38,9 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     private var pendingUiBundle: UiUpdater.BundleInfo?
     private var otaFromJs = false
     private var activeDownloader: P4Downloader?
+    private var exportFileUrl: URL?
+    private var exportHandle: FileHandle?
+    private var exportBytes: Int64 = 0
 
     enum PickerPurpose { case firmware, uiJson, export }
     private var pickerPurpose: PickerPurpose = .firmware
@@ -789,7 +792,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         let isSlowHttp = path.contains("full=1") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors") || path.contains("/api/wifi/uplink/scan")
         bleIoQueue.async { [weak self] in
             guard let self = self else { return }
-            let r = self.otaRunning ? nil : self.bridge.http(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, timeout: isSlowHttp ? 16.0 : 9.0)
+            let r = self.otaRunning ? nil : self.bridge.http(method, path, body: (reqBody?.isEmpty == false) ? reqBody : nil, timeout: isSlowHttp ? 30.0 : 9.0)
             let status = r?.code ?? (self.otaRunning ? 503 : 504)
             let b64 = r.map { $0.body.base64EncodedString() } ?? ""
             let mime = path.contains(".csv") ? "text/csv" : "application/json"
@@ -861,7 +864,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
         guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
         let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
-        let reqTimeout: TimeInterval = isSlowPath ? 15.0 : 4.0
+        let reqTimeout: TimeInterval = isSlowPath ? 30.0 : 4.0
         var req = URLRequest(url: url)
         req.timeoutInterval = reqTimeout
         req.httpMethod = method
@@ -1253,6 +1256,32 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         return n
     }
 
+    private func closeExportFile() {
+        try? exportHandle?.close()
+        exportHandle = nil
+    }
+
+    private func openExportFile(_ name: String) throws -> URL {
+        closeExportFile()
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let url = dir.appendingPathComponent(name)
+        try Data().write(to: url, options: .atomic)
+        exportHandle = try FileHandle(forWritingTo: url)
+        exportBytes = 0
+        exportFileUrl = url
+        return url
+    }
+
+    private func presentExportPicker(_ url: URL) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.pickerPurpose = .export
+            let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+            picker.delegate = self
+            self.present(picker, animated: true)
+        }
+    }
+
     private func handleAppInvoke(_ body: [String: Any]) {
         let method = body["method"] as? String ?? ""
         let cbId = (body["cbId"] as? NSNumber)?.intValue ?? 0
@@ -1418,21 +1447,58 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                 resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "empty-file"])
                 return
             }
-            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-            let fileUrl = dir.appendingPathComponent(name)
             do {
-                try data.write(to: fileUrl, options: .atomic)
+                let fileUrl = try openExportFile(name)
+                try exportHandle?.write(contentsOf: data)
+                closeExportFile()
                 resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "path": name, "bytes": data.count])
-                DispatchQueue.main.async { [weak self] in
-                    guard let self = self else { return }
-                    self.pickerPurpose = .export
-                    let picker = UIDocumentPickerViewController(forExporting: [fileUrl], asCopy: true)
-                    picker.delegate = self
-                    self.present(picker, animated: true)
-                }
+                presentExportPicker(fileUrl)
             } catch {
+                closeExportFile()
                 resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "save-failed: \(error.localizedDescription)"])
             }
+        case "saveBegin":
+            let name = sanitizeFileName(args["name"] as? String ?? "p4can-export.txt")
+            do {
+                _ = try openExportFile(name)
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "path": name])
+            } catch {
+                closeExportFile()
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "save-begin-failed: \(error.localizedDescription)"])
+            }
+        case "saveAppend":
+            let b64 = args["base64"] as? String ?? ""
+            guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), !data.isEmpty else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "empty-chunk"])
+                return
+            }
+            guard let handle = exportHandle, exportFileUrl != nil else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "no-open-file"])
+                return
+            }
+            do {
+                try handle.write(contentsOf: data)
+                exportBytes += Int64(data.count)
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "bytes": exportBytes])
+            } catch {
+                closeExportFile()
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "save-append-failed: \(error.localizedDescription)"])
+            }
+        case "saveEnd":
+            guard let handle = exportHandle, let fileUrl = exportFileUrl else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "no-open-file"])
+                return
+            }
+            let name = fileUrl.lastPathComponent
+            let bytes = exportBytes
+            closeExportFile()
+            exportFileUrl = nil
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "path": name, "bytes": bytes])
+            presentExportPicker(fileUrl)
+        case "saveCancel":
+            closeExportFile()
+            exportFileUrl = nil
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
         case "openExternal":
             if let s = args["url"] as? String, let url = URL(string: s) {
                 DispatchQueue.main.async { UIApplication.shared.open(url, options: [:], completionHandler: nil) }

@@ -309,7 +309,7 @@
     // 3) 后台 4s 轻量探测，一旦恢复立即清跳窗回到 Wi-Fi。
     const isCmdPath = path.indexOf('/api/cmd') === 0;
     if (wifi.reachable && hasNet() && Date.now() >= wifi.failUntil && !window.__p4OtaRunning) {
-      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 16500) : 4500;
+      const wifiTimeout = (timeoutMs && timeoutMs > 10000) ? Math.min(timeoutMs, 32000) : 4500;
       return wifiCall(method, path, body, contentType, wifiTimeout).catch(() => {
         setReachable(false);
         wifi.failUntil = Date.now() + 12000;
@@ -372,7 +372,7 @@
       const slow = abs.search.indexOf('full=1') >= 0 || /\.csv(\?|$)/i.test(pname) ||
         pname.indexOf('/api/system/stats') === 0 || pname.indexOf('can-errors') >= 0 ||
         pname.indexOf('/api/wifi/uplink/scan') === 0;
-      return call(method, pname + abs.search, body, ct || guessType(pname), slow ? 25000 : 7000);
+      return call(method, pname + abs.search, body, ct || guessType(pname), slow ? 30000 : 7000);
     } catch (e) {
       return Promise.reject(e);
     }

@@ -107,6 +107,9 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private ArrayAdapter<String> scanAdapter;
 
     private String shimJs = "";
+    private OutputStream exportStream = null;
+    private String exportPath = "";
+    private long exportBytes = 0;
     private volatile boolean bleReady = false;
     private volatile boolean userDisconnected = false;
     private volatile boolean otaRunning = false;
@@ -265,7 +268,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         return jsonBytes(503, otaRunning ? "{\"ok\":false,\"error\":\"ota-running\"}" : "{\"ok\":false,\"error\":\"ble-not-connected\"}");
                     }
                     try {
-                        long tmo = (pathAndQuery.contains("full=1") || pathAndQuery.contains("/api/wifi/uplink/scan") || pathAndQuery.contains(".csv") || pathAndQuery.contains("/api/system/stats") || pathAndQuery.contains("can-errors")) ? 25000 : 9000;
+                        long tmo = (pathAndQuery.contains("full=1") || pathAndQuery.contains("/api/wifi/uplink/scan") || pathAndQuery.contains(".csv") || pathAndQuery.contains("/api/system/stats") || pathAndQuery.contains("can-errors")) ? 30000 : 9000;
                         BleBridge.HttpResult r = ble.http(request.getMethod(), pathAndQuery, null, tmo);
                         if (r != null) {
                             String ct = path.endsWith(".csv") ? "text/csv" : "application/json";
@@ -337,7 +340,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 String replyCt = (path != null && path.endsWith(".csv")) ? "text/csv" : (ct != null && !ct.isEmpty() && ct.startsWith("application/json") ? ct : guessReplyType(path));
                 if (bleReady && !otaRunning && path != null && path.startsWith("/")) {
                     try {
-                        long tmo = (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")) ? 25000 : 9000;
+                        long tmo = (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")) ? 30000 : 9000;
                         BleBridge.HttpResult r = ble.http(method, path, body == null || body.isEmpty() ? null : body, tmo);
                         if (r != null) {
                             code = r.code;
@@ -614,7 +617,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         bytes = "{\"ok\":false,\"error\":\"ota-running\"}".getBytes(StandardCharsets.UTF_8);
                     } else {
                     boolean isSlowPath = path != null && (path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors"));
-                    conn = wifiConnection(path, method, body, ct, 2000, isSlowPath ? 15000 : 4000);
+                    conn = wifiConnection(path, method, body, ct, 2000, isSlowPath ? 30000 : 4000);
                     if (conn != null) {
                         code = conn.getResponseCode();
                         java.io.InputStream is = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
@@ -624,7 +627,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                             int n;
                             while ((n = is.read(buf)) > 0) {
                                 bo.write(buf, 0, n);
-                                if (bo.size() > 2 * 1024 * 1024) break;
+                                if (bo.size() > 8 * 1024 * 1024) break;
                             }
                             is.close();
                             bytes = bo.toByteArray();
@@ -1292,25 +1295,14 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     try {
                         byte[] data = Base64.decode(b64, Base64.DEFAULT);
                         if (data.length == 0) throw new Exception("empty-file");
+                        closeExportStream();
                         String saved;
-                        if (Build.VERSION.SDK_INT >= 29) {
-                            ContentValues cv = new ContentValues();
-                            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                            cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/P4CAN-Link");
-                            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                            if (uri == null) throw new Exception("mediastore-failed");
-                            OutputStream os = getContentResolver().openOutputStream(uri);
-                            if (os == null) throw new Exception("open-output-failed");
-                            try { os.write(data); } finally { os.close(); }
-                            saved = "\u4e0b\u8f7d/P4CAN-Link/" + name;
-                        } else {
-                            File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "P4CAN-Link");
-                            if (!dir.exists()) dir.mkdirs();
-                            File out = new File(dir, name);
-                            FileOutputStream fos = new FileOutputStream(out);
-                            try { fos.write(data); } finally { fos.close(); }
-                            saved = out.getAbsolutePath();
+                        try {
+                            exportStream = openExportStream(name, mime);
+                            exportStream.write(data);
+                            saved = exportPath;
+                        } finally {
+                            closeExportStream();
                         }
                         JSONObject o = new JSONObject();
                         o.put("ok", true);
@@ -1320,6 +1312,61 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     } catch (Exception e) {
                         resolveJs(cbId, true, errObj("save-failed: " + e.getMessage()));
                     }
+                    break;
+                }
+                case "saveBegin": {
+                    final String name = sanitizeFileName(args.optString("name", "p4can-export.txt"));
+                    final String mime = args.optString("mime", "application/octet-stream");
+                    try {
+                        closeExportStream();
+                        exportStream = openExportStream(name, mime);
+                        exportBytes = 0;
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("path", exportPath);
+                        resolveJs(cbId, true, o);
+                    } catch (Exception e) {
+                        resolveJs(cbId, true, errObj("save-begin-failed: " + e.getMessage()));
+                    }
+                    break;
+                }
+                case "saveAppend": {
+                    try {
+                        if (exportStream == null) throw new Exception("no-open-file");
+                        byte[] data = Base64.decode(args.optString("base64", ""), Base64.DEFAULT);
+                        if (data.length == 0) throw new Exception("empty-chunk");
+                        exportStream.write(data);
+                        exportBytes += data.length;
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("bytes", exportBytes);
+                        resolveJs(cbId, true, o);
+                    } catch (Exception e) {
+                        closeExportStream();
+                        resolveJs(cbId, true, errObj("save-append-failed: " + e.getMessage()));
+                    }
+                    break;
+                }
+                case "saveEnd": {
+                    try {
+                        if (exportStream == null) throw new Exception("no-open-file");
+                        String saved = exportPath;
+                        long bytes = exportBytes;
+                        closeExportStream();
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("path", saved);
+                        o.put("bytes", bytes);
+                        resolveJs(cbId, true, o);
+                    } catch (Exception e) {
+                        closeExportStream();
+                        resolveJs(cbId, true, errObj("save-end-failed: " + e.getMessage()));
+                    }
+                    break;
+                }
+                case "saveCancel": {
+                    closeExportStream();
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
                     break;
                 }
                 case "openExternal": {
@@ -1383,6 +1430,38 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         if (n.isEmpty()) n = "p4can-export.txt";
         if (n.length() > 120) n = n.substring(n.length() - 120);
         return n;
+    }
+
+    private OutputStream openExportStream(String name, String mime) throws Exception {
+        Exception firstErr = null;
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/P4CAN-Link");
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) throw new Exception("mediastore-failed");
+                OutputStream os = getContentResolver().openOutputStream(uri, "wa");
+                if (os == null) throw new Exception("open-output-failed");
+                exportPath = "\u4e0b\u8f7d/P4CAN-Link/" + name;
+                return os;
+            } catch (Exception e) {
+                firstErr = e;
+            }
+        }
+        File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "P4CAN-Link");
+        if (!dir.exists() && !dir.mkdirs()) throw (firstErr != null ? firstErr : new Exception("mkdir-failed"));
+        File out = new File(dir, name);
+        exportPath = out.getAbsolutePath();
+        return new FileOutputStream(out);
+    }
+
+    private void closeExportStream() {
+        if (exportStream != null) {
+            try { exportStream.close(); } catch (Exception ignored) {}
+            exportStream = null;
+        }
     }
 
     private static String guessReplyType(String path) {

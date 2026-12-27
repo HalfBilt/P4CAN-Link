@@ -57,32 +57,41 @@ def main():
     sub('apps/ios/P4CANFusion/UiUpdater.swift',
         r'static let shellVersion = \d+', f'static let shellVersion = {SHELL}', 1)
     sub('apps/ios/P4CANFusion/UiUpdater.swift',
-        r'\["version": \d+, "logTitle": "内置默认界面"\]',
-        f'["version": {BUILD}, "logTitle": "内置默认界面"]', 1)
+        r'static let builtinUiVersion = \d+',
+        f'static let builtinUiVersion = {BUILD}', 1)
 
     ui = 'apps/app_ui.html'
-    sub(ui, r'P4CAN Link App UI v[\d.]+（2022 款 Model Y 专版）',
-        f'P4CAN Link App UI v{VER}（2022 款 Model Y 专版）', 1)
+    sub(ui, r'P4CAN Link App UI v[\d.]+ 稳定版（2022 款 Model Y 专版）',
+        f'P4CAN Link App UI v{VER} 稳定版（2022 款 Model Y 专版）', 1)
     sub(ui, r"(appVersion \|\| ')[0-9.]+(')", lambda m: m.group(1) + VER + m.group(2), 4)
     sub(ui, r'S\.native\.uiVersion \|\| \d+', f'S.native.uiVersion || {BUILD}', 1)
+    sub(ui, r'st\.uiVersion \|\| \d+', f'st.uiVersion || {BUILD}', 1)
+    sub(ui, r'st\.shellVersion \|\| \d+', f'st.shellVersion || {SHELL}', 1)
     src = (ROOT / ui).read_bytes()
     for dest in ['apps/android/app/src/main/assets/index.html',
                  'apps/ios/P4CANFusion/Resources/index.html']:
         (ROOT / dest).write_bytes(src)
         print(f'  synced {dest}')
 
-    sub('README.md', r'(?m)^- \*\*正式版本\*\*：.*$',
-        f'- **正式版本**：固件 `v{VER}-Link`（2022 Model Y 精简专版，蓝牙/Wi-Fi/OTA 全面稳定性加固） / '
-        f'App `{VER}`（Shell {SHELL}） / 界面热更新包 `v{BUILD}`', 1)
-    sub('README.md', r'P4CAN-Link\.Android\.v[\d.]+\.apk',
-        f'P4CAN-Link.Android.v{VER}.apk', 1)
-    sub('README.md', r'P4CAN-Link\.iOS\.v[\d.]+-unsigned\.ipa',
-        f'P4CAN-Link.iOS.v{VER}-unsigned.ipa', 1)
-    sub('apps/README.md', r'^# P4CAN Link 手机 App（v[\d.]+ · Shell \d+）',
-        f'# P4CAN Link 手机 App（v{VER} · Shell {SHELL}）', 1)
-    sub('apps/README.md',
-        r'^- 版本：Android `[\d.]+`（versionCode \d+），iOS `[\d.]+`（build \d+），Shell `SHELL_VERSION = \d+`。',
-        f'- 版本：Android `{VER}`（versionCode {BUILD}），iOS `{VER}`（build {BUILD}），Shell `SHELL_VERSION = {SHELL}`。', 1)
+    def sub_optional(rel, pattern, repl):
+        p = ROOT / rel
+        text = p.read_bytes().decode('utf-8')
+        new, n = re.subn(pattern, repl, text, flags=re.MULTILINE)
+        if n:
+            p.write_bytes(new.encode('utf-8'))
+            print(f'  {rel}: {n} replacement(s)')
+
+    sub_optional('README.md', r'^\| \*\*正式版本\*\* \|.*$',
+                 f'| **正式版本** | App `v{VER}`（Shell `{SHELL}` / 内置界面 `v{BUILD}` 正式版） / 固件 `v{VER}-Link` |')
+    sub_optional('README.md', r'P4CAN-Link\.Android\.v[\d.]+\.apk',
+                 f'P4CAN-Link.Android.v{VER}.apk')
+    sub_optional('README.md', r'P4CAN-Link\.iOS\.v[\d.]+-unsigned\.ipa',
+                 f'P4CAN-Link.iOS.v{VER}-unsigned.ipa')
+    sub_optional('apps/README.md', r'^# P4CAN Link 手机 App（v[\d.]+ · Shell \d+）',
+                 f'# P4CAN Link 手机 App（v{VER} · Shell {SHELL}）')
+    sub_optional('apps/README.md',
+                 r'^- 版本：Android `[\d.]+`（versionCode \d+），iOS `[\d.]+`（build \d+），Shell `SHELL_VERSION = \d+`。',
+                 f'- 版本：Android `{VER}`（versionCode {BUILD}），iOS `{VER}`（build {BUILD}），Shell `SHELL_VERSION = {SHELL}`。')
 
     wf = ROOT / '.github/workflows/build-apps.yml'
     text = wf.read_bytes().decode('utf-8')

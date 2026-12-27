@@ -53,7 +53,7 @@ static struct {
   uint16_t socX10 = 0;
   bool socFromUi292 = false;
   uint32_t socMs = 0;
-  // 续航 (0x33A UI_Range miles *1.60934 -> km)
+  // 续航 (0x33A UI_Range miles *1.60934 -> km*10)
   uint16_t rangeKmX10 = 0;
   uint32_t rangeMs = 0;
   // 电池电压电流 (0x132: V*100, I 有符号 *0.1A，负=放电 正=充电)
@@ -286,8 +286,10 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       const uint16_t ratedRaw = (uint16_t)((raw >> 32) & 0x3FFu);
       const uint8_t socInt = (uint8_t)((raw >> 48) & 0x7Fu);
       const uint8_t usoe = (uint8_t)((raw >> 56) & 0x7Fu);
-      const uint32_t kmX10 = (uint32_t)(((uint64_t)mi * 160934ULL) / 100000ULL);
-      const uint32_t idealKmX10 = (uint32_t)(((uint64_t)idealMi * 160934ULL) / 100000ULL);
+      // UI_Range / UI_Range_Ideal 单位为英里；1 mi = 1.60934 km，
+      // 存入 *X10 定标须乘 16.0934（160934/10000），否则 API 输出会小 10 倍。
+      const uint32_t kmX10 = (uint32_t)(((uint64_t)mi * 160934ULL) / 10000ULL);
+      const uint32_t idealKmX10 = (uint32_t)(((uint64_t)idealMi * 160934ULL) / 10000ULL);
       const uint16_t ratedX10 = (uint16_t)(((uint32_t)ratedRaw * 1609u + 50u) / 100u);
       portENTER_CRITICAL(&vtMux);
       if (mi < 1000u) { vt.rangeKmX10 = (uint16_t)kmX10; vt.rangeMs = now; }

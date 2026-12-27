@@ -1,0 +1,20 @@
+{
+  "implementation": "Independent CAN echo-edit implementation in comfort/comfort_pure.h, comfort/comfort_runtime.h and comfort/comfort_web.h (GPL-3.0-or-later); no third-party feature code copied or merged.",
+  "protocol_reference": {
+    "joshwardell/Model3CAN": "MIT; Model3CAN.dbc signal bit layouts for 0x3C2 / 0x3C3 / 0x31A / 0x3A1 / 0x2F3 / 0x243, cross-checked with local seat_control_pure.h and tesla_can_fields_pure.h",
+    "note": "0x31A is not present in the local Model3CAN.dbc copy; its frontBuckleStatus layout and additive checksum were cross-checked with the existing seat_control_pure.h decoder comment."
+  },
+  "inspiration_only": [
+    "baicyber/P4can-No-Reboot: seatbelt reminder and A/C dry menu entries are TSL BLE configuration fields, not reachable over the 3x CAN buses; no code copied",
+    "lingxin7377/P4CAN-ProMax: parking A/C dry feature concept reference only; no code copied"
+  ],
+  "not_ported": [
+    "baicyber feifan P4-native items: 0x334 boost, 0x2B6 offroad / ESP-off, 0x229 scroll-wheel gear"
+  ],
+  "echo_frames": {
+    "seatbelt": ["0x3C2", "0x3C3", "0x31A", "0x3A1"],
+    "ac_dry": ["0x2F3"],
+    "ac_feedback": ["0x243"]
+  },
+  "verification": "Host unit test tests/test_comfort.cpp passes; firmware P4_MY22_LEAN compile passes. Real-vehicle acceptance of echo-edited frames (seatbelt chime suppression, 0x2F3 HVAC acceptance, 0x2F3/0x243 periodic availability, actual 0x3A1 additive seed) is UNVERIFIED and requires bench / closed-course confirmation."
+}

@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.1.0`（Shell `18` / 内置界面 `v30100` 正式版） / 固件 `v3.1.0-Link` |
+| **正式版本** | App `v3.1.1`（Shell `19` / 内置界面 `v30110` 正式版） / 固件 `v3.1.1-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（同网段自动切换高速 Wi-Fi 直连，离线毫秒级回退蓝牙隧道） |
@@ -70,6 +70,10 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
   - 动态刹车灯（关闭 / 轻刹 / 深刹）、后雾灯领航模式（关闭 / 手动+20闪 / 领航闪烁 / 领航常亮）、倒车后雾灯照明
   - 开门自动双闪（支持单独勾选左前/右前/左后/右后车门及最短闪烁时长，车主手动操作立即让权）
   - **车门键取消自动变道**：按下主驾开门键时取消本次 NOA 自动变道
+- **舒适功能**（网页端 Features → Comfort，对应 `/api/comfort/*`）：
+  - **分座位安全带提醒抑制**：总开关 + 主驾 / 副驾 / 后排左 / 后排中 / 后排右五个座位独立勾选（默认关闭）。仅对勾选座位回显改写原车安全带回读帧（`0x3C2` / `0x3C3` / `0x31A` / `0x3A1`）中的未系字段，占位与其它开关位保持不变；仅在 2022 款 Model Y Legacy 启用 BODY 回显发送。
+  - **空调自动干燥**：检测到制冷运行 ≥30 秒后，在 P 挡、车速 0、所有车门关闭且主驾离车时，回显改写原车 `0x2F3` 空调请求为低风量 / 外循环 / 压缩机关闭 / 后排关闭，运行 1–15 分钟（可设）；支持 P 挡下手动「立即干燥 / 停止」。需先捕获原车 `0x2F3` 模板，缺失时不发送任何帧。
+  - 两项功能均为原车帧回显改写，**效果需台架 / 实车确认**；页面实时显示模板、发送计数、触发条件与观测到的 `0x3A1` 加和种子。
 - **座椅**：
   - 支持主驾 / 副驾切换，实时显示传感器占位、安全带与四轴位置坐标（`0x4E2` / `0x4E3`）
   - 四轴长按微调（前后导轨、靠背角度、整体高度、坐垫倾角），松手即停，检测到原车实体按键立刻让行
@@ -220,6 +224,7 @@ App 与板载网页后台共用同一套 REST 接口（完整路由定义见 `we
 | 车型配置 | `GET /api/profile/status` |
 | 灯光控制 | `GET /api/lighting/stats`、`POST /api/lighting/update` |
 | 座椅控制 | `GET /api/seat/stats`、`POST /api/seat/config`、`POST /api/seat/action` |
+| 舒适功能（安全带提醒抑制 / 空调自动干燥） | `GET /api/comfort/stats`、`POST /api/comfort/update` |
 | 开门双闪 / 预热 / 自动打灯 | `/api/door-hazard/*`、`/api/preheat/*`、`/api/blinkA/*` |
 | 智驾与辅助 | `/api/tlssc-nr/*`、`/api/smartshift/*`、`/api/nag/*`、`/api/continuous-ap/*`、`/api/pedalmap/*`、`/api/features/*`、`/api/summon/*`、`/api/summon-range/*`、`/api/driver-monitoring/*`、`/api/r79/*` |
 | 车辆只读遥测与加速 | `GET /api/vehicle/status`、`POST /api/vehicle/reference?kwh=`、`POST /api/vehicle/accel/reset` |
@@ -243,6 +248,7 @@ P4CAN-Fusion/
 ├── vehicle_logic.h                # 智驾辅助、TLSSC、防打盹、R79、DMS 等核心逻辑
 ├── tlssc_norestart.h              # TLSSC 免重启（0x331 缓存回放）
 ├── lighting/                      # 灯光控制与远光爆闪防误触状态机
+├── comfort/                       # 分座位安全带提醒抑制与空调自动干燥（回显改写）
 ├── automatic_shift/               # SmartShift 自动换挡引擎
 ├── seat_control.h / _pure.h       # 座椅四轴、两档记忆、自动便利进出与四向腰托
 ├── door_hazard.h                  # 开门自动双闪（45ms 同步窗口 + 闭环确认）

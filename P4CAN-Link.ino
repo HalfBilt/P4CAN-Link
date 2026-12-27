@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.1.0-Link"
+#define FW_VERSION "v3.1.1-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -103,6 +103,12 @@
 #include "lighting/lighting_runtime.h"
 #include "seat_control.h"
 #include "door_hazard.h"
+// 舒适功能（分座位安全带提醒抑制 + 空调自动干燥）：回显改写 BODY 帧。
+#define P4_COMFORT_BODY_TX_SUPPORTED() (!activeProfileIsYl())
+#define P4_COMFORT_DOOR_SNAPSHOT(openBitsOut, msOut) \
+  do { portENTER_CRITICAL(&doorHzMux); (openBitsOut) = doorHzRt.openBits; \
+       (msOut) = doorHzRt.doorMs; portEXIT_CRITICAL(&doorHzMux); } while (0)
+#include "comfort/comfort_runtime.h"
 #include "module_switch.h"
 #include "summon_range_unlock.h"
 // Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
@@ -265,6 +271,7 @@ void setup() {
   lightingSettingsLoad();
   seatLoad();
   doorHazardConfigLoad();
+  comfortConfigLoad();
   moduleSwitchLoad();
   continuousApControlLoad();
   nagCfgLoad();
@@ -346,6 +353,7 @@ void setup() {
   if(xTaskCreatePinnedToCore(gearShiftTask,"autoShift",12288,nullptr,2,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(lightingTask,"lighting",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(seatControlTask,"seatCtl",5120,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
+  if(xTaskCreatePinnedToCore(comfortTask,"comfort",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   // 免重启补发独立最高优先级任务（prio 4）：确保 0x331 抢占高于灯光/座椅/监督任务。
   if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,4,nullptr,0)!=pdPASS)restartP4CanSafely();
   bootCaptureMarkOnce(&bootCapCanTasksStartedMs);

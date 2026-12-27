@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.0",
-  "fwVersion": "v3.1.0-Link",
-  "notes": "3.1.0 正式版：全功能审计修正 + 车控/智驾/车况视觉重构；延续 PSRAM 两阶段 OTA。",
+  "version": "v3.1.1",
+  "fwVersion": "v3.1.1-Link",
+  "notes": "3.1.1 正式版：修正总览续航换算、抓包 CSV 分片导出与运行日志导出；含分座位安全带提醒抑制与空调自动干燥。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.0.bin",
-      "size": 1712672,
-      "sha256": "a5b50c43df11b8c6b3f5e3b090b599faa74bfba72aad596e9ec393a3e682311d",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.1.bin",
+      "size": 1723248,
+      "sha256": "060297f817796951e803ff02e986b0a1efc629c0fdf3f1f2dfeacd86ce73aa0d",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.1.bin"
     }
   ]
 }

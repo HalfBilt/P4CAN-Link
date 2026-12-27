@@ -1,6 +1,6 @@
 {
-  "version": "3.1.0",
-  "build": 30100,
+  "version": "3.1.1",
+  "build": 30110,
   "notes": "3.1.0 正式版：对照上游完成全功能审计，修正 8 类 App 显示/参数不一致；车控/智驾/车况三页视觉重构；新增 Xingheee 双通道与界面参考致谢。",
   "android": {
     "name": "P4CAN-Link.Android.v3.1.0.apk",
