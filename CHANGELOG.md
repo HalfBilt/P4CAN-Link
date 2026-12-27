@@ -4,14 +4,14 @@
 
 - **首页快捷控制增强**：新增「泊车免安全带」（`apBeltFree`）、「安全带提醒抑制」（`comfortBelt`）与「车控总开关」（`moduleSwitch`，关闭前二次确认）三个快捷项；分组调整为「舒适与座椅」「安全维护」，新增「恢复推荐」按钮，默认快捷组合更新为 `preheat / nag / blinkA / sru / doorHz / apBeltFree / strobeActive / fogBurst`；`renderAutopark` / `renderComfort` / `renderModuleSwitch` 同步刷新快捷网格。
 - **车控页精简**：移除灯光与车门页顶部的「立即远光爆闪 / 后雾灯 20 闪」双操作卡（改为首页快捷入口），合并重复的灯光详情入口并补充 `0x249 / 0x273 / 0x3E9 / 0x3E3` 说明；热管理回路折叠箭头文案与默认收起状态对齐。
-- **发布范围**：仅四份 HTML 与 `p4-ui-update.json`（`version=30180, minShell=21`），原生壳与固件不变。
+- **发布范围**：四份 HTML 与 `p4-ui-update.json`（`version=30180, minShell=21`）；v3.1.7 Release 的 Android APK / iOS IPA 已同步内置 `v30180` 界面（双端 `builtinUiVersion = 30180`），固件仍为 `v3.1.7-Link`。
 
 ## App v3.1.7（正式版 · BLE 广播自愈与双闪兜底关闭） / 固件 v3.1.7-Link
 
 - **BLE 广播存活与幽灵连接自愈（`p4_ble_bridge.h`）**：首选连接间隔调整为 20–50 ms 适配 ESP32-C6 Wi-Fi/BLE 单射频共存；断连后延迟 250 ms 重开广播避免 ESP-Hosted 未释放连接句柄导致的 `EBUSY` 永久失联；每 2.5 s 巡检广播状态与 NimBLE 连接句柄，连续 2 次幽灵连接触发 `p4BleOnLinkDown()` 自愈，广播意外停止自动重启；`/api/ble-bridge/stats` 新增 `advActive` / `advKicks` / `ghostResets`。
 - **开门双闪全车无人兜底关闭 + 舒适回显避让（`door_hazard.h` / `comfort/comfort_runtime.h`）**：新增 `0x3C3` 副驾占位、`0x3A1` 主驾在位与后排占位 hint、`0x3C2` 主驾占位观测；全车无人 + 全门关闭 ≥1.2 s + 非车主手动按按钮开启 + 近期开过门时强制闭环关双闪；发送窗 60→90 ms、按下释放 80→100 ms、自按下回声保护 650→1000 ms，仅在 `0x331` 实际占锁瞬间让行；安全带回显改写 `0x3C2` 时主动避开双闪脉冲与回显，避免模块争抢。
 - **界面与文档**：「爆闪参数设置」与「热管理 · 冷却液回路」折叠面板改为默认收起；四份 HTML 100% 同步；`README.md` / `README.en.md` / `apps/README.md` 全文更新至 v3.1.7。
-- **版本**：App `3.1.7 / 30170 / Shell 22`，内置界面 `v30170`、热更新包 `version=30170, minShell=21`；固件 `v3.1.7-Link`。
+- **版本**：App `3.1.7 / 30170 / Shell 22`，内置界面 `v30180`、热更新包 `version=30180, minShell=21`；固件 `v3.1.7-Link`。
 
 ## App v3.1.6（正式版 · 自动泊车辅助与多项稳定性加固） / 固件 v3.1.6-Link
 

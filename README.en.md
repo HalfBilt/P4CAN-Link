@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.1.7-Link`, apps `3.1.7` (Shell 22), built-in UI `v30170`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.1.7-Link`, apps `3.1.7` (Shell 22), built-in UI `v30180`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -68,7 +68,7 @@ Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.1.7` (versionCode 30170), iOS `3.1.7` (build 30170), Shell `22`, built-in UI `30170`.
+- Android `3.1.7` (versionCode 30170), iOS `3.1.7` (build 30170), Shell `22`, built-in UI `30180`.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
