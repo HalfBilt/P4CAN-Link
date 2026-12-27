@@ -1,17 +1,20 @@
-# Arduino / esp32 构建中间产物（内部测试，不把二进制发布包提交到公开仓库）
+# Arduino / esp32 构建中间产物（不提交二进制发布包）
 Final-Build/
 build_variants/
 build/
 __pycache__/
 *.pyc
+*.log
 
-# Android 构建产物与本地配置
+# Android 构建产物、签名密钥与本地配置
 apps/android/.gradle/
 apps/android/local.properties
 apps/android/app/build/
+keystore/
 *.idsig
 *.keystore
 *.jks
+*.p12
 
 # iOS / Xcode 本地状态
 DerivedData/
@@ -19,6 +22,8 @@ DerivedData/
 xcuserdata/
 *.xcscmblueprint
 
-# 系统与编辑器
+# 编辑器与系统文件
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
