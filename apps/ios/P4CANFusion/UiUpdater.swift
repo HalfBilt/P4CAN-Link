@@ -6,6 +6,7 @@ import CryptoKit
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
     static let shellVersion = 18
+    static let builtinUiVersion = 30020
 
     struct BundleInfo {
         let version: Int
@@ -29,12 +30,19 @@ final class UiUpdater {
     func loadHtml() -> String {
         if let cachedHtml = cachedHtml { return cachedHtml }
         if let data = try? Data(contentsOf: htmlURL), let s = String(data: data, encoding: .utf8), !s.isEmpty {
-            cachedHtml = s
+            var metaObj: [String: Any]? = nil
             if let mData = try? Data(contentsOf: metaURL),
                let obj = try? JSONSerialization.jsonObject(with: mData) as? [String: Any] {
-                cachedMeta = obj
+                metaObj = obj
             }
-            return s
+            let ver = (metaObj?["version"] as? Int) ?? (metaObj?["version"] as? NSNumber)?.intValue ?? 0
+            if ver >= UiUpdater.builtinUiVersion {
+                cachedHtml = s
+                cachedMeta = metaObj
+                return s
+            }
+            try? fm.removeItem(at: htmlURL)
+            try? fm.removeItem(at: metaURL)
         }
         guard let url = Bundle.main.url(forResource: "index", withExtension: "html"),
               let s = try? String(contentsOf: url, encoding: .utf8) else {
@@ -47,7 +55,7 @@ final class UiUpdater {
 
     func currentMeta() -> [String: Any] {
         _ = loadHtml()
-        return cachedMeta ?? ["version": 30010, "logTitle": "内置默认界面"]
+        return cachedMeta ?? ["version": UiUpdater.builtinUiVersion, "logTitle": "内置默认界面"]
     }
 
     func currentVersion() -> Int {

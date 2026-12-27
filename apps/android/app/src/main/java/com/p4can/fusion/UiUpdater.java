@@ -29,7 +29,7 @@ import java.util.Locale;
  */
 public class UiUpdater {
     public static final int SHELL_VERSION = 18;
-    public static final int BUILTIN_UI_VERSION = 30010;
+    public static final int BUILTIN_UI_VERSION = 30020;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);
@@ -64,10 +64,16 @@ public class UiUpdater {
         if (cachedHtml != null) return cachedHtml;
         if (htmlFile.isFile()) {
             try {
-                byte[] data = readFile(htmlFile, 32 * 1024 * 1024);
-                cachedHtml = new String(data, StandardCharsets.UTF_8);
-                cachedMeta = readJsonFile(metaFile);
-                return cachedHtml;
+                JSONObject meta = readJsonFile(metaFile);
+                int ver = meta != null ? meta.optInt("version", 0) : 0;
+                if (ver >= BUILTIN_UI_VERSION) {
+                    byte[] data = readFile(htmlFile, 32 * 1024 * 1024);
+                    cachedHtml = new String(data, StandardCharsets.UTF_8);
+                    cachedMeta = meta;
+                    return cachedHtml;
+                }
+                htmlFile.delete();
+                metaFile.delete();
             } catch (Exception ignored) {
             }
         }

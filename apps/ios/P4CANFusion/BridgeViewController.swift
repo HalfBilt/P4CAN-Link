@@ -595,12 +595,16 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     // MARK: - 固件 OTA 与文件选择
 
     @objc private func onOtaTapped() {
+        if otaRunning {
+            toast("升级进行中…")
+            return
+        }
         if !ready {
             toast("正在检测 Wi-Fi 直连…")
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let wok = self?.wifiProbe() ?? false
+                guard let self = self else { return }
+                let wok = self.wifiProbe() || (self.wifiHost() != "192.168.4.1" && self.wifiProbe("192.168.4.1"))
                 DispatchQueue.main.async {
-                    guard let self = self else { return }
                     if !self.ready && !wok {
                         self.toast("请先连接板子 Wi-Fi 热点或蓝牙再升级固件")
                         self.onConnectTapped()
@@ -609,10 +613,6 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                     self.openDocumentPicker(purpose: .firmware)
                 }
             }
-            return
-        }
-        if otaRunning {
-            toast("升级进行中…")
             return
         }
         openDocumentPicker(purpose: .firmware)
@@ -1477,9 +1477,34 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     }
 
     private func toast(_ s: String) {
-        let a = UIAlertController(title: nil, message: s, preferredStyle: .alert)
-        present(a, animated: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { a.dismiss(animated: true) }
+        let show = {
+            self.view.viewWithTag(99401)?.removeFromSuperview()
+            let lbl = UILabel()
+            lbl.tag = 99401
+            lbl.text = "  " + s + "  "
+            lbl.font = .systemFont(ofSize: 13.5, weight: .semibold)
+            lbl.textColor = .white
+            lbl.textAlignment = .center
+            lbl.numberOfLines = 2
+            lbl.backgroundColor = UIColor.black.withAlphaComponent(0.82)
+            lbl.layer.cornerRadius = 18
+            lbl.clipsToBounds = true
+            lbl.translatesAutoresizingMaskIntoConstraints = false
+            lbl.alpha = 0
+            self.view.addSubview(lbl)
+            NSLayoutConstraint.activate([
+                lbl.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
+                lbl.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor, constant: -86),
+                lbl.leadingAnchor.constraint(greaterThanOrEqualTo: self.view.leadingAnchor, constant: 24),
+                lbl.trailingAnchor.constraint(lessThanOrEqualTo: self.view.trailingAnchor, constant: -24),
+                lbl.heightAnchor.constraint(greaterThanOrEqualToConstant: 36)
+            ])
+            UIView.animate(withDuration: 0.18) { lbl.alpha = 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                UIView.animate(withDuration: 0.22, animations: { lbl.alpha = 0 }) { _ in lbl.removeFromSuperview() }
+            }
+        }
+        if Thread.isMainThread { show() } else { DispatchQueue.main.async(execute: show) }
     }
 }
 
