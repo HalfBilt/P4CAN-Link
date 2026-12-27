@@ -41,8 +41,25 @@ enum NagSkipReasonPure : uint8_t {
   NAG_SKIP_AP_INACTIVE = 7,
   NAG_SKIP_DECISION = 8,
   NAG_SKIP_STOPPED = 9,
-  NAG_SKIP_SPEED_STALE = 10
+  NAG_SKIP_SPEED_STALE = 10,
+  NAG_SKIP_LANE_CHANGE = 11
 };
+
+static constexpr uint32_t NAG_LANE_CHANGE_SETTLE_MS_PURE = 1500u;
+
+static inline bool nagAlcInProgressPure(bool alcValid, uint8_t alcState) {
+  return alcValid && (alcState == 9u || alcState == 10u);
+}
+
+static inline bool nagLaneChangeBlocksPure(bool alcValid, uint8_t alcState,
+                                           uint32_t alcLastActiveMs, uint32_t nowMs) {
+  if (nagAlcInProgressPure(alcValid, alcState)) return true;
+  if (alcLastActiveMs != 0u &&
+      (uint32_t)(nowMs - alcLastActiveMs) < NAG_LANE_CHANGE_SETTLE_MS_PURE) {
+    return true;
+  }
+  return false;
+}
 
 static inline NagSkipReasonPure nagEligibilityReasonPure(
     bool enabled, bool bootDelayPassed, bool canSeen, bool isOurs,

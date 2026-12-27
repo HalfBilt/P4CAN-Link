@@ -3,10 +3,182 @@
 #include "can_error_diag_macros.h"
 #include <stdarg.h>
 #include <new>
+#include <sys/socket.h>
+#include <sys/select.h>
 #include "text_format_arduino.h"
 
 // WEB API / OTA / DASHBOARD SERVICE
 // Kept in the same translation unit to preserve proven runtime behavior.
+
+// ─── WebServer Anti-Hang Self-Healing Watchdog & Low-Heap Guard ─────
+// Serializes active client fd ownership between Core 0 (webTask middleware)
+// and Core 1 (loop() 1 Hz watchdog) so shutdown() never touches a closed
+// or recycled fd (zero ABA race, zero NetworkClient cross-core access).
+static SemaphoreHandle_t webWdgMutex = nullptr;
+static int webWdgActiveFd = -1;
+static uint32_t webWdgReqStartMs = 0u;
+static bool webWdgReqIsLongExport = false;
+static uint8_t webWdgUnwritableTicks = 0u;
+static volatile uint32_t webWdgStallCount = 0u;
+static volatile uint32_t webWdgStallPeakMs = 0u;
+static volatile uint32_t webWdgLastStallMs = 0u;
+
+struct WebWdgArmGuard {
+  bool armed;
+  explicit WebWdgArmGuard(bool a) : armed(a) {}
+  ~WebWdgArmGuard() {
+    if (!armed) return;
+    SemaphoreHandle_t mtx = __atomic_load_n(&webWdgMutex, __ATOMIC_ACQUIRE);
+    if (mtx != nullptr && xSemaphoreTake(mtx, portMAX_DELAY) == pdTRUE) {
+      webWdgActiveFd = -1;
+      webWdgReqStartMs = 0u;
+      webWdgReqIsLongExport = false;
+      webWdgUnwritableTicks = 0u;
+      xSemaphoreGive(mtx);
+    }
+  }
+};
+
+static bool webServerWatchdogMiddleware(WebServer &srv, Middleware::Callback next) {
+  ultraWifiTouch();
+  const String uri = srv.uri();
+  const bool exempt = (uri == "/update") || otaInProgress;
+  const bool isLongExport = uri.endsWith(".csv") || uri.endsWith(".json");
+  bool armed = false;
+  SemaphoreHandle_t mtx = __atomic_load_n(&webWdgMutex, __ATOMIC_ACQUIRE);
+  if (!exempt && mtx != nullptr) {
+    const int fd = srv.client().fd();
+    if (fd >= 0 && xSemaphoreTake(mtx, pdMS_TO_TICKS(50)) == pdTRUE) {
+      webWdgActiveFd = fd;
+      webWdgReqStartMs = millis();
+      webWdgReqIsLongExport = isLongExport;
+      webWdgUnwritableTicks = 0u;
+      armed = true;
+      xSemaphoreGive(mtx);
+    }
+  }
+  WebWdgArmGuard guard(armed);
+  return next();
+}
+
+static void webServerWatchdogTick() {
+  if (otaInProgress) return;
+  SemaphoreHandle_t mtx = __atomic_load_n(&webWdgMutex, __ATOMIC_ACQUIRE);
+  if (mtx == nullptr) return;
+  if (xSemaphoreTake(mtx, 0) != pdTRUE) return;
+
+  const int fd = webWdgActiveFd;
+  const uint32_t startMs = webWdgReqStartMs;
+  const bool isLong = webWdgReqIsLongExport;
+  if (fd < 0 || otaInProgress) {
+    webWdgUnwritableTicks = 0u;
+    xSemaphoreGive(mtx);
+    return;
+  }
+
+  const uint32_t now = millis();
+  const uint32_t elapsed = now - startMs;
+  const uint32_t stallMs = isLong ? 12000u : 8000u;
+  const uint32_t hardMs = isLong ? 45000u : 16000u;
+  const uint8_t needTicks = isLong ? 4u : 2u;
+
+  if (elapsed >= stallMs) {
+    bool writable = false;
+    if (fd < FD_SETSIZE) {
+      fd_set wfds;
+      FD_ZERO(&wfds);
+      FD_SET(fd, &wfds);
+      struct timeval tv;
+      tv.tv_sec = 0;
+      tv.tv_usec = 0;
+      const int sel = select(fd + 1, nullptr, &wfds, nullptr, &tv);
+      writable = (sel > 0 && FD_ISSET(fd, &wfds));
+    }
+    if (!writable) {
+      if (webWdgUnwritableTicks < 255u) webWdgUnwritableTicks++;
+    } else {
+      webWdgUnwritableTicks = 0u;
+    }
+
+    if ((webWdgUnwritableTicks >= needTicks || elapsed >= hardMs) && !otaInProgress) {
+      shutdown(fd, SHUT_RDWR);
+      webWdgActiveFd = -1;
+      webWdgReqStartMs = 0u;
+      webWdgUnwritableTicks = 0u;
+      __atomic_fetch_add(&webWdgStallCount, 1u, __ATOMIC_RELAXED);
+      __atomic_store_n(&webWdgLastStallMs, now, __ATOMIC_RELAXED);
+      const uint32_t prevPeak = __atomic_load_n(&webWdgStallPeakMs, __ATOMIC_RELAXED);
+      if (elapsed > prevPeak) {
+        __atomic_store_n(&webWdgStallPeakMs, elapsed, __ATOMIC_RELAXED);
+      }
+    }
+  }
+  xSemaphoreGive(mtx);
+}
+
+static bool httpLowHeapGuard(uint32_t minFreeHeap = 24576u, uint32_t minInternalFree = 16384u) {
+  const uint32_t freeHeap = ESP.getFreeHeap();
+  const uint32_t maxAlloc = ESP.getMaxAllocHeap();
+  const uint32_t intFree = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (freeHeap < minFreeHeap || maxAlloc < (minFreeHeap / 2u) || intFree < minInternalFree) {
+    server.sendHeader("Cache-Control", "no-store");
+    server.sendHeader("Retry-After", "2");
+    server.send(503, "application/json", "{\"ok\":false,\"error\":\"low-heap\"}");
+    return true;
+  }
+  return false;
+}
+
+static void httpSystemHeap() {
+  char buf[280];
+  const uint32_t freeHeap = ESP.getFreeHeap();
+  const uint32_t minFree = ESP.getMinFreeHeap();
+  const uint32_t maxAlloc = ESP.getMaxAllocHeap();
+  const uint32_t intFree = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  const uint32_t intMin = (uint32_t)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  const uint32_t psramFree = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  const uint32_t uptimeS = (uint32_t)((millis() - bootTime) / 1000u);
+  const uint32_t stalls = __atomic_load_n(&webWdgStallCount, __ATOMIC_RELAXED);
+  const uint32_t stallPeak = __atomic_load_n(&webWdgStallPeakMs, __ATOMIC_RELAXED);
+  snprintf(
+    buf, sizeof(buf),
+    "{\"ok\":true,\"fw\":\"%s\",\"free\":%lu,\"min\":%lu,\"maxAlloc\":%lu,"
+    "\"intFree\":%lu,\"intMin\":%lu,\"psramFree\":%lu,\"uptimeS\":%lu,"
+    "\"webStalls\":%lu,\"webStallPeakMs\":%lu}",
+    FW_VERSION,
+    (unsigned long)freeHeap, (unsigned long)minFree, (unsigned long)maxAlloc,
+    (unsigned long)intFree, (unsigned long)intMin, (unsigned long)psramFree,
+    (unsigned long)uptimeS, (unsigned long)stalls, (unsigned long)stallPeak);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", buf);
+}
+
+static void httpWifiSleepStats() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", ultraWifiSleepStatsJson());
+}
+
+static void httpWifiSleepUpdate() {
+  if (server.hasArg("now") && (server.arg("now") == "1" || server.arg("now") == "true")) {
+    const bool ok = ultraWifiSleepNow();
+    server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
+    return;
+  }
+  bool on = uWifiSleepEnabled;
+  uint8_t minutes = uWifiSleepMin;
+  if (server.hasArg("enabled")) {
+    const String v = server.arg("enabled");
+    on = (v == "1" || v == "true" || v == "on");
+  }
+  if (server.hasArg("minutes")) {
+    int m = server.arg("minutes").toInt();
+    if (m < 1) m = 1; else if (m > 120) m = 120;
+    minutes = (uint8_t)m;
+  }
+  const bool ok = ultraWifiSleepSave(on, minutes);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
+}
 
 // ═══════════════════════════════════════════════════════════════
 // WEB SERVER
@@ -141,14 +313,14 @@ static String nagStatsToJson() {
   dasLast = lastDASStatusMillis;
   portEXIT_CRITICAL(&stateMux);
 
-  uint32_t txOk, txFail, skDisabled, skBoot, skWarmup, skSelf, skHo, skInvalid, skInactive, skDecision, skStopped, skSpeedStale, stopCarrierTxOk;
+  uint32_t txOk, txFail, skDisabled, skBoot, skWarmup, skSelf, skHo, skInvalid, skInactive, skDecision, skStopped, skSpeedStale, skLaneChange, stopCarrierTxOk;
   uint32_t bMutex, bNativeA, bEpoch, bFresh, bInvalid, sendErr, lastTx, maxGap, sessStart, sessTx;
   uint8_t lastSkip, lastBlock;
   uint32_t lastSkipMs, lastBlockMs;
   portENTER_CRITICAL(&nagDiagMux);
   txOk=nagTxOk; txFail=nagTxFail;
   skDisabled=nagSkipDisabled; skBoot=nagSkipBootDelay; skWarmup=nagSkipWarmup; skSelf=nagSkipSelfFrame;
-  skHo=nagSkipHandsOn; skInvalid=nagSkipApInvalid; skInactive=nagSkipApInactive; skDecision=nagSkipDecision; skStopped=nagSkipStopped; skSpeedStale=nagSkipSpeedStale; stopCarrierTxOk=nagStopCarrierTxOk;
+  skHo=nagSkipHandsOn; skInvalid=nagSkipApInvalid; skInactive=nagSkipApInactive; skDecision=nagSkipDecision; skStopped=nagSkipStopped; skSpeedStale=nagSkipSpeedStale; skLaneChange=nagSkipLaneChange; stopCarrierTxOk=nagStopCarrierTxOk;
   bMutex=nagBlockMutex; bNativeA=nagBlockNativeANotReady; bEpoch=nagBlockEpoch; bFresh=nagBlockFreshMask;
   bInvalid=nagBlockInvalidMsg; sendErr=nagSendError;
   lastTx=nagLastTxOkMs; maxGap=nagMaxTxGapMs; sessStart=nagSessionStartMs; sessTx=nagSessionTxOk;
@@ -315,6 +487,7 @@ static String nagStatsToJson() {
   jw.u32("skipDecision", skDecision);
   jw.u32("skipStopped", skStopped);
   jw.u32("skipSpeedStale", skSpeedStale);
+  jw.u32("skipLaneChange", skLaneChange);
   jw.u32("blockMutex", bMutex);
   jw.u32("blockNativeANotReady", bNativeA);
   jw.u32("blockEpoch", bEpoch);
@@ -1596,6 +1769,7 @@ static String bootCaptureToCsv() {
 }
 
 static void httpBootCaptureCsv() {
+  if (httpLowHeapGuard()) return;
   server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_boot_capture.csv");
   server.send(200, "text/csv", bootCaptureToCsv());
 }
@@ -2078,6 +2252,7 @@ static bool canDiagJsonSerialize(CanDiagJsonBuf &json, const CanDiag::Snapshot &
 }
 
 static void httpCanErrorsJson() {
+  if (httpLowHeapGuard()) return;
   CanDiagExportSnapshot<CanDiag::Snapshot> snapshot;
   CanDiagExportSnapshot<P4TwaiErrorSnapshot> driverSnapshot;
   CanDiagJsonBuf json;
@@ -5194,7 +5369,7 @@ static void httpNagReset() {
   nagRxFrames = nagEchoCount = nativeATxOk = nativeATxFail = 0;
   portENTER_CRITICAL(&nagDiagMux);
   nagTxOk=nagTxFail=0; nagSkipDisabled=nagSkipBootDelay=nagSkipWarmup=nagSkipSelfFrame=0;
-  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagStopCarrierTxOk=0;
+  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagSkipLaneChange=nagStopCarrierTxOk=0;
   nagBlockMutex=nagBlockNativeANotReady=nagBlockEpoch=nagBlockFreshMask=nagBlockInvalidMsg=nagSendError=0;
   nagLastTxOkMs=nagMaxTxGapMs=nagSessionTxOk=0; nagSessionStartMs=0;
   nagLastSkipReason=NAG_SKIP_NONE; nagLastSkipMs=0; nagLastTxBlockReason=NATIVE_A_TX_OK; nagLastTxBlockMs=0;
@@ -7096,7 +7271,7 @@ static bool resetRuntimeStats() {
   nagEchoLatUs = 0;
   portENTER_CRITICAL(&nagDiagMux);
   nagTxOk=nagTxFail=0; nagSkipDisabled=nagSkipBootDelay=nagSkipWarmup=nagSkipSelfFrame=0;
-  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagStopCarrierTxOk=0;
+  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagSkipLaneChange=nagStopCarrierTxOk=0;
   nagBlockMutex=nagBlockNativeANotReady=nagBlockEpoch=nagBlockFreshMask=nagBlockInvalidMsg=nagSendError=0;
   nagLastTxOkMs=nagMaxTxGapMs=nagSessionTxOk=0; nagSessionStartMs=0;
   nagLastSkipReason=NAG_SKIP_NONE; nagLastSkipMs=0; nagLastTxBlockReason=NATIVE_A_TX_OK; nagLastTxBlockMs=0;
@@ -7319,17 +7494,30 @@ static String p4BleUiJson() {
   }
   const char *gStr = "-";
   if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
-  char buf[1280];
+  char buf[1536];
   const bool upCg = p4UpConnecting || p4UpProbeActive || p4UpBgScanning;
-  bool apAct = false, apValid = false;
-  uint8_t apDs = 0;
+  bool apAct = false, apValid = false, alcValid = false;
+  uint8_t apDs = 0, alcState = 0xFF;
   portENTER_CRITICAL(&stateMux);
   apAct = gateAPActive;
   apValid = dasAutopilotStateValid;
   apDs = dasAutopilotState4;
+  alcValid = dasAutoLaneChangeStateValid;
+  alcState = dasAutoLaneChangeState;
   portEXIT_CRITICAL(&stateMux);
+  bool rdValid = false, rdHighway = false, rdNav = false, rdRamp = false;
+  portENTER_CRITICAL(&roadContextMux);
+  const uint32_t rdRxMs = roadContextLastRxMs;
+  if (roadContextValid && rdRxMs != 0u && (uint32_t)(now - rdRxMs) <= ROAD_CONTEXT_FRESH_MS) {
+    rdValid = true;
+    rdHighway = roadContextControlledAccess;
+    rdNav = roadContextNavRouteActive;
+    rdRamp = roadContextLeftOffRamp || roadContextRightOffRamp;
+  }
+  portEXIT_CRITICAL(&roadContextMux);
   NagContext nagHomeCtx;
   portENTER_CRITICAL(&nagCtxMux); nagHomeCtx = nagCtx; portEXIT_CRITICAL(&nagCtxMux);
+  const bool tqValid = nagHomeCtx.lastTorqueMs != 0u && (uint32_t)(now - nagHomeCtx.lastTorqueMs) <= 2000u;
   const int32_t tqCenti = (int32_t)nagRealTorqueCenti;
   const bool s3xyBt = false, s3xyAuto = false;
   const uint8_t s3xyPaired = 0, s3xyConn = 0;
@@ -7373,7 +7561,9 @@ static String p4BleUiJson() {
     "\"cb\":%d,\"cbm\":%u,\"cd\":%d,\"cda\":%d,\"cdm\":%u,\"cdb\":%u,\"cbtx\":%d,"
     "\"upEn\":%d,\"upCn\":%d,\"upGw\":%d,\"upNet\":%d,\"upCg\":%d,\"upNapt\":%d,\"upCf\":%d,\"upRtt\":%lu,"
     "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
-    "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"ho\":%u,"
+    "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"tqv\":%d,\"ho\":%u,"
+    "\"alcv\":%d,\"alcs\":%u,\"rdv\":%d,\"rdh\":%d,\"rdn\":%d,\"rdr\":%d,"
+    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,"
     "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu,"
     "\"sx\":%d,\"sxa\":%d,\"sxp\":%u,\"sxc\":%u,\"alc\":%d,"
     "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"brm\":%d,\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
@@ -7392,7 +7582,9 @@ static String p4BleUiJson() {
     upCg ? 1 : 0, p4UpNapt ? 1 : 0, p4UpSubnetConflictFlag ? 1 : 0, (unsigned long)p4UpLastGwRttMs,
     p4UpJsonEscape(p4UpSsid).c_str(), wifiApJsonEscape(wifiApActiveSsid).c_str(),
     WiFi.softAPIP().toString().c_str(), staIpStr.c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
-    (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, (unsigned)nagHomeCtx.handsOnState,
+    (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, tqValid ? 1 : 0, (unsigned)nagHomeCtx.handsOnState,
+    alcValid ? 1 : 0, (unsigned)alcState, rdValid ? 1 : 0, rdHighway ? 1 : 0, rdNav ? 1 : 0, rdRamp ? 1 : 0,
+    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0,
     r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age,
     s3xyBt ? 1 : 0, s3xyAuto ? 1 : 0, (unsigned)s3xyPaired, (unsigned)s3xyConn, (int)alcOn,
     busOnline[0], busOnline[1], busOnline[2], busReadyMask,
@@ -7955,6 +8147,9 @@ static void webTask(void *arg) {
     server.on("/api/pedalmap/stats", HTTP_GET, httpPedalMapStats);
     server.on("/api/pedalmap/set", HTTP_POST, httpPedalMapSet);
     server.on("/api/system/stats", HTTP_GET, httpSystemStats);
+    server.on("/api/system/heap", HTTP_GET, httpSystemHeap);
+    server.on("/api/wifi/sleep", HTTP_GET, httpWifiSleepStats);
+    server.on("/api/wifi/sleep", HTTP_POST, httpWifiSleepUpdate);
     server.on("/api/system/boot-capture.csv", HTTP_GET, httpBootCaptureCsv);
     server.on("/api/system/chip-temp", HTTP_GET, httpCompatChipTemp);
     server.on("/api/system/last-run", HTTP_GET, httpCompatLastRun);
@@ -7984,6 +8179,8 @@ static void webTask(void *arg) {
     server.on("/api/s3xy/clear", HTTP_POST, httpS3xyClear);
     server.on("/api/s3xy/log.csv", HTTP_GET, httpS3xyLogCsv);
   }
+  if (!webWdgMutex) webWdgMutex = xSemaphoreCreateMutex();
+  server.addMiddleware(webServerWatchdogMiddleware);
   const char *kHdrKeys[] = {"Host", "User-Agent"};
   server.collectHeaders(kHdrKeys, 2);
   server.onNotFound(httpCaptiveOrNotFound);

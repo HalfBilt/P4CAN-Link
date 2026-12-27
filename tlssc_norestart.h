@@ -69,6 +69,8 @@ static constexpr uint16_t TLSS_NR_MAX_FRAMES       = 1000u;   // 单窗口最多
 static constexpr uint32_t TLSS_NR_STOCK_FRESH_MS   = 2000u;   // 车自己在发且回显成功时的让位阈值
 static constexpr uint32_t TLSS_NR_IDLE_REARM_MS    = 6000u;   // 总线静默 >=6s 后恢复即视为休眠唤醒
 static constexpr uint32_t TLSS_NR_STOCK_GAP_MS     = 6000u;   // 0x331 静默 >=6s 后恢复即视为车机唤醒
+static constexpr uint32_t TLSS_NR_BOOT_BLIND_MS    = 10000u;  // 冷启动未见原厂 0x331 时，盲打预热上限 10s（防 12V 常电车休眠拉起）
+static constexpr uint32_t TLSS_NR_WAKE_CONFIRM_MS  = 2500u;   // 休眠后唤醒确认窗：2.5s 内见到第 2 帧原厂 0x331 才恢复连续补发
 static constexpr uint16_t TLSS_NR_ID               = 0x331u;
 static constexpr uint8_t  TLSS_NR_SELF_DRIVING_BITS = 0x1Bu;  // byte0 低 6 位
 
@@ -108,6 +110,8 @@ static volatile uint16_t tlssNrBurst = 0;     // 本轮已补发帧数
 static volatile uint32_t tlssNrEpochSeen = 0; // 上次看到的 recovery epoch
 static volatile uint32_t tlssNrWakeCountSeen = 0;
 static volatile bool tlssNrIdleLatched = false; // 总线已进入长时间静默（等它恢复）
+static volatile bool tlssNrWakeConfirmPending = false; // 休眠后等待连续 2 帧原厂 0x331 确认真唤醒
+static volatile uint32_t tlssNrWakeConfirmFirstMs = 0; // 唤醒确认窗第 1 帧 0x331 时刻
 static volatile bool tlssNrLastEchoOk = true;   // 上一次 0x331 读改重发是否实际发出
 static volatile bool tlssNrPriorityActive = false; // 防重启 TX 正在抢占最高优先级
 static TaskHandle_t tlssNrTaskHandle = nullptr;
@@ -141,8 +145,10 @@ static inline bool tlssNrPriorityYieldDue(uint32_t now) {
   if (!tlssNrEnabled || !tlssNrRestoreActive()) return false;
   if (!tlssNrProfileSupported() || !tlssNrFrameValid) return false;
   if (canUsbPassive() || canTxAdministrativeHold || !twaiReady) return false;
+  if (tlssNrWakeConfirmPending) return false;
   if (tlssNrArmedMs == 0u || tlssNrBurst >= TLSS_NR_MAX_FRAMES) return false;
   const uint32_t elapsed = (uint32_t)(now - tlssNrArmedMs);
+  if (tlssNrStockRx == 0u && elapsed > TLSS_NR_BOOT_BLIND_MS) return false;
   if (elapsed > TLSS_NR_WINDOW_MS) return false;
   const bool wakeLockout = (elapsed < TLSS_NR_WAKE_FAST_MS) && tlssNrStockUnpatched;
   if (!wakeLockout && tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return false;
@@ -232,6 +238,8 @@ static void tlssNrLoad() {
   tlssNrEpochSeen = 0;
   tlssNrWakeCountSeen = canRecoveryWakeCount;
   tlssNrIdleLatched = false;
+  tlssNrWakeConfirmPending = false;
+  tlssNrWakeConfirmFirstMs = 0;
   tlssNrLastEchoOk = true;
 }
 
@@ -289,19 +297,25 @@ static TlssNrTxResult tlssNrTransmit(const twai_message_t &msg, bool priorityWai
   return TLSS_NR_TX_FAIL;
 }
 
-// 由 CAN B RX 路径在检测到首帧 / 静默超过 4.5s 后恢复时即时唤醒，不等 100ms 轮询
+// 由 CAN B RX 路径在检测到静默超过 4.5s 后恢复时即时唤醒：
+// 对 12V 常电直连车辆，不直接开启 90s 盲打，而是进入唤醒确认态，等 2.5s 内连续见到 2 帧原厂 0x331 才恢复连续补发。
 static inline void tlsscNrNotifyWake(uint32_t now) {
   portENTER_CRITICAL(&tlssNrStateMux);
   tlssNrIdleLatched = false;
-  const uint32_t stamp = now ? now : 1u;
-  if (tlssNrArmedMs == 0u || (uint32_t)(now - tlssNrArmedMs) >= 3000u ||
-      tlssNrBurst >= TLSS_NR_MAX_FRAMES) {
-    tlssNrArmedMs = stamp;
-    tlssNrBurst = 0;
-    tlssNrLastReplayMs = 0;
-    tlssNrStockMs = 0;
-    tlssNrLastEchoOk = false;
-    if (tlssNrWakeRearms != 0xFFFFFFFFu) tlssNrWakeRearms++;
+  if (tlssNrStockRx > 0u) {
+    tlssNrWakeConfirmPending = true;
+    tlssNrWakeConfirmFirstMs = 0;
+  } else {
+    const uint32_t stamp = now ? now : 1u;
+    if (tlssNrArmedMs == 0u || (uint32_t)(now - tlssNrArmedMs) >= 3000u ||
+        tlssNrBurst >= TLSS_NR_MAX_FRAMES) {
+      tlssNrArmedMs = stamp;
+      tlssNrBurst = 0;
+      tlssNrLastReplayMs = 0;
+      tlssNrStockMs = 0;
+      tlssNrLastEchoOk = false;
+      if (tlssNrWakeRearms != 0xFFFFFFFFu) tlssNrWakeRearms++;
+    }
   }
   portEXIT_CRITICAL(&tlssNrStateMux);
   TaskHandle_t h = tlssNrTaskHandle;
@@ -351,13 +365,30 @@ static void tlsscNrObserve331(const twai_message_t &f) {
 
   // 2) 更新 RAM 缓存，绝不在 CAN B RX 线程里直接写 NVS Flash（避免 10~40ms 擦写卡顿导致漏帧/重启）。
   //    每个上电周期仅置一次延迟落盘标志，由 tlsscNrTask 在唤醒高频期结束后写入一次。
+  bool wakeConfirmed = false;
   portENTER_CRITICAL(&tlssNrStateMux);
-  if (tlssNrEnabled && tlssNrFrameValid && prevStockMs != 0u &&
-      (uint32_t)(now - prevStockMs) > TLSS_NR_STOCK_GAP_MS) {
-    tlssNrArmedMs = now ? now : 1u;
-    tlssNrBurst = 0;
-    tlssNrLastReplayMs = 0;
-    if (tlssNrWakeRearms != 0xFFFFFFFFu) tlssNrWakeRearms++;
+  const uint32_t stamp = now ? now : 1u;
+  if (tlssNrEnabled && tlssNrFrameValid) {
+    const bool gapSleep = (prevStockMs != 0u && (uint32_t)(now - prevStockMs) > TLSS_NR_STOCK_GAP_MS);
+    if (gapSleep) {
+      // 0x331 静默 >=6s 后的首帧：已完成亚毫秒回显，进入确认窗等第 2 帧再开连续补发，避免休眠零星心跳拉醒车辆
+      tlssNrWakeConfirmPending = true;
+      tlssNrWakeConfirmFirstMs = stamp;
+    } else if (tlssNrWakeConfirmPending) {
+      if (tlssNrWakeConfirmFirstMs == 0u) {
+        tlssNrWakeConfirmFirstMs = stamp;
+      } else if ((uint32_t)(now - tlssNrWakeConfirmFirstMs) <= TLSS_NR_WAKE_CONFIRM_MS) {
+        tlssNrWakeConfirmPending = false;
+        tlssNrWakeConfirmFirstMs = 0;
+        tlssNrArmedMs = stamp;
+        tlssNrBurst = 0;
+        tlssNrLastReplayMs = 0;
+        if (tlssNrWakeRearms != 0xFFFFFFFFu) tlssNrWakeRearms++;
+        wakeConfirmed = true;
+      } else {
+        tlssNrWakeConfirmFirstMs = stamp;
+      }
+    }
   }
   const bool firstValid = !tlssNrFrameValid || (tlssNrFrameLen != n);
   memcpy(tlssNrFrame, patched, n);
@@ -367,6 +398,10 @@ static void tlsscNrObserve331(const twai_message_t &f) {
     tlssNrPersistPending = true;
   }
   portEXIT_CRITICAL(&tlssNrStateMux);
+  if (wakeConfirmed) {
+    TaskHandle_t h = tlssNrTaskHandle;
+    if (h) xTaskNotifyGive(h);
+  }
 }
 
 // ── 重开窗口：epoch 变化 / 恢复唤醒 / 总线静默后唤醒 ────────
@@ -404,16 +439,22 @@ static void tlssNrMaybeRearm(uint32_t now) {
 
   if (!rearm) return;
   portENTER_CRITICAL(&tlssNrStateMux);
-  const bool windowActive = tlssNrArmedMs != 0u &&
-                            (uint32_t)(now - tlssNrArmedMs) <= TLSS_NR_WINDOW_MS &&
-                            tlssNrBurst < TLSS_NR_MAX_FRAMES;
-  if (!windowActive || epochChanged || wakeEvent) {
-    tlssNrArmedMs = now ? now : 1u;
-    tlssNrBurst = 0;
-    tlssNrLastReplayMs = 0;
-    if (wakeEvent || epochChanged) {
-      tlssNrStockMs = 0;
-      tlssNrLastEchoOk = false;
+  if (wakeEvent && !epochChanged && tlssNrStockRx > 0u) {
+    // 休眠后总线恢复：置唤醒确认挂起，等待 2.5s 内连续 2 帧原厂 0x331 才开启连续补发
+    tlssNrWakeConfirmPending = true;
+    tlssNrWakeConfirmFirstMs = 0;
+  } else {
+    const bool windowActive = tlssNrArmedMs != 0u &&
+                              (uint32_t)(now - tlssNrArmedMs) <= TLSS_NR_WINDOW_MS &&
+                              tlssNrBurst < TLSS_NR_MAX_FRAMES;
+    if (!windowActive || epochChanged || wakeEvent) {
+      tlssNrArmedMs = now ? now : 1u;
+      tlssNrBurst = 0;
+      tlssNrLastReplayMs = 0;
+      if (wakeEvent || epochChanged) {
+        tlssNrStockMs = 0;
+        tlssNrLastEchoOk = false;
+      }
     }
   }
   portEXIT_CRITICAL(&tlssNrStateMux);
@@ -446,7 +487,9 @@ static void tlsscNrTick() {
   if (valid) memcpy(frameCopy, tlssNrFrame, 8);
   portEXIT_CRITICAL(&tlssNrStateMux);
 
+  if (tlssNrWakeConfirmPending) return;
   const uint32_t elapsed = (uint32_t)(now - armedMs);
+  if (tlssNrStockRx == 0u && elapsed > TLSS_NR_BOOT_BLIND_MS) return;
   if (elapsed > TLSS_NR_WINDOW_MS) return;
   if (burst >= TLSS_NR_MAX_FRAMES) return;
   if (!valid || flen == 0u) { tlssNrReplaySkip++; return; }

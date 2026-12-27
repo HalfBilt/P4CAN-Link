@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.1.3-Link"
+#define FW_VERSION "v3.1.4-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -123,6 +123,7 @@
 #include "summon_range_unlock.h"
 // Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
 #include "p4_uplink.h"
+#include "ultra_wifi_sleep.h"
 #include "board_diag.h"
 #include "feifan_capture.h"
 #include "p4_ble_bridge.h"
@@ -303,6 +304,7 @@ void setup() {
   preheatMenuLoad();
   // TLSSC 免重启：两个开关 + 缓存载荷（独立 NVS 命名空间，跨上电保持）
   tlssNrLoad();
+  ultraWifiSleepLoad();
   if (labMenuEnabled) {
     researchCaptureInit();
     driverMonitorCaptureInit();
@@ -427,6 +429,8 @@ void loop() {
   // 只动 Wi-Fi，不碰 CAN/BLE，失败也不重启任何东西（对齐 No-Reboot 基线）。
   vehicleTelemetryTick();
   boardDiagTick();
+  webServerWatchdogTick();
+  ultraWifiSleepTick();
   p4UpLoop();
   vTaskDelay(pdMS_TO_TICKS(1000));
 }

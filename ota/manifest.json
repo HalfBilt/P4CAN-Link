@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.3",
-  "fwVersion": "v3.1.3-Link",
-  "notes": "3.1.3 正式版：抓包导出防卡死加固、TPMS 与舒适干燥增强、BLE 紧凑包同步舒适字段；需同步升级 App 到 3.1.3。",
+  "version": "v3.1.4",
+  "fwVersion": "v3.1.4-Link",
+  "notes": "3.1.4 正式版：4 项 P0 稳定性补丁（自动变道防抢盘、WebServer 看门狗与低内存守卫、0x331 休眠唤醒防拉起、Wi-Fi 空闲自动休眠）+ 首页实时智驾状态卡。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.3.bin",
-      "size": 1724784,
-      "sha256": "4207acd472578701302e35424acb6b343747b2540bff69f4248e56d13f132405",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.3.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.4.bin",
+      "size": 1730432,
+      "sha256": "550fdf986c45c084b528dc7775d1158903d596ac9643099b72e2695df4190bcc",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.4.bin"
     }
   ]
 }

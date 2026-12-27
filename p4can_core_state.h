@@ -135,6 +135,7 @@ static Preferences prefs;
 static portMUX_TYPE stateMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile uint8_t dasAutoLaneChangeState = 0xFF;
 static volatile bool dasAutoLaneChangeStateValid = false;
+static volatile uint32_t dasAlcLastActiveMs = 0;
 // v3.3 top-level feature switches loaded before CAN/BLE runtime starts.
 static volatile bool labMenuEnabled = false;
 static volatile bool doorOpenCancelEnabled = false;

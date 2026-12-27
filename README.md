@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.1.3`（Shell `21` / 内置界面 `v30130` 正式版） / 固件 `v3.1.3-Link` |
+| **正式版本** | App `v3.1.4`（Shell `22` / 内置界面 `v30140` 正式版） / 固件 `v3.1.4-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（同网段自动切换高速 Wi-Fi 直连，离线毫秒级回退蓝牙隧道） |
@@ -15,12 +15,19 @@
 
 ---
 
-## v3.1.0 正式版更新摘要
+## 最新版本更新摘要（含 P0 稳定性与功能强化）
 
-- **全功能审计**：对照 `THIRD_PARTY.md` 所列上游（P4can-universal-noreboot / noreboot-plus / unlock、SmartShift、baicyber No-Reboot、Kaiser-DMr、Xingheee 双通道等）逐项核对固件实现、Web API 字段与 App 显示项，修正 8 类界面/参数不一致（视觉限速 `requestDisabled`、SmartShift 目标挡位、NOA 打灯取消暂停 10~100s、NAG TSL9 降级窗口 0/1、预热阻塞原因、R79 AP 控制整组提交与 2~10s 延迟、灯光不支持项禁用、SRU/ULC 文案），详见 [CHANGELOG.md](CHANGELOG.md)。
-- **车控 / 智驾 / 车况视觉重构**：大号标题 + 副标题、胶囊分段标签、22px 圆角卡片、40px 彩色图标块与更紧凑的设置行；参考 [Xingheee/p4can-bluetooth-v4-hybrid](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid)，已写入 [THIRD_PARTY.md](THIRD_PARTY.md) 第 6 节。
-- **双通道架构**：蓝牙 BLE + Wi-Fi 智能双通道（Wi-Fi 优先，不可达时毫秒级回退 BLE 隧道），架构思路借鉴 `Xingheee` 系列项目；实现代码（`p4_ble_bridge.h`、`p4_network.h`、`ble-shim.js`）均为独立实现。
-- **2022 款 Model Y 精简**：副驾腰托在 App/网页隐藏并由固件拒绝；`ota/` 仅保留当前版本固件；签名证书移出 Git 并由 CI Secret 恢复。
+- **4 项 P0 稳定性加固（参考 `Tesla-P4CAN-Ultra` 审计移植）**：
+  1. **自动变道防抢盘（`0x399` + `0x370`）**：自动变道执行中（`ALC = 9/10`）及完成后 `1500 ms` 居中窗口内自动暂停 A/B/C/H 扭矩注入，记录 `LANE_CHANGE`（`/api/nag/stats` 导出 `skipLaneChange`）。
+  2. **WebServer 防卡死自愈看门狗 + 低内存 `503` 守卫**：跨核死套接字监控（常规请求 8 s / 长导出 12 s 自动回收阻塞连接，豁免 `/update` OTA）、重型导出低堆内存保护与零堆分配诊断接口 `GET /api/system/heap`。
+  3. **`0x331` 免重启 12V 常电休眠唤醒防拉起**：冷启动盲打上限收紧至 `10 s`；休眠静默 `>= 6 s` 后首帧即时回显，需 `2.5 s` 内连续 2 帧原厂 `0x331` 才恢复连续补发，避免 X170 常电拉醒循环。
+  4. **Wi-Fi 空闲自动休眠（`ultra_wifi_sleep.h`）**：无客户端超时后调用 `WiFi.softAPdisconnect(false)` 熄灭热点降温省电，保留 ESP-Hosted 与蓝牙在线，下次上电自动恢复（`GET/POST /api/wifi/sleep`）。
+- **首页辅助驾驶实时行车状态卡**：零额外轮询（复用紧凑 `/api/state`），实时展示 AP 阶段徽章、动态提示、当前路段（`0x238`）、变道状态（`0x399`）与方向盘扭矩（`0x370`）。
+- **核心体验修复与升级**：
+  - **抓包与导出防卡死**：优化独立 CAN 抓包流式 CSV 导出与 App 原生保存路径，修复记录卡顿与导出卡死问题。
+  - **分座位安全带提醒抑制 & 空调自动干燥**：修复 2022 款 Model Y 分座位开关无法打开问题；空调自动干燥支持 30 分钟 `0x2F3` 模板缓存、可调风量（1–7 档）、低电量（< 20%）自动保护及结束后平滑关机。
+  - **TPMS 胎压胎温修复与车况页重构**：修正 `0x219` 胎压/胎温解码范围与刷新周期；移除「0–100 km/h 加速计时」卡片，替换为真实 CAN 高压与热管理状态卡；智驾页增加 TSL9 防打盹方式直切。
+- **双通道架构与视觉同步**：蓝牙 BLE + Wi-Fi 智能双通道（参考 `Xingheee` 双通道与视觉体系，详见 [THIRD_PARTY.md](THIRD_PARTY.md)）；`apps/app_ui.html` 已同步至 Android / iOS / Demo 三端。
 
 ---
 
@@ -56,7 +63,7 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 
 ### 2.1 总览（Home）
 - **实车状态卡**：珍珠白 2022 款 Model Y 视觉展示、实时电量 SOC 进度条与预估续航、当前挡位、车外温度、电池均温。
-- **智驾与辅助状态总览**：一眼查看 AP 状态、原厂扭矩、AP 防打盹、NOA 打灯、TLSSC、全路况变道、无限召唤、R79 解锁及最近发包状态，点击即可跳转对应详情设置。
+- **辅助驾驶实时行车状态卡 & 智驾总览**：顶部实时显示 AP 阶段徽章、动态行车提示，以及当前路段（`0x238`）、变道状态（`0x399`）、方向盘扭矩（`0x370`）；下方一眼查看 AP 状态、原厂扭矩、AP 防打盹（变道时自动提示「变道暂停」）、NOA 打灯、TLSSC、全路况变道、无限召唤、R79 解锁及最近发包状态，点击直达对应设置。
 - **三路 CAN 总线实时监控**：实时展示 `BODY` / `CHASSIS` / `PARTY` 在线状态、收发帧计数与错误状态。
 - **自定义快捷控制**：支持自由编辑常用开关与一键动作（AP 防打盹、连续 AP、自动换挡、NOA 自动打灯、TLSSC 免重启、无限距离召唤、摄像头防分心、开门自动双闪、车门键取消变道、AP 强制远光、远光爆闪、动态刹车灯、喇叭联动远光、倒车后雾灯、后雾灯 20 闪、电池预热、AP 动能回收、副驾有人位/无人位召回）。
 - **板卡温控与中继入口**：显示 Wi-Fi 上游中继状态与 ESP32-P4 芯片温度。
@@ -105,14 +112,14 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 ### 2.4 车况（Car）
 纯只读 CAN 遥测（不向总线发送控制帧），分为 **日常概览** 与 **深度遥测**：
 - **电池状态与温度曲线**：SOC 电量条、预估续航、电池均温、30 分钟 / 1 小时历史温度折线图
-- **四轮胎压与胎温**：可视化底盘布局，支持 `bar / kPa` 切换，低于 `2.50 bar` 自动告警高亮
+- **四轮胎压与胎温**：基于 `0x219` 校准解码，可视化底盘布局，支持 `bar / kPa` 切换，低于 `2.50 bar` 自动告警高亮
+- **高压与热管理实时状态卡**：替代旧版 0–100 加速卡，直接呈现真实 CAN 高压电压/电流/功率、电芯压差与热管理散热/流量状态
 - **充电状态**：当前/最大 AC 充电功率、充电限流与终止 SOC（只读 CAN 遥测）
-- **0–100 km/h 加速计时**：静止起步自动计时，记录 `0–60`、`0–100` 与历史最佳成绩（存 NVS）
 - **深度遥测**：电池健康度 SoH（支持 30~150 kWh 手动 BoL 容量标定）、满充/剩余能量、高压电压/电流/功率、电芯最大压差、额定能耗、理想续航、可用能量 uSOE、热管理散热功率、冷却液流量与目标进水温度
 
 ### 2.5 设备（Device）
 - **双通道连接管理**：蓝牙雷达扫描（信号强度条 + 上次设备一键重连）与 Wi-Fi 直连 IP 自动跟随/手动探测
-- **板子网络设置**：Wi-Fi 上游中继（AP + STA 并发 NAPT，扫描附近 Wi-Fi、网关自愈、DNS 黑白名单过滤）与板载热点/频段设置（支持 `192.168.4.1` / `100.100.1.1` 一键切网段避冲突）
+- **板子网络设置**：Wi-Fi 上游中继（AP + STA 并发 NAPT，扫描附近 Wi-Fi、网关自愈、DNS 黑白名单过滤）、板载热点/频段设置（支持 `192.168.4.1` / `100.100.1.1` 一键切网段避冲突）与 **Wi-Fi 空闲自动休眠**（3/5/10/30 分钟可选，休眠后保留蓝牙在线）
 - **固件与界面更新**：板载固件 OTA（支持在线检查与本地 `.bin` 刷写，优先走高速 Wi-Fi 直连，自动回退蓝牙滑动窗口 OTA）、App 界面 JSON 热更新（启动自动静默检查 + 手动导入）、App 原生壳版本检查
 - **安全、诊断与维护**：
   - **车控总开关（维修模式）**：仅 P 挡可关闭，切断全部车控 CAN 发送，保留只读遥测与管理通道，方便进店维保
@@ -200,16 +207,14 @@ node tools/check_dashboard_ui.js
 python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --languages zh-CN en
 ```
 
-### 6.2 App 界面修改与热更新发布
-修改 `apps/app_ui.html` 后，按以下顺序同步到三端并生成热更新包：
-1. 将 `apps/app_ui.html` 同步复制到：
-   - `apps/ios/P4CANFusion/Resources/index.html`
-   - `apps/android/app/src/main/assets/index.html`
-2. 同步递增 `UiUpdater.swift`（`builtinUiVersion`）、`UiUpdater.java`（`BUILTIN_UI_VERSION`）与 `version.json`。
-3. 生成仓库根目录热更新包 `p4-ui-update.json`：
+### 6.2 App 界面修改与免重装热更新发布（推荐工作流）
+日常修改界面、增减开关或对接新固件接口时，**无需重新编译 APK / IPA**，仅通过 JSON 热更新即可双端生效：
+1. 修改 `apps/app_ui.html`（如需同步出厂包再复制到 `apps/ios/P4CANFusion/Resources/index.html`、`apps/android/app/src/main/assets/index.html` 与 `docs/demo/app.html`）。
+2. 生成仓库根目录热更新包 `p4-ui-update.json`（`--version` 需严格大于手机当前界面版本号）：
    ```bash
-   python tools/make_ui_update.py --version 30100 --min-shell 18 --log "v3.1.0 正式版界面：审计修正 + 车控/智驾/车况视觉重构"
+   python tools/make_ui_update.py --version 30140 --min-shell 21 --log "v3.1.4 正式版界面：4 项 P0 稳定性补丁 + 首页实时智驾状态卡 + Wi-Fi 空闲自动休眠"
    ```
+3. 将 `p4-ui-update.json` 推送至热更新仓库（App 启动自动静默拉取），或直接发送到手机在 `设备 → App 与界面热更新 → 从本地文件导入 JSON 界面` 导入生效；仅在修改原生壳代码（`MainActivity.java` / `BridgeViewController.swift`）或默认更新地址时才需重新打包 APK / IPA。
 4. Android / iOS 原生壳发布包也可由 GitHub Actions（`.github/workflows/build-apps.yml`）在推送 `apps/**` 后自动构建。
 
 ---
@@ -228,8 +233,8 @@ App 与板载网页后台共用同一套 REST 接口（完整路由定义见 `we
 | 开门双闪 / 预热 / 自动打灯 | `/api/door-hazard/*`、`/api/preheat/*`、`/api/blinkA/*` |
 | 智驾与辅助 | `/api/tlssc-nr/*`、`/api/smartshift/*`、`/api/nag/*`、`/api/continuous-ap/*`、`/api/pedalmap/*`、`/api/features/*`、`/api/summon/*`、`/api/summon-range/*`、`/api/driver-monitoring/*`、`/api/r79/*` |
 | 车辆只读遥测与加速 | `GET /api/vehicle/status`、`POST /api/vehicle/reference?kwh=`、`POST /api/vehicle/accel/reset` |
-| 板卡健康、诊断与维护 | `GET /api/board/status`、`/api/system/module-switch`、`/api/system/stats`、`/api/system/can-errors.json`、`/api/system/reboot`、`/api/capture/*` |
-| 无线网络与中继 | `/api/wifi/status`、`/api/wifi/uplink`、`/api/wifi/uplink/scan`、`/api/wifi/filter`、`/api/wifi/radio`、`/api/wifi/apply` |
+| 板卡健康、诊断与维护 | `GET /api/board/status`、`GET /api/system/heap`、`/api/system/module-switch`、`/api/system/stats`、`/api/system/can-errors.json`、`/api/system/reboot`、`/api/capture/*` |
+| 无线网络与中继 | `/api/wifi/status`、`/api/wifi/sleep`、`/api/wifi/uplink`、`/api/wifi/uplink/scan`、`/api/wifi/filter`、`/api/wifi/radio`、`/api/wifi/apply` |
 | 固件 OTA | `POST /update`、`GET /api/ota/status` |
 
 ---
@@ -245,6 +250,7 @@ P4CAN-Fusion/
 ├── web_api.h                      # 统一 HTTP REST API（App 与网页共用）
 ├── p4_ble_bridge.h                # PCAN GATT 蓝牙桥、动态 IP 推送与 BLE OTA
 ├── p4_uplink.h / p4_dns_filter.h  # Wi-Fi 上游中继（NAPT）与 DNS 域名过滤
+├── ultra_wifi_sleep.h             # Wi-Fi 空闲自动休眠（保留 ESP-Hosted 与蓝牙）
 ├── vehicle_logic.h                # 智驾辅助、TLSSC、防打盹、R79、DMS 等核心逻辑
 ├── tlssc_norestart.h              # TLSSC 免重启（0x331 缓存回放）
 ├── lighting/                      # 灯光控制与远光爆闪防误触状态机

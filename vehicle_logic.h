@@ -3017,6 +3017,8 @@ static void handle921(const uint8_t *data, uint8_t dlc) {
     apDisplayObserveValidPure(apDisplayHold, dasState4);
     dasAutoLaneChangeState = alcState;
     dasAutoLaneChangeStateValid = alcValid;
+    if (!ap) dasAlcLastActiveMs = 0;
+    else if (nagAlcInProgressPure(alcValid, alcState)) dasAlcLastActiveMs = now ? now : 1u;
     lastDASStatusMillis = now;
     refreshSummonDerivedStateLocked(now, countryBarrierLocked);
     portEXIT_CRITICAL(&stateMux);

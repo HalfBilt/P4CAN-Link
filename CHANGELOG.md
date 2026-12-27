@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## App v3.1.4（正式版 · 4 项 P0 稳定性补丁 + 首页实时智驾状态卡） / 固件 v3.1.4-Link
+
+- **P0-1 自动变道防抢盘（`0x399` + `0x370` 扭矩暂停）**：在 `0x399` 自动变道执行中（`ALC = 9/10`）及完成后 `1500 ms` 居中稳定窗口内自动暂停 A/B/C/H 全部防打盹扭矩注入（Mode H 同步复位），记录 `NAG_SKIP_LANE_CHANGE`（`"LANE_CHANGE"`），`/api/nag/stats` 导出 `skipLaneChange` 并纳入统计清零。
+- **P0-2 WebServer 跨核防卡死自愈看门狗 + 低内存 `503` 守卫**：Core 0 中间件 + Core 1 1 Hz `webServerWatchdogTick()` 监控活跃 socket（常规 8 s / 长导出 12 s 连续不可写时自动 `shutdown(fd, SHUT_RDWR)` 回收死连接，豁免 `/update` OTA）；重型导出（`httpBootCaptureCsv`、`httpCanErrorsJson`）接入 `httpLowHeapGuard()` 低堆保护；新增零堆分配诊断接口 `GET /api/system/heap`。
+- **P0-3 `0x331` 免重启 12V 常电休眠唤醒防拉起**：冷启动未见原厂 `0x331` 时盲打预热上限由 `90 s` 收紧至 `10 s`；总线或 `0x331` 静默 `>= 6 s` 后进入唤醒确认态，首帧仍亚毫秒即时回显，须 `2.5 s` 内连续见到第 2 帧原厂 `0x331` 才恢复连续高频补发，彻底防止 X170 常电模式下车辆休眠被反复拉醒。
+- **P0-4 Wi-Fi 空闲自动休眠（`ultra_wifi_sleep.h`）**：无客户端连接超时后通过 `WiFi.softAPdisconnect(false)` 熄灭热点降温省电，完整保留 ESP-Hosted 与蓝牙在线，下次上电自动恢复；新增 `GET / POST /api/wifi/sleep`（1–120 分钟 NVS 持久化，默认关闭 / 5 分钟）。
+- **首页辅助驾驶实时行车状态卡与设备页休眠开关**：复用紧凑 `/api/state`（缓冲区扩至 1536 B，零额外轮询），新增 `alcv/alcs`、`rdv/rdh/rdn/rdr`、`tqv`、`wsEn/wsMin/wsSlp` 字段；App 首页顶部实时展示 AP 阶段徽章、动态提示、当前路段（`0x238`）、变道状态（`0x399`）与方向盘扭矩（`0x370`），设备页新增 Wi-Fi 空闲自动休眠开关与延时分段选择器（3/5/10/30 分钟），4 份 HTML 已 100% 同步。
+- **版本**：App `3.1.4 / 30140 / Shell 22`，内置界面 `v30140`、热更新包 `minShell=21`；固件 `v3.1.4-Link`。
+
 ## App v3.1.3（正式版 · 导出防卡死加固 + 舒适与车况增强） / 固件 v3.1.3-Link
 
 - **抓包导出彻底加固（ESP32-C6 SDIO 拥塞）**：固件 `/api/capture/export.csv` 在临界区内原子快照 `total/cap`，支持 `?pause=1` 导出前暂停录制，每批 32 行主动让出 3 ms、检测客户端断开立即退出，避免持续向死 socket 刷包拖死 C6 SDIO；`/api/capture/frames` 预分配 String 容量。Android / iOS 原生直下 Wi-Fi 路径也改为 600 行/片分段拉取（首片带 `pause=1`），BLE 路径沿用 120 行/片；旧壳 / 浏览器回退同样改为 600 行分页 + 导出前暂停，杜绝大流拥塞。

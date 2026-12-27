@@ -50,6 +50,7 @@ static void invalidateCanTxStateInternal(uint8_t invalidatedBusMask) {
     dasAutopilotState4 = 0xFF;
     dasAutoLaneChangeState = 0xFF;
     dasAutoLaneChangeStateValid = false;
+    dasAlcLastActiveMs = 0;
     lastDASStatusMillis = 0;
   }
   if (inv.invalidateGear) {
