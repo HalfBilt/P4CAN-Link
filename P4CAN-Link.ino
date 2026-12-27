@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.1.8-Link"
+#define FW_VERSION "v3.1.9-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -105,6 +105,8 @@
 #include "door_hazard.h"
 // 车辆只读遥测放在舒适模块之前，供空调自动干燥读取 SOC 低电量保护阈值。
 #include "vehicle_telemetry.h"
+// P 挡一键车身快捷控制（0x273 UI_mirrorFoldRequest，严格仅 P 挡静止可用）
+#include "body_quick_ctrl.h"
 // 舒适功能（分座位安全带提醒抑制 + 空调自动干燥）：回显改写 BODY 帧。
 #define P4_COMFORT_BODY_TX_SUPPORTED() (!activeProfileIsYl())
 #define P4_COMFORT_DOOR_SNAPSHOT(openBitsOut, msOut) \
@@ -268,14 +270,56 @@ void setup() {
                 activeProfileCanBName(),
                 turnSignalVariantName(activeTurnSignalVariant));
 
-  // Load configs. Universal v3.x starts from a full fresh NVS on first Universal boot,
-  // so only the Universal schema/default interpretation is required here.
+  // 极速冷启动重排（手套箱供电优化）：
+  // 1) GPIO 异常直接走恢复路径；
+  // 2) 正常路径下仅先加载 0x331 所需的 2 个轻量 NVS 配置（serviceSettingsLoad + tlssNrLoad），
+  //    立刻初始化三路 CAN、启动 CAN 收发任务与 tlsscNrTask (prio 4)，把其余 20+ 项 NVS 配置
+  //    后移至 CAN 上线之后，将冷上电到首帧 0x331 抢占总线的时间压缩到极限。
+  if (!p4CanGpioValid) {
+    Serial.printf("[P4-CAN] %s; WiFi/dashboard recovery only\n", p4CanGpioLastError);
+    (void)p4NetworkPrepare();
+    wifiApBootStart();
+    const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
+    if (retWeb != pdPASS) restartP4CanSafely();
+    p4BleBridgeStartTask();
+    return;
+  }
+
+  serviceSettingsLoad();
+  tlssNrLoad();
+  P4CAN_SERIAL_PRINTLN("Driver-wake power detected. Starting CAN + 0x331 immediately...");
+
+  // Match the reference's physical controller order, regardless of profile.
+  bool allCanReady = true;
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    const bool ready = p4CanInstall(bus, canUsbPassive(),
+        bus == p4CanBusB() ? TWAI_TX_QUEUE_LEN : 32);
+    allCanReady = ready && allCanReady;
+    Serial.printf("[P4-CAN] CAN%u %s TWAI%u TX%d RX%d %s: %s\n", bus + 1,
+        p4CanRoleName(bus), bus, p4CanTxPins[bus], p4CanRxPins[bus],
+        p4CanPassive[bus] ? "LISTEN_ONLY" : "NORMAL", esp_err_to_name(p4CanInitError[bus]));
+  }
+  nativeAReady = p4CanOnline[p4CanBusA()];
+  twaiReady = p4CanOnline[p4CanBusB()];
+  // YL additional BODY is optional for VEHICLE R79; keep its failure visible
+  // while allowing the required VEHICLE/PARTY pair to start normally.
+  if (!allCanReady && !(activeProfileIsYl() && nativeAReady && twaiReady))
+    restartP4CanSafely();
+  canTwaiResetErrorAlertWindow();
+  canInitTime = millis();
+  bootCaptureMarkOnce(&bootCapCanInitDoneMs);
+  if (!recoveryStartCanTasks()) restartP4CanSafely();
+  // 免重启补发独立最高优先级任务（prio 4）：最先上线抢占 0x331。
+  if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,4,nullptr,0)!=pdPASS)restartP4CanSafely();
+  tlssNrBootCanReadyMs = (uint32_t)(millis() - bootTime);
+  Serial.printf("[P4CAN] CAN-First + 0x331 ready in %lu ms\n", (unsigned long)tlssNrBootCanReadyMs);
+
+  // CAN 与 0x331 防重启已上线，再顺序加载其余功能模块 NVS 配置并启动业务任务。
   nvsSchemaRead();
   (void)(featureConfigMigrateToSchema2() && featureConfigMigrateToSchema3());
   featureCfgLoad();
   fsdSettingsLoad();
   gearShiftConfigLoad();
-  serviceSettingsLoad();
   lightingSettingsLoad();
   seatLoad();
   doorHazardConfigLoad();
@@ -301,8 +345,6 @@ void setup() {
   nvsSchemaFinalize();
   canBusOffPersistenceLoad();
   preheatMenuLoad();
-  // TLSSC 免重启：两个开关 + 缓存载荷（独立 NVS 命名空间，跨上电保持）
-  tlssNrLoad();
   ultraWifiSleepLoad();
   if (labMenuEnabled) {
     researchCaptureInit();
@@ -326,49 +368,11 @@ void setup() {
                 r79Hw3Active() ? "STOCK" : "1", (unsigned)r79Bit18Policy,
                 (unsigned)r79Mode1TxWaitMode, (unsigned)r79Mode1DelayMs);
 
-  // Board power-on is treated as the wake signal for RX.
-  // Existing per-feature validity gates still control every injection/TX path.
-  // GPIO faults are separate from profile setup so the ordinary Settings page
-  // remains available to repair wiring; never install CAN/start its tasks or BLE.
-  if (!p4CanGpioValid) {
-    Serial.printf("[P4-CAN] %s; WiFi/dashboard recovery only\n", p4CanGpioLastError);
-    (void)p4NetworkPrepare();
-    wifiApBootStart();
-    const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
-    if (retWeb != pdPASS) restartP4CanSafely();
-    p4BleBridgeStartTask();
-    return;
-  }
-  P4CAN_SERIAL_PRINTLN("Driver-wake power detected. Starting CAN init immediately...");
-
-  // Match the reference's physical controller order, regardless of profile.
-  bool allCanReady = true;
-  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
-    const bool ready = p4CanInstall(bus, canUsbPassive(),
-        bus == p4CanBusB() ? TWAI_TX_QUEUE_LEN : 32);
-    allCanReady = ready && allCanReady;
-    Serial.printf("[P4-CAN] CAN%u %s TWAI%u TX%d RX%d %s: %s\n", bus + 1,
-        p4CanRoleName(bus), bus, p4CanTxPins[bus], p4CanRxPins[bus],
-        p4CanPassive[bus] ? "LISTEN_ONLY" : "NORMAL", esp_err_to_name(p4CanInitError[bus]));
-  }
-  nativeAReady = p4CanOnline[p4CanBusA()];
-  twaiReady = p4CanOnline[p4CanBusB()];
-  // YL additional BODY is optional for VEHICLE R79; keep its failure visible
-  // while allowing the required VEHICLE/PARTY pair to start normally.
-  if (!allCanReady && !(activeProfileIsYl() && nativeAReady && twaiReady))
-    restartP4CanSafely();
-  canTwaiResetErrorAlertWindow();
-  canInitTime = millis();
-  bootCaptureMarkOnce(&bootCapCanInitDoneMs);
-  if (!recoveryStartCanTasks()) restartP4CanSafely();
   if(xTaskCreatePinnedToCore(gearShiftTask,"autoShift",12288,nullptr,2,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(lightingTask,"lighting",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(seatControlTask,"seatCtl",5120,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(comfortTask,"comfort",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(autoparkTask,"autopark",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
-  // 免重启补发独立最高优先级任务（prio 4）：确保 0x331 抢占高于灯光/座椅/监督任务。
-  if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,4,nullptr,0)!=pdPASS)restartP4CanSafely();
-  tlssNrBootCanReadyMs = (uint32_t)(millis() - bootTime);
   bootCaptureMarkOnce(&bootCapCanTasksStartedMs);
 
   BaseType_t retSup = xTaskCreatePinnedToCore(canSupervisorTask, "canSup", 6144, nullptr, 3, &canSupervisorHandle, 0);
@@ -376,8 +380,6 @@ void setup() {
     P4CAN_SERIAL_PRINTF("CAN supervisor task creation failed: %d\n", retSup);
     restartP4CanSafely();
   }
-
-  Serial.printf("[P4CAN] CAN-First ready in %lu ms\n", (unsigned long)tlssNrBootCanReadyMs);
 
   // CAN 通道与 0x331 防重启均已上线后，再初始化 C6 SDIO 与 Wi-Fi/Web。
   if (!p4NetworkPrepare())

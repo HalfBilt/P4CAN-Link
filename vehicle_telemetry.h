@@ -114,6 +114,15 @@ static struct {
   int16_t inletPassiveTargetCx10 = 0;
   bool thermNoFlow = false;
   uint32_t thermMs = 0;
+  // 0x376 / 0x315 电机定子温度 (°C*10)，0x2E5 / 0x266 定子加热功率 (kW*100) — 纯只读，复用 preheat_pure.h 已验证口径
+  int16_t frontMotorTempCx10 = 0;
+  uint32_t frontMotorTempMs = 0;
+  int16_t rearMotorTempCx10 = 0;
+  uint32_t rearMotorTempMs = 0;
+  uint16_t frontStatorKwX100 = 0;
+  uint32_t frontStatorKwMs = 0;
+  uint16_t rearStatorKwX100 = 0;
+  uint32_t rearStatorKwMs = 0;
   // 0x204 / 0x333 充电附加
   uint16_t chargeAcPowerKwX10 = 0;
   uint16_t chargeMaxAcPowerKwX10 = 0;
@@ -557,6 +566,44 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
+    case 0x376u: { // DIF (前电机定子温度, 复用 preheat_pure.h 已实车验证口径)
+      if (dlc < 8 || (d[0] & 0x07u) != 0u || d[3] == 0u) return;
+      const int16_t c = (int16_t)d[3] - 40;
+      if (c < -40 || c > 180) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.frontMotorTempCx10 = (int16_t)(c * 10);
+      vt.frontMotorTempMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x315u: { // DIR (后电机定子温度, 复用 preheat_pure.h 已实车验证口径)
+      if (dlc < 8 || (d[0] & 0x07u) != 0u || d[3] == 0u) return;
+      const int16_t c = (int16_t)d[3] - 40;
+      if (c < -40 || c > 180) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.rearMotorTempCx10 = (int16_t)(c * 10);
+      vt.rearMotorTempMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x2E5u: { // DIF 前电机定子加热功率 (d[4] * 0.08 kW)
+      if (dlc < 8) return;
+      const uint16_t kw100 = (uint16_t)((uint32_t)d[4] * 8u);
+      portENTER_CRITICAL(&vtMux);
+      vt.frontStatorKwX100 = kw100;
+      vt.frontStatorKwMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x266u: { // DIR 后电机定子加热功率 (d[4] * 0.08 kW)
+      if (dlc < 8) return;
+      const uint16_t kw100 = (uint16_t)((uint32_t)d[4] * 8u);
+      portENTER_CRITICAL(&vtMux);
+      vt.rearStatorKwX100 = kw100;
+      vt.rearStatorKwMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
     default:
       break;
   }
@@ -625,6 +672,14 @@ static String vehicleTelemetryJson() {
   const uint16_t thermDiss = vt.thermDissipKwX100, thermFlow = vt.thermFlowLpmX10;
   const int16_t inletCool = vt.inletCoolTargetCx10, inletHeat = vt.inletHeatTargetCx10, inletPass = vt.inletPassiveTargetCx10;
   const bool thermNoFlow = vt.thermNoFlow;
+  const bool fmOk = fresh(vt.frontMotorTempMs, VT_TEMP_FRESH_MS);
+  const int16_t fmC10 = vt.frontMotorTempCx10;
+  const bool rmOk = fresh(vt.rearMotorTempMs, VT_TEMP_FRESH_MS);
+  const int16_t rmC10 = vt.rearMotorTempCx10;
+  const bool fsOk = fresh(vt.frontStatorKwMs, 10000UL);
+  const uint16_t fsKw100 = vt.frontStatorKwX100;
+  const bool rsOk = fresh(vt.rearStatorKwMs, 10000UL);
+  const uint16_t rsKw100 = vt.rearStatorKwX100;
   const bool chgExOk = fresh(vt.chargeExtraMs, 10000UL);
   const uint16_t chgAc = vt.chargeAcPowerKwX10, chgMaxAc = vt.chargeMaxAcPowerKwX10;
   const uint8_t chgLimA = vt.chargeLimitA;
@@ -706,6 +761,14 @@ static String vehicleTelemetryJson() {
   jw.fixed("inletHeatTargetC", inletHeat, 1);
   jw.fixed("inletPassiveTargetC", inletPass, 1);
   jw.boolean("coolantNoFlow", thermOk && thermNoFlow);
+  jw.boolean("frontMotorTempSeen", fmOk);
+  jw.fixed("frontMotorTempC", fmC10, 1);
+  jw.boolean("rearMotorTempSeen", rmOk);
+  jw.fixed("rearMotorTempC", rmC10, 1);
+  jw.boolean("frontStatorKwSeen", fsOk);
+  jw.fixed("frontStatorKw", fsKw100, 2);
+  jw.boolean("rearStatorKwSeen", rsOk);
+  jw.fixed("rearStatorKw", rsKw100, 2);
 
   jw.boolean("closureSeen", cloOk || doorSeen);
   jw.boolean("doorFlOpen", dFL); jw.boolean("doorFrOpen", dFR);

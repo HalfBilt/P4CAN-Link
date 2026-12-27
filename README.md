@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.1.7`（Shell `22` / 内置界面 `v30180` 正式版） / 固件 `v3.1.8-Link` |
+| **正式版本** | App `v3.1.9`（Shell `22` / 内置界面 `v30190` 正式版） / 固件 `v3.1.9-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（Wi-Fi 优先直连，离线毫秒级回退蓝牙隧道；文件导出走原生后台直下） |
@@ -15,8 +15,13 @@
 
 ---
 
-## 最新版本更新摘要（固件 v3.1.8-Link / App v3.1.7）
+## 最新版本更新摘要（v3.1.9）
 
+- **极速冷启动重排（`P4CAN-Link.ino`）**：仅先加载 `serviceSettingsLoad` + `tlssNrLoad` 两项轻量 NVS 配置就初始化三路 CAN、启动 CAN 收发任务与最高优先级 `tlsscNrTask`（prio 4）抢占 `0x331`，其余 20+ 项配置后移至 CAN 上线之后，压缩手套箱供电冷上电抢占总线耗时。
+- **P 挡一键车身快捷控制（`body_quick_ctrl.h`）**：新增 `GET/POST /api/body/quick`，仅实现经 `Model3CAN.dbc` 验证的 `0x273 UI_mirrorFoldRequest`（折叠 / 展开后视镜）；严格仅 P 挡静止（≤0.5 km/h）发送 3 帧 80 ms 脉冲 + 1 帧释放，1.5 s 冷却，遵循 `0x331` 优先级让行；手套箱/后备箱/充电口盖位定义待实车抓包确认后再接入，不猜测写入。
+- **Wi-Fi 延迟启动与 BLE 按需唤醒**：新增上电延迟启动热点（默认 15 s、0–60 s 可配 `bootDelaySec`），为 `0x331` 抢占让出窗口；BLE 新增 `wifi wake` / `wifi sleep` 与 `/api/wifi/sleep?wake=1`，App 设备页新增「唤醒热点」按钮；冷启动前 30 s 快广播（40–60 ms）上车秒连，之后自动降频至 160–200 ms。
+- **Cold Boot NVS 写入保护（`board_diag.h`）**：正常冷上电仅保留本次启动记录于 RAM，异常复位或首次无记录才落盘 NVS，避免手套箱反复断电擦写 Flash 与断电瞬间写坏 NVS。
+- **电机与定子加热只读遥测（`vehicle_telemetry.h`）**：新增 `0x376 / 0x315` 前后电机定子温度与 `0x2E5 / 0x266` 前后定子加热功率解码，输出至 `/api/vehicle/status`，App 车况页新增「电机与定子加热（只读）」卡片。
 - **C6 单射频与 SDIO 争抢根治（v3.1.8-Link 固件）**：
   - `p4_network.h` 将 2.4 GHz AP 发射功率限制至 **15 dBm**（`esp_wifi_set_max_tx_power(60)`），降低近距离峰值电流与发热，避免大包下发时 C6 欠压假死或压死 BLE 射频；
   - `web_api.h` 新增 `p4SendPacedProgmem()`，首页 / 图标 / 字体以 **4 KB 分片 + 2 ms 让出**节拍发送，并带 `ETag / 304` 缓存；传输期间通过 `p4WifiLargeTxActive` 冻结 STA 轮询、BLE 巡检与 WebServer 看门狗，避免 Core 0/1 争抢 ESP-Hosted SDIO；
@@ -197,10 +202,10 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 ### 5.1 刷写固件
 1. **首次 USB 线刷（或救砖）**：使用 `FULLFLASH.merged.bin` 整包从 `0x0` 烧录：
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.8.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.9.merged.bin
    ```
 2. **已有旧版在线升级（保留全部 NVS 配置）**：
-   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.8.bin` 刷写（Wi-Fi 直连仅需数秒）。
+   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin` 刷写（Wi-Fi 直连仅需数秒）。
    - **网页后台升级**：连接热点 `P4-CAN`（密码 `12345678`），浏览器打开 `http://192.168.4.1` → `设置` → `在线刷机` → 上传 `.OTA.bin`。
 
 > **注意**：OTA 在线升级**仅支持 `.OTA.bin` 增量应用包**，请勿上传 `FULLFLASH.merged.bin` 整包（网页端和 App 均会自动校验拦截）。OTA 上传 100% 后等待 15–20 秒离线写 Flash，期间请勿断电。
@@ -235,7 +240,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 修改 `apps/app_ui.html`，并同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`（四份 HTML 应保持一致）。
 2. 生成仓库根目录热更新包 `p4-ui-update.json`（`--version` 需严格大于手机当前界面版本号，`--min-shell` 不低于所需原生壳版本）：
    ```bash
-   python tools/make_ui_update.py --version 30180 --min-shell 21 --log "v30180 界面热更新：首页快捷控制增强与车控页精简"
+   python tools/make_ui_update.py --version 30190 --min-shell 21 --log "v3.1.9 正式版：极速冷启动、P 挡折叠后视镜、Wi-Fi 延迟启动与 BLE 唤醒、电机定子温度遥测"
    ```
 3. 将 `p4-ui-update.json` 推送至仓库（App 启动自动静默拉取），或直接发送到手机在 `设备 → App 与界面热更新 → 从本地文件导入 JSON 界面` 导入生效；仅在修改原生壳代码（`MainActivity.java` / `BridgeViewController.swift`）、默认热更新地址或 App 版本号时才需重新打包 APK / IPA。
 4. Android / iOS 原生壳发布包由 GitHub Actions（`.github/workflows/build-apps.yml`）在推送 `apps/**` 后自动构建；固件与 App 同步更新时应将 `ota/manifest.json`、`app-update.json`、`version.json` 与 `p4-ui-update.json` 一并更新并归档到 Release。
@@ -254,6 +259,7 @@ App 与板载网页后台共用同一套 REST 接口（完整路由定义见 `we
 | 座椅控制 | `GET /api/seat/stats`、`POST /api/seat/config`、`POST /api/seat/action` |
 | 舒适功能（安全带提醒抑制 / 空调自动干燥） | `GET /api/comfort/stats`、`POST /api/comfort/update` |
 | 自动泊车辅助（免安全带 / 离车泊入实验模式） | `GET /api/autopark/status`、`POST /api/autopark/config`、`POST /api/autopark/walkaway`、`POST /api/autopark/action` |
+| P 挡快捷车身控制（折叠 / 展开后视镜） | `GET/POST /api/body/quick`（`action=mirror_fold` / `mirror_unfold`，仅 P 挡静止） |
 | 开门双闪 / 预热 / 自动打灯 | `/api/door-hazard/*`、`/api/preheat/*`、`/api/blinkA/*` |
 | 智驾与辅助 | `/api/tlssc-nr/*`、`/api/smartshift/*`、`/api/nag/*`、`/api/continuous-ap/*`、`/api/pedalmap/*`、`/api/features/*`、`/api/summon/*`、`/api/summon-range/*`、`/api/driver-monitoring/*`、`/api/r79/*` |
 | 车辆只读遥测与加速 | `GET /api/vehicle/status`、`POST /api/vehicle/reference?kwh=`、`POST /api/vehicle/accel/reset` |
@@ -278,6 +284,7 @@ P4CAN-Fusion/
 ├── vehicle_logic.h                # 智驾辅助、TLSSC、防打盹、R79、DMS 等核心逻辑
 ├── tlssc_norestart.h              # TLSSC 免重启（0x331 缓存回放与驻车 20 Hz 护航）
 ├── autopark_assist.h              # 自动泊车免安全带检测 + 离车泊入实验模式
+├── body_quick_ctrl.h              # P 挡一键车身快捷控制（0x273 折叠/展开后视镜）
 ├── summon_range_unlock.h          # 无限距离召唤 0x3DB 回显改写与自回显去重
 ├── lighting/                      # 灯光控制与可调远光爆闪参数状态机
 ├── comfort/                       # 分座位安全带提醒抑制与空调自动干燥（回显改写）
@@ -297,9 +304,9 @@ P4CAN-Fusion/
 │   ├── ios/                       # iOS 原生壳（Shell 22）与 ble-shim.js
 │   └── README.md                  # 手机端架构、原生桥与构建细则
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与 OTA 包
-├── p4-ui-update.json              # App 界面在线热更新包（v30180, minShell=21）
-├── app-update.json                # App 原生壳版本检查清单（v3.1.7）
-├── version.json                   # 统一版本元信息（3.1.8 / 30170 / Shell 22，build 为 App 原生包版本）
+├── p4-ui-update.json              # App 界面在线热更新包（v30190, minShell=21）
+├── app-update.json                # App 原生壳版本检查清单（v3.1.9）
+├── version.json                   # 统一版本元信息（3.1.9 / 30190 / Shell 22）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图
 ├── tools/                         # 固件编译、网页打包、UI 热更新与协议校验脚本
 ├── tests/                         # 纯函数逻辑单元测试
@@ -314,7 +321,7 @@ P4CAN-Fusion/
 ## 9. 常见问题排查（FAQ）
 
 1. **手机装了新版 App 但界面没变？**
-   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30180`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」；同时确认在线热更新包 `minShell=21` 与当前原生壳匹配。
+   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30190`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」；同时确认在线热更新包 `minShell=21` 与当前原生壳匹配。
 2. **Wi-Fi 环境下本地 OTA 无法选择 `.bin`？**
    - 确认手机已连上板子热点或与板子在同一局域网后，直接点击「选择本地 `.bin` 文件」；OTA 仅接受 `.OTA.bin`，整包 `.FULLFLASH.merged.bin` 请用 USB 线刷。
 3. **首页车辆提示“维修模式已开启”且所有开关无效？**

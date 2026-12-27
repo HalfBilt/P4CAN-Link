@@ -674,6 +674,15 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 @keyframes preheatThFlowMove{to{stroke-dashoffset:-40}}
 @keyframes preheatThSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.preheatThSegs.preheatThOn .preheatThSeg,.preheatThFan.preheatThOn,.preheatThImp.preheatThOn{animation:none}}
+/* 统一菜单视觉节奏与 P 挡快捷车身按钮 */
+.cat-panel .card,.auto-panel .card,.car-panel .card{margin-bottom:2px}
+.cat-panel .sec-head,.auto-panel .sec-head,.car-panel .sec-head{padding-top:16px;padding-bottom:7px}
+.cat-panel .sec-head:first-child,.auto-panel .sec-head:first-child,.car-panel .sec-head:first-child{padding-top:4px}
+.row-sub{line-height:1.42}
+.quick-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px 14px}
+.quick-pair .btn{min-height:46px;border-radius:13px;font-weight:650;justify-content:center}
+.quick-pair .btn svg{width:17px;height:17px;flex:0 0 auto}
+.btn-inline-wake{padding:5px 11px;min-height:30px;font-size:12px;border-radius:999px;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -785,11 +794,19 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 
   <!-- 灯光与车门 -->
   <div class="cat-panel" data-cat-panel="light">
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">远光控制</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">P 挡快捷车身控制</div><span class="sec-note" id="bodyQuickHint">仅 P 挡静止 · 0x273</span></div>
+    <div class="card">
+      <div class="quick-pair">
+        <button type="button" class="btn tinted" id="bqMirrorFold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4"/><rect x="12" y="6" width="8" height="12" rx="2"/></svg>折叠后视镜</button>
+        <button type="button" class="btn tinted" id="bqMirrorUnfold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M16 8l4 4-4 4"/><rect x="4" y="6" width="8" height="12" rx="2"/></svg>展开后视镜</button>
+      </div>
+      <div class="status-line" id="bodyQuickStatus" style="padding-top:0;padding-bottom:12px">基于实车验证 0x273 后视镜位定义；手套箱/前后备箱/充电口盖待抓包核实后再接入。</div>
+    </div>
+
+    <div class="sec-head"><div class="sec-title">远光控制</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div><div class="row-main"><div class="row-title">AP 强制远光</div><div class="row-sub">AP 下前推拨杆强制远光，再推恢复自适应远光</div></div><label class="switch"><input type="checkbox" id="ctlLightAp"><span></span></label></div>
       <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><div class="row-main"><div class="row-title">远光爆闪手势</div><div class="row-sub" id="ctlLightStrobeGestureSub">3 秒内左拨杆连拉 3 次启停 70ms 远光爆闪（0x249），再拉 1 次停止</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeGesture"><span></span></label></div>
-      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><div class="row-main"><div class="row-title">远光爆闪（立即启停）</div><div class="row-sub" id="ctlLightStrobeActiveSub">手动开启/关闭 70ms 高频远光爆闪（仅当前生效，重启不保留）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeActiveRow"><span></span></label></div>
       <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zm13.5-2.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6"/></svg></div><div class="row-main"><div class="row-title">喇叭联动远光</div><div class="row-sub">读取 0x3C2 喇叭：轻按快闪 2 下，长按连闪，松手立即停止</div></div><label class="switch"><input type="checkbox" id="ctlLightHorn"><span></span></label></div>
       <details class="adv-fold">
         <summary>爆闪参数设置（频率 / 次数 / 超时）</summary>
@@ -1115,6 +1132,16 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
         <div class="telem-tile wide"><div class="telem-k">进液目标温度（冷 / 热 / 被动）</div><div class="telem-v" id="carInlet">--</div></div>
       </div>
     </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电机与定子加热（只读）</div><div class="card-sub">0x376 / 0x315 定子温度 · 0x2E5 / 0x266 加热功率</div></div>
+      <div class="telem-grid" style="padding-bottom:14px">
+        <div class="telem-tile"><div class="telem-k">前电机定子温度</div><div class="telem-v" id="carFrontMotorTemp">--</div></div>
+        <div class="telem-tile"><div class="telem-k">后电机定子温度</div><div class="telem-v" id="carRearMotorTemp">--</div></div>
+        <div class="telem-tile"><div class="telem-k">前定子加热功率</div><div class="telem-v" id="carFrontStatorKw">--</div></div>
+        <div class="telem-tile"><div class="telem-k">后定子加热功率</div><div class="telem-v" id="carRearStatorKw">--</div></div>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -1130,6 +1157,7 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 
   <!-- 常用智驾 -->
   <div class="auto-panel" data-auto-panel="core">
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">防打盹与方向盘</div><span class="sec-note">AP 核心</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M3.6 9.5L9.7 11.2M20.4 9.5L14.3 11.2"/></svg></div><div class="row-main"><div class="row-title">AP 防打盹（方向盘防提示）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">防打盹方式（TSL9 插件直切）</div><div class="seg" id="autoNagMethodSeg"><button data-method="0">方向盘扭矩</button><button data-method="1">TSL9 Hands-On</button></div><div class="row-sub" id="autoTsl9Sub" style="margin-top:6px">TSL9 0x39B / 0x399 协议注入 · 点下方可调序列与路由</div></div>
@@ -1139,12 +1167,13 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
       <div class="row clickable" data-open-detail="nagh"><div class="row-main"><div class="row-title">Mode H 人工接管参数</div><div class="row-sub">峰值扭矩 · 驻车扭矩 · HO 阈值</div></div><span class="row-val">设置 ›</span></div>
     </div>
 
+    <div class="sec-head"><div class="sec-title">变道续接与打灯</div><span class="sec-note">NOA / AP</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div><div class="row-main"><div class="row-title">连续 AP（变道后自动续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">续接触发方式（22 款推荐拨杆双击）</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
     </div>
 
-    <div class="card">
+    <div class="card" style="margin-top:10px">
       <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg></div><div class="row-main"><div class="row-title">NOA 自动打灯</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
       <details class="adv-fold">
         <summary>触发延迟与详细参数</summary>
@@ -1155,6 +1184,7 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
       </details>
     </div>
 
+    <div class="sec-head"><div class="sec-title">换挡辅助</div><span class="sec-note">SmartShift</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6 8v4h12V8M12 12v4"/></svg></div><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoSmartShiftPreset">应用平顺预设</button></div>
@@ -1164,12 +1194,14 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 
   <!-- 召唤与红绿灯 -->
   <div class="auto-panel" data-auto-panel="summon" hidden>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">红绿灯识别（TLSSC）</div><span class="sec-note">0x331 护航</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/></svg></div><div class="row-main"><div class="row-title">TLSSC 免重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
       <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4"/></svg></div><div class="row-main"><div class="row-title">TLSSC 红绿灯启停解锁</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
       <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">TLSSC 高速门控与 NOA 屏蔽</div><div class="row-sub">0x331 回放策略与统计详情</div></div><span class="row-val">设置 ›</span></div>
     </div>
+    <div class="sec-head"><div class="sec-title">远程召唤增强</div><span class="sec-note">SRU</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
       <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
@@ -1178,6 +1210,7 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 
   <!-- 进阶注入与监测 -->
   <div class="auto-panel" data-auto-panel="adv" hidden>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">域控与高级参数</div><span class="sec-note">按需调整</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="row-main"><div class="row-title">车内摄像头监测抑制（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
       <div class="row clickable" data-open-detail="dms"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
@@ -1215,8 +1248,13 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
   <div class="card">
     <div class="row clickable" data-sheet="wifi"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 上游中继</div><div class="row-sub" id="rowWifiSub">读取中…</div></div><span class="row-val blue">配置 ›</span></div>
     <div class="row clickable" data-sheet="ap"><div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11M8 20v-6h8v6M8 11h.01M16 11h.01"/></svg></div><div class="row-main"><div class="row-title">热点与射频</div><div class="row-sub" id="rowApSub">读取中…</div></div><span class="row-val blue">设置 ›</span></div>
-    <div class="row"><div class="icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 空闲自动休眠</div><div class="row-sub" id="rowWifiSleepSub">无客户端连接超时后熄灭热点降温省电，保留蓝牙，下次上电自动恢复</div></div><label class="switch"><input type="checkbox" id="devWifiSleepSwitch"><span></span></label></div>
-    <div class="row" id="devWifiSleepMinRow" style="display:block;padding:10px 16px 14px"><div class="row-title" style="font-size:13px;font-weight:650;color:#64748b;margin-bottom:8px">空闲休眠延时</div><div class="seg" id="devWifiSleepSeg"><button data-min="3">3 分钟</button><button data-min="5" class="on">5 分钟</button><button data-min="10">10 分钟</button><button data-min="30">30 分钟</button></div></div>
+    <div class="row"><div class="icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 空闲自动休眠</div><div class="row-sub" id="rowWifiSleepSub">无客户端连接超时后熄灭热点降温省电，保留蓝牙，下次上电自动恢复</div></div><button type="button" class="btn tinted btn-inline-wake" id="devWifiWakeBtn" style="margin-right:8px;display:none">唤醒</button><label class="switch"><input type="checkbox" id="devWifiSleepSwitch"><span></span></label></div>
+    <div class="row" id="devWifiSleepMinRow" style="display:block;padding:10px 16px 14px">
+      <div class="row-title" style="font-size:13px;font-weight:650;color:#64748b;margin-bottom:8px">空闲休眠延时</div>
+      <div class="seg" id="devWifiSleepSeg"><button data-min="3">3 分钟</button><button data-min="5" class="on">5 分钟</button><button data-min="10">10 分钟</button><button data-min="30">30 分钟</button></div>
+      <div class="row-title" style="font-size:13px;font-weight:650;color:#64748b;margin:12px 0 8px">上电延迟启动 Wi-Fi（冷启动加速 CAN）</div>
+      <div class="seg" id="devWifiDelaySeg"><button data-sec="0">立即</button><button data-sec="10">10 秒</button><button data-sec="15" class="on">15 秒</button><button data-sec="30">30 秒</button></div>
+    </div>
   </div>
 
   <div class="sec-head"><div class="sec-title">固件与界面更新</div></div>
@@ -1316,7 +1354,7 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.1.7 稳定版（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.1.9 稳定版（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -1851,8 +1889,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.7') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.7') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.9') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.9') + ' · UI v' + uiVer;
   renderCarLiveBadge();
   // connect hero
   const showHero = !connected && !S.demo;
@@ -2291,12 +2329,15 @@ function renderWifiRow() {
   if (w.fwVersion) { $('devFw').textContent = '固件 ' + w.fwVersion; $('rowOtaSub').textContent = '当前 ' + w.fwVersion + ' · 支持蓝牙 OTA 与在线检查'; }
   const wsEn = !!w.sleepEnabled;
   const wsMin = Number(w.sleepMin) || 5;
+  const wdSec = (w.bootDelaySec != null) ? Number(w.bootDelaySec) : 15;
   if ($('devWifiSleepSwitch')) setSwitch($('devWifiSleepSwitch'), wsEn, false);
   if ($('devWifiSleepSeg')) setSeg('devWifiSleepSeg', wsMin, 'min');
+  if ($('devWifiDelaySeg')) setSeg('devWifiDelaySeg', wdSec, 'sec');
+  if ($('devWifiWakeBtn')) $('devWifiWakeBtn').style.display = w.asleep ? '' : 'none';
   if ($('rowWifiSleepSub')) {
     $('rowWifiSleepSub').textContent = w.asleep
-      ? '热点已进入省电休眠（蓝牙保持在线，下次上电自动恢复）'
-      : (wsEn ? ('已开启 · 无连接 ' + wsMin + ' 分钟后熄灭热点（保留蓝牙，下次上电恢复）') : '已关闭 · 始终广播热点；开启后无连接自动熄灭热点降温省电');
+      ? '热点已进入省电休眠（蓝牙在线，点右侧「唤醒」或发 BLE 指令恢复）'
+      : (wsEn ? ('已开启 · 无连接 ' + wsMin + ' 分钟后熄灭热点 · 上电延迟 ' + wdSec + 's') : ('已关闭 · 上电延迟 ' + wdSec + 's 启动热点'));
   }
 }
 
@@ -2325,7 +2366,7 @@ function renderLighting() {
   const noStalk = !bodyOk || !stalkOk;
   setSwitch($('ctlLightAp'), l.apForcedHighBeam, noStalk);
   setSwitch($('ctlLightStrobeGesture'), l.strobeGesture, noStalk);
-  setSwitch($('ctlLightStrobeActiveRow'), l.strobeActive, noStalk);
+  if ($('ctlLightStrobeActiveRow')) setSwitch($('ctlLightStrobeActiveRow'), l.strobeActive, noStalk);
   setSwitch($('ctlLightHorn'), l.hornFlash, !bodyOk);
   setSwitch($('ctlLightRevFog'), l.reverseRearFog, !bodyOk);
   setSeg('ctlLightBrakeSeg', l.dynamicBrakeMode || 0, 'val');
@@ -2340,7 +2381,7 @@ function renderLighting() {
   $('ctlLightStrobeHalfSave').disabled = noStalk;
   qsa('#ctlLightStrobeHalfSeg button, #ctlLightStrobePullsSeg button, #ctlLightStrobeMaxSeg button').forEach(b => { b.disabled = noStalk; });
   $('ctlLightStrobeGestureSub').textContent = '3 秒内左拨杆连拉 ' + pulls + ' 次启停 ' + halfMs + 'ms 远光爆闪（0x249），再拉 1 次停止';
-  $('ctlLightStrobeActiveSub').textContent = '手动开启/关闭 ' + halfMs + 'ms（' + hz + 'Hz）爆闪（' + maxTxt + '，重启不保留）';
+  if ($('ctlLightStrobeActiveSub')) $('ctlLightStrobeActiveSub').textContent = '手动开启/关闭 ' + halfMs + 'ms（' + hz + 'Hz）爆闪（' + maxTxt + '，重启不保留）';
   $('ctlLightStrobeParamInfo').textContent = '当前：半周期 ' + halfMs + ' ms（约 ' + hz + ' Hz）· 连拉 ' + pulls + ' 次触发 · ' + maxTxt + '（单拉 1 次停止）';
   qsa('#ctlLightBrakeSeg button, #ctlLightPilotSeg button').forEach(b => { b.disabled = !bodyOk; });
   let st;
@@ -2826,6 +2867,10 @@ function renderCar() {
   $('carToCharge').textContent = v.energyToChargeSeen ? (n1(v.energyToChargeKwh, 1) + ' kWh') : '--';
   $('carThermal').textContent = v.thermalSeen ? (n1(v.thermalDissipationKw, 2) + ' kW / ' + n1(v.coolantFlowLpm, 1) + ' L/min' + (v.coolantNoFlow ? ' · 无流量请求' : '')) : '--';
   $('carInlet').textContent = v.thermalSeen ? (n1(v.inletCoolTargetC, 1) + ' / ' + n1(v.inletHeatTargetC, 1) + ' / ' + n1(v.inletPassiveTargetC, 1) + ' °C') : '--';
+  if ($('carFrontMotorTemp')) $('carFrontMotorTemp').textContent = v.frontMotorTempSeen ? (n1(v.frontMotorTempC, 0) + ' °C') : '--';
+  if ($('carRearMotorTemp')) $('carRearMotorTemp').textContent = v.rearMotorTempSeen ? (n1(v.rearMotorTempC, 0) + ' °C') : '--';
+  if ($('carFrontStatorKw')) $('carFrontStatorKw').textContent = v.frontStatorKwSeen ? (n1(v.frontStatorKw, 2) + ' kW') : '--';
+  if ($('carRearStatorKw')) $('carRearStatorKw').textContent = v.rearStatorKwSeen ? (n1(v.rearStatorKw, 2) + ' kW') : '--';
   // battery detail
   $('carSoh').textContent = v.sohSeen ? (n1(v.sohPct, 1) + ' %') : '--';
   $('carEnergy').textContent = v.energySeen ? (n1(v.fullKwh, 1) + ' / ' + n1(v.remKwh, 1) + ' kWh') : '--';
@@ -3520,7 +3565,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.1.7') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 22);
+    const appCur = 'v' + (st.appVersion || '3.1.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 22);
     const uiCur = '界面 v' + (st.uiVersion || 30170) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -4399,10 +4444,28 @@ function bindStatic() {
 
   // lighting
   const LIGHT_FAST = { apForcedHighBeam: 'perm', strobeGesture: 'strobeGesture', strobeActive: 'strobeActive', hornFlash: 'horn', reverseRearFog: 'revfog' };
-  const lightToggle = (id, key) => { $(id).onchange = (e) => fastToggleAction(e.target, LIGHT_FAST[key], optField('lighting', key), renderLighting); };
+  const lightToggle = (id, key) => { const el = $(id); if (!el) return; el.onchange = (e) => fastToggleAction(e.target, LIGHT_FAST[key], optField('lighting', key), renderLighting); };
   lightToggle('ctlLightAp', 'apForcedHighBeam'); lightToggle('ctlLightStrobeGesture', 'strobeGesture');
   lightToggle('ctlLightStrobeActiveRow', 'strobeActive');
   lightToggle('ctlLightHorn', 'hornFlash'); lightToggle('ctlLightRevFog', 'reverseRearFog');
+  // P 挡快捷车身控制（0x273 UI_mirrorFoldRequest）
+  const runBodyQuick = async (action, label) => {
+    const st = $('bodyQuickStatus');
+    try {
+      const r = await apiPost('/api/body/quick?action=' + encodeURIComponent(action));
+      if (st) { st.textContent = label + '指令已发送（仅 P 挡静止有效）'; st.className = 'status-line good'; }
+      toast(label + '已触发');
+      return r;
+    } catch (e) {
+      const msg = errText(e);
+      const map = { 'not-parked': '需先挂入 P 挡', 'vehicle-moving': '车辆需处于静止状态', 'no-0x273-template': '等待原车 0x273 帧', 'cooldown': '操作太快，请稍候', 'maintenance-active': '维护模式已暂停发送' };
+      const tip = map[msg] || msg;
+      if (st) { st.textContent = '无法执行：' + tip; st.className = 'status-line warn'; }
+      toast('无法执行：' + tip, true);
+    }
+  };
+  if ($('bqMirrorFold')) $('bqMirrorFold').onclick = () => runBodyQuick('mirror_fold', '折叠后视镜');
+  if ($('bqMirrorUnfold')) $('bqMirrorUnfold').onclick = () => runBodyQuick('mirror_unfold', '展开后视镜');
   qsa('#ctlLightStrobeHalfSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?strobeHalfMs=' + b.dataset.ms, d => { S.lighting = d; renderLighting(); }); });
   $('ctlLightStrobeHalfSave').onclick = async () => {
     const v = Math.round(Number($('ctlLightStrobeHalfInput').value) || 0);
@@ -4546,12 +4609,23 @@ function bindStatic() {
     catch (err) { e.target.checked = !want; toast('操作失败：' + errText(err), true); handleApiError(err); }
     finally { e.target.disabled = false; }
   };
-  // Wi-Fi idle auto-sleep
-  const postWifiSleep = async (en, min) => {
-    const r = await apiPost('/api/wifi/sleep?enabled=' + (en ? 1 : 0) + '&minutes=' + min);
-    S.wifi = Object.assign(S.wifi || {}, { sleepEnabled: !!r.enabled, sleepMin: Number(r.minutes) || min, asleep: !!r.asleep });
+  // Wi-Fi idle auto-sleep & boot delay & manual wake
+  const postWifiSleep = async (en, min, extra) => {
+    let qs = '/api/wifi/sleep?enabled=' + (en ? 1 : 0) + '&minutes=' + min;
+    if (extra) qs += extra;
+    const r = await apiPost(qs);
+    S.wifi = Object.assign(S.wifi || {}, {
+      sleepEnabled: !!r.enabled,
+      sleepMin: Number(r.minutes) || min,
+      bootDelaySec: (r.bootDelaySec != null) ? Number(r.bootDelaySec) : ((S.wifi && S.wifi.bootDelaySec) != null ? S.wifi.bootDelaySec : 15),
+      asleep: !!r.asleep
+    });
     renderWifiRow();
     return r;
+  };
+  if ($('devWifiWakeBtn')) $('devWifiWakeBtn').onclick = async () => {
+    try { await apiPost('/api/wifi/sleep?wake=1'); S.wifi = Object.assign(S.wifi || {}, { asleep: false }); renderWifiRow(); toast('正在唤醒 Wi-Fi 热点…'); }
+    catch (err) { toast('唤醒失败：' + errText(err), true); }
   };
   if ($('devWifiSleepSwitch')) $('devWifiSleepSwitch').onchange = async (e) => {
     const want = e.target.checked;
@@ -4566,6 +4640,15 @@ function bindStatic() {
       const min = Number(b.dataset.min) || 5;
       const en = $('devWifiSleepSwitch') ? $('devWifiSleepSwitch').checked : !!(S.wifi && S.wifi.sleepEnabled);
       try { await postWifiSleep(en, min); toast('空闲休眠延时已设为 ' + min + ' 分钟'); }
+      catch (err) { toast('设置失败：' + errText(err), true); handleApiError(err); }
+    };
+  });
+  qsa('#devWifiDelaySeg button').forEach(b => {
+    b.onclick = async () => {
+      const sec = Number(b.dataset.sec) || 0;
+      const en = $('devWifiSleepSwitch') ? $('devWifiSleepSwitch').checked : !!(S.wifi && S.wifi.sleepEnabled);
+      const min = Number((S.wifi && S.wifi.sleepMin) || 5);
+      try { await postWifiSleep(en, min, '&bootDelaySec=' + sec); toast(sec > 0 ? ('上电延迟 ' + sec + ' 秒后启动热点') : '已设为上电立即启动热点'); }
       catch (err) { toast('设置失败：' + errText(err), true); handleApiError(err); }
     };
   });
@@ -4675,7 +4758,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.7') + ' · UI v' + (S.native.uiVersion || 30170) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.9') + ' · UI v' + (S.native.uiVersion || 30170) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

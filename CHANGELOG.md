@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## App v3.1.9（正式版 · 极速冷启动 + P 挡快捷车身控制） / 固件 v3.1.9-Link
+
+- **极速冷启动重排（`P4CAN-Link.ino`）**：将 20+ 项 NVS 配置加载后移至 CAN 上线之后，冷启动只先加载 `serviceSettingsLoad` + `tlssNrLoad` 两项轻量配置，立即初始化三路 CAN、启动 CAN 收发任务与 `tlsscNrTask`（prio 4）抢占 `0x331`，再启动其余业务任务，压缩冷上电到首帧 `0x331` 总线抢占耗时。
+- **P 挡一键车身快捷控制（`body_quick_ctrl.h`）**：新增 `GET/POST /api/body/quick`，仅实现经 `Model3CAN.dbc` 交叉验证的 `0x273 UI_mirrorFoldRequest`（折叠 / 展开后视镜）；严格仅在 P 挡（`gateParked && 0x118 gear==1`）且车速 ≤0.5 km/h 时发送 3 帧 80 ms 脉冲 + 1 帧释放，1.5 s 冷却，遵循 `0x331` 优先级让行与 `canTxBarrierMutex`；手套箱/前后备箱/充电口盖位定义待实车抓包核实后再接入，不猜测写入。App 车控页新增「P 挡快捷车身控制」双按钮与状态提示。
+- **Wi-Fi 延迟启动与 BLE 按需唤醒（`ultra_wifi_sleep.h` / `web_api.h` / `p4_ble_bridge.h` / `p4_network.h`）**：新增上电延迟启动热点（默认 15 s、0–60 s 可配，`bootDelaySec`），给 `0x331` 抢占让出窗口；BLE 新增 `wifi wake` / `wifi sleep` 指令与 `/api/wifi/sleep?wake=1`，App 设备页新增「唤醒热点」按钮；冷启动前 30 s 快广播（40–60 ms，上车秒连）后自动降频至 160–200 ms；`p4NetworkAllowsBle()` 放宽为 Hosted 就绪即允许 BLE。
+- **Cold Boot NVS 写入保护（`board_diag.h`）**：正常冷上电（`POWERON` / `DEEPSLEEP`）仅留存本次启动记录于 RAM，异常复位或首次无记录时才落盘 NVS，避免手套箱供电反复断电擦写 Flash 与断电瞬间写坏 NVS。
+- **电机与定子加热只读遥测（`vehicle_telemetry.h`）**：新增 `0x376 / 0x315` 前后电机定子温度与 `0x2E5 / 0x266` 前后定子加热功率解码并输出至 `/api/vehicle/status`，App 车况页新增「电机与定子加热（只读）」卡片。
+- **界面与版本**：统一菜单视觉节奏，车控/智驾/车况分组标题与卡片间距优化；App `3.1.9 / 30190 / Shell 22`，内置与热更新界面 `v30190`（`minShell=21`），四份 HTML 100% 同步；固件 `v3.1.9-Link`。
+
 ## 固件 v3.1.8-Link（仅固件 · C6 单射频与 SDIO 争抢根治） / App 沿用 v3.1.7
 
 - **网页大包下发节拍化 + ETag 缓存（`web_api.h`）**：新增 `p4SendPacedProgmem()`，首页 / 图标 / 字体以 4 KB 分片、每片让出 2 ms 发送并带 `ETag / 304` 缓存；大包传输期间通过 `p4WifiLargeTxActive` 暂停 STA 轮询、BLE 后台巡检与 WebServer 看门狗，避免 Core 0/1 同时争抢 ESP-Hosted C6 SDIO。

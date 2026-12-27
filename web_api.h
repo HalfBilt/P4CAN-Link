@@ -140,13 +140,21 @@ static void httpWifiSleepStats() {
 }
 
 static void httpWifiSleepUpdate() {
+  if (server.hasArg("wake") && (server.arg("wake") == "1" || server.arg("wake") == "true")) {
+    const bool ok = ultraWifiWakeNow();
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
+    return;
+  }
   if (server.hasArg("now") && (server.arg("now") == "1" || server.arg("now") == "true")) {
     const bool ok = ultraWifiSleepNow();
+    server.sendHeader("Cache-Control", "no-store");
     server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
     return;
   }
   bool on = uWifiSleepEnabled;
   uint8_t minutes = uWifiSleepMin;
+  uint8_t bootDelaySec = uWifiBootDelaySec;
   if (server.hasArg("enabled")) {
     const String v = server.arg("enabled");
     on = (v == "1" || v == "true" || v == "on");
@@ -156,7 +164,12 @@ static void httpWifiSleepUpdate() {
     if (m < 1) m = 1; else if (m > 120) m = 120;
     minutes = (uint8_t)m;
   }
-  const bool ok = ultraWifiSleepSave(on, minutes);
+  if (server.hasArg("bootDelaySec")) {
+    int d = server.arg("bootDelaySec").toInt();
+    if (d < 0) d = 0; else if (d > 60) d = 60;
+    bootDelaySec = (uint8_t)d;
+  }
+  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec);
   server.sendHeader("Cache-Control", "no-store");
   server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
 }
@@ -2497,6 +2510,13 @@ static bool wifiApActivate(const String &requestedSsid, const String &requestedP
   return true;
 }
 
+static bool wifiApWakeFromSleep() {
+  String ssid = wifiApActiveSsid;
+  String password = wifiApActivePassword;
+  if (!ssid.length() || !password.length()) wifiApLoadConfig(ssid, password);
+  return wifiApActivate(ssid, password, true);
+}
+
 // Called from setup before the web/BLE/USB writer tasks are launched. These
 // boot messages therefore cannot interleave with the USB CAN capture protocol.
 static void wifiApBootStart() {
@@ -2514,16 +2534,27 @@ static void wifiApBootStart() {
         (unsigned long)p4NetworkHostVersion[0], (unsigned long)p4NetworkHostVersion[1],
         (unsigned long)p4NetworkHostVersion[2], (unsigned long)p4NetworkSlaveVersion[0],
         (unsigned long)p4NetworkSlaveVersion[1], (unsigned long)p4NetworkSlaveVersion[2]);
-    String ssid, password;
-    wifiApLoadConfig(ssid, password);
-    ready = wifiApActivate(ssid, password, true);
+    const bool canDeferAp = !vehicleProfileSetupMode && !vehicleProfileNvsError &&
+                            p4CanGpioValid && (uWifiBootDelaySec > 0u);
+    if (canDeferAp) {
+      uWifiBootDeferred = true;
+      Serial.printf("[P4-CAN WiFi] AP deferred %us (BLE ready immediately; BLE wake supported)\n",
+                    (unsigned)uWifiBootDelaySec);
+    } else {
+      String ssid, password;
+      wifiApLoadConfig(ssid, password);
+      ready = wifiApActivate(ssid, password, true);
+    }
   }
   p4DnsProxyStartTask();
-  if (ready)
+  if (uWifiBootDeferred) {
+    Serial.println("[P4-CAN WiFi] Hosted ready; AP will auto-start after boot delay");
+  } else if (ready) {
     Serial.printf("[P4-CAN WiFi] AP %s / http://%s\n",
                   wifiApActiveSsid.c_str(), WiFi.softAPIP().toString().c_str());
-  else
-    Serial.printf("[P4-CAN WiFi] %s; web task will retry, BLE waits for AP\n", p4NetworkPhaseName());
+  } else {
+    Serial.printf("[P4-CAN WiFi] %s; web task will retry, BLE waits for Hosted\n", p4NetworkPhaseName());
+  }
 }
 
 static String wifiApJsonEscape(const String &in) {
@@ -8096,6 +8127,8 @@ static void webTask(void *arg) {
   if (!vehicleProfileSetupMode && !vehicleProfileNvsError) {
     server.on("/api/lighting/stats",HTTP_GET,httpLightingStats);
     server.on("/api/lighting/update",HTTP_POST,httpLightingUpdate);
+    server.on("/api/body/quick",HTTP_GET,httpBodyQuick);
+    server.on("/api/body/quick",HTTP_POST,httpBodyQuick);
     server.on("/api/comfort/stats",HTTP_GET,httpComfortStats);
     server.on("/api/comfort/update",HTTP_POST,httpComfortUpdate);
     server.on("/api/autopark/status",HTTP_GET,httpAutoparkStatus);

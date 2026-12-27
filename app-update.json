@@ -1,7 +1,7 @@
 {
-  "version": "3.1.7",
-  "build": 30170,
-  "notes": "3.1.7 正式版：BLE 广播与幽灵连接自愈、双闪全车无人兜底、舒适 0x3C2 回显避让；固件 v3.1.7-Link、Shell 22。",
+  "version": "3.1.9",
+  "build": 30190,
+  "notes": "3.1.9 正式版：极速冷启动、P 挡折叠后视镜、Wi-Fi 延迟启动与 BLE 按需唤醒、电机定子温度遥测；固件 v3.1.9-Link、Shell 22。",
   "android": {
     "name": "P4CAN-Link.Android.v3.1.7.apk",
     "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/952367068",

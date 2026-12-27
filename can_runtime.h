@@ -378,6 +378,7 @@ static void p4CanDrainExtra() {
     if ((frame.can_id & 0xc0000000UL) != 0) continue;
     preheatRuntimeIngestPhysical(frame.bus, frame.can_id, frame.can_dlc, frame.data);
     vehicleTelemetryObservePhysical(frame.bus, frame.can_id, frame.can_dlc, frame.data);
+    bodyQuickObserve(frame.bus, frame.can_id, frame.can_dlc, frame.data, (uint32_t)millis());
     const uint32_t fsdEpoch=canTxEpochSnapshot(), fsdMs=(uint32_t)millis();
     lightingObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     doorHazardObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
@@ -524,6 +525,7 @@ static void canTaskNativeA(void* arg) {
       if ((rxf.can_id & 0xc0000000UL) == 0) {
         preheatRuntimeIngestPhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
         vehicleTelemetryObservePhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
+        bodyQuickObserve(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data, prefetchedRxMs[bi]);
         doorHazardObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
         seatObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
         comfortObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
@@ -597,6 +599,7 @@ static void canTaskNativeA(void* arg) {
     continuousApService(ContApRoute::BodyA);
     tsl9InputServiceCanA();
     doorHazardTick((uint32_t)millis());
+    bodyQuickTick((uint32_t)millis());
     if (activeProfileIsYl()) {
       P4_CAN_DIAG_SERVICE(p4CanBusExtra());
       p4CanDrainExtra();
@@ -759,6 +762,7 @@ static void canTaskTwai(void* arg) {
       if (!f.extd && !f.rtr) {
         preheatRuntimeIngestPhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
         vehicleTelemetryObservePhysical(p4CanBusB(), f.identifier, f.data_length_code, f.data);
+        bodyQuickObserve(p4CanBusB(), f.identifier, f.data_length_code, f.data, stockRxMs);
         doorHazardObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         seatObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         comfortObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);

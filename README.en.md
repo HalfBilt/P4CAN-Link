@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.1.8-Link`, apps `3.1.7` (Shell 22), built-in UI `v30180`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.1.9-Link`, apps `3.1.9` (Shell 22), built-in UI `v30190`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,14 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.1.9 highlights
+
+- **Ultra-fast cold boot**: only `serviceSettingsLoad` + `tlssNrLoad` are loaded before CAN init and `tlsscNrTask` (prio 4) start; 20+ other NVS configs load after CAN is live to minimize time to first `0x331` bus takeover.
+- **P-gear mirror fold/unfold (`body_quick_ctrl.h`, `/api/body/quick`)**: P-gear-only 3-frame 80 ms pulse + release on `0x273 UI_mirrorFoldRequest` (DBC-verified bit field), 1.5 s cooldown, `0x331` priority yield; glovebox / trunk / charge-port bits are intentionally omitted until real-car capture confirms them.
+- **Wi-Fi deferred AP boot + BLE on-demand wake**: `bootDelaySec` (default 15 s, 0–60 s) defers SoftAP start to let `0x331` win the bus; BLE supports `wifi wake` / `wifi sleep` commands and `/api/wifi/sleep?wake=1`; 30 s fast advertising (40–60 ms) on cold boot then automatic downshift to 160–200 ms.
+- **Cold-boot NVS write protection (`board_diag.h`)**: normal `POWERON`/`DEEPSLEEP` boot logs stay in RAM only; only abnormal resets archive to NVS, preventing Flash wear and write corruption on glovebox power cycling.
+- **Motor stator telemetry**: read-only `0x376 / 0x315` front/rear motor stator temperature and `0x2E5 / 0x266` stator heating power in `/api/vehicle/status` and the Car tab.
 
 ## v3.1.8 firmware highlights
 
@@ -65,20 +73,20 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.1.8.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.8.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.9.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.1.7` (versionCode 30170), iOS `3.1.7` (build 30170), Shell `22`, built-in UI `30180`.
+- Android `3.1.9` (versionCode 30190), iOS `3.1.9` (build 30190), Shell `22`, built-in UI `30190`.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30180 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30190 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

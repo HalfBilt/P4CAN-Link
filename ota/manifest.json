@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.8",
-  "fwVersion": "v3.1.8-Link",
-  "notes": "3.1.8 固件：C6 单射频发射功率限制至 15 dBm、网页大包 4KB 节拍发送与 ETag 缓存、WebServer 看门狗与 BLE 广播自愈修正、webBeat 25s 死锁自愈重启。",
+  "version": "v3.1.9",
+  "fwVersion": "v3.1.9-Link",
+  "notes": "3.1.9 正式版：极速冷启动重排、P 挡折叠后视镜、Wi-Fi 延迟启动与 BLE 按需唤醒、Cold Boot NVS 写入保护、电机定子温度与加热功率遥测。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.8.bin",
-      "size": 1740960,
-      "sha256": "10fa87dfe4c5be191a6992119d020db114acc34554ddbe4116f817b0131cb6ef",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.8.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin",
+      "size": 1746032,
+      "sha256": "77fed55c8bb7b83ec5a294782480f2c1e4268abad4d4c88fb234e93630ff379a",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin"
     }
   ]
 }

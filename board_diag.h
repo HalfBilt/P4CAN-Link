@@ -62,6 +62,8 @@ static uint32_t bdLastSampleMs = 0;
 static bool bdBootRecorded = false;
 static uint8_t bdResetReason = 0;
 static uint32_t bdBootSeq = 1;
+static BdBootRecord bdCurrentRamRec = {};
+static bool bdCurrentRamOnly = false;
 
 static uint32_t bdCrc32(const uint8_t *data, size_t len) {
   uint32_t crc = 0xFFFFFFFFu;
@@ -169,10 +171,21 @@ static void boardDiagBegin() {
   r.prevHeapKb = rtcValid ? bdRtc.freeHeapKb : 0u;
   r.bootMs = (uint32_t)millis();
 
-  blob.rec[blob.head] = r;
-  blob.head = (uint8_t)((blob.head + 1u) % BD_LOG_CAP);
-  if (blob.count < BD_LOG_CAP) blob.count++;
-  (void)bdWriteBlob(blob);
+  // 手套箱 USB 供电每次休眠都会断电冷启动：正常上电（POWERON / DEEPSLEEP）仅留存 RAM，
+  // 绝不每次上电擦写 NVS Flash（既防断电瞬间写坏 NVS，又避免数千次无意义磨损）；
+  // 仅在异常复位（Panic / 看门狗 / 欠压 / 软件重启）或首次无记录时才落盘归档。
+  const bool isNormalColdBoot =
+      (bdResetReason == ESP_RST_POWERON || bdResetReason == ESP_RST_DEEPSLEEP);
+  if (!isNormalColdBoot || blob.count == 0u) {
+    blob.rec[blob.head] = r;
+    blob.head = (uint8_t)((blob.head + 1u) % BD_LOG_CAP);
+    if (blob.count < BD_LOG_CAP) blob.count++;
+    (void)bdWriteBlob(blob);
+    bdCurrentRamOnly = false;
+  } else {
+    bdCurrentRamRec = r;
+    bdCurrentRamOnly = true;
+  }
   bdBootRecorded = true;
 
   // 清零 RTC 面包屑并写入本次新 bootSeq，随后由 tick 每 2s 刷新
@@ -245,12 +258,10 @@ static String boardDiagJson() {
   jw.u32("bootSeq", bdBootSeq);
   jw.u32("uptimeSec", millis() / 1000u);
 
-  // 倒序输出（最新一条在最前）
+  // 倒序输出（最新一条在最前；正常冷上电时首条展示 RAM 中的本次记录，其余展示 NVS 归档）
   String arr = "[";
-  for (uint8_t k = 0; k < blob.count; ++k) {
-    const uint8_t idx = (uint8_t)((blob.head + BD_LOG_CAP - 1u - k) % BD_LOG_CAP);
-    const BdBootRecord &r = blob.rec[idx];
-    if (k) arr += ",";
+  auto appendRec = [&](const BdBootRecord &r, bool first) {
+    if (!first) arr += ",";
     arr += "{\"bootSeq\":";
     arr += String(r.bootSeq);
     arr += ",\"resetReason\":";
@@ -271,6 +282,16 @@ static String boardDiagJson() {
     arr += ",\"bootMs\":";
     arr += String(r.bootMs);
     arr += "}";
+  };
+  uint8_t emitted = 0u;
+  if (bdCurrentRamOnly) {
+    appendRec(bdCurrentRamRec, true);
+    emitted = 1u;
+  }
+  for (uint8_t k = 0; k < blob.count && emitted < BD_LOG_CAP; ++k) {
+    const uint8_t idx = (uint8_t)((blob.head + BD_LOG_CAP - 1u - k) % BD_LOG_CAP);
+    appendRec(blob.rec[idx], emitted == 0u);
+    emitted++;
   }
   arr += "]";
   jw.raw("bootLog", arr);

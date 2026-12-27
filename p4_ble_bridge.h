@@ -956,6 +956,16 @@ static void p4BleHandleLine(String line) {
     else p4BleNotifyLine("err api bad-txn\n");
     return;
   }
+  if (line == "wifi wake") {
+    ultraWifiRequestWake();
+    p4BleNotifyLine("ok wifi wake\n");
+    return;
+  }
+  if (line == "wifi sleep") {
+    const bool ok = ultraWifiSleepNow();
+    p4BleNotifyLine(ok ? "ok wifi sleep\n" : "err wifi sleep\n");
+    return;
+  }
   p4BleNotifyLine("err cmd unknown\n");
 }
 
@@ -1117,7 +1127,7 @@ static bool p4BleBridgeStartServer() {
 
   p4BleInfoChar = svc->createCharacteristic(P4BLE_INFO_UUID,
       BLECharacteristic::PROPERTY_READ);
-  const String apIpInit = WiFi.softAPIP().toString();
+  const String apIpInit = (p4NetworkApStarted && !uWifiAsleep) ? WiFi.softAPIP().toString() : String("");
   const String staIpInit = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
   const String info = String("P4CAN-Link|") + FW_VERSION + "|proto=1|ap=" + apIpInit + "|sta=" + staIpInit;
   p4BleInfoChar->setValue(info);
@@ -1128,6 +1138,10 @@ static bool p4BleBridgeStartServer() {
   if (adv) {
     adv->addServiceUUID(P4BLE_SVC_UUID);
     adv->setScanResponse(true);
+    // 冷启动前 30s 快广播（40~60ms，0x40~0x60 × 0.625ms）：手套箱断电重启后手机上车秒连；
+    // 30s 后若未连接由看门狗自动降频至 160~200ms 降低 C6 射频负载。
+    adv->setMinInterval(0x40);
+    adv->setMaxInterval(0x60);
     // 20~50 ms 首选连接间隔：适配 ESP32-C6 Wi-Fi/BLE 单射频共存，显著降低监督超时掉线
     adv->setMinPreferred(0x10);
     adv->setMaxPreferred(0x28);
@@ -1147,6 +1161,8 @@ static void p4BleBridgeTask(void *) {
   uint32_t lastHostCheckMs = 0;
   uint32_t lastIpSyncMs = 0;
   uint32_t lastAdvWatchdogMs = 0;
+  uint32_t fastAdvStartMs = 0;
+  bool fastAdvActive = false;
   uint8_t ghostTicks = 0;
   String lastReportedApIp;
   String lastReportedStaIp;
@@ -1171,7 +1187,7 @@ static void p4BleBridgeTask(void *) {
     // 每 5 秒低频检测热点/STA 动态 IP 变化（避免每秒高频跨芯片 WiFi RPC 与 BLE/HTTP 抢 SDIO）
     if (p4BleBridgeStarted && p4BleInfoChar && (uint32_t)(now - lastIpSyncMs) >= 5000u) {
       lastIpSyncMs = now;
-      const String curApIp = WiFi.softAPIP().toString();
+      const String curApIp = (p4NetworkApStarted && !uWifiAsleep) ? WiFi.softAPIP().toString() : String("");
       const String curStaIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
       if (curApIp != lastReportedApIp || curStaIp != lastReportedStaIp) {
         lastReportedApIp = curApIp;
@@ -1227,6 +1243,16 @@ static void p4BleBridgeTask(void *) {
         }
       } else {
         ghostTicks = 0;
+        if (fastAdvActive && (uint32_t)(now - fastAdvStartMs) >= 30000u) {
+          fastAdvActive = false;
+          BLEAdvertising *adv = BLEDevice::getAdvertising();
+          if (adv) {
+            BLEDevice::stopAdvertising();
+            adv->setMinInterval(0x100); // 160 ms
+            adv->setMaxInterval(0x140); // 200 ms
+            BLEDevice::startAdvertising();
+          }
+        }
 #if defined(CONFIG_NIMBLE_ENABLED)
         if (!ble_gap_adv_active()) {
           BLEDevice::startAdvertising();
@@ -1240,7 +1266,10 @@ static void p4BleBridgeTask(void *) {
         if (BLEDevice::getInitialized() || BLEDevice::init(P4BLE_DEVICE_NAME)) {
           // 对齐官方 P4Link：MTU 247（App 同样 requestMtu(247)），单包封顶 191B。
           BLEDevice::setMTU(247);
-          p4BleBridgeStartServer();
+          if (p4BleBridgeStartServer()) {
+            fastAdvActive = true;
+            fastAdvStartMs = now;
+          }
         }
       }
       if (!p4BleBridgeStarted) {

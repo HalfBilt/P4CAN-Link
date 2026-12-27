@@ -245,7 +245,7 @@ static bool p4NetworkBeginWifi() {
   const int wantMode = WIFI_AP;
 #endif
   if (!WiFi.mode(wantMode)) { p4NetworkPhase = P4_NET_WIFI_FAILED; return false; }
-  p4NetworkWifiStarted = true;
+  __atomic_store_n(&p4NetworkWifiStarted, true, __ATOMIC_RELEASE);
 #ifdef ARDUINO
   WiFi.setSleep(false);
   (void)esp_wifi_set_ps(WIFI_PS_NONE);
@@ -296,5 +296,6 @@ static bool p4NetworkStartAp(const char *ssid, const char *password) {
 }
 
 static bool p4NetworkAllowsBle() {
-  return __atomic_load_n(&p4NetworkApStarted, __ATOMIC_ACQUIRE);
+  return __atomic_load_n(&p4NetworkApStarted, __ATOMIC_ACQUIRE) ||
+         __atomic_load_n(&p4NetworkWifiStarted, __ATOMIC_ACQUIRE);
 }
