@@ -219,7 +219,7 @@ static void lightingObserve(uint8_t bus,uint32_t id,uint8_t dlc,const uint8_t *d
           const bool quiet=!t.sent||!lightingAgeOkPure(ms,t.sentMs,LIGHTING_AP1_TX_QUIET_MS-1u);
           lightingAp1RunStepPure(s.run,lightingPermission&&ap&&activeTurnSignalVariant==TURN_SIGNAL_STALK,dir==2u&&s.prevPush!=2u,quiet,ms);
           s.prevPush=dir;if(dir==2u&&quiet)s.carPushMs=ms;
-          if(P4_LIGHTING_BODY_TX_SUPPORTED()&&lightingStrobeGesture&&activeTurnSignalVariant==TURN_SIGNAL_STALK&&quiet){
+          if(P4_LIGHTING_BODY_TX_SUPPORTED()&&lightingStrobeGesture&&activeTurnSignalVariant==TURN_SIGNAL_STALK&&(quiet||s.hs2.armed)){
             const bool pullHeld=(dir==LIGHTING_249_HIGH_BEAM_PULL);
             const bool pullEdge=(pullHeld&&s.prevPull!=LIGHTING_249_HIGH_BEAM_PULL);
             const int8_t act=lightingHsGestureFeedPure(s.hsGesture,ms,pullHeld,pullEdge,s.hs2.armed,s.hs2.armedAtMs);

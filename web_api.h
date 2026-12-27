@@ -1635,13 +1635,51 @@ public:
   CanDiagExportSnapshot &operator=(const CanDiagExportSnapshot &) = delete;
 };
 
-static bool canDiagJsonAppend(String &json, const char *text, size_t bytes) {
+// PSRAM 优先缓冲：避免在内部 DRAM 一次性 reserve 416 KiB 挤爆 ESP-Hosted C6 SDIO / NimBLE / LwIP 堆导致蓝牙与 Wi-Fi 同时掉线。
+struct CanDiagJsonBuf {
+  char *data = nullptr;
+  size_t len = 0;
+  size_t cap = 0;
+  CanDiagJsonBuf() = default;
+  ~CanDiagJsonBuf() {
+    if (data) { heap_caps_free(data); data = nullptr; }
+    len = 0;
+    cap = 0;
+  }
+  bool reserve(size_t want) {
+    if (want == 0u || want > CAN_ERROR_JSON_MAX_BYTES) return false;
+    if (data && cap >= want) return true;
+    char *p = (char *)heap_caps_malloc(want + 1u, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p) p = (char *)heap_caps_malloc(want + 1u, MALLOC_CAP_8BIT);
+    if (!p) return false;
+    if (data) {
+      if (len) memcpy(p, data, len);
+      heap_caps_free(data);
+    }
+    data = p;
+    data[len] = '\0';
+    cap = want;
+    return true;
+  }
+  size_t length() const { return len; }
+  bool concat(const char *text, unsigned int bytes) {
+    if (!text || !data || len > cap || (size_t)bytes > cap - len) return false;
+    if (bytes) memcpy(data + len, text, bytes);
+    len += bytes;
+    data[len] = '\0';
+    return true;
+  }
+  CanDiagJsonBuf(const CanDiagJsonBuf &) = delete;
+  CanDiagJsonBuf &operator=(const CanDiagJsonBuf &) = delete;
+};
+
+static bool canDiagJsonAppend(CanDiagJsonBuf &json, const char *text, size_t bytes) {
   if (!text || json.length() > CAN_ERROR_JSON_MAX_BYTES ||
       bytes > CAN_ERROR_JSON_MAX_BYTES - json.length()) return false;
   return json.concat(text, (unsigned int)bytes);
 }
 
-static bool canDiagJsonAppendf(String &json, const char *format, ...) {
+static bool canDiagJsonAppendf(CanDiagJsonBuf &json, const char *format, ...) {
   char part[768];
   va_list args;
   va_start(args, format);
@@ -1651,7 +1689,7 @@ static bool canDiagJsonAppendf(String &json, const char *format, ...) {
          canDiagJsonAppend(json, part, (size_t)written);
 }
 
-static bool canDiagJsonStatus(String &json, const CanDiag::Status &status) {
+static bool canDiagJsonStatus(CanDiagJsonBuf &json, const CanDiag::Status &status) {
   return canDiagJsonAppendf(json,
     "{\"state\":%lu,\"tec\":%lu,\"rec\":%lu,\"txPending\":%lu,\"rxPending\":%lu,"
     "\"txFailed\":%lu,\"missed\":%lu,\"overrun\":%lu,\"busErrors\":%lu,\"arbLost\":%lu}",
@@ -1661,7 +1699,7 @@ static bool canDiagJsonStatus(String &json, const CanDiag::Status &status) {
     (unsigned long)status.overrun, (unsigned long)status.busErrors, (unsigned long)status.arbLost);
 }
 
-static bool canDiagJsonTx(String &json, const CanDiag::Tx &tx) {
+static bool canDiagJsonTx(CanDiagJsonBuf &json, const CanDiag::Tx &tx) {
   if (tx.dlc > 8u) return false;
   static const char hex[] = "0123456789ABCDEF";
   char data[17] = {};
@@ -1680,7 +1718,7 @@ static bool canDiagJsonTx(String &json, const CanDiag::Tx &tx) {
     canDiagJsonAppendf(json, ",\"dataHex\":\"%s\"}", data);
 }
 
-static bool canDiagJsonFlash(String &json, const CanDiag::FlashWindow &window) {
+static bool canDiagJsonFlash(CanDiagJsonBuf &json, const CanDiag::FlashWindow &window) {
   return canDiagJsonAppendf(json,
     "{\"beginUs\":\"%llu\",\"endUs\":\"%llu\",\"seq\":%lu,\"activeCount\":%u,\"source\":%u,\"flags\":%u}",
     (unsigned long long)window.beginUs, (unsigned long long)window.endUs,
@@ -1688,7 +1726,7 @@ static bool canDiagJsonFlash(String &json, const CanDiag::FlashWindow &window) {
     (unsigned)window.source, (unsigned)window.flags);
 }
 
-static bool canDiagJsonEvent(String &json, const CanDiag::Event &event, uint8_t bus) {
+static bool canDiagJsonEvent(CanDiagJsonBuf &json, const CanDiag::Event &event, uint8_t bus) {
   if (event.bus != bus) return false;
   return canDiagJsonAppendf(json,
     "{\"observedUs\":\"%llu\",\"statusObservedUs\":\"%llu\",\"seq\":%lu,\"epoch\":%lu,"
@@ -1707,7 +1745,7 @@ static bool canDiagJsonEvent(String &json, const CanDiag::Event &event, uint8_t 
       event.serviceSeen ? "true" : "false", (unsigned long)event.serviceGapUs);
 }
 
-static bool canDiagJsonBus(String &json, const CanDiag::BusSnapshot &bus, uint8_t physicalBus) {
+static bool canDiagJsonBus(CanDiagJsonBuf &json, const CanDiag::BusSnapshot &bus, uint8_t physicalBus) {
   if (bus.count > CAN_ERROR_JSON_RING_CAPACITY) return false;
   const char *name = p4CanRoleName(physicalBus);
   if (!canDiagJsonAppendf(json,
@@ -1738,7 +1776,7 @@ static bool canDiagJsonBus(String &json, const CanDiag::BusSnapshot &bus, uint8_
   return canDiagJsonAppendf(json, "]}");
 }
 
-static bool canDiagJsonControllerTx(String &json, const P4TwaiTxIdentity &tx) {
+static bool canDiagJsonControllerTx(CanDiagJsonBuf &json, const P4TwaiTxIdentity &tx) {
   if (tx.dlc > 8u || tx.flags > 3u || tx.valid > 1u || tx.active > 1u ||
       (tx.active && !tx.valid)) return false;
   static const char hex[] = "0123456789ABCDEF";
@@ -1762,13 +1800,13 @@ static bool canDiagJsonControllerTx(String &json, const P4TwaiTxIdentity &tx) {
   return canDiagJsonAppendf(json, "}");
 }
 
-static bool canDiagJsonVehicleAge(String &json, bool valid, uint32_t observedMs,
+static bool canDiagJsonVehicleAge(CanDiagJsonBuf &json, bool valid, uint32_t observedMs,
                                   uint32_t eventMs) {
   return valid ? canDiagJsonAppendf(json, "%lu", (unsigned long)(uint32_t)(eventMs - observedMs)) :
                  canDiagJsonAppendf(json, "null");
 }
 
-static bool canDiagJsonVehicle(String &json, const P4TwaiVehicleContext &vehicle,
+static bool canDiagJsonVehicle(CanDiagJsonBuf &json, const P4TwaiVehicleContext &vehicle,
                                uint64_t eventUs) {
   if (vehicle.gearValid > 1u || vehicle.apValid > 1u || vehicle.summonValid > 1u ||
       vehicle.summonActive > 1u) return false;
@@ -1791,7 +1829,7 @@ static bool canDiagJsonVehicle(String &json, const P4TwaiVehicleContext &vehicle
     canDiagJsonAppendf(json, "}");
 }
 
-static bool canDiagJsonLifecycle(String &json, const P4TwaiTxLifecycleSnapshot &lifecycle) {
+static bool canDiagJsonLifecycle(CanDiagJsonBuf &json, const P4TwaiTxLifecycleSnapshot &lifecycle) {
   if (lifecycle.count > P4_TWAI_TX_LIFECYCLE_CAPACITY) return false;
   if (!canDiagJsonAppendf(json,
       "{\"capacity\":%u,\"count\":%lu,\"observed\":%lu,\"overwritten\":%lu,\"events\":[",
@@ -1809,7 +1847,7 @@ static bool canDiagJsonLifecycle(String &json, const P4TwaiTxLifecycleSnapshot &
   return canDiagJsonAppendf(json, "]}");
 }
 
-static bool canDiagJsonDriverEvent(String &json, const P4TwaiErrorEvent &event) {
+static bool canDiagJsonDriverEvent(CanDiagJsonBuf &json, const P4TwaiErrorEvent &event) {
   const P4TwaiErrorDecoded decoded = p4TwaiDecodeError(event.ecc);
   return canDiagJsonAppendf(json,
     "{\"observedUs\":\"%llu\",\"seq\":%lu,\"ecc\":%lu,\"status\":%lu,\"tec\":%lu,\"rec\":%lu,"
@@ -1822,7 +1860,7 @@ static bool canDiagJsonDriverEvent(String &json, const P4TwaiErrorEvent &event) 
     canDiagJsonVehicle(json, event.vehicle, event.observedUs) && canDiagJsonAppendf(json, "}");
 }
 
-static bool canDiagJsonDriverBus(String &json, const P4TwaiErrorBusSnapshot &bus, uint8_t physicalBus) {
+static bool canDiagJsonDriverBus(CanDiagJsonBuf &json, const P4TwaiErrorBusSnapshot &bus, uint8_t physicalBus) {
   if (bus.count > P4_TWAI_DIAG_CAPACITY) return false;
   const char *name = p4CanRoleName(physicalBus);
   const P4CanTimingConfiguration configured = p4CanConfiguredTiming(physicalBus);
@@ -1851,7 +1889,7 @@ static bool canDiagJsonDriverBus(String &json, const P4TwaiErrorBusSnapshot &bus
          canDiagJsonLifecycle(json, bus.lifecycle) && canDiagJsonAppendf(json, "}");
 }
 
-static bool canDiagJsonRxFrame(String &json, const P4TwaiRxFrame &frame) {
+static bool canDiagJsonRxFrame(CanDiagJsonBuf &json, const P4TwaiRxFrame &frame) {
   if (frame.dlc > 8u || (frame.flags & ~3u)) return false;
   char data[17] = {};
   // RTR carries a requested DLC, never a received payload.
@@ -1864,7 +1902,7 @@ static bool canDiagJsonRxFrame(String &json, const P4TwaiRxFrame &frame) {
     (unsigned long)frame.seq, (unsigned long)frame.identifier, (unsigned)frame.dlc, (unsigned)frame.flags, data);
 }
 
-static bool canDiagJsonRxCapture(String &json, const P4TwaiRxCaptureSnapshot &capture) {
+static bool canDiagJsonRxCapture(CanDiagJsonBuf &json, const P4TwaiRxCaptureSnapshot &capture) {
   if (capture.enabled > 1u || capture.physicalBus != 1u || capture.count > P4_TWAI_RX_WINDOW_CAPACITY) return false;
   if (!canDiagJsonAppendf(json,
     "{\"version\":%u,\"enabled\":%s,\"physicalBus\":%u,\"controllerSession\":%lu,\"capacity\":%u,\"preCapacity\":%u,\"postCapacity\":%u,\"postTimeoutUs\":%u,"
@@ -1901,7 +1939,7 @@ static bool canDiagJsonRxCapture(String &json, const P4TwaiRxCaptureSnapshot &ca
   return canDiagJsonAppendf(json, "]}");
 }
 
-static bool canDiagJsonReinitializations(String &json, const CanDiag::Snapshot &snapshot) {
+static bool canDiagJsonReinitializations(CanDiagJsonBuf &json, const CanDiag::Snapshot &snapshot) {
   if (snapshot.reinitCount > CanDiag::REINIT_CAPACITY) return false;
   if (!canDiagJsonAppendf(json,
     "{\"capacity\":%lu,\"count\":%lu,\"observed\":%lu,\"overwritten\":%lu,\"events\":[",
@@ -1925,7 +1963,7 @@ static bool canDiagJsonReinitializations(String &json, const CanDiag::Snapshot &
   return canDiagJsonAppendf(json, "]}");
 }
 
-static bool canDiagJsonDriverCapture(String &json, const P4TwaiErrorSnapshot &snapshot) {
+static bool canDiagJsonDriverCapture(CanDiagJsonBuf &json, const P4TwaiErrorSnapshot &snapshot) {
   if (!canDiagJsonAppendf(json,
       "{\"bootId\":%lu,\"captureBeginUs\":\"%llu\",\"capturedUs\":\"%llu\",\"consistent\":true,\"invalidBus\":%lu,",
       (unsigned long)snapshot.bootId, (unsigned long long)snapshot.captureBeginUs,
@@ -1981,7 +2019,7 @@ static bool canDiagJsonDriverCapture(String &json, const P4TwaiErrorSnapshot &sn
          canDiagJsonRxCapture(json, snapshot.rxCapture) && canDiagJsonAppendf(json, "}");
 }
 
-static bool canDiagJsonSerialize(String &json, const CanDiag::Snapshot &snapshot,
+static bool canDiagJsonSerialize(CanDiagJsonBuf &json, const CanDiag::Snapshot &snapshot,
                                  const P4TwaiErrorSnapshot &driverSnapshot) {
   if (!snapshot.consistent || !driverSnapshot.consistent || snapshot.bootId != driverSnapshot.bootId ||
       snapshot.flashCount > CAN_ERROR_JSON_RING_CAPACITY ||
@@ -2042,7 +2080,7 @@ static bool canDiagJsonSerialize(String &json, const CanDiag::Snapshot &snapshot
 static void httpCanErrorsJson() {
   CanDiagExportSnapshot<CanDiag::Snapshot> snapshot;
   CanDiagExportSnapshot<P4TwaiErrorSnapshot> driverSnapshot;
-  String json;
+  CanDiagJsonBuf json;
   if (!snapshot.value || !driverSnapshot.value || !canDiagSnapshot(*snapshot.value) ||
       !p4TwaiDiagSnapshot(driverSnapshot.value) ||
       !canDiagJsonSerialize(json, *snapshot.value, *driverSnapshot.value)) {
@@ -2052,7 +2090,18 @@ static void httpCanErrorsJson() {
   server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_CAN_ERRORS.json");
   server.sendHeader("Cache-Control", "no-store");
   server.setContentLength(json.length());
-  server.send(200, "application/json", json);
+  server.send(200, "application/json", "");
+  // 2KB 分片写出并让出调度，防止大包阻塞 webTask 或拖垮 LwIP/SDIO
+  size_t off = 0;
+  const size_t total = json.length();
+  while (off < total) {
+    if (!server.client().connected()) break;
+    size_t chunk = total - off;
+    if (chunk > 2048u) chunk = 2048u;
+    server.sendContent(json.data + off, chunk);
+    off += chunk;
+    if (off < total) vTaskDelay(1);
+  }
 }
 // End CAN error JSON export.
 
@@ -7218,7 +7267,7 @@ static String p4BleUiJson() {
   const bool ambOk = fresh(vt.ambMs, 30000UL);
   const int16_t amb = vt.ambCx10;
   const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
-  const int16_t tAvg = (int16_t)(((int32_t)vt.packMaxCx10 + vt.packMinCx10) / 2);
+  const int16_t tAvg = vt.packAvgSeen ? vt.packAvgCx10 : (int16_t)(((int32_t)vt.packMaxCx10 + vt.packMinCx10) / 2);
   portEXIT_CRITICAL(&vtMux);
   portENTER_CRITICAL(&bdMux);
   const bool tv = bdTempValid;
@@ -7310,6 +7359,48 @@ static String p4BleUiJson() {
   return String(buf);
 }
 
+static String autoStatusJson() {
+  const uint32_t now = (uint32_t)millis();
+  bool apAct = false, apValid = false;
+  uint8_t apDs = 0;
+  portENTER_CRITICAL(&stateMux);
+  apAct = gateAPActive;
+  apValid = dasAutopilotStateValid;
+  apDs = dasAutopilotState4;
+  portEXIT_CRITICAL(&stateMux);
+  NagContext nagHomeCtx;
+  portENTER_CRITICAL(&nagCtxMux); nagHomeCtx = nagCtx; portEXIT_CRITICAL(&nagCtxMux);
+  portENTER_CRITICAL(&nagCfgMux);
+  const bool nagOn = nagCfg.enabled;
+  portEXIT_CRITICAL(&nagCfgMux);
+  const int32_t tqCenti = (int32_t)nagRealTorqueCenti;
+  uint8_t alcOn = 0;
+  portENTER_CRITICAL(&lab3f8Mux);
+  alcOn = (lab3f8AlcMode == LAB3F8_ALC_FORCE_ON) ? 1u : 0u;
+  portEXIT_CRITICAL(&lab3f8Mux);
+  uint32_t r79Ok = 0, r79Fail = 0, r79Age = 999999UL;
+  portENTER_CRITICAL(&r79LabMux);
+  r79Ok = r79LabTxOk; r79Fail = r79LabTxFail;
+  r79Age = r79LabLastTxMs ? (uint32_t)(now - r79LabLastTxMs) : 999999UL;
+  portEXIT_CRITICAL(&r79LabMux);
+  const R79RuntimeStatus r79rt = r79RuntimeStatusSnapshot(now);
+  const char *r79StateName = r79RuntimeStateName(r79rt.state);
+  char buf[320];
+  snprintf(buf, sizeof(buf),
+    "{\"ap\":%s,\"apv\":%s,\"apd\":%u,\"tq\":%ld,\"ho\":%u,\"nagOn\":%s,\"alc\":%s,\"sru\":%s,"
+    "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu}",
+    (apAct && apValid) ? "true" : "false",
+    apValid ? "true" : "false",
+    (unsigned)apDs,
+    (long)tqCenti,
+    (unsigned)nagHomeCtx.handsOnState,
+    nagOn ? "true" : "false",
+    alcOn ? "true" : "false",
+    sruEnabled ? "true" : "false",
+    r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age);
+  return String(buf);
+}
+
 static void httpFastState() {
   server.sendHeader("Cache-Control", "no-store");
   if (server.hasArg("full")) {
@@ -7333,6 +7424,7 @@ static void httpFastState() {
     merge("smartshift", albert_gear_web::buildStatusJson());
     merge("nag", nagStatsToJson());
     merge("nagCfg", nagCfgToJson());
+    merge("autoStatus", autoStatusJson());
     merge("capture", ffCapStatsJson());
     merge("seat", seatControlJsonCompat());
     merge("pedalmap", pedalMapStatsJson());
@@ -7368,7 +7460,7 @@ static void httpFastState() {
   const bool ambOk = fresh(vt.ambMs, 30000UL);
   const int16_t amb = vt.ambCx10;
   const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
-  const int16_t tAvg = (int16_t)(((int32_t)vt.packMaxCx10 + vt.packMinCx10) / 2);
+  const int16_t tAvg = vt.packAvgSeen ? vt.packAvgCx10 : (int16_t)(((int32_t)vt.packMaxCx10 + vt.packMinCx10) / 2);
   portEXIT_CRITICAL(&vtMux);
   portENTER_CRITICAL(&bdMux);
   const bool tv = bdTempValid;
@@ -7451,6 +7543,7 @@ static void httpFastState() {
   merge("smartshift", albert_gear_web::buildStatusJson());
   merge("nag", nagStatsToJson());
   merge("nagCfg", nagCfgToJson());
+  merge("autoStatus", autoStatusJson());
   j += ",\"moduleSwitch\":{\"ok\":true,\"enabled\":";
   j += moduleControlEnabled ? "true" : "false";
   j += "}}";
@@ -7533,7 +7626,8 @@ static bool p4ApplyQuickSet(const String &key, bool on, String &errOut) {
   }
   if (key == "preheat") {
     if (on && !activeProfilePreheatSupported()) { errOut = "preheat-unsupported"; return false; }
-    if (!preheatMenuSetEnabled(on)) { errOut = "save-failed"; return false; }
+    if (!preheatSetEnabled(on)) { errOut = "save-failed"; return false; }
+    if (on && !preheatMenuEnabled) preheatMenuSetEnabled(true);
     return true;
   }
   if (key == "doorHz") {

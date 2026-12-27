@@ -43,7 +43,8 @@
 #define P4BLE_PROTO_VER   1
 #define P4BLE_OTA_MAX_PAYLOAD 480u
 #define P4BLE_OTA_MAX_SIZE (5u * 1024u * 1024u)
-#define P4BLE_API_MAX_BODY (448u * 1024u)
+// BLE 隧道响应体上限 96 KiB：避免 200~416 KiB 超大诊断包经 GATT Notify 持续打满 ESP-Hosted C6 SDIO 导致蓝牙与 Wi-Fi 同时掉线
+#define P4BLE_API_MAX_BODY (96u * 1024u)
 #define P4BLE_CMD_MAX_LINE 640u
 
 // ── 状态 ────────────────────────────────────────────────────────────────────
@@ -123,12 +124,13 @@ static uint32_t p4BleCrc32Update(uint32_t crc, const uint8_t *d, size_t n) {
 //   · 文档明确保证无论 rc 为何都会消费（释放）om，因此失败时只需稍后重试，不可手动 free；
 //   · ENOMEM / EBUSY / mbuf 分配失败时延时 4ms 重试（最长 2s），绝不丢一个字节；
 //   · 每片之间让出 1ms，给 NimBLE host -> VHCI/SDIO -> C6 控制器留出排空窗口。
-static bool p4BlePushNotifyChunk(const uint8_t *data, size_t n) {
+static bool p4BlePushNotifyChunk(const uint8_t *data, size_t n, uint32_t expectedGen = 0u) {
 #if defined(CONFIG_NIMBLE_ENABLED)
   if (!p4BleServer || !p4BleRspChar) return false;
   const uint16_t connHandle = p4BleServer->getConnId();
   if (connHandle == BLE_HS_CONN_HANDLE_NONE) return false;
-  for (int attempt = 0; attempt < 500 && p4BleConnected; ++attempt) {
+  for (int attempt = 0; attempt < 150 && p4BleConnected; ++attempt) {
+    if (expectedGen && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) != expectedGen) return false;
     os_mbuf *om = ble_hs_mbuf_from_flat(data, (uint16_t)n);
     if (!om) {
       vTaskDelay(pdMS_TO_TICKS(4));
@@ -141,6 +143,7 @@ static bool p4BlePushNotifyChunk(const uint8_t *data, size_t n) {
   }
   return false;
 #else
+  (void)expectedGen;
   p4BleRspChar->setValue((uint8_t *)data, n);
   p4BleRspChar->notify();
   vTaskDelay(pdMS_TO_TICKS(4));
@@ -148,17 +151,28 @@ static bool p4BlePushNotifyChunk(const uint8_t *data, size_t n) {
 #endif
 }
 
-static void p4BleNotifyRaw(const uint8_t *data, size_t len) {
+static void p4BleNotifyRaw(const uint8_t *data, size_t len, uint32_t expectedGen = 0u) {
   if (!data || !len || !p4BleConnected || !p4BleRspChar) return;
   P4BleTxGuard lock;
   const size_t chunk = p4BleChunkSize();
+  const bool largePayload = (len > 2048u);
   size_t off = 0;
+  uint32_t sentPkts = 0;
   while (off < len && p4BleConnected) {
+    if (expectedGen && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) != expectedGen) break;
     size_t n = len - off;
     if (n > chunk) n = chunk;
-    if (!p4BlePushNotifyChunk(data + off, n)) break;
+    if (!p4BlePushNotifyChunk(data + off, n, expectedGen)) break;
     off += n;
-    if (off < len) vTaskDelay(pdMS_TO_TICKS(1));
+    sentPkts++;
+    if (off < len) {
+      // 大包（如诊断导出）适当放缓节奏，给 ESP-Hosted C6 SDIO（Wi-Fi + BLE 共用通道）留出排空窗口
+      if (largePayload) {
+        vTaskDelay(pdMS_TO_TICKS((sentPkts % 4u == 0u) ? 5u : 2u));
+      } else {
+        vTaskDelay(pdMS_TO_TICKS(1));
+      }
+    }
   }
 }
 
@@ -193,6 +207,7 @@ struct P4BleHttpResult {
   int code = 0;
   uint8_t *body = nullptr;
   size_t len = 0;
+  bool tooLarge = false;
 };
 
 static void p4BleHttpFree(P4BleHttpResult &r) {
@@ -277,46 +292,50 @@ static bool p4BleHttpRequest(const char *method, const String &path,
   }
 
   if (chunked) {
-    // 本项目 WebServer 仅对不定长流使用分块传输；这里做保守解码并限制体积。
-    String decoded;
-    decoded.reserve(1024);
+    // 本项目 WebServer 仅对不定长流使用分块传输；使用 PSRAM 缓冲解码并限制体积，避免挤占内部 DRAM。
+    uint8_t *psBuf = (uint8_t *)heap_caps_malloc(P4BLE_API_MAX_BODY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!psBuf) psBuf = (uint8_t *)malloc(P4BLE_API_MAX_BODY);
+    if (!psBuf) {
+      client.stop();
+      return false;
+    }
+    size_t gotTotal = 0;
     for (;;) {
       String sz;
       if (!p4BleHttpReadLine(client, sz, deadline)) break;
       const long n = strtol(sz.c_str(), nullptr, 16);
       if (n <= 0) break;
-      if (decoded.length() + (size_t)n > P4BLE_API_MAX_BODY) {
+      if (gotTotal + (size_t)n > P4BLE_API_MAX_BODY) {
+        free(psBuf);
         client.stop();
+        out.tooLarge = true;
         return false;
       }
-      uint8_t buf[256];
       long left = n;
       while (left > 0) {
-        const int want = left > (long)sizeof(buf) ? (int)sizeof(buf) : (int)left;
-        const int got = client.read(buf, want);
+        const int want = left > 256L ? 256 : (int)left;
+        const int got = client.read(psBuf + gotTotal, want);
         if (got <= 0) {
           if ((int32_t)(millis() - deadline) >= 0) break;
           vTaskDelay(1);
           continue;
         }
-        decoded.concat((const char *)buf, got);
+        gotTotal += (size_t)got;
         left -= got;
       }
       String crlf;
       p4BleHttpReadLine(client, crlf, deadline);
     }
     client.stop();
-    out.len = decoded.length();
-    out.body = (uint8_t *)heap_caps_malloc(out.len ? out.len : 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!out.body) out.body = (uint8_t *)malloc(out.len ? out.len : 1);
-    if (!out.body) return false;
-    if (out.len) memcpy(out.body, decoded.c_str(), out.len);
+    out.body = psBuf;
+    out.len = gotTotal;
     return true;
   }
 
   if (contentLength >= 0) {
     if ((size_t)contentLength > P4BLE_API_MAX_BODY) {
       client.stop();
+      out.tooLarge = true;
       return false;
     }
     out.body = (uint8_t *)heap_caps_malloc(contentLength ? (size_t)contentLength : 1,
@@ -451,20 +470,25 @@ static void p4BleApiWorkerTask(void *) {
     __atomic_store_n(&p4BleApiRunning, 1u, __ATOMIC_RELEASE);
     p4BleApiCount++;
     P4BleHttpResult res;
-    const bool ok = p4BleHttpRequest(job->method, String(job->path ? job->path : "/"), job->body, job->bodyLen, res);
+    const String reqPath(job->path ? job->path : "/");
+    const bool isSlowExport = (reqPath.indexOf("/api/system/") == 0) || (reqPath.indexOf(".csv") >= 0);
+    const bool ok = p4BleHttpRequest(job->method, reqPath, job->body, job->bodyLen, res, isSlowExport ? 12000u : 6000u);
     if (!ok) {
       p4BleApiFail++;
       if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
-        p4BleNotifyHttpError(job->id, 504, "ble-http-timeout");
+        if (res.tooLarge) p4BleNotifyHttpError(job->id, 413, "payload-too-large-for-ble");
+        else p4BleNotifyHttpError(job->id, 504, "ble-http-timeout");
       }
       p4BleHttpFree(res);
     } else if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
       P4BleTxGuard lock;
       char hdr[64];
       snprintf(hdr, sizeof(hdr), "j %lu %d %lu\n", (unsigned long)job->id, res.code, (unsigned long)res.len);
-      p4BleNotifyRaw((const uint8_t *)hdr, strlen(hdr));
-      if (res.len && res.body) p4BleNotifyRaw(res.body, res.len);
-      p4BleNotifyFmt("j %lu end\n", (unsigned long)job->id);
+      p4BleNotifyRaw((const uint8_t *)hdr, strlen(hdr), job->linkGen);
+      if (res.len && res.body) p4BleNotifyRaw(res.body, res.len, job->linkGen);
+      if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
+        p4BleNotifyFmt("j %lu end\n", (unsigned long)job->id);
+      }
       p4BleHttpFree(res);
     } else {
       p4BleHttpFree(res);

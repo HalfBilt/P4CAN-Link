@@ -1274,16 +1274,13 @@ static inline void lightingHsTriplePullResetPure(LightingHsTriplePullPure &s) {
 // Feed one stalk frame. `pullHeld` is the current level of 0x249 d1 bits7..4 ==
 // PULL, `upPullEdge` is its rising edge, `master` is the current strobe state.
 //
-// v2.5 gesture:
-//   1) three short pulls inside LIGHTING_HS_WINDOW_MS  -> wait for long pull
-//   2) release the third pull (needRelease)
-//   3) one separate pull held >= LIGHTING_HS_LONG_PULL_MS -> ARM
-//   4) releasing early, or not starting the long pull within LIGHTING_HS_LONG_WINDOW_MS,
-//      cancels the sequence
-//   5) while the strobe runs, a single pull stops it (after the settle guard)
+// 3-pull gesture:
+//   1) three pulls inside LIGHTING_HS_WINDOW_MS (3000 ms) -> ARM immediately
+//   2) while the strobe runs, a single pull stops it (after the settle guard)
 static inline int8_t lightingHsGestureFeedPure(LightingHsTriplePullPure &s, uint32_t nowMs,
                                                bool pullHeld, bool upPullEdge, bool master,
                                                uint32_t armedAtMs) {
+  (void)pullHeld;
   // Running train: one pull closes it, but only after the opening gesture settled.
   if (master) {
     s.waitingLong = false;
@@ -1297,34 +1294,7 @@ static inline int8_t lightingHsGestureFeedPure(LightingHsTriplePullPure &s, uint
     return LIGHTING_HS_ACTION_DISARM;
   }
 
-  // Stage 2: waiting for one deliberate long pull.
-  if (s.waitingLong) {
-    if ((uint32_t)(nowMs - s.windowStartMs) > LIGHTING_HS_LONG_WINDOW_MS) {
-      lightingHsTriplePullResetPure(s);
-      return LIGHTING_HS_ACTION_NONE;
-    }
-    if (s.needRelease) {
-      // Ignore the tail of the third pull; require a real release first.
-      if (!pullHeld) {
-        s.needRelease = false;
-        s.longStartMs = 0u;
-      }
-      return LIGHTING_HS_ACTION_NONE;
-    }
-    if (pullHeld) {
-      if (s.longStartMs == 0u) s.longStartMs = (nowMs != 0u) ? nowMs : 1u;
-      if ((uint32_t)(nowMs - s.longStartMs) >= LIGHTING_HS_LONG_PULL_MS) {
-        lightingHsTriplePullResetPure(s);
-        return LIGHTING_HS_ACTION_ARM;
-      }
-    } else if (s.longStartMs != 0u) {
-      // Released before the long-pull threshold: abort, never start the strobe.
-      lightingHsTriplePullResetPure(s);
-    }
-    return LIGHTING_HS_ACTION_NONE;
-  }
-
-  // Stage 1: count short pulls.
+  // Count pulls within LIGHTING_HS_WINDOW_MS; 3rd pull arms immediately.
   if (!upPullEdge) return LIGHTING_HS_ACTION_NONE;
   if (s.pulls != 0u && (uint32_t)(nowMs - s.lastEdgeMs) < LIGHTING_HS_EDGE_GUARD_MS) {
     return LIGHTING_HS_ACTION_NONE;
@@ -1336,13 +1306,8 @@ static inline int8_t lightingHsGestureFeedPure(LightingHsTriplePullPure &s, uint
   }
   s.pulls++;
   if (s.pulls < LIGHTING_HS_PULLS_REQUIRED) return LIGHTING_HS_ACTION_NONE;
-  // Three short pulls done: switch to waiting for the long pull. Do NOT arm yet.
-  s.pulls = 0u;
-  s.waitingLong = true;
-  s.needRelease = true;
-  s.longStartMs = 0u;
-  s.windowStartMs = nowMs;
-  return LIGHTING_HS_ACTION_NONE;
+  lightingHsTriplePullResetPure(s);
+  return LIGHTING_HS_ACTION_ARM;
 }
 
 // ---------------------------------------------------------------------------

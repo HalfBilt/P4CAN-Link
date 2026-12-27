@@ -26,6 +26,12 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-34 build-tools;34.0.0'
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.P4CAN_KEYSTORE_B64 }}
+        run: |
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_B64" | base64 -d > keystore/fusion.p12
       - name: Build release APK
         run: |
           cd apps/android

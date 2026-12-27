@@ -1847,6 +1847,12 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
   if (ylProfile && id == apStateId) nagUpdateApState(rxf.data, dlc);
   if (id == steeringId) nagUpdateSteering(rxf.data, dlc);
 
+  if (id == targetId && dlc >= 5) {
+    nagRealHo = (rxf.data[4] >> 6) & 0x03;
+    const uint16_t tRawLive = ((rxf.data[2] & 0x0F) << 8) | rxf.data[3];
+    nagRealTorqueCenti = (int16_t)tRawLive - 2050;
+  }
+
   uint8_t methodNow;
   portENTER_CRITICAL(&nagCfgMux);
   methodNow = nagMethodSanitizePure(nagCfg.method);

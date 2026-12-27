@@ -742,7 +742,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 <main class="page" id="page-car" data-tab="car">
   <div style="display:flex;align-items:center;justify-content:space-between">
     <div class="page-title">实时车况</div>
-    <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px"><span class="sec-note" id="carLive" style="color:var(--green)">● 实时更新</span><button class="btn sm ghost" id="carRefresh">刷新</button></div>
+    <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px"><span class="sec-note" id="carLive" style="color:var(--muted)">● 未连接</span><button class="btn sm ghost" id="carRefresh">刷新</button></div>
   </div>
   <div class="seg" id="carPills" style="margin-bottom:12px">
     <button data-car-tab="overview" class="on">日常概览</button>
@@ -1526,8 +1526,9 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.21') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.21') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.22') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.22') + ' · UI v' + uiVer;
+  renderCarLiveBadge();
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1786,8 +1787,35 @@ function renderHome() {
   $('homeBattTemp').innerHTML = v.packTempSeen ? (n1(v.packTempAvgC, 1) + '<small>°C</small>') : '--';
   syncQuickGrid(); renderUplink(); renderHomeStatus();
 }
+function isLiveConnected() {
+  if (S.demo) return true;
+  if (Native.available) return !!S.native.connected || wifiReachable();
+  return !S.offline;
+}
+function renderCarLiveBadge() {
+  const el = $('carLive'); if (!el) return;
+  if (S.demo) { el.textContent = '● 演示数据'; el.style.color = 'var(--blue)'; return; }
+  const conn = isLiveConnected();
+  if (!conn) { el.textContent = '● 未连接'; el.style.color = 'var(--muted)'; return; }
+  if (S.offline) { el.textContent = '● 数据超时'; el.style.color = 'var(--amber)'; return; }
+  if (!S.vehicle) { el.textContent = '● 等待车况'; el.style.color = 'var(--muted)'; return; }
+  el.textContent = '● 实时更新'; el.style.color = 'var(--green)';
+}
 function renderHomeStatus() {
+  const setV = (id, text, cls) => { const el = $(id); if (!el) return; el.textContent = text; el.className = 'v' + (cls ? (' ' + cls) : ''); };
+  const conn = isLiveConnected();
   const a = S.autoStatus || {};
+  if (!conn) {
+    setV('hsAp', '--', 'off'); setV('hsTorque', '--', 'off'); setV('hsNag', '--', 'off');
+    setV('hsBlink', '--', 'off'); setV('hsTlssc', '--', 'off'); setV('hsAlc', '--', 'off');
+    setV('hsSru', '--', 'off'); setV('hsR79', '--', 'off');
+    if ($('homeApSub')) { $('homeApSub').textContent = '未连接板子'; $('homeApSub').style.color = ''; }
+    if ($('hsR79Tx')) $('hsR79Tx').textContent = '--';
+    const box = $('homeBuses');
+    if (box) box.innerHTML = renderBusCardsHtml(null);
+    if ($('hsCanNote')) { $('hsCanNote').textContent = '未连接'; $('hsCanNote').style.color = ''; }
+    return;
+  }
   const hasNew = a.apv !== undefined;
   const apv = hasNew ? !!a.apv : !!(S.blinkA && S.blinkA.dasStateValid);
   const apd = hasNew ? (Number(a.apd) || 0) : Number((S.blinkA && S.blinkA.dasState) || 0);
@@ -1796,10 +1824,9 @@ function renderHomeStatus() {
     if (!apv) return { t: '未知', cls: 'off', sub: '等待 DAS 状态' };
     if (apAct && (apd === 3 || apd === 4)) return { t: 'Autosteer', cls: 'ok', sub: 'AP · Autosteer' };
     if (apAct && (apd === 5 || apd === 6)) return { t: 'NOA', cls: 'ok', sub: 'AP · NOA / FSD' };
-    if (!apAct) return { t: '待命', cls: 'off', sub: 'AP 未激活' };
-    return { t: '未知', cls: 'off', sub: '等待 DAS 状态' };
+    if (apAct) return { t: 'AP 已激活', cls: 'ok', sub: 'AP 状态 #' + apd };
+    return { t: '待命', cls: 'off', sub: 'AP 未激活' };
   })();
-  const setV = (id, text, cls) => { const el = $(id); if (!el) return; el.textContent = text; el.className = 'v' + (cls ? (' ' + cls) : ''); };
   setV('hsAp', ap.t, ap.cls);
   if ($('homeApSub')) {
     const modOff = !!(S.moduleSwitch && S.moduleSwitch.enabled === false);
@@ -1808,12 +1835,13 @@ function renderHomeStatus() {
   }
   const tq = hasNew ? (Number(a.tq) || 0) : Math.round((Number(S.nag && S.nag.torque) || 0) * 100);
   setV('hsTorque', (tq / 100).toFixed(2) + ' Nm', Math.abs(tq) > 1 ? 'warn' : '');
-  const nagOn = a.nagOn != null ? a.nagOn : !!(S.nagCfg && S.nagCfg.enabled);
+  const nagOn = a.nagOn != null ? !!a.nagOn : !!(S.nagCfg && S.nagCfg.enabled);
   setV('hsNag', !nagOn ? '关闭' : (apAct ? '生效中' : '待命'), !nagOn ? 'off' : (apAct ? 'ok' : 'warn'));
   setV('hsBlink', (S.blinkA && S.blinkA.enabled) ? '开启' : '关闭', (S.blinkA && S.blinkA.enabled) ? 'ok' : 'off');
   setV('hsTlssc', (S.tlssc && S.tlssc.enabled) ? '开启' : '关闭', (S.tlssc && S.tlssc.enabled) ? 'ok' : 'off');
   setV('hsAlc', a.alc ? '开启' : '关闭', a.alc ? 'ok' : 'off');
-  setV('hsSru', (S.sru && S.sru.enabled) ? '开启' : '关闭', (S.sru && S.sru.enabled) ? 'ok' : 'off');
+  const sruOn = (S.sru && S.sru.enabled != null) ? !!S.sru.enabled : !!a.sru;
+  setV('hsSru', sruOn ? '开启' : '关闭', sruOn ? 'ok' : 'off');
   const r79Map = { ACTIVE: '生效中', STANDBY: '待命', OFF: '关闭', READY: '就绪' };
   const r79Raw = String(a.r79s || '').toUpperCase();
   const r79ok = r79Raw === 'ACTIVE';
@@ -2120,7 +2148,7 @@ function renderModuleSwitch() {
    ══════════════════════════════════════════════════════════════════════════ */
 function renderCar() {
   const v = S.vehicle || {};
-  $('carLive').textContent = S.offline ? '● 数据超时' : '● 实时更新'; $('carLive').style.color = S.offline ? 'var(--amber)' : 'var(--green)';
+  renderCarLiveBadge();
   $('carTireUnit').textContent = (S.tireKpa ? 'kPa' : 'bar') + ' ⌄';
   const tires = [['FL', v.tireflSeen, v.tireflBar, v.tireflTempC], ['FR', v.tirefrSeen, v.tirefrBar, v.tirefrTempC], ['RL', v.tirerlSeen, v.tirerlBar, v.tirerlTempC], ['RR', v.tirerrSeen, v.tirerrBar, v.tirerrTempC]];
   tires.forEach(t => {
@@ -2245,14 +2273,22 @@ function b64FromBytes(u8) {
   for (let i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
   return btoa(bin);
 }
-async function downloadFromBoard(path, filename, label) {
+async function downloadFromBoard(path, filename, label, btn) {
   if (S.demo) { toast('预览模式：导出文件需连接真实板子'); return; }
+  if (S.exportBusy) { toast('正在导出，请稍候…'); return; }
   const name = filename || ('p4can-' + Date.now() + '.txt');
+  const oldTxt = btn ? btn.textContent : '';
+  S.exportBusy = true;
+  S.cmdBusy++;
+  if (btn) { btn.disabled = true; btn.textContent = '导出中…'; }
   try {
     const res = await fetch(path, { method: 'GET', cache: 'no-store' });
     if (!res.ok) {
       let msg = 'HTTP ' + res.status;
       try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+      if (res.status === 413 || msg === 'payload-too-large-for-ble') {
+        throw new Error('该诊断文件较大，请连接板子热点 Wi-Fi 后再导出');
+      }
       throw new Error(msg);
     }
     const ct = res.headers.get('Content-Type') || 'text/plain';
@@ -2275,6 +2311,10 @@ async function downloadFromBoard(path, filename, label) {
     toast('导出失败：' + errText(e), true);
     logEvent('导出失败 ' + (label || name) + '：' + errText(e), 'err');
     handleApiError(e);
+  } finally {
+    S.exportBusy = false;
+    S.cmdBusy = Math.max(0, S.cmdBusy - 1);
+    if (btn) { btn.disabled = false; btn.textContent = oldTxt || '导出'; }
   }
 }
 
@@ -2747,7 +2787,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.21') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '3.0.22') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 30021) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -3417,14 +3457,14 @@ function openDiagDetail() {
       + '<div class="card"><div class="row clickable" id="dtDgMore"><div class="row-main"><div class="row-title">查看全部字段</div><div class="row-sub">系统 · 内存 · 无线 · 恢复 · CAN 1/2/3 原始字段</div></div><span class="row-val blue">查看 ›</span></div></div>';
     $('dtDiagCard').outerHTML = h;
     $('dtDgRefresh').onclick = () => openDiagDetail();
-    $('dtDgExpSys').onclick = () => downloadFromBoard('/api/system/stats?section=system', 'p4can-diag-system-' + stampStr + '.json', '系统诊断 JSON');
-    $('dtDgExpMem').onclick = () => downloadFromBoard('/api/system/stats?section=memory', 'p4can-diag-memory-' + stampStr + '.json', '内存诊断 JSON');
-    $('dtDgExpWl').onclick = () => downloadFromBoard('/api/system/stats?section=wireless', 'p4can-diag-wireless-' + stampStr + '.json', '无线诊断 JSON');
-    $('dtDgExpRec').onclick = () => downloadFromBoard('/api/system/stats?section=recovery', 'p4can-diag-recovery-' + stampStr + '.json', '恢复统计 JSON');
-    $('dtDgExpCanErr').onclick = () => downloadFromBoard('/api/system/can-errors.json', 'P4-CAN_CAN_ERRORS-' + stampStr + '.json', '总线错误 JSON');
-    $('dtDgExpBoot').onclick = () => downloadFromBoard('/api/system/boot-capture.csv', 'P4-CAN_boot_capture-' + stampStr + '.csv', '上电 30 秒 CSV');
-    $('dtDgExpCanA').onclick = () => downloadFromBoard('/api/system/cana-tx.csv', 'P4-CAN_canA_tx-' + stampStr + '.csv', 'CAN A TX 轨迹 CSV');
-    $('dtDgExpCanB').onclick = () => downloadFromBoard('/api/system/canb-tx.csv', 'P4-CAN_canB_tx-' + stampStr + '.csv', 'CAN B TX 轨迹 CSV');
+    $('dtDgExpSys').onclick = (ev) => downloadFromBoard('/api/system/stats?section=system', 'p4can-diag-system-' + stampStr + '.json', '系统诊断 JSON', ev.currentTarget);
+    $('dtDgExpMem').onclick = (ev) => downloadFromBoard('/api/system/stats?section=memory', 'p4can-diag-memory-' + stampStr + '.json', '内存诊断 JSON', ev.currentTarget);
+    $('dtDgExpWl').onclick = (ev) => downloadFromBoard('/api/system/stats?section=wireless', 'p4can-diag-wireless-' + stampStr + '.json', '无线诊断 JSON', ev.currentTarget);
+    $('dtDgExpRec').onclick = (ev) => downloadFromBoard('/api/system/stats?section=recovery', 'p4can-diag-recovery-' + stampStr + '.json', '恢复统计 JSON', ev.currentTarget);
+    $('dtDgExpCanErr').onclick = (ev) => downloadFromBoard('/api/system/can-errors.json', 'P4-CAN_CAN_ERRORS-' + stampStr + '.json', '总线错误 JSON', ev.currentTarget);
+    $('dtDgExpBoot').onclick = (ev) => downloadFromBoard('/api/system/boot-capture.csv', 'P4-CAN_boot_capture-' + stampStr + '.csv', '上电 30 秒 CSV', ev.currentTarget);
+    $('dtDgExpCanA').onclick = (ev) => downloadFromBoard('/api/system/cana-tx.csv', 'P4-CAN_canA_tx-' + stampStr + '.csv', 'CAN A TX 轨迹 CSV', ev.currentTarget);
+    $('dtDgExpCanB').onclick = (ev) => downloadFromBoard('/api/system/canb-tx.csv', 'P4-CAN_canB_tx-' + stampStr + '.csv', 'CAN B TX 轨迹 CSV', ev.currentTarget);
     $('dtDgReinit').onclick = async () => {
       const yes = await confirmDialog('重新初始化 CAN', '将请求板子对三路 CAN 控制器执行硬重初始化，期间车控发送会短暂暂停。\n\n确定执行？', '执行');
       if (yes) dPost('/api/system/reinit-can', '已请求重新初始化 CAN');
@@ -3767,7 +3807,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.21') + ' · UI v' + (S.native.uiVersion || 30021) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.22') + ' · UI v' + (S.native.uiVersion || 30022) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

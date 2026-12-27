@@ -65,8 +65,9 @@ static struct {
   bool bolFrom392 = false, bolFrom292 = false;
   bool energyMux = false;
   uint32_t energyMs = 0;
-  // 电池温度 (0x332 mux0 byte2/3 max/min *0.5-40)
-  int16_t packMaxCx10 = 0, packMinCx10 = 0;
+  // 电池温度 (0x332 mux0 byte2/3/4 max/min/avg *0.5-40)
+  int16_t packMaxCx10 = 0, packMinCx10 = 0, packAvgCx10 = 0;
+  bool packAvgSeen = false;
   uint32_t packTempMs = 0;
   // 电芯最高/最低电压 (0x332 mux1 2|12 / 16|12 *0.002V)
   uint16_t cellMaxMv = 0, cellMinMv = 0;
@@ -200,6 +201,13 @@ static inline void vtPushTempHist(uint32_t now, int16_t packCx10, int16_t ambCx1
   if (vtHistCount < VT_TEMP_HIST_CAP) vtHistCount++;
 }
 
+// Model 3/Y 锁扣状态解码（Model3CAN.dbc）：1=OPENED 2=CLOSED 3=CLOSING 4=OPENING 5=AJAR；0/7/8=SNA/DEFAULT/FAULT 忽略
+static inline bool vtDecodeLatch(uint8_t v, bool &openOut) {
+  if (v == 2u) { openOut = false; return true; }
+  if (v == 1u || v == 3u || v == 4u || v == 5u) { openOut = true; return true; }
+  return false;
+}
+
 // 纯只读 CAN 帧入口（挂在 preheatRuntimeIngestPhysical 同一处，不入任何 TX 路径）
 static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dlc, const uint8_t *d) {
   if (!d || dlc == 0 || dlc > 8u || id > 0x7FFu) return;
@@ -208,7 +216,8 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
   for (uint8_t i = 0; i < dlc; ++i) raw |= ((uint64_t)d[i]) << (i * 8u);
 
   switch (id) {
-    case 0x118u: { // DI_systemStatus: gear 21|3, brake 19|2
+    case 0x118u: { // DI_systemStatus (BODY/PARTY): gear 21|3, brake 19|2
+      if (bus == P4_CHASSIS) return;
       if (dlc < 3) return;
       const uint8_t g = (uint8_t)vtGetBitsLe(d, 21, 3);
       const uint8_t brk = (uint8_t)vtGetBitsLe(d, 19, 2);
@@ -270,8 +279,8 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x33Au: { // UI_rangeSOC: UI_Range 0|10 (mi), UI_SOC 48|7 (%)
-      if (dlc < 7) return;
+    case 0x33Au: { // UI_rangeSOC (BODY): UI_Range 0|10 (mi), UI_SOC 48|7 (%)
+      if (bus != P4_BODY || dlc < 7) return;
       const uint16_t mi = (uint16_t)(raw & 0x3FFu);
       const uint16_t idealMi = (uint16_t)((raw >> 16) & 0x3FFu);
       const uint16_t ratedRaw = (uint16_t)((raw >> 32) & 0x3FFu);
@@ -343,16 +352,20 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x332u: { // BMS 温度(mux0)与电芯电压(mux1)
-      if (dlc < 6) return;
+    case 0x332u: { // BMS 温度(mux0)与电芯电压(mux1) (BODY/PARTY)
+      if (bus == P4_CHASSIS || dlc < 6) return;
       const uint8_t mux = d[0] & 0x03u;
       if (mux == 0u) {
         if (d[2] == 0xFFu || d[3] == 0xFFu) return;
         const int16_t tMax = (int16_t)d[2] * 5 - 400, tMin = (int16_t)d[3] * 5 - 400;
         if (tMin < -400 || tMax > 900 || tMax < tMin) return;
+        const bool hasAvg = (d[4] != 0xFFu);
+        const int16_t tAvg = hasAvg ? ((int16_t)d[4] * 5 - 400) : (int16_t)(((int32_t)tMax + tMin) / 2);
         portENTER_CRITICAL(&vtMux);
-        vt.packMaxCx10 = tMax; vt.packMinCx10 = tMin; vt.packTempMs = now;
-        vtPushTempHist(now, (tMax + tMin) / 2, vt.ambCx10);
+        vt.packMaxCx10 = tMax; vt.packMinCx10 = tMin;
+        vt.packAvgCx10 = tAvg; vt.packAvgSeen = hasAvg;
+        vt.packTempMs = now;
+        vtPushTempHist(now, tAvg, vt.ambCx10);
         portEXIT_CRITICAL(&vtMux);
       } else if (mux == 1u) {
         const uint16_t vMax = vtGetBitsLe(d, 2, 12) * 2u, vMin = vtGetBitsLe(d, 16, 12) * 2u;
@@ -363,57 +376,71 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       }
       break;
     }
-    case 0x321u: { // VCFRONT_sensors byte3 车外温度
-      if (dlc < 8 || d[3] == 0u) return;
-      const int16_t ambX10 = (int16_t)((int16_t)d[3] * 5 - 400);
+    case 0x321u: { // VCFRONT_sensors (BODY/CHASSIS): 优先 d[5] VCFRONT_tempAmbientFiltered，回退 d[3] 原始传感器
+      if (bus == P4_PARTY || dlc < 8) return;
+      const uint8_t rawAmb = (d[5] != 0u && d[5] != 0xFFu) ? d[5] : d[3];
+      if (rawAmb == 0u || rawAmb == 0xFFu) return;
+      const int16_t ambX10 = (int16_t)((int16_t)rawAmb * 5 - 400);
+      if (ambX10 < -400 || ambX10 > 800) return;
       portENTER_CRITICAL(&vtMux);
       vt.ambCx10 = ambX10; vt.ambMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x2E1u: { // VCFRONT_status mux0: 车门/前备箱/鸣笛/电池加热
-      if (dlc < 8 || (d[0] & 0x07u) != 0u) return;
+    case 0x2E1u: { // VCFRONT_status mux0 (BODY): 车门/前备箱/鸣笛/电池加热
+      if (bus != P4_BODY || dlc < 8 || (d[0] & 0x07u) != 0u) return;
       const uint8_t frunkL = (d[0] >> 3) & 0x0Fu;
+      bool frunkOp = false;
+      const bool frunkOk = vtDecodeLatch(frunkL, frunkOp);
       portENTER_CRITICAL(&vtMux);
       vt.anyClosureOpen = ((d[6] >> 1) & 1u) != 0;
       vt.anyDoorOpen = ((d[6] >> 2) & 1u) != 0;
       vt.hornOn = ((d[6] >> 3) & 1u) != 0;
       vt.heatingActive = ((d[7] >> 7) & 1u) != 0;
-      if (frunkL != 0u) vt.frunkOpen = (frunkL != 2u);
+      if (frunkOk) vt.frunkOpen = frunkOp;
       vt.closureMs = now; vt.heatMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x102u: { // 左前 / 左后门 latch: 2=关闭, 0/7=未知忽略, 1/5=开或半开
-      if (dlc < 1) return;
-      const uint8_t fl = d[0] & 0x0Fu, rl = (d[0] >> 4) & 0x0Fu;
+    case 0x102u: { // VCLEFT_doorStatus (BODY 专用，避免与 PARTY 0x102 冲突)
+      if (bus != P4_BODY || dlc < 1) return;
+      bool flOp = false, rlOp = false;
+      const bool flOk = vtDecodeLatch(d[0] & 0x0Fu, flOp);
+      const bool rlOk = vtDecodeLatch((d[0] >> 4) & 0x0Fu, rlOp);
+      if (!flOk && !rlOk) return;
       portENTER_CRITICAL(&vtMux);
-      if (fl != 0 && fl != 7) vt.doorFlOpen = (fl == 1 || fl == 5);
-      if (rl != 0 && rl != 7) vt.doorRlOpen = (rl == 1 || rl == 5);
+      if (flOk) vt.doorFlOpen = flOp;
+      if (rlOk) vt.doorRlOpen = rlOp;
       vt.doorLeftMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x103u: { // 右前 / 右后 / 后备箱 latch
-      if (dlc < 8) return;
-      const uint8_t fr = d[0] & 0x0Fu, rr = (d[0] >> 4) & 0x0Fu, tk = d[7] & 0x0Fu;
+    case 0x103u: { // VCRIGHT_doorStatus (BODY 专用，避免与 CHASSIS/PARTY 0x103 冲突)
+      if (bus != P4_BODY || dlc < 8) return;
+      bool frOp = false, rrOp = false, tkOp = false;
+      const bool frOk = vtDecodeLatch(d[0] & 0x0Fu, frOp);
+      const bool rrOk = vtDecodeLatch((d[0] >> 4) & 0x0Fu, rrOp);
+      const bool tkOk = vtDecodeLatch(d[7] & 0x0Fu, tkOp);
+      if (!frOk && !rrOk && !tkOk) return;
       portENTER_CRITICAL(&vtMux);
-      if (fr != 0 && fr != 7) vt.doorFrOpen = (fr == 1 || fr == 5);
-      if (rr != 0 && rr != 7) vt.doorRrOpen = (rr == 1 || rr == 5);
-      if (tk != 0 && tk != 7) vt.trunkOpen = (tk == 1 || tk == 5);
+      if (frOk) vt.doorFrOpen = frOp;
+      if (rrOk) vt.doorRrOpen = rrOp;
+      if (tkOk) vt.trunkOpen = tkOp;
       vt.doorRightMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x3F5u: { // VCFRONT_lighting: 状态 1 = 亮，0 = 灭
-      if (dlc < 7) return;
+    case 0x3F5u: { // VCFRONT_lighting (BODY): 状态 1 = 亮，0 = 灭；d[0] bit4 = 双闪
+      if (bus != P4_BODY || dlc < 7) return;
+      const bool tL = vtGetBitsLe(d, 50, 2) == 1u;
+      const bool tR = vtGetBitsLe(d, 52, 2) == 1u;
       portENTER_CRITICAL(&vtMux);
       vt.lowBeam = vtGetBitsLe(d, 28, 2) == 1u || vtGetBitsLe(d, 30, 2) == 1u;
       vt.highBeam = vtGetBitsLe(d, 32, 2) == 1u || vtGetBitsLe(d, 34, 2) == 1u;
       vt.fogLight = vtGetBitsLe(d, 40, 2) == 1u || vtGetBitsLe(d, 42, 2) == 1u;
-      vt.turnLeft = vtGetBitsLe(d, 50, 2) == 1u;
-      vt.turnRight = vtGetBitsLe(d, 52, 2) == 1u;
-      vt.hazard = ((d[0] & 0x0Fu) != 0u);
+      vt.turnLeft = tL;
+      vt.turnRight = tR;
+      vt.hazard = ((d[0] & 0x10u) != 0u) || (tL && tR);
       vt.lightMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
@@ -468,34 +495,34 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x219u: { // VCSEC_TPMSData: byte1 压力*0.025bar, byte2 温度-40, byte4 低3位位置(0FL 1FR 2RL 3RR)
-      if (dlc < 5) return;
-      const uint8_t loc = d[4] & 0x07u;
-      if (loc >= 4u || d[1] == 0xFFu) return;
+    case 0x219u: { // VCSEC_TPMSData (CHASSIS/BODY): d[0] bits0..1 轮位(0FL 1FR 2RL 3RR), d[1] 压力*0.025bar, d[2] 温度-40
+      if (bus == P4_PARTY || dlc < 5) return;
+      const uint8_t loc = d[0] & 0x03u;
+      if (d[1] == 0x00u || d[1] == 0xFEu || d[1] == 0xFFu) return;
       const uint16_t barX100 = (uint16_t)(((uint32_t)d[1] * 25u + 5u) / 10u);
       portENTER_CRITICAL(&vtMux);
       vt.tires[loc].barX100 = barX100;
-      vt.tires[loc].tempC = (int8_t)((int16_t)d[2] - 40);
+      if (d[2] != 0x00u && d[2] != 0xFFu) vt.tires[loc].tempC = (int8_t)((int16_t)d[2] - 40);
       vt.tires[loc].ms = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x31Fu: { // TPMS_data: byte0/1 FL 压力/温度 ... byte6/7 RR（压力*0.025bar，255=SNA）
-      if (dlc < 8) return;
+    case 0x31Fu: { // TPMS_data (CHASSIS/BODY): byte0/1 FL 压力/温度 ... byte6/7 RR（压力*0.025bar，255=SNA）
+      if (bus == P4_PARTY || dlc < 8) return;
       portENTER_CRITICAL(&vtMux);
       for (uint8_t w = 0; w < 4u; ++w) {
         const uint8_t rawP = d[w * 2u];
         const uint8_t rawT = d[w * 2u + 1u];
-        if (rawP == 0xFFu || rawP == 0xFEu) continue;
+        if (rawP == 0x00u || rawP == 0xFFu || rawP == 0xFEu) continue;
         vt.tires[w].barX100 = (uint16_t)(((uint32_t)rawP * 25u + 5u) / 10u);
-        if (rawT != 0xFFu) vt.tires[w].tempC = (int8_t)((int16_t)rawT - 40);
+        if (rawT != 0x00u && rawT != 0xFFu) vt.tires[w].tempC = (int8_t)((int16_t)rawT - 40);
         vt.tires[w].ms = now;
       }
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x353u: { // UI_status 车机 CPU 温度 byte7 int8 + 40
-      if (dlc < 8) return;
+    case 0x353u: { // UI_status (BODY) 车机 CPU 温度 byte7 int8 + 40
+      if (bus != P4_BODY || dlc < 8) return;
       const int16_t c10 = (int16_t)(((int16_t)(int8_t)d[7]) + 40) * 10;
       if (c10 < -200 || c10 > 1200) return;
       portENTER_CRITICAL(&vtMux);
@@ -503,8 +530,8 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x3FCu: { // APP_boardTemperatures byte0 - 128
-      if (dlc < 1 || d[0] == 0u) return;
+    case 0x3FCu: { // APP_boardTemperatures (CHASSIS/BODY) byte0 - 128
+      if (bus == P4_PARTY || dlc < 1 || d[0] == 0u) return;
       const int16_t c10 = ((int16_t)d[0] - 128) * 10;
       if (c10 < -200 || c10 > 1200) return;
       portENTER_CRITICAL(&vtMux);
@@ -545,7 +572,7 @@ static String vehicleTelemetryJson() {
   const bool bolCal = (vtManualRefKwhX10 != 0u);
   const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
   const int16_t tMax = vt.packMaxCx10, tMin = vt.packMinCx10;
-  const int16_t tAvg = (int16_t)(((int32_t)tMax + tMin) / 2);
+  const int16_t tAvg = vt.packAvgSeen ? vt.packAvgCx10 : (int16_t)(((int32_t)tMax + tMin) / 2);
   const bool cellOk = fresh(vt.cellVoltMs, VT_TEMP_FRESH_MS);
   const uint16_t cMax = vt.cellMaxMv, cMin = vt.cellMinMv;
   const bool ambOk = fresh(vt.ambMs, 30000UL);
