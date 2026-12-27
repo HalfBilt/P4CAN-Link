@@ -35,7 +35,7 @@
   - 新增 `0x3C3`（副驾占位）、`0x3A1`（主驾在位 / 后排占位 hint）与 `0x3C2` 主驾占位观测；**全车无人 + 全门关闭 ≥1.2 s + 非车主手动按按钮开启 + 近期开过门**时强制闭环关双闪，避免残留 `bit3=1` 回声导致关门后双闪长亮；
   - 发送窗 `60→90 ms`、按下释放 `80→100 ms`（跨完整 100 ms 采样周期）、自按下回声保护 `650→1000 ms`；仅在 `0x331` 实际占锁瞬间让行，不再被驻车 20 Hz 预让路窗截断脉冲；
   - 安全带回显改写 `0x3C2` 时主动检测双闪脉冲/回显忙状态并让路，避免两套模块争抢 `0x3C2`。
-- **界面细节**：将「爆闪参数设置」与「热管理 · 冷却液回路」两个高级折叠面板改为默认收起，车控页更紧凑；四份 HTML 100% 同步。
+- **Apple HIG + Liquid Glass 视觉重构与自动深浅色切换**：App 与中英文网页后台统一采用 iOS / Apple HIG 视觉层级（仅顶栏、悬浮底栏、抽屉、弹窗与 Toast 等悬浮功能层使用 Liquid Glass 磨砂，内容卡片保持高对比实底），完整自动跟随系统浅色/深色外观（`prefers-color-scheme: dark`，正文与强调色对比度均达 WCAG AA ≥ 4.5:1），并补齐减弱动态效果、降低透明度与增强对比度无障碍适配；将「爆闪参数设置」与「热管理 · 冷却液回路」默认收起，同时新增 `tools/update_readme_screenshots.py` 一键刷新 README 预览截图。
 
 ### 近期重要版本能力（v3.1.4 – v3.1.6）
 
@@ -158,14 +158,19 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 
 ## 3. 核心架构与稳定性机制
 
-### 3.1 蓝牙 + Wi-Fi 智能双通道
+### 3.1 CAN-First 冷启动与蓝牙 + Wi-Fi 智能双通道
 
 ```text
-                       ┌── Wi-Fi 直连可达 (HTTP, 高速) ────► 板子 Web Server (:80)
+冷上电 (0 ms) ──► 仅加载 2 项核心 NVS ──► 3 路 CAN + 0x331 (prio 4) 秒级抢占总线
+                                               │
+                                               ├──► 冷启动前 30 s BLE 快广播 (40–60 ms) → 自动降频 (160–200 ms)
+                                               └──► Wi-Fi 热点延迟启动 (默认 15 s 可配) 或 BLE 指令按需唤醒
+
+                       ┌── Wi-Fi 直连可达 (HTTP, 高速) ────► 板子 Web Server (:80, 4 KB 节拍下发)
 手机 App (ble-shim.js) ┤
-                       └── Wi-Fi 不可达 / 超时毫秒回退 ───► PCAN GATT 蓝牙隧道 ──► 127.0.0.1:80
-                                      ▲
-                                      │ 板子每秒监测 AP/STA IP 变化
+                       └── Wi-Fi 未唤醒 / 超时毫秒回退 ───► PCAN GATT 蓝牙隧道 ──► 127.0.0.1:80
+                                      ▲                      (可发 wifi wake 按需拉起热点)
+                                      │ 板子监测 AP/STA IP 变化 + 2.5 s 幽灵连接自愈
                                       │ 经 RSP Notify 推送 "ip ap=... sta=..."
                                       └──────────────────────── p4_ble_bridge.h
 ```
@@ -240,7 +245,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 修改 `apps/app_ui.html`，并同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`（四份 HTML 应保持一致）。
 2. 生成仓库根目录热更新包 `p4-ui-update.json`（`--version` 需严格大于手机当前界面版本号，`--min-shell` 不低于所需原生壳版本）：
    ```bash
-   python tools/make_ui_update.py --version 30190 --min-shell 21 --log "v3.1.9 正式版：极速冷启动、P 挡折叠后视镜、Wi-Fi 延迟启动与 BLE 唤醒、电机定子温度遥测"
+   python tools/make_ui_update.py --version 30200 --min-shell 21 --log "Apple HIG + Liquid Glass 视觉重构与自动深浅色切换（仅界面热更新）"
    ```
 3. 将 `p4-ui-update.json` 推送至仓库（App 启动自动静默拉取），或直接发送到手机在 `设备 → App 与界面热更新 → 从本地文件导入 JSON 界面` 导入生效；仅在修改原生壳代码（`MainActivity.java` / `BridgeViewController.swift`）、默认热更新地址或 App 版本号时才需重新打包 APK / IPA。
 4. Android / iOS 原生壳发布包由 GitHub Actions（`.github/workflows/build-apps.yml`）在推送 `apps/**` 后自动构建；固件与 App 同步更新时应将 `ota/manifest.json`、`app-update.json`、`version.json` 与 `p4-ui-update.json` 一并更新并归档到 Release。
@@ -304,7 +309,7 @@ P4CAN-Fusion/
 │   ├── ios/                       # iOS 原生壳（Shell 22）与 ble-shim.js
 │   └── README.md                  # 手机端架构、原生桥与构建细则
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与 OTA 包
-├── p4-ui-update.json              # App 界面在线热更新包（v30190, minShell=21）
+├── p4-ui-update.json              # App 界面在线热更新包（v30200, minShell=21）
 ├── app-update.json                # App 原生壳版本检查清单（v3.1.9）
 ├── version.json                   # 统一版本元信息（3.1.9 / 30190 / Shell 22）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图

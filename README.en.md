@@ -21,6 +21,7 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Wi-Fi deferred AP boot + BLE on-demand wake**: `bootDelaySec` (default 15 s, 0–60 s) defers SoftAP start to let `0x331` win the bus; BLE supports `wifi wake` / `wifi sleep` commands and `/api/wifi/sleep?wake=1`; 30 s fast advertising (40–60 ms) on cold boot then automatic downshift to 160–200 ms.
 - **Cold-boot NVS write protection (`board_diag.h`)**: normal `POWERON`/`DEEPSLEEP` boot logs stay in RAM only; only abnormal resets archive to NVS, preventing Flash wear and write corruption on glovebox power cycling.
 - **Motor stator telemetry**: read-only `0x376 / 0x315` front/rear motor stator temperature and `0x2E5 / 0x266` stator heating power in `/api/vehicle/status` and the Car tab.
+- **Apple HIG + Liquid Glass UI & automatic Light/Dark mode**: unified iOS-style layout across App and web console with Liquid Glass restricted to floating navigation/modal chrome, automatic system appearance switching (`prefers-color-scheme: dark`, WCAG AA ≥ 4.5:1 contrast), and full accessibility support (`prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast`). Added `tools/update_readme_screenshots.py` to refresh README screenshots in one command.
 
 ## v3.1.8 firmware highlights
 
@@ -86,7 +87,7 @@ Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30190 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30200 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

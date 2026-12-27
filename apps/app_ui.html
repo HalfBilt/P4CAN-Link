@@ -3,9 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" id="metaThemeColor" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>P4CAN Link</title>
+<script>
+(function(){
+  var KEY='p4can_theme',mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null,mode='system';
+  try{var s=localStorage.getItem(KEY);if(s==='system'||s==='light'||s==='dark')mode=s;}catch(e){}
+  function apply(){
+    var dark=mode==='dark'||(mode==='system'&&!!(mq&&mq.matches));
+    document.documentElement.dataset.theme=dark?'dark':'light';
+    document.documentElement.dataset.themeMode=mode;
+    var m=document.getElementById('metaThemeColor');if(m)m.content=dark?'#000000':'#f2f2f7';
+    var seg=document.getElementById('appThemeSeg');
+    if(seg){seg.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b.dataset.themeMode===mode);});}
+    var desc=document.getElementById('appThemeDesc');
+    if(desc)desc.textContent=mode==='system'?'跟随系统设置（当前：'+(dark?'深色':'浅色')+'）':(mode==='dark'?'始终使用深色外观':'始终使用浅色外观');
+  }
+  window.p4AppTheme={get mode(){return mode;},refresh:apply,setMode:function(next){if(next!=='system'&&next!=='light'&&next!=='dark')return;mode=next;try{localStorage.setItem(KEY,mode);}catch(e){}apply();}};
+  apply();
+  if(mq){if(mq.addEventListener)mq.addEventListener('change',function(){if(mode==='system')apply();});else if(mq.addListener)mq.addListener(function(){if(mode==='system')apply();});}
+  document.addEventListener('DOMContentLoaded',function(){
+    apply();
+    var seg=document.getElementById('appThemeSeg');
+    if(seg)seg.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button[data-theme-mode]'):null;if(b)window.p4AppTheme.setMode(b.dataset.themeMode);});
+  });
+})();
+</script>
 <style>
 :root{
   --bg:#f2f2f7;--card:#ffffff;--surface:rgba(118,118,128,.12);--ink:#1c1c1e;--muted:#6e6e73;--muted2:#aeaeb2;
@@ -683,6 +707,262 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
 .quick-pair .btn{min-height:46px;border-radius:13px;font-weight:650;justify-content:center}
 .quick-pair .btn svg{width:17px;height:17px;flex:0 0 auto}
 .btn-inline-wake{padding:5px 11px;min-height:30px;font-size:12px;border-radius:999px;flex:0 0 auto}
+
+/* ═══ Apple HIG + Liquid Glass Design System Polish ═══ */
+:root{
+  --bg:#f2f2f7;--card:#ffffff;--surface:rgba(118,118,128,.12);--field:rgba(118,118,128,.08);
+  --blue:#0066d6;--blue-soft:rgba(0,102,214,.12);
+  --green:#34c759;--green-deep:#248a3d;--amber:#c96a00;--red:#d70015;--purple:#af52de;
+  --ink:#1c1c1e;--muted:#6c6c70;--muted2:#6c6c70;
+  --line:rgba(60,60,67,.12);--line2:rgba(60,60,67,.09);
+  --glass-bg:rgba(255,255,255,.72);--glass-border:rgba(255,255,255,.82);
+  --glass-shadow:0 12px 36px rgba(15,23,42,.12),0 2px 6px rgba(15,23,42,.05),inset 0 1px 0 rgba(255,255,255,.94),inset 0 -0.5px 0 rgba(0,0,0,.05);
+  --card-shadow:0 1px 2px rgba(0,0,0,.03),0 8px 24px rgba(15,23,42,.04);
+  --spring:cubic-bezier(.22,1,.36,1);
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+/* Liquid Glass Sticky Top Status Bar (Floating Functional Layer Only) */
+.conn-bar{
+  background:rgba(242,242,247,.76)!important;
+  backdrop-filter:saturate(200%) blur(24px)!important;-webkit-backdrop-filter:saturate(200%) blur(24px)!important;
+  border-bottom:.5px solid rgba(60,60,67,.14)!important;
+  box-shadow:inset 0 -0.5px 0 rgba(255,255,255,.55);
+}
+.conn-bar button{
+  min-height:32px;padding:0 13px;border-radius:999px;
+  background:rgba(255,255,255,.84);border:.5px solid rgba(60,60,67,.14);
+  box-shadow:0 1px 3px rgba(0,0,0,.05),inset 0 1px 0 rgba(255,255,255,.9);
+  font-weight:600;transition:transform .16s var(--spring),background .16s ease;
+}
+.conn-bar button:active{transform:scale(.95);background:#fff}
+/* Elevated Content Layer Cards (Solid Surfaces — No Blur in Content Layer) */
+.page .card,.sheet-body .card{
+  background:var(--card)!important;
+  border:.5px solid rgba(60,60,67,.09)!important;
+  border-radius:22px!important;
+  box-shadow:var(--card-shadow)!important;
+}
+.page .sec-head{
+  font-size:13px;font-weight:600;letter-spacing:-.005em;color:var(--muted);
+  padding-left:6px;padding-right:6px;
+}
+.page-title{letter-spacing:-.035em;font-weight:700}
+/* Hairline Inset Dividers & Clean Row Press States */
+.row,.list-item,.export-row,.boot-row,.log-row,.diag-detail-kv{border-top-width:.5px!important;border-color:var(--line2)!important}
+.row{min-height:52px;transition:background .15s ease}
+.row.tap:active,.list-item:active{background:rgba(118,118,128,.08)!important}
+.row-title{font-size:15px;font-weight:600;letter-spacing:-.015em;color:var(--ink)}
+.row-sub{font-size:12.5px;color:var(--muted);line-height:1.42}
+/* Unified Secondary Fill Tiles (Concentric Radius & Tabular Numerals, Solid) */
+.stat-cell,.ap-live-cell,.diag-cell,.comfort-seat,.dev-bus{
+  background:var(--field)!important;
+  border:.5px solid rgba(60,60,67,.08)!important;
+  border-radius:14px!important;
+  font-variant-numeric:tabular-nums;
+  transition:transform .16s var(--spring),background .16s ease,border-color .16s ease;
+}
+.dev-hero .dev-bus{
+  background:#ffffff!important;
+  border:.5px solid rgba(60,60,67,.10)!important;
+  box-shadow:0 2px 8px rgba(15,23,42,.04)!important;
+}
+.stat-cell .k,.ap-live-cell .k,.diag-cell .k,.dev-bus .s{font-size:11px;color:var(--muted)}
+.stat-cell .v,.ap-live-cell .v,.diag-cell .v,.dev-cell .v{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.comfort-seat{min-height:44px!important}
+.comfort-seat.on{background:var(--blue-soft)!important;color:var(--blue)!important;border-color:rgba(0,102,214,.32)!important}
+/* Hero Card Surfaces (Clean Solid Depth — No Blur in Content Layer) */
+.conn-hero{
+  border-radius:24px!important;
+  border:.5px solid rgba(255,255,255,.24);
+  box-shadow:0 12px 30px rgba(0,102,214,.24)!important;
+}
+.conn-ch-card{
+  background:rgba(255,255,255,.16)!important;
+  border:.5px solid rgba(255,255,255,.28)!important;border-radius:16px!important;
+}
+/* Apple HIG Controls: 44pt Touch Targets, WCAG AA Semantic Colors & Spring Feedback */
+.btn,.quick-pair .btn,.jog-btn{
+  min-height:44px;border-radius:14px;font-weight:600;letter-spacing:-.01em;
+  transition:transform .16s var(--spring),background .16s ease,box-shadow .16s ease,opacity .16s ease;
+}
+.btn:active,.quick-pair .btn:active,.jog-btn:active{transform:scale(.97)}
+.btn.primary{background:var(--blue)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 16px rgba(0,102,214,.24),inset 0 1px 0 rgba(255,255,255,.24)}
+.btn.danger{background:var(--red)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 16px rgba(215,0,21,.22),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn.mini,.btn-inline-wake{min-height:34px;border-radius:999px;font-size:12.5px}
+.wifi-net-row,.ble-device{min-height:54px;border-radius:16px!important;border:.5px solid var(--line)!important;transition:transform .16s var(--spring),background .15s ease}
+.wifi-net-row:active,.ble-device:active{transform:scale(.98)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* iOS Segmented Controls & Subtabs */
+.seg,.subtabs,.cat-tabs{
+  background:rgba(118,118,128,.12)!important;border-radius:14px!important;padding:3px!important;border:0!important;
+}
+.seg button,.subtabs button,.cat-tabs button{
+  min-height:36px;border-radius:11px!important;font-weight:600;letter-spacing:-.01em;
+  transition:background .2s var(--spring),color .2s ease,box-shadow .2s ease,transform .14s var(--spring);
+}
+.seg button.on,.subtabs button.active,.cat-tabs button.active{
+  background:#fff!important;color:var(--ink)!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.08),0 .5px 1px rgba(0,0,0,.04)!important;
+}
+/* Floating Liquid Glass Bottom Tabbar (Floating Functional Layer Only) */
+.tabbar{
+  background:var(--glass-bg)!important;
+  backdrop-filter:saturate(220%) blur(32px)!important;-webkit-backdrop-filter:saturate(220%) blur(32px)!important;
+  border:.5px solid var(--glass-border)!important;
+  border-radius:28px!important;padding:5px!important;gap:2px;
+  box-shadow:var(--glass-shadow)!important;
+}
+.tab{
+  min-height:46px;padding:6px 4px;border-radius:22px!important;
+  color:var(--muted);font-size:11px;font-weight:600;letter-spacing:-.01em;
+  transition:color .2s var(--spring),background .22s var(--spring),transform .16s var(--spring),box-shadow .2s ease;
+}
+.tab:active{transform:scale(.93)}
+.tab.active{
+  color:var(--blue)!important;font-weight:700;
+  background:rgba(0,102,214,.12)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72);
+}
+/* Liquid Glass Sheets, Alerts & Toast */
+.sheet-mask,.confirm-mask{background:rgba(0,0,0,.32)!important;backdrop-filter:blur(6px)!important;-webkit-backdrop-filter:blur(6px)!important}
+.sheet{
+  background:rgba(242,242,247,.90)!important;
+  backdrop-filter:saturate(200%) blur(30px)!important;-webkit-backdrop-filter:saturate(200%) blur(30px)!important;
+  border-top:.5px solid rgba(255,255,255,.88);
+  border-radius:28px 28px 0 0!important;
+  box-shadow:0 -14px 44px rgba(15,23,42,.18),inset 0 1px 0 rgba(255,255,255,.85)!important;
+}
+.sheet-head:before{background:rgba(60,60,67,.24)!important;width:40px;height:5px}
+.sheet-close{min-height:34px;background:rgba(118,118,128,.14)!important;color:var(--ink)!important}
+.confirm-box{
+  background:rgba(255,255,255,.88)!important;
+  backdrop-filter:saturate(200%) blur(28px)!important;-webkit-backdrop-filter:saturate(200%) blur(28px)!important;
+  border:.5px solid rgba(255,255,255,.9);border-radius:26px!important;
+  box-shadow:0 24px 64px rgba(15,23,42,.24),inset 0 1px 0 rgba(255,255,255,.95)!important;
+}
+.toast{
+  background:rgba(28,28,30,.86)!important;
+  backdrop-filter:saturate(180%) blur(20px)!important;-webkit-backdrop-filter:saturate(180%) blur(20px)!important;
+  border:.5px solid rgba(255,255,255,.16);
+  box-shadow:0 12px 32px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
+.toast.bad{background:rgba(215,0,21,.94)!important}
+/* Accessibility: Reduced Motion, Reduced Transparency & Increased Contrast */
+@media (prefers-reduced-motion:reduce){
+  .tab,.btn,.quick-pair .btn,.jog-btn,.stat-cell,.wifi-net-row,.ble-device,.sheet{transition:none!important;animation:none!important}
+}
+@media (prefers-reduced-transparency:reduce){
+  .conn-bar,.tabbar,.sheet,.confirm-box,.toast,.sheet-mask,.confirm-mask{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .conn-bar{background:#f2f2f7!important}
+  .tabbar,.confirm-box{background:#ffffff!important;border-color:rgba(60,60,67,.22)!important}
+  .sheet{background:#f2f2f7!important}
+  .toast{background:#1c1c1e!important}
+}
+@media (prefers-contrast:more){
+  :root{--muted:#48484a;--muted2:#48484a;--line:rgba(28,28,30,.28);--line2:rgba(28,28,30,.22);--blue:#0040dd;--red:#b00012}
+  .page .card,.sheet-body .card,.tabbar,.conn-bar{border-width:1px!important;border-color:rgba(28,28,30,.28)!important}
+}
+/* Dark Mode (Auto System + Manual Light/Dark via html[data-theme="dark"] · WCAG AA >= 4.5:1) */
+:root{color-scheme:light}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#000000;--card:#1c1c1e;--surface:rgba(118,118,128,.24);
+  --ink:#f5f5f7;--muted:#98989f;--muted2:#98989f;
+  --line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.09);
+  --blue:#409cff;--blue-hi:#0a84ff;--blue-soft:rgba(64,156,255,.16);
+  --green:#30d158;--green-deep:#30d158;--amber:#ff9f0a;--red:#ff6961;--purple:#bf5af2;
+  --field:#2c2c2e;--shadow:0 2px 10px rgba(0,0,0,.42);
+}
+html[data-theme="dark"] body{background:var(--bg)!important;color:var(--ink)!important}
+/* Liquid Glass floating chrome in dark mode */
+html[data-theme="dark"] .conn-bar{background:rgba(28,28,30,.78)!important;border-bottom:.5px solid rgba(255,255,255,.12)!important;box-shadow:0 1px 0 rgba(0,0,0,.35)!important;color:var(--ink)!important}
+html[data-theme="dark"] .conn-bar.mode-off{background:rgba(215,0,21,.92)!important;color:#fff!important;border-bottom-color:rgba(255,255,255,.16)!important}
+html[data-theme="dark"] .conn-bar button{background:rgba(255,255,255,.12)!important;color:var(--ink)!important;border-color:rgba(255,255,255,.14)!important}
+html[data-theme="dark"] .conn-bar.mode-off button{background:rgba(255,255,255,.2)!important;color:#fff!important}
+html[data-theme="dark"] .tabbar{background:rgba(28,28,30,.82)!important;border:.5px solid rgba(255,255,255,.16)!important;box-shadow:0 12px 36px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14)!important}
+html[data-theme="dark"] .tab{color:#98989f!important}
+html[data-theme="dark"] .tab.active{color:var(--blue)!important;background:rgba(64,156,255,.18)!important}
+html[data-theme="dark"] .sheet{background:rgba(28,28,30,.92)!important;border-top:.5px solid rgba(255,255,255,.16)!important;box-shadow:0 -16px 48px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.14)!important}
+html[data-theme="dark"] .sheet-head:before{background:rgba(255,255,255,.28)!important}
+html[data-theme="dark"] .sheet-title{color:var(--ink)!important}
+html[data-theme="dark"] .sheet-close{background:rgba(118,118,128,.28)!important;color:var(--ink)!important}
+html[data-theme="dark"] .confirm-box{background:rgba(28,28,30,.92)!important;border:.5px solid rgba(255,255,255,.16)!important;box-shadow:0 24px 64px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.14)!important;color:var(--ink)!important}
+html[data-theme="dark"] .confirm-title{color:var(--ink)!important}
+html[data-theme="dark"] .confirm-msg{color:#98989f!important}
+html[data-theme="dark"] .toast{background:rgba(44,44,46,.94)!important;color:#f5f5f7!important;border:.5px solid rgba(255,255,255,.16)!important}
+html[data-theme="dark"] .toast.bad{background:rgba(215,0,21,.95)!important;color:#fff!important}
+/* Typography: override every light-mode hardcoded dark ink (#111827 / #64748b / #7b8494) */
+html[data-theme="dark"] .page .page-title,html[data-theme="dark"] .page .card-title,html[data-theme="dark"] .page .sec-title,html[data-theme="dark"] .page .row-title,html[data-theme="dark"] #page-control .act-title,html[data-theme="dark"] #page-car .batt-stat .v,html[data-theme="dark"] #page-car .tpms-stage .tire .v,html[data-theme="dark"] #page-car .telem-v,html[data-theme="dark"] .power-big,html[data-theme="dark"] .power-cell .v,html[data-theme="dark"] .dev-hero,html[data-theme="dark"] .dev-hero-name,html[data-theme="dark"] .dev-bus .r,html[data-theme="dark"] .stat-cell .v,html[data-theme="dark"] .ap-live-cell .v,html[data-theme="dark"] .model-name,html[data-theme="dark"] .ble-hero-title,html[data-theme="dark"] .ble-device-name,html[data-theme="dark"] .wifi-net-ssid,html[data-theme="dark"] .list-item{color:#f5f5f7!important}
+html[data-theme="dark"] .page-sub,html[data-theme="dark"] .page .card-sub,html[data-theme="dark"] .page .sec-note,html[data-theme="dark"] .page .row-sub,html[data-theme="dark"] .page .row-val,html[data-theme="dark"] .page .status-line,html[data-theme="dark"] #page-control .act-sub,html[data-theme="dark"] #page-control .jog-label,html[data-theme="dark"] #page-car .batt-stat .k,html[data-theme="dark"] #page-car .tpms-stage .tire .k,html[data-theme="dark"] #page-car .tpms-stage .tire .t,html[data-theme="dark"] #page-car .tpms-stage .tire .pos,html[data-theme="dark"] #page-car .telem-k,html[data-theme="dark"] .power-big small,html[data-theme="dark"] .power-k,html[data-theme="dark"] .power-cell .k,html[data-theme="dark"] .power-foot,html[data-theme="dark"] .dev-hero-state,html[data-theme="dark"] .dev-bus .n,html[data-theme="dark"] .dev-bus .s,html[data-theme="dark"] .dev-bus .bus-io,html[data-theme="dark"] .dev-fw,html[data-theme="dark"] .ap-live-hint,html[data-theme="dark"] .ap-live-cell .k,html[data-theme="dark"] .stat-cell .k,html[data-theme="dark"] .dev-fold[open] .dev-fold-arrow{color:#98989f!important}
+html[data-theme="dark"] .page .row-val.blue,html[data-theme="dark"] .ap-live-cell .v.blue,html[data-theme="dark"] .cap-id{color:#409cff!important}
+html[data-theme="dark"] .ap-live-cell .v.ok,html[data-theme="dark"] .stat-cell .v.ok{color:#30d158!important}
+html[data-theme="dark"] .ap-live-cell .v.warn,html[data-theme="dark"] .stat-cell .v.warn,html[data-theme="dark"] .status-line.warn,html[data-theme="dark"] .tire.low .v{color:#ff9f0a!important}
+html[data-theme="dark"] .ap-live-cell .v.off,html[data-theme="dark"] .stat-cell .v.off{color:#8e8e93!important}
+/* Content surfaces (elevated dark grays, no glass blur) */
+html[data-theme="dark"] .page .card,html[data-theme="dark"] .sheet-body .card{background:var(--card)!important;border:.5px solid rgba(255,255,255,.10)!important;box-shadow:0 2px 10px rgba(0,0,0,.36)!important;color:var(--ink)!important}
+html[data-theme="dark"] .my-showcase{background:linear-gradient(180deg,#1c1c1e 0%,#141416 100%)!important;border:.5px solid rgba(255,255,255,.10)!important}
+html[data-theme="dark"] .my-floor-shadow{background:radial-gradient(ellipse at center,rgba(0,0,0,.65) 0%,rgba(0,0,0,0) 70%)!important}
+html[data-theme="dark"] .ble-pill{background:rgba(44,44,46,.92)!important;color:var(--ink)!important;border:.5px solid rgba(255,255,255,.12)!important}
+html[data-theme="dark"] .my-energy,html[data-theme="dark"] .my-dock-cell,html[data-theme="dark"] .qa-item,html[data-theme="dark"] .dev-cell,html[data-theme="dark"] .stat-cell,html[data-theme="dark"] .ap-live-cell,html[data-theme="dark"] .list-box,html[data-theme="dark"] #page-control .jog-box,html[data-theme="dark"] #page-car .tpms-stage .tire,html[data-theme="dark"] #page-car .telem-tile,html[data-theme="dark"] .comfort-seat{background:#2c2c2e!important;border-color:rgba(255,255,255,.09)!important;color:#f5f5f7!important}
+html[data-theme="dark"] .comfort-seat.on{background:rgba(64,156,255,.20)!important;color:#409cff!important;border-color:rgba(64,156,255,.42)!important}
+html[data-theme="dark"] #page-control .act-card{background:#1c1c1e!important;border-color:rgba(255,255,255,.10)!important}
+html[data-theme="dark"] #page-control .act-card.amber{background:linear-gradient(155deg,#2b2416 0%,#221c12 100%)!important;border-color:rgba(255,159,10,.30)!important}
+html[data-theme="dark"] #page-control .act-card.red{background:linear-gradient(155deg,#2c191a 0%,#221415 100%)!important;border-color:rgba(255,105,97,.30)!important}
+html[data-theme="dark"] #page-control .seat-hero,html[data-theme="dark"] #page-car .batt-hero{background:linear-gradient(160deg,#1c1c1e 0%,#18202c 100%)!important;border-color:rgba(255,255,255,.10)!important}
+html[data-theme="dark"] .seat-illus{background:linear-gradient(145deg,rgba(64,156,255,.24),rgba(10,132,255,.12))!important;color:#409cff!important}
+html[data-theme="dark"] #page-car .tpms-stage .tire.low{background:rgba(255,69,58,.16)!important;border-color:rgba(255,105,97,.38)!important}
+html[data-theme="dark"] .tire.low .pos{background:rgba(255,159,10,.20)!important;color:#ff9f0a!important}
+html[data-theme="dark"] .batt-bar-track{background:rgba(255,255,255,.12)!important}
+html[data-theme="dark"] .banner{background:#1c1c1e!important;border:.5px solid rgba(255,255,255,.10)!important;color:var(--ink)!important}
+html[data-theme="dark"] .row.clickable:active,html[data-theme="dark"] .list-item:active,html[data-theme="dark"] .wifi-net-row:active,html[data-theme="dark"] .ble-device:active{background:rgba(255,255,255,.08)!important}
+html[data-theme="dark"] .dev-hero{background:linear-gradient(135deg,#1c2638 0%,#1c1c1e 100%)!important;border:.5px solid rgba(64,156,255,.22)!important}
+html[data-theme="dark"] .dev-hero .dev-bus{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.10)!important;color:#f5f5f7!important}
+html[data-theme="dark"] .dev-fw{background:transparent!important;border-top-color:rgba(255,255,255,.10)!important}
+html[data-theme="dark"] .dev-ble-pill{background:rgba(64,156,255,.18)!important;color:#409cff!important;border-color:rgba(64,156,255,.32)!important}
+/* Category pills & segmented controls */
+html[data-theme="dark"] #catPills button,html[data-theme="dark"] #autoPills button,html[data-theme="dark"] #carPills button{background:#1c1c1e!important;border:.5px solid rgba(255,255,255,.12)!important;color:#98989f!important;box-shadow:none!important}
+html[data-theme="dark"] #catPills button.on,html[data-theme="dark"] #autoPills button.on,html[data-theme="dark"] #carPills button.on{background:linear-gradient(135deg,#0a84ff 0%,#0066d6 100%)!important;color:#ffffff!important;border-color:transparent!important}
+html[data-theme="dark"] .seg,html[data-theme="dark"] .subtabs,html[data-theme="dark"] .cat-tabs,html[data-theme="dark"] .card .seg,html[data-theme="dark"] .adv-fold .seg,html[data-theme="dark"] .seat-hero .seg{background:rgba(118,118,128,.24)!important}
+html[data-theme="dark"] .seg button,html[data-theme="dark"] .subtabs button,html[data-theme="dark"] .cat-tabs button,html[data-theme="dark"] .card .seg button,html[data-theme="dark"] .adv-fold .seg button,html[data-theme="dark"] .seat-hero .seg button{color:#98989f!important}
+html[data-theme="dark"] .seg button.on,html[data-theme="dark"] .subtabs button.active,html[data-theme="dark"] .cat-tabs button.active,html[data-theme="dark"] .card .seg button.on,html[data-theme="dark"] .adv-fold .seg button.on,html[data-theme="dark"] .seat-hero .seg button.on{background:#3a3a3c!important;color:#ffffff!important;box-shadow:0 2px 6px rgba(0,0,0,.38)!important}
+/* Pills, badges & icon tiles */
+html[data-theme="dark"] .power-pill,html[data-theme="dark"] .ap-live-pill,html[data-theme="dark"] .ap-pill,html[data-theme="dark"] .chip{background:#2c2c2e!important;color:#d1d1d6!important}
+html[data-theme="dark"] .power-pill.chg,html[data-theme="dark"] .ap-live-pill.on,html[data-theme="dark"] .ap-pill.ok,html[data-theme="dark"] .bus-err.ok,html[data-theme="dark"] .tag.ok,html[data-theme="dark"] .seat-pill.ok,html[data-theme="dark"] .ota-chan-pill.wifi{background:rgba(48,209,88,.18)!important;color:#30d158!important;border-color:rgba(48,209,88,.34)!important}
+html[data-theme="dark"] .power-pill.drv,html[data-theme="dark"] .ap-live-pill.alc,html[data-theme="dark"] .ota-chan-pill.ble{background:rgba(64,156,255,.18)!important;color:#409cff!important}
+html[data-theme="dark"] .ap-live-pill.warn,html[data-theme="dark"] .ap-pill.warn,html[data-theme="dark"] .bus-err.warn,html[data-theme="dark"] .tag.warn,html[data-theme="dark"] .seat-pill.warn,html[data-theme="dark"] .chip.on{background:rgba(255,159,10,.20)!important;color:#ff9f0a!important;border-color:rgba(255,159,10,.36)!important}
+html[data-theme="dark"] .ap-pill.danger,html[data-theme="dark"] .bus-err.bad,html[data-theme="dark"] .tag.bad,html[data-theme="dark"] .ota-chan-pill.off{background:rgba(255,105,97,.18)!important;color:#ff6961!important;border-color:rgba(255,105,97,.36)!important}
+html[data-theme="dark"] .icon-tile.blue{background:rgba(64,156,255,.18)!important;color:#409cff!important}
+html[data-theme="dark"] .icon-tile.amber{background:rgba(255,159,10,.18)!important;color:#ff9f0a!important}
+html[data-theme="dark"] .icon-tile.red{background:rgba(255,105,97,.18)!important;color:#ff6961!important}
+html[data-theme="dark"] .icon-tile.purple{background:rgba(191,90,242,.20)!important;color:#d084ff!important}
+html[data-theme="dark"] .icon-tile.teal{background:rgba(48,209,88,.18)!important;color:#30d158!important}
+html[data-theme="dark"] .icon-tile.slate{background:rgba(142,142,147,.22)!important;color:#d1d1d6!important}
+html[data-theme="dark"] .ble-connected-card{background:linear-gradient(135deg,rgba(48,209,88,.16),#1c1c1e)!important;border-color:rgba(48,209,88,.30)!important}
+html[data-theme="dark"] .ble-connected-card .icon{background:rgba(48,209,88,.22)!important;color:#30d158!important}
+html[data-theme="dark"] .ble-radar-core,html[data-theme="dark"] .ble-device-icon{background:rgba(64,156,255,.16)!important;color:#409cff!important}
+html[data-theme="dark"] .ble-radar.connected .ble-radar-core{background:rgba(48,209,88,.18)!important;color:#30d158!important}
+html[data-theme="dark"] .jog-btn{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.14)!important;box-shadow:0 2px 0 rgba(0,0,0,.4)!important}
+html[data-theme="dark"] .btn,html[data-theme="dark"] #page-car .btn.sm.ghost{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.14)!important}
+html[data-theme="dark"] .btn.primary,html[data-theme="dark"] .btn.ok{background:#0066d6!important;color:#ffffff!important;border-color:transparent!important}
+html[data-theme="dark"] .btn.danger{background:#d70015!important;color:#ffffff!important;border-color:transparent!important}
+html[data-theme="dark"] .connect-hero-btns .btn.solid{background:#ffffff!important;color:#0066d6!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.16)!important}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#98989f!important}
+html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;border-color:rgba(255,159,10,.36)!important;color:#ffd180!important}
+@media (prefers-reduced-transparency:reduce){
+  html[data-theme="dark"] .conn-bar,html[data-theme="dark"] .sheet{background:#1c1c1e!important}
+  html[data-theme="dark"] .tabbar,html[data-theme="dark"] .confirm-box{background:#2c2c2e!important;border-color:rgba(255,255,255,.22)!important}
+  html[data-theme="dark"] .toast{background:#3a3a3c!important}
+}
+@media (prefers-contrast:more){
+  html[data-theme="dark"]{--muted:#d1d1d6;--muted2:#d1d1d6;--line:rgba(255,255,255,.32);--line2:rgba(255,255,255,.26);--blue:#70b8ff;--red:#ff8a80}
+  html[data-theme="dark"] .page .card,html[data-theme="dark"] .sheet-body .card,html[data-theme="dark"] .tabbar,html[data-theme="dark"] .conn-bar{border-width:1px!important;border-color:rgba(255,255,255,.32)!important}
+}
 </style>
 </head>
 <body>
@@ -1319,6 +1599,18 @@ body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fi
       <summary>启动记录（最近 10 次，最新在前）</summary>
       <div id="devBootLog"><div class="boot-row"><span class="r">暂无记录</span></div></div>
     </details>
+  </div>
+
+  <div class="sec-head"><div class="sec-title">外观与显示</div><span class="sec-note" id="appThemeDesc">跟随系统设置</span></div>
+  <div class="card">
+    <div class="card-pad" style="padding-bottom:14px">
+      <div class="row-title" style="margin-bottom:8px">深浅色模式</div>
+      <div class="seg" id="appThemeSeg">
+        <button type="button" data-theme-mode="system" class="on">跟随系统</button>
+        <button type="button" data-theme-mode="light">浅色</button>
+        <button type="button" data-theme-mode="dark">深色</button>
+      </div>
+    </div>
   </div>
 
   <div class="sec-head"><div class="sec-title">关于与开源</div><span class="sec-note">GPL-3.0</span></div>
@@ -4876,6 +5168,7 @@ async function init() {
     S.autoStatus = { ap: true, apv: true, apd: 3, tq: 42, ho: 2, nagOn: true, r79s: 'ACTIVE', r79ok: 12, r79f: 0, r79a: 1200,
       sx: true, sxa: true, sxp: 2, sxc: 2, alc: false,
       buses: [{ name: 'BODY', online: true, ready: true, ageMs: 96 }, { name: 'CHASSIS', online: true, ready: true, ageMs: 180 }, { name: 'PARTY', online: true, ready: true, ageMs: 340 }] };
+    if (params.has('shot')) $('demoBadge').hidden = true;
   }
   document.addEventListener('click', (ev) => {
     const t = ev.target && ev.target.closest ? ev.target : null;
@@ -4915,6 +5208,12 @@ async function init() {
       else setTimeout(() => { if (!S.native.connected && !wifiReachable() && S.sheet !== 'conn') openConnSheet(false); }, 450);
     }
   } else { refresh(true); }
+  if (S.demo) {
+    const initTab = params.get('tab');
+    if (initTab) switchTab(initTab);
+    const initDetail = params.get('detail');
+    if (initDetail) setTimeout(() => openDetail(initDetail), 120);
+  }
   setInterval(() => { refresh(false); }, STATE_POLL_MS);
   setInterval(() => { autoUiHotUpdate(true); }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(true); autoUiHotUpdate(true); } });
