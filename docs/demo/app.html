@@ -224,81 +224,74 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .chip.ok{background:#e6f8f1;color:var(--green-deep)}
 .chip.bad{background:#fdeef0;color:var(--red)}
 
-/* power & thermal studio card (Xingheee-inspired high-contrast telemetry) */
-.power-card{position:relative;overflow:hidden;padding:16px;background:linear-gradient(155deg,#111827 0%,#172033 58%,#1e293b 100%);color:#f8fafc;box-shadow:0 12px 28px rgba(15,23,42,.18)}
-.power-card:before{content:"";position:absolute;right:-36px;top:-44px;width:156px;height:156px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.22),rgba(56,189,248,0) 70%);pointer-events:none}
-.power-top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.power-big{font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}
-.power-big small{font-size:14px;font-weight:600;margin-left:3px;color:rgba(248,250,252,.66)}
-.power-k{font-size:12px;color:rgba(226,232,240,.72);font-weight:550;margin-top:4px}
-.power-pill{font-size:11.5px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#e2e8f0;white-space:nowrap}
-.power-pill.chg{background:rgba(16,185,129,.22);color:#6ee7b7}
-.power-pill.drv{background:rgba(59,130,246,.24);color:#93c5fd}
+/* power & thermal studio card (unified luminous light aesthetic matching batt-hero & tire-card) */
+.power-card{position:relative;overflow:hidden;padding:18px 16px 14px;background:linear-gradient(160deg,#ffffff 0%,#f2f7ff 100%);color:var(--ink);border:.5px solid rgba(15,23,42,.06);box-shadow:0 6px 20px rgba(15,23,42,.05)}
+.power-card:before{content:"";position:absolute;right:-36px;top:-44px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(10,132,255,.10),rgba(10,132,255,0) 70%);pointer-events:none}
+.power-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.power-big{font-size:32px;font-weight:800;letter-spacing:-.04em;line-height:1.05;color:#111827;font-variant-numeric:tabular-nums}
+.power-big small{font-size:14px;font-weight:650;margin-left:3px;color:#64748b}
+.power-k{font-size:12px;color:#7b8494;font-weight:550;margin-top:4px}
+.power-pill{font-size:11.5px;font-weight:680;padding:5px 11px;border-radius:999px;background:#eef2f7;color:#475569;white-space:nowrap;flex:0 0 auto}
+.power-pill.chg{background:#e6f8f1;color:#15803d}
+.power-pill.drv{background:#eaf2ff;color:#0071e3}
 .power-grid{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.power-cell{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:10px 8px;text-align:center}
-.power-cell .v{font-size:14.5px;font-weight:750;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.power-cell .k{font-size:10.5px;color:rgba(203,213,225,.72);font-weight:550;margin-top:3px}
-.power-foot{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09);font-size:11.5px;color:rgba(226,232,240,.84)}
+.power-cell{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:14px;padding:10px 8px;text-align:center}
+.power-cell .v{font-size:14px;font-weight:750;color:#111827;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.power-cell .k{font-size:10.5px;color:#7b8494;font-weight:550;margin-top:3px}
+.power-foot{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(15,23,42,.06);font-size:11.5px;color:#64748b}
 .comfort-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 12px}
 .comfort-grid2 .field{padding:0}
 
-/* device page (UI147 vibrant blue hero card) */
-.dev-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#1f7bff 0%,#155de0 58%,#114ac0 100%);color:#fff;border-radius:24px;padding:18px;box-shadow:0 12px 30px rgba(23,107,250,.26)}
-.dev-hero:before{content:"";position:absolute;right:-40px;top:-45px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);pointer-events:none}
+/* device page hero card (unified luminous pearl-sky aesthetic matching Home & Car) */
+.dev-hero{position:relative;overflow:hidden;background:linear-gradient(155deg,#ffffff 0%,#f0f6ff 62%,#e6f1ff 100%);color:#111827;border-radius:22px;padding:18px 16px 15px;border:.5px solid rgba(15,23,42,.06);box-shadow:0 8px 24px rgba(15,23,42,.06);margin-bottom:4px}
+.dev-hero:before{content:"";position:absolute;right:-36px;top:-42px;width:168px;height:168px;border-radius:50%;background:radial-gradient(circle,rgba(10,132,255,.12),rgba(10,132,255,0) 70%);pointer-events:none}
 .dev-hero-top{position:relative;display:flex;align-items:center;gap:12px}
-.dev-hero-icon{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;flex:0 0 auto;color:#fff}
-.dev-hero-icon svg{width:22px;height:22px}
-.dev-hero-name{font-size:19px;font-weight:800;letter-spacing:-.02em;color:#fff}
-.dev-hero-state{font-size:12px;color:rgba(255,255,255,.84);margin-top:2px}
-.dev-ble-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.26);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650;flex:0 0 auto;backdrop-filter:blur(6px)}
-.dev-ble-pill:active{background:rgba(255,255,255,.28)}
+.dev-hero-icon{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#0a84ff,#0071e3);box-shadow:0 4px 12px rgba(0,113,227,.24);display:grid;place-items:center;flex:0 0 auto;color:#fff}
+.dev-hero-icon svg{width:21px;height:21px}
+.dev-hero-name{font-size:18px;font-weight:800;letter-spacing:-.02em;color:#111827}
+.dev-hero-state{font-size:12px;color:#64748b;margin-top:2px;font-weight:550}
+.dev-ble-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.88);color:#0071e3;border:.5px solid rgba(0,113,227,.22);border-radius:999px;padding:6px 13px;font-size:12px;font-weight:680;flex:0 0 auto;box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.dev-ble-pill:active{background:#eaf2ff}
 [hidden]{display:none!important}
 .dev-buses{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.dev-bus{background:var(--field);border:.5px solid rgba(60,60,67,.07);border-radius:14px;padding:10px 6px 9px;text-align:center;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box}
-.dev-bus .n{font-size:10px;color:var(--muted2);font-weight:700;letter-spacing:.03em;white-space:nowrap;line-height:1.2}
-.dev-bus .r{font-size:13px;font-weight:750;margin-top:1px;white-space:nowrap;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
-.dev-bus .s{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;line-height:1.2;max-width:100%;font-weight:600;font-variant-numeric:tabular-nums}
-.dev-bus .bus-io{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:4px;font-size:10px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dev-bus{background:#f4f8fe;border:.5px solid rgba(15,23,42,.055);border-radius:14px;padding:10px 6px 9px;text-align:center;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box}
+.dev-bus .n{font-size:10px;color:#94a3b8;font-weight:700;letter-spacing:.03em;white-space:nowrap;line-height:1.2}
+.dev-bus .r{font-size:13px;font-weight:750;margin-top:1px;white-space:nowrap;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:#111827}
+.dev-bus .s{font-size:10.5px;color:#64748b;margin-top:2px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;line-height:1.2;max-width:100%;font-weight:600;font-variant-numeric:tabular-nums}
+.dev-bus .bus-io{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:4px;font-size:10px;font-weight:600;color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dev-bus .bus-err{margin-top:3px;font-size:9.5px;font-weight:700;padding:1.5px 6px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.dev-bus .bus-err.ok{background:rgba(52,199,89,.12);color:var(--green-deep)}
-.dev-bus .bus-err.warn{background:rgba(255,149,0,.15);color:#c96a00}
-.dev-bus .bus-err.bad{background:rgba(255,59,48,.14);color:var(--red)}
-.dev-hero .dev-bus{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.18);backdrop-filter:blur(6px)}
-.dev-hero .dev-bus .n{color:rgba(255,255,255,.70)}
-.dev-hero .dev-bus .r{color:#fff}
-.dev-hero .dev-bus .s{color:rgba(255,255,255,.90)}
-.dev-hero .dev-bus .bus-io{color:rgba(255,255,255,.80)}
-.dev-hero .dev-bus .bus-err.ok{background:rgba(46,229,141,.20);color:#d8ffe9}
-.dev-hero .dev-bus .bus-err.warn{background:rgba(251,191,36,.26);color:#fff5d6}
-.dev-hero .dev-bus .bus-err.bad{background:rgba(255,59,48,.32);color:#ffe4e2}
-.home-bus-card .dev-buses{margin:0;padding:8px 14px 14px}
+.dev-bus .bus-err.ok{background:#e6f8f1;color:#15803d}
+.dev-bus .bus-err.warn{background:#fff3e0;color:#c96a00}
+.dev-bus .bus-err.bad{background:#fdeef0;color:var(--red)}
+.dev-hero .dev-bus{background:rgba(255,255,255,.84);border-color:rgba(15,23,42,.06);box-shadow:0 2px 8px rgba(15,23,42,.03)}
+.home-bus-card .dev-buses{margin:0;padding:6px 16px 16px}
 .dev-hero #devBuses{margin:14px 0 0}
-.dev-bus .s i{width:7px;height:7px;border-radius:50%;background:#c2cbd8;display:inline-block;flex:0 0 auto}
-.dev-bus .s.on i{background:#2ee58d;box-shadow:0 0 0 3px rgba(46,229,141,.22)}
-.dev-bus .s.wait i{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.22)}
-.dev-fw{position:relative;margin-top:12px;font-size:11.5px;color:rgba(255,255,255,.78);display:flex;justify-content:space-between;gap:8px;font-weight:550}
+.dev-bus .s i{width:7px;height:7px;border-radius:50%;background:#cbd5e1;display:inline-block;flex:0 0 auto}
+.dev-bus .s.on i{background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.20)}
+.dev-bus .s.wait i{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.20)}
+.dev-fw{position:relative;margin-top:12px;padding-top:10px;border-top:1px solid rgba(15,23,42,.06);font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;gap:8px;font-weight:600}
 
-.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;padding:12px 0 4px}
-.ap-live{padding:12px 0 10px;border-bottom:1px solid var(--line)}
-.ap-live-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.ap-live-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--pill-bg);color:var(--sub)}
-.ap-live-pill.on{background:rgba(48,209,88,.14);color:var(--green)}
-.ap-live-pill.alc{background:rgba(10,132,255,.16);color:var(--blue)}
-.ap-live-pill.warn{background:rgba(255,159,10,.16);color:var(--amber)}
-.ap-live-hint{font-size:11.5px;color:var(--sub);text-align:right;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ap-live-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.ap-live-cell{background:var(--pill-bg);border-radius:10px;padding:7px 8px;min-width:0}
-.ap-live-cell .k{font-size:10px;color:var(--muted);margin-bottom:2px}
-.ap-live-cell .v{font-size:12.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ap-live-cell .v.ok{color:var(--green)}.ap-live-cell .v.blue{color:var(--blue)}.ap-live-cell .v.warn{color:var(--amber)}.ap-live-cell .v.off{color:var(--muted)}
-.stat-cell{text-align:center;min-width:0;padding:8px 4px;border-radius:13px;background:var(--field);border:1px solid rgba(19,28,43,.04);transition:background .12s ease,transform .1s ease}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 7px;padding:12px 0 6px}
+.ap-live{padding:14px 0 12px;border-bottom:1px solid rgba(15,23,42,.06)}
+.ap-live-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ap-live-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eef2f7;color:#475569;flex:0 0 auto}
+.ap-live-pill.on{background:#e6f8f1;color:#15803d}
+.ap-live-pill.alc{background:#eaf2ff;color:#0071e3}
+.ap-live-pill.warn{background:#fff3e0;color:#c96a00}
+.ap-live-hint{font-size:11.5px;color:#7b8494;text-align:right;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.ap-live-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.ap-live-cell{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:13px;padding:9px 8px;min-width:0;text-align:center}
+.ap-live-cell .k{font-size:10px;color:#7b8494;font-weight:550;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-live-cell .v{font-size:13px;font-weight:750;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ap-live-cell .v.ok{color:#15803d}.ap-live-cell .v.blue{color:#0071e3}.ap-live-cell .v.warn{color:#d97706}.ap-live-cell .v.off{color:#94a3b8}
+.stat-cell{text-align:center;min-width:0;padding:9px 4px;border-radius:13px;background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);transition:background .12s ease,transform .1s ease}
 .stat-cell.tap{cursor:pointer}
 .stat-cell.tap:active{background:#e4ecf8;transform:scale(.96)}
-.stat-cell .v{font-size:13.5px;font-weight:750;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;color:var(--ink)}
-.stat-cell .k{font-size:10.5px;color:var(--muted);margin-top:2px;font-weight:550}
-.stat-cell .v.ok{color:var(--green-deep)}
+.stat-cell .v{font-size:13px;font-weight:750;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;color:#111827}
+.stat-cell .k{font-size:10.5px;color:#7b8494;margin-top:3px;font-weight:550}
+.stat-cell .v.ok{color:#15803d}
 .stat-cell .v.warn{color:#d97706}
-.stat-cell .v.off{color:var(--muted)}
+.stat-cell .v.off{color:#94a3b8}
 .ota-chan-pill{display:inline-flex;align-items:center;gap:6px;margin:0 16px 10px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:650;background:var(--surface);color:var(--ink)}
 .ota-chan-pill.wifi{background:#eaf2ff;color:var(--blue)}
 .ota-chan-pill.ble{background:#e6f8f1;color:var(--green-deep)}
@@ -352,9 +345,14 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .seat-pill.ok{background:#e6f8f1;color:var(--green-deep)}
 .seat-pill.warn{background:#fff3e0;color:#c96a00}
 .comfort-seats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 16px 14px}
-.comfort-seat{min-height:38px;border-radius:10px;background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:600;border:1px solid transparent;cursor:pointer;transition:background .15s,color .15s}
-.comfort-seat.on{background:var(--blue-soft);color:var(--blue);border-color:rgba(0,122,255,.22)}
+.comfort-seat{min-height:40px;border-radius:12px;background:#f4f8fe;color:#334155;font-size:13px;font-weight:650;border:1px solid rgba(15,23,42,.08);cursor:pointer;transition:background .14s,color .14s,border-color .14s,transform .1s}
+.comfort-seat:active{transform:scale(.97)}
+.comfort-seat.on{background:#eaf2ff;color:#0071e3;border-color:rgba(0,113,227,.36);font-weight:720;box-shadow:0 2px 6px rgba(0,113,227,.12)}
 .comfort-seat:disabled{opacity:.42}
+.dev-fold summary{list-style:none;cursor:pointer}
+.dev-fold summary::-webkit-details-marker{display:none}
+.dev-fold[open] .dev-fold-arrow{color:#64748b}
+.dev-fold-body{border-top:1px solid var(--line2);padding-bottom:6px}
 .seat-axes{padding:6px 16px 10px}
 .seat-axis-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line2);font-size:12.5px}
 .seat-axis-row:first-child{border-top:0}
@@ -543,64 +541,80 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 .telem-k{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
 .telem-v{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.3;word-break:break-word}
 
-/* ══ v3.1.0 车控 / 智驾 / 车况 视觉重构（参考 Xingheee p4can-bluetooth-v4-hybrid） ══ */
-body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fixed}
-.page-sub{font-size:13px;color:#7b8494;font-weight:550;margin:-6px 2px 14px;letter-spacing:.01em}
-#page-control .page-title,#page-auto .page-title,#page-car .page-title{font-size:34px;font-weight:800;letter-spacing:-.045em;padding:8px 2px 4px;color:#111827}
-#page-control .seg,#page-auto .seg,#page-car .seg{background:transparent;padding:0;gap:8px;margin-bottom:14px}
-#page-control .seg button,#page-auto .seg button,#page-car .seg button{min-height:38px;padding:8px 10px;border-radius:999px;background:rgba(255,255,255,.78);border:.5px solid rgba(15,23,42,.06);color:#64748b;font-size:13.5px;font-weight:650;box-shadow:0 2px 8px rgba(15,23,42,.035)}
-#page-control .seg button.on,#page-auto .seg button.on,#page-car .seg button.on{background:linear-gradient(135deg,#0a84ff 0%,#0071e3 100%);color:#fff;box-shadow:0 6px 16px rgba(0,122,255,.28);border-color:transparent}
-#page-control .card,#page-auto .card,#page-car .card{border-radius:22px;border:.5px solid rgba(15,23,42,.05);box-shadow:0 8px 24px rgba(15,23,42,.06);margin-bottom:12px}
-#page-control .card-pad,#page-auto .card-pad,#page-car .card-pad{padding:18px 18px 8px}
-#page-control .card-title,#page-auto .card-title,#page-car .card-title{font-size:18px;font-weight:780;letter-spacing:-.02em}
-#page-control .card-sub,#page-auto .card-sub,#page-car .card-sub{font-size:12.5px;color:#7b8494;margin-top:3px}
-#page-control .sec-head,#page-auto .sec-head,#page-car .sec-head{padding:18px 4px 8px;flex-wrap:wrap;gap:4px 8px}
-#page-control .sec-title,#page-auto .sec-title,#page-car .sec-title{font-size:18px;font-weight:780;color:#111827;letter-spacing:-.02em;flex:0 0 auto;white-space:nowrap}
-#page-control .sec-note,#page-auto .sec-note,#page-car .sec-note{font-size:12px;color:#7b8494;font-weight:550;flex:1 1 auto;min-width:0;text-align:right;line-height:1.45}
-#page-control .sec-note#ctlLightStatus{flex:1 1 100%;text-align:left}
-#page-control .sec-note:empty,#page-auto .sec-note:empty,#page-car .sec-note:empty{display:none}
-#page-control .row,#page-auto .row,#page-car .row{padding:14px 18px;min-height:62px;gap:13px}
-#page-control .row + .row:before,#page-auto .row + .row:before,#page-car .row + .row:before{left:18px}
-#page-control .row:has(.icon-tile) + .row:has(.icon-tile):before,#page-auto .row:has(.icon-tile) + .row:has(.icon-tile):before,#page-car .row:has(.icon-tile) + .row:has(.icon-tile):before{left:70px}
-#page-control .row-title,#page-auto .row-title,#page-car .row-title{font-size:15.5px;font-weight:640;letter-spacing:-.01em}
-#page-control .row-sub,#page-auto .row-sub,#page-car .row-sub{font-size:12.5px;color:#7b8494;margin-top:3px;line-height:1.42}
-#page-control .row-val,#page-auto .row-val,#page-car .row-val{font-size:13.5px;color:#64748b;font-weight:600}
-#page-control .icon-tile,#page-auto .icon-tile,#page-car .icon-tile{width:40px;height:40px;border-radius:12px}
-#page-control .icon-tile svg,#page-auto .icon-tile svg,#page-car .icon-tile svg{width:20px;height:20px}
-#page-control .status-line,#page-auto .status-line,#page-car .status-line{padding:4px 18px 14px;font-size:12.5px;color:#7b8494}
-#page-control .act-grid{gap:12px;margin-bottom:12px}
-#page-control .act-card{border-radius:20px;padding:15px;box-shadow:0 8px 22px rgba(15,23,42,.06);border:.5px solid rgba(15,23,42,.05);gap:14px;min-height:128px}
-#page-control .act-card.amber{background:linear-gradient(155deg,#fffdf6 0%,#fff7e0 100%);border-color:rgba(255,159,10,.22)}
-#page-control .act-card.red{background:linear-gradient(155deg,#fff8f7 0%,#ffedea 100%);border-color:rgba(255,59,48,.18)}
-#page-control .act-title{font-size:15px;font-weight:720}
-#page-control .act-sub{font-size:12px;color:#7b8494}
-#page-control .jog-box{border-radius:18px;background:#f4f7fc;border:.5px solid rgba(15,23,42,.05);padding:12px}
+/* ══ v3.1.4 全五页统一精致浅色视觉系统 ══ */
+body{background:linear-gradient(180deg,#edf4ff 0%,#f5f7fb 280px,#f2f4f8 100%) fixed}
+.page-sub{font-size:12.5px;color:#7b8494;font-weight:550;margin:-4px 2px 14px;letter-spacing:.01em}
+.page .page-title{font-size:30px;font-weight:800;letter-spacing:-.04em;padding:6px 2px 6px;color:#111827}
+
+/* 顶部分类胶囊栏：仅用于页顶主切换 */
+#catPills,#autoPills,#carPills{background:transparent;padding:0;gap:8px;margin-bottom:14px}
+#catPills button,#autoPills button,#carPills button{min-height:38px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.84);border:.5px solid rgba(15,23,42,.06);color:#64748b;font-size:13.5px;font-weight:650;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+#catPills button.on,#autoPills button.on,#carPills button.on{background:linear-gradient(135deg,#0a84ff 0%,#0071e3 100%);color:#fff;box-shadow:0 6px 14px rgba(0,113,227,.26);border-color:transparent}
+
+/* 卡片内部分段控制器：统一 iOS 浅灰轨道 + 白色高光滑块，永不拥挤 */
+.card .seg,.adv-fold .seg,.seat-hero .seg{background:#eef2f7;padding:3px;border-radius:12px;gap:3px;margin:0}
+.card .seg button,.adv-fold .seg button,.seat-hero .seg button{min-height:34px;padding:6px 6px;border-radius:9px;background:transparent;border:0;color:#64748b;font-size:12.5px;font-weight:620;box-shadow:none;white-space:nowrap}
+.card .seg button.on,.adv-fold .seg button.on,.seat-hero .seg button.on{background:#ffffff;color:#0071e3;font-weight:720;box-shadow:0 2px 6px rgba(15,23,42,.08)}
+#autoDoorHzHold{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+
+/* 全局统一卡片、分组头、行与图标尺寸（覆盖全部 5 个标签页） */
+.page .card{border-radius:20px;border:.5px solid rgba(15,23,42,.055);box-shadow:0 6px 20px rgba(15,23,42,.05);margin-bottom:12px}
+.page .card-pad{padding:16px 16px 8px}
+.page .card-title{font-size:16.5px;font-weight:760;letter-spacing:-.02em;color:#111827}
+.page .card-sub{font-size:12px;color:#7b8494;margin-top:3px;line-height:1.4}
+.page .sec-head{padding:16px 4px 8px;flex-wrap:wrap;gap:4px 8px}
+.page .sec-title{font-size:16px;font-weight:760;color:#111827;letter-spacing:-.02em;flex:0 0 auto;white-space:nowrap}
+.page .sec-note{font-size:11.5px;color:#7b8494;font-weight:550;flex:1 1 auto;min-width:0;text-align:right;line-height:1.4}
+.page .sec-note#ctlLightStatus{flex:1 1 100%;text-align:left}
+.page .sec-note:empty{display:none}
+.page .row{padding:13px 16px;min-height:58px;gap:12px}
+.page .row + .row:before{left:16px}
+.page .row:has(.icon-tile) + .row:has(.icon-tile):before{left:64px}
+.page .row-title{font-size:15px;font-weight:640;letter-spacing:-.01em;color:#111827}
+.page .row-sub{font-size:12px;color:#7b8494;margin-top:3px;line-height:1.42}
+.page .row-val{font-size:13px;color:#64748b;font-weight:600;flex:0 0 auto}
+.page .row-val.blue{color:#0071e3}
+.page .icon-tile{width:36px;height:36px;border-radius:11px}
+.page .icon-tile svg{width:18px;height:18px}
+.page .status-line{padding:4px 16px 14px;font-size:12px;color:#7b8494}
+
+/* 车控特色组件 */
+#page-control .act-grid{gap:11px;margin-bottom:12px}
+#page-control .act-card{border-radius:20px;padding:14px;box-shadow:0 6px 20px rgba(15,23,42,.05);border:.5px solid rgba(15,23,42,.055);gap:12px;min-height:124px}
+#page-control .act-card.amber{background:linear-gradient(155deg,#fffdf7 0%,#fff6df 100%);border-color:rgba(255,159,10,.20)}
+#page-control .act-card.red{background:linear-gradient(155deg,#fff9f8 0%,#ffedea 100%);border-color:rgba(255,59,48,.16)}
+#page-control .act-title{font-size:14.5px;font-weight:720;color:#111827}
+#page-control .act-sub{font-size:11.5px;color:#7b8494}
+#page-control .jog-box{border-radius:16px;background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);padding:12px}
 #page-control .jog-label{font-size:12px;color:#64748b;font-weight:650}
-#page-control .jog-btn{min-height:46px;border-radius:14px;border:1px solid rgba(15,23,42,.08);box-shadow:0 2px 0 rgba(15,23,42,.05);font-size:13.5px}
-#page-control .seat-hero{border-radius:22px;border:.5px solid rgba(15,23,42,.05);box-shadow:0 8px 24px rgba(15,23,42,.06);padding:16px}
-#page-control .seat-illus{border-radius:18px}
-#page-car .batt-hero{background:linear-gradient(160deg,#ffffff 0%,#f1f7ff 100%);border:.5px solid rgba(15,23,42,.05)}
-#page-car .batt-stats{padding:6px 18px 14px;gap:10px}
-#page-car .batt-stat .v{font-size:30px;font-weight:800;letter-spacing:-.04em}
-#page-car .batt-stat .k{font-size:12px;color:#7b8494}
-#page-car .batt-bar-wrap{padding:0 18px 14px}
+#page-control .jog-btn{min-height:44px;border-radius:13px;border:1px solid rgba(15,23,42,.08);box-shadow:0 2px 0 rgba(15,23,42,.04);font-size:13px}
+#page-control .seat-hero{border-radius:20px;border:.5px solid rgba(15,23,42,.055);box-shadow:0 6px 20px rgba(15,23,42,.05);padding:14px}
+#page-control .seat-illus{border-radius:16px}
+
+/* 车况特色组件 */
+#page-car .batt-hero{background:linear-gradient(160deg,#ffffff 0%,#f1f7ff 100%);border:.5px solid rgba(15,23,42,.055)}
+#page-car .batt-stats{padding:6px 16px 12px;gap:10px}
+#page-car .batt-stat .v{font-size:28px;font-weight:800;letter-spacing:-.04em;color:#111827}
+#page-car .batt-stat .k{font-size:11.5px;color:#7b8494}
+#page-car .batt-bar-wrap{padding:0 16px 12px}
 #page-car .batt-bar-track{height:8px;background:rgba(15,23,42,.07)}
 #page-car .batt-bar-track i{background:linear-gradient(90deg,#34c759,#0a84ff)}
-#page-car .tire-card{padding:18px 16px 14px;border-radius:22px}
+#page-car .tire-card{padding:16px 16px 14px;border-radius:20px}
 #page-car .tpms-stage{gap:10px;padding:8px 2px 4px}
-#page-car .tpms-stage .tire{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:18px;padding:12px 13px}
-#page-car .tpms-stage .tire .v{font-size:23px;font-weight:800;letter-spacing:-.03em}
-#page-car .tpms-stage .tire .k,#page-car .tpms-stage .tire .t{font-size:12px;color:#7b8494}
+#page-car .tpms-stage .tire{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:16px;padding:11px 12px}
+#page-car .tpms-stage .tire .v{font-size:22px;font-weight:800;letter-spacing:-.03em;color:#111827}
+#page-car .tpms-stage .tire .k,#page-car .tpms-stage .tire .t{font-size:11.5px;color:#7b8494}
 #page-car .tpms-stage .tire .pos{font-size:10px;color:#94a3b8;font-weight:700}
-#page-car .telem-grid{gap:10px;padding:6px 16px 16px}
-#page-car .telem-tile{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:16px;padding:12px 13px}
-#page-car .telem-k{font-size:11.5px;color:#7b8494;font-weight:600}
-#page-car .telem-v{font-size:15px;font-weight:750}
-#page-car .accel-card.pro{border-radius:22px}
-#page-car .hist-wrap{border-radius:16px;margin:0 14px 14px}
-#page-car .btn.sm.ghost{background:rgba(255,255,255,.82);border:.5px solid rgba(15,23,42,.07);border-radius:999px;padding:7px 12px;font-weight:650}
+#page-car .telem-grid{gap:9px;padding:6px 16px 16px}
+#page-car .telem-tile{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:14px;padding:11px 12px}
+#page-car .telem-k{font-size:11px;color:#7b8494;font-weight:600}
+#page-car .telem-v{font-size:14.5px;font-weight:750;color:#111827}
+#page-car .hist-wrap{border-radius:14px;margin:0 14px 14px}
+#page-car .btn.sm.ghost{background:rgba(255,255,255,.86);border:.5px solid rgba(15,23,42,.07);border-radius:999px;padding:6px 12px;font-weight:650}
 #page-car .page-title + div .btn.sm.ghost{box-shadow:0 2px 8px rgba(15,23,42,.05)}
 #page-auto .status-line{min-height:18px}
+.cap-btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 16px 12px}
+.cap-btn-grid .btn{width:100%;min-height:42px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -678,7 +692,7 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
   </div>
 
   <div class="card home-bus-card" id="homeBusCard" style="cursor:pointer">
-    <div style="padding:12px 14px 2px;display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="card-title" style="font-size:14.5px">CAN 总线</div><span class="sec-note" id="hsCanNote" style="font-size:10.5px">检测中…</span></div>
+    <div style="padding:14px 16px 4px;display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="card-title" style="font-size:15px">CAN 总线</div><span class="sec-note" id="hsCanNote">检测中…</span></div>
     <div class="dev-buses" id="homeBuses"></div>
   </div>
 
@@ -1048,6 +1062,7 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
 <!-- ══════════ 设备 ══════════ -->
 <main class="page" id="page-device" data-tab="device">
   <div class="page-title">设备</div>
+  <div class="page-sub">蓝牙 / Wi-Fi 双通道管理、网络中继、OTA 与诊断</div>
   <div class="dev-hero">
     <div class="dev-hero-top">
       <div class="dev-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg></div>
@@ -1064,50 +1079,57 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
 
   <div class="sec-head"><div class="sec-title">设备连接</div><span class="sec-note">Wi-Fi 优先 · 蓝牙兜底</span></div>
   <div class="card">
-    <div class="row clickable" data-sheet="conn"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div><div class="row-main"><div class="row-title">设备连接（Wi-Fi + 蓝牙）</div><div class="row-sub" id="rowConnSub">检测中…</div></div><span class="row-val blue">管理 ›</span></div>
+    <div class="row clickable" data-sheet="conn"><div class="icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div><div class="row-main"><div class="row-title">设备连接（Wi-Fi + 蓝牙）</div><div class="row-sub" id="rowConnSub">检测中…</div></div><span class="row-val blue">管理 ›</span></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">板子网络设置</div><span class="sec-note">上游联网与热点</span></div>
   <div class="card">
     <div class="row clickable" data-sheet="wifi"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 9a13 13 0 0 1 17 0M6.5 12.5a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 上游中继</div><div class="row-sub" id="rowWifiSub">读取中…</div></div><span class="row-val blue">配置 ›</span></div>
     <div class="row clickable" data-sheet="ap"><div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11M8 20v-6h8v6M8 11h.01M16 11h.01"/></svg></div><div class="row-main"><div class="row-title">热点与射频</div><div class="row-sub" id="rowApSub">读取中…</div></div><span class="row-val blue">设置 ›</span></div>
-    <div class="row"><div class="row-main"><div class="row-title">Wi-Fi 空闲自动休眠</div><div class="row-sub" id="rowWifiSleepSub">无客户端连接超时后熄灭热点降温省电，保留蓝牙，下次上电自动恢复</div></div><label class="switch"><input type="checkbox" id="devWifiSleepSwitch"><span></span></label></div>
-    <div class="row" id="devWifiSleepMinRow" style="padding-top:2px"><div class="row-main"><div class="row-title" style="font-size:13px;color:var(--sub)">空闲休眠延时</div></div><div class="seg" id="devWifiSleepSeg"><button data-min="3">3分</button><button data-min="5" class="on">5分</button><button data-min="10">10分</button><button data-min="30">30分</button></div></div>
+    <div class="row"><div class="icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 空闲自动休眠</div><div class="row-sub" id="rowWifiSleepSub">无客户端连接超时后熄灭热点降温省电，保留蓝牙，下次上电自动恢复</div></div><label class="switch"><input type="checkbox" id="devWifiSleepSwitch"><span></span></label></div>
+    <div class="row" id="devWifiSleepMinRow" style="display:block;padding:10px 16px 14px"><div class="row-title" style="font-size:13px;font-weight:650;color:#64748b;margin-bottom:8px">空闲休眠延时</div><div class="seg" id="devWifiSleepSeg"><button data-min="3">3 分钟</button><button data-min="5" class="on">5 分钟</button><button data-min="10">10 分钟</button><button data-min="30">30 分钟</button></div></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">固件与界面更新</div></div>
   <div class="card">
     <div class="row clickable" data-sheet="ota"><div class="icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg></div><div class="row-main"><div class="row-title">固件升级（OTA）</div><div class="row-sub" id="rowOtaSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
-    <div class="row clickable" data-sheet="update"><div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div><div class="row-main"><div class="row-title">App 与界面热更新</div><div class="row-sub" id="rowUpdateSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
+    <div class="row clickable" data-sheet="update"><div class="icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></div><div class="row-main"><div class="row-title">App 与界面热更新</div><div class="row-sub" id="rowUpdateSub">读取中…</div></div><span class="row-val blue">检查 ›</span></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">安全、诊断与维护</div></div>
   <div class="card">
-    <div class="row"><div class="row-main"><div class="row-title">车控总开关（维修模式）</div><div class="row-sub" id="devModuleSub">开启时正常发送车控指令；关闭后暂停所有车控 CAN 发送（仅 P 挡可关闭），蓝牙 / 网页 / 只读遥测不受影响</div></div><label class="switch"><input type="checkbox" id="devModuleSwitch"><span></span></label></div>
-    <div class="row clickable" data-open-detail="diag"><div class="row-main"><div class="row-title">诊断与恢复</div><div class="row-sub">崩溃现场 · 诊断摘要 · 导出记录 · 重新初始化 CAN · 诊断明细</div></div><span class="row-val blue">查看 ›</span></div>
-    <div class="row clickable" data-sheet="log"><div class="row-main"><div class="row-title">运行日志</div><div class="row-sub" id="rowLogSub">本次会话 0 条记录 · 最新在前</div></div><span class="row-val blue">查看 ›</span></div>
-    <div class="row clickable" data-open-detail="service"><div class="row-main"><div class="row-title">服务模式</div><div class="row-sub">进入服务模式 · TLSSC 恢复</div></div><span class="row-val blue">设置 ›</span></div>
-    <div class="row clickable" data-open-detail="cangpio"><div class="row-main"><div class="row-title">CAN GPIO 引脚</div><div class="row-sub">三路 CAN 当前/默认 TX/RX 引脚映射（修改请用网页端）</div></div><span class="row-val blue">查看 ›</span></div>
-    <div class="row clickable" data-sheet="maint"><div class="row-main"><div class="row-title">维护与恢复出厂</div><div class="row-sub">恢复默认设置 · 重置 NVS（保留蓝牙） · 恢复出厂设置</div></div><span class="row-val" style="color:var(--red)">进入 ›</span></div>
-    <div class="row clickable" id="rowReboot"><div class="row-main"><div class="row-title">重启板子</div><div class="row-sub">重启 ESP32-P4 / C6，配置与 NVS 数据保留</div></div><span class="row-val" style="color:var(--red)">重启 ›</span></div>
+    <div class="row"><div class="icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">车控总开关（维修模式）</div><div class="row-sub" id="devModuleSub">开启时正常发送车控指令；关闭后暂停所有车控 CAN 发送（仅 P 挡可关闭），蓝牙 / 网页 / 只读遥测不受影响</div></div><label class="switch"><input type="checkbox" id="devModuleSwitch"><span></span></label></div>
+    <div class="row clickable" data-open-detail="diag"><div class="icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div><div class="row-main"><div class="row-title">诊断与恢复</div><div class="row-sub">崩溃现场 · 诊断摘要 · 导出记录 · 重新初始化 CAN · 诊断明细</div></div><span class="row-val blue">查看 ›</span></div>
+    <div class="row clickable" data-sheet="log"><div class="icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div><div class="row-main"><div class="row-title">运行日志</div><div class="row-sub" id="rowLogSub">本次会话 0 条记录 · 最新在前</div></div><span class="row-val blue">查看 ›</span></div>
+    <div class="row clickable" data-open-detail="service"><div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div><div class="row-main"><div class="row-title">服务模式</div><div class="row-sub">进入服务模式 · TLSSC 恢复</div></div><span class="row-val blue">设置 ›</span></div>
+    <div class="row clickable" data-open-detail="cangpio"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg></div><div class="row-main"><div class="row-title">CAN GPIO 引脚</div><div class="row-sub">三路 CAN 当前/默认 TX/RX 引脚映射（修改请用网页端）</div></div><span class="row-val blue">查看 ›</span></div>
+    <div class="row clickable" data-sheet="maint"><div class="icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></div><div class="row-main"><div class="row-title">维护与恢复出厂</div><div class="row-sub">恢复默认设置 · 重置 NVS（保留蓝牙） · 恢复出厂设置</div></div><span class="row-val" style="color:var(--red)">进入 ›</span></div>
+    <div class="row clickable" id="rowReboot"><div class="icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></svg></div><div class="row-main"><div class="row-title">重启板子</div><div class="row-sub">重启 ESP32-P4 / C6，配置与 NVS 数据保留</div></div><span class="row-val" style="color:var(--red)">重启 ›</span></div>
   </div>
 
-  <div class="sec-head"><div class="sec-title">独立抓包</div><span class="sec-note">只读 CAN 监听</span></div>
+  <div class="sec-head"><div class="sec-title">工具与板卡健康</div><div class="sec-note" id="devBoardNote">抓包 · 温控 · 黑匣子</div></div>
   <div class="card">
-    <div class="card-pad" style="padding-bottom:6px"><div class="card-sub">记录 CAN 帧到环形缓冲；导出时自动暂停并分段拉取，避免卡死</div></div>
-    <div class="field"><label>总线与预览</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="capA" checked>CAN A</label><label><input type="checkbox" id="capB" checked>CAN B</label><label><input type="checkbox" id="capC" checked>CAN C</label><label><input type="checkbox" id="capPreview">实时预览</label></div></div>
-    <div class="field"><label>ID 过滤（十六进制，可留空）</label><input class="input" id="capId" placeholder="例如 331 或 118" inputmode="text" autocomplete="off"></div>
-    <div class="btn-row" style="padding-top:0">
-      <button class="btn primary" id="capStart">开始抓包</button>
-      <button class="btn" id="capStop">停止</button>
-      <button class="btn" id="capClear">清空</button>
-      <button class="btn" id="capExport">导出 CSV</button>
-    </div>
-    <div class="status-line" id="capStatus">未开始</div>
-    <div class="mono" id="capFrames" style="display:none"></div>
+    <details class="dev-fold" id="devCapFold">
+      <summary class="row">
+        <div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg></div>
+        <div class="row-main"><div class="row-title">独立抓包（只读 CAN 监听）</div><div class="row-sub">环形缓冲抓包 · 导出 CSV 自动暂停并分段拉取，避免卡死</div></div>
+        <span class="row-val blue dev-fold-arrow">展开 ⌄</span>
+      </summary>
+      <div class="dev-fold-body">
+        <div class="field" style="padding-top:10px"><label>总线与预览</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="capA" checked>CAN A</label><label><input type="checkbox" id="capB" checked>CAN B</label><label><input type="checkbox" id="capC" checked>CAN C</label><label><input type="checkbox" id="capPreview">实时预览</label></div></div>
+        <div class="field"><label>ID 过滤（十六进制，可留空）</label><input class="input" id="capId" placeholder="例如 331 或 118" inputmode="text" autocomplete="off"></div>
+        <div class="cap-btn-grid">
+          <button class="btn primary" id="capStart">开始抓包</button>
+          <button class="btn" id="capStop">停止</button>
+          <button class="btn" id="capClear">清空</button>
+          <button class="btn" id="capExport">导出 CSV</button>
+        </div>
+        <div class="status-line" id="capStatus">未开始</div>
+        <div class="mono" id="capFrames" style="display:none"></div>
+      </div>
+    </details>
   </div>
 
-  <div class="sec-head"><div class="sec-title">板卡健康</div><div class="sec-note" id="devBoardNote">芯片温控 · 启动黑匣子</div></div>
   <div class="card">
     <div class="dev-grid3">
       <div class="dev-cell"><div class="v" id="devChipTemp">--</div><div class="k">芯片温度</div></div>
@@ -1116,8 +1138,10 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
     </div>
     <div class="kv"><b>本次复位原因</b><span id="devReset">--</span></div>
     <div class="kv"><b>运行时间</b><span id="devUptime">--</span></div>
-    <div style="padding:12px 16px 6px;font-size:11.5px;font-weight:700;color:var(--muted)">启动记录（最近 10 次，最新在前）</div>
-    <div id="devBootLog"><div class="boot-row"><span class="r">暂无记录</span></div></div>
+    <details class="adv-fold">
+      <summary>启动记录（最近 10 次，最新在前）</summary>
+      <div id="devBootLog"><div class="boot-row"><span class="r">暂无记录</span></div></div>
+    </details>
   </div>
 
   <div class="sec-head"><div class="sec-title">关于与开源</div><span class="sec-note">GPL-3.0</span></div>
@@ -1126,9 +1150,9 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
       <div class="card-title">P4CAN Link <span id="aboutVer" style="font-size:12px;color:var(--muted);font-weight:600"></span></div>
       <div class="card-sub">2022 款 Model Y（Legacy）专版 · 蓝牙/Wi-Fi 智能双通道 · ESP32-P4 + C6</div>
     </div>
-    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link"><div class="row-main"><div class="row-title">GitHub 项目主页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>
-    <div class="row clickable" data-ext-path="issues"><div class="row-main"><div class="row-title">问题反馈与建议</div><div class="row-sub">提交 Bug、适配反馈或使用交流（Issues）</div></div><span class="row-val blue">反馈 ›</span></div>
-    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link/blob/main/THIRD_PARTY.md"><div class="row-main"><div class="row-title">开源致谢与出处</div><div class="row-sub">P4-CAN 社区上游 + Xingheee 双通道/界面参考 + baicyber 等，详见 THIRD_PARTY</div></div><span class="row-val blue">查看 ›</span></div>
+    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link"><div class="icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg></div><div class="row-main"><div class="row-title">GitHub 项目主页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>
+    <div class="row clickable" data-ext-path="issues"><div class="icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div class="row-main"><div class="row-title">问题反馈与建议</div><div class="row-sub">提交 Bug、适配反馈或使用交流（Issues）</div></div><span class="row-val blue">反馈 ›</span></div>
+    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link/blob/main/THIRD_PARTY.md"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.35-9.33-8.28A5.5 5.5 0 0 1 12 6.09a5.5 5.5 0 0 1 9.33 6.63C19 16.65 12 21 12 21z"/></svg></div><div class="row-main"><div class="row-title">开源致谢与出处</div><div class="row-sub">P4-CAN 社区上游 + Xingheee 双通道/界面参考 + baicyber 等，详见 THIRD_PARTY</div></div><span class="row-val blue">查看 ›</span></div>
   </div>
 </main>
 
@@ -1153,7 +1177,7 @@ body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fi
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.1.4 稳定版（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.1.5 稳定版（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -1301,6 +1325,7 @@ const DEMO = {
   pedalmap: { ok: true, targetName: 'STOCK', stockName: 'STOCK', overrideActive: false, blocked: false, txOk: 0, txFail: 0 },
   doorHz: { ok: true, enabled: false, doors: 15, holdSec: 0, holdForever: false, holdRemainMs: 0, openBits: 0, anyOpen: false, hazardOn: false, lightFresh: true, owned: false, closeLatch: false, autoOnAgeMs: 0, tplSeen: true, tplAgeMs: 100, want: false, expectOn: false, tries: 0, txOk: 0, txFail: 0, retries: 0, skips: 0, userBlocks: 0, triggers: 0, rx3C2: 120, rx3F5: 120 },
   moduleSwitch: { ok: true, enabled: true },
+  comfort: { ok: true, bodyTxSupported: true, beltEnabled: false, beltMask: 2, acDryEnabled: false, acDryMinutes: 5, acDryBlower: 4, acDryActive: false, acDryRemainingSec: 0, acDryReason: 'idle', parked: true, hvacTemplateReady: true, tpl3C2: true, tpl3C3: true, tpl31A: true, tpl3A1: true, beltTxOk: 0, beltTxFail: 0 },
   vehicle: { ok: true, gearSeen: true, gear: 'P', gearCode: 1, speedSeen: true, speedKmh: 0.0, socSeen: true, socPct: 82.4, rangeSeen: true, rangeKm: 426.0, ratedWhKmSeen: true, ratedWhKm: 148.5, idealRangeSeen: true, idealRangeKm: 445.0, usoeSeen: true, usoePct: 82, hvSeen: true, packVoltage: 352.6, packCurrentA: -1.2, packPowerKw: -0.42, energySeen: true, fullKwh: 57.8, remKwh: 47.6, energyToChargeSeen: true, energyToChargeKwh: 10.2, sohSeen: true, sohPct: 93.1, bolRefX10: 621, bolManual: false, packTempSeen: true, packTempAvgC: 28.4, packTempMinC: 27.5, packTempMaxC: 29.3, cellSeen: true, cellMaxMv: 3652, cellMinMv: 3618, cellDeltaMv: 34, ambientSeen: true, ambientC: 18.4, preheatSeen: true, heatingActive: false, thermalSeen: true, thermalDissipationKw: 0.35, coolantFlowLpm: 3.2, inletCoolTargetC: 25.0, inletHeatTargetC: 35.0, inletPassiveTargetC: 28.0, coolantNoFlow: false, closureSeen: true, doorFlOpen: false, doorFrOpen: false, doorRlOpen: false, doorRrOpen: false, frunkOpen: false, trunkOpen: false, hornOn: false, lightsSeen: true, lowBeam: false, highBeam: false, fogLight: false, turnLeft: false, turnRight: false, hazard: false, brakeLight: true, chargeSeen: true, charging: false, chargeFault: false, chargeExtraSeen: true, chargeAcPowerKw: 0.0, chargeMaxAcPowerKw: 7.0, chargeLimitSeen: true, chargeLimitA: 32, chargeLimitPct: 80.0, tireflSeen: true, tireflBar: 2.90, tireflTempC: 31, tirefrSeen: true, tirefrBar: 2.90, tirefrTempC: 32, tirerlSeen: true, tirerlBar: 3.00, tirerlTempC: 30, tirerrSeen: true, tirerrBar: 2.95, tirerrTempC: 30, mcuTempSeen: true, mcuTempC: 41.2, apTempSeen: true, apTempC: 45.0, accelRunning: false, accelElapsedMs: 0, accel060Ms: 0, accel0100Ms: 0, accelBestMs: 0, packTempHistC: [26.8, 27.0, 27.2, 27.5, 27.9, 28.1, 28.0, 28.3, 28.6, 28.4, 28.7, 28.9, 28.6, 28.4, 28.4, 28.5, 28.7, 28.8, 28.6, 28.4, 28.3, 28.5, 28.6, 28.8, 29.0, 28.9, 28.7, 28.6, 28.4, 28.4] },
   board: { ok: true, chipTempSeen: true, chipTempC: 52.3, chipPeakC: 61.8, chipTempWarn: false, chipTempHot: false, resetReason: 1, resetReasonText: '上电启动', freeHeapKb: 142, minFreeHeapKb: 118, bootSeq: 7, uptimeSec: 1842, buses: [ { name: 'BODY', ready: true, rxCount: 183245, ageMs: 36, online: true }, { name: 'CHASSIS', ready: true, rxCount: 96412, ageMs: 128, online: true }, { name: 'PARTY', ready: true, rxCount: 44120, ageMs: 420, online: true } ], bootLog: [ { bootSeq: 7, resetReason: 1, reason: '上电启动', prevValid: true, prevUptimeSec: 2530, prevTempC: 47.2, prevHeapKb: 139, curHeapKb: 142, bootMs: 910 }, { bootSeq: 6, resetReason: 3, reason: '软件重启', prevValid: true, prevUptimeSec: 58, prevTempC: 46.8, prevHeapKb: 140, curHeapKb: 141, bootMs: 880 }, { bootSeq: 5, resetReason: 1, reason: '上电启动', prevValid: false, prevUptimeSec: 0, prevTempC: null, prevHeapKb: 0, curHeapKb: 141, bootMs: 905 } ] }
 };
@@ -1322,7 +1347,7 @@ function demoFetch(path, opts) {
       vehicle: DEMO.vehicle, board: DEMO.board, wifi: DEMO.wifi, uplink: DEMO.uplink,
       tlssc: DEMO.tlssc, blinkA: DEMO.blinkA, lighting: DEMO.lighting, preheat: DEMO.preheat,
       doorHz: DEMO.doorHz, smartshift: DEMO.smartshift, nag: DEMO.nag, nagCfg: DEMO.nagCfg,
-      moduleSwitch: DEMO.moduleSwitch
+      moduleSwitch: DEMO.moduleSwitch, comfort: DEMO.comfort
     };
     if (full) {
       st.features = DEMO.features; st.seat = DEMO.seat; st.capture = DEMO.capture;
@@ -1330,6 +1355,16 @@ function demoFetch(path, opts) {
       st.aux = { contAp: DEMO.contAp, dms: DEMO.dms, isa: DEMO.isa, summon: DEMO.summon };
     }
     return ok(st);
+  }
+  if (p === '/api/comfort/stats') return ok(DEMO.comfort);
+  if (p === '/api/comfort/update') {
+    if (q.beltEnabled != null) DEMO.comfort.beltEnabled = bool(q.beltEnabled, DEMO.comfort.beltEnabled);
+    if (q.beltMask != null) DEMO.comfort.beltMask = Math.max(0, Math.min(31, Number(q.beltMask) || 0));
+    if (q.acDryEnabled != null) DEMO.comfort.acDryEnabled = bool(q.acDryEnabled, DEMO.comfort.acDryEnabled);
+    if (q.acDryMinutes != null) DEMO.comfort.acDryMinutes = Math.max(1, Math.min(15, Number(q.acDryMinutes) || 5));
+    if (q.acDryBlower != null) DEMO.comfort.acDryBlower = Math.max(1, Math.min(7, Number(q.acDryBlower) || 4));
+    if (q.acDryNow != null) { DEMO.comfort.acDryActive = bool(q.acDryNow, false); DEMO.comfort.acDryRemainingSec = DEMO.comfort.acDryActive ? DEMO.comfort.acDryMinutes * 60 : 0; }
+    return ok(DEMO.comfort);
   }
   if (p === '/api/cmd') {
     const line = String(q.line || '');
@@ -1657,8 +1692,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.4') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.4') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.5') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.5') + ' · UI v' + uiVer;
   renderCarLiveBadge();
   // connect hero
   const showHero = !connected && !S.demo;
@@ -2252,8 +2287,8 @@ function renderComfort() {
       const o = document.createElement('option'); o.value = String(lv); o.textContent = lv + ' 档' + (lv === 4 ? '（推荐）' : ''); bSel.appendChild(o);
     }
   }
-  const tx = c.bodyTxSupported !== false, busy = !!S.comfortBusy, off = busy || !tx;
-  setSwitch($('comfortBeltEnabled'), !!c.beltEnabled, off, busy);
+  const tx = c.bodyTxSupported !== false, off = !tx;
+  setSwitch($('comfortBeltEnabled'), !!c.beltEnabled, off, false);
   const mask = Number(c.beltMask) || 0;
   const names = COMFORT_SEATS.filter(([bit]) => mask & bit).map(([, n]) => n);
   qsa('#comfortSeatMask button').forEach(b => {
@@ -2264,15 +2299,15 @@ function renderComfort() {
   if ($('comfortBeltSub')) $('comfortBeltSub').textContent = !tx
     ? '当前车型配置不支持 BODY 回写'
     : (c.beltEnabled ? ('已开启 · ' + (names.length ? names.join(' / ') : '全座待生效')) : '已关闭 · 点击开关或直接点下方座位即可开启');
-  setSwitch($('comfortAcDryEnabled'), !!c.acDryEnabled, off, busy);
+  setSwitch($('comfortAcDryEnabled'), !!c.acDryEnabled, off, false);
   const blower = Number(c.acDryBlower) || 4;
   if ($('comfortAcDrySub')) $('comfortAcDrySub').textContent = !tx
     ? '当前车型配置不支持 BODY 回写'
     : (c.acDryEnabled ? ('已开启 · ' + (c.acDryMinutes || 5) + ' 分钟 / ' + blower + ' 档风' + (c.hvacTemplateReady ? '' : ' · 缓存 0x2F3 中')) : '已关闭 · 停稳关门后自动吹风防霉（低电 <20% 保护）');
   if (sel) { sel.value = String(c.acDryMinutes || 5); sel.disabled = off; }
   if (bSel) { bSel.value = String(blower); bSel.disabled = off; }
-  if ($('comfortDryNowBtn')) $('comfortDryNowBtn').disabled = busy || !tx || !!c.acDryActive || c.parked === false || c.hvacTemplateReady === false;
-  if ($('comfortDryStopBtn')) $('comfortDryStopBtn').disabled = busy || !c.acDryActive;
+  if ($('comfortDryNowBtn')) $('comfortDryNowBtn').disabled = !tx || !!c.acDryActive || c.parked === false || c.hvacTemplateReady === false;
+  if ($('comfortDryStopBtn')) $('comfortDryStopBtn').disabled = !c.acDryActive;
   const st = $('comfortStatusLine');
   if (st) {
     if (!tx) st.textContent = '当前车型不支持 BODY 回写，舒适功能不可用';
@@ -2284,20 +2319,32 @@ function renderComfort() {
   }
 }
 async function updateComfort(params) {
-  if (S.comfortBusy) return;
   if (!S.comfort) S.comfort = { bodyTxSupported: true };
-  S.comfortBusy = true;
+  const prev = Object.assign({}, S.comfort);
+  const opt = {};
+  if (params.beltEnabled != null) opt.beltEnabled = params.beltEnabled === '1' || params.beltEnabled === true;
+  if (params.beltMask != null) opt.beltMask = Number(params.beltMask) || 0;
+  if (params.acDryEnabled != null) opt.acDryEnabled = params.acDryEnabled === '1' || params.acDryEnabled === true;
+  if (params.acDryMinutes != null) opt.acDryMinutes = Number(params.acDryMinutes) || 5;
+  if (params.acDryBlower != null) opt.acDryBlower = Number(params.acDryBlower) || 4;
+  if (params.acDryNow != null) opt.acDryActive = params.acDryNow === '1';
+  S.comfort = Object.assign({}, S.comfort, opt);
   renderComfort();
+  const reqId = (S._comfortReqId = (S._comfortReqId || 0) + 1);
   try {
     const qs = new URLSearchParams(params).toString();
     const d = await apiPost('/api/comfort/update?' + qs);
-    S.comfort = Object.assign({}, S.comfort, d || {});
+    if (S._comfortReqId === reqId && d) {
+      S.comfort = Object.assign({}, S.comfort, d);
+      renderComfort();
+    }
   } catch (e) {
-    toast('舒适设置失败：' + errText(e), true);
-    try { S.comfort = await apiJson('/api/comfort/stats'); } catch (e2) {}
-  } finally {
-    S.comfortBusy = false;
-    renderComfort();
+    if (S._comfortReqId === reqId) {
+      S.comfort = prev;
+      renderComfort();
+      toast('舒适设置失败：' + errText(e), true);
+      try { S.comfort = await apiJson('/api/comfort/stats'); renderComfort(); } catch (e2) {}
+    }
   }
 }
 function initComfortEvents() {
@@ -3167,7 +3214,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.1.4') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 22);
+    const appCur = 'v' + (st.appVersion || '3.1.5') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 22);
     const uiCur = '界面 v' + (st.uiVersion || 30130) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -4246,7 +4293,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.4') + ' · UI v' + (S.native.uiVersion || 30140) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.5') + ' · UI v' + (S.native.uiVersion || 30150) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
@@ -4379,6 +4426,7 @@ async function init() {
   });
   renderQuickGrid();
   initComfortEvents();
+  renderComfort();
   bindStatic(); updateConnUI();
   if (Native.available) {
     initNativeEvents();
