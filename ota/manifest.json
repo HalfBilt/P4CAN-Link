@@ -1,13 +1,13 @@
 {
-  "version": "v3.0.22",
-  "fwVersion": "v3.0.22-Link",
-  "notes": "3.0.22：TLSSC 免重启补发任务提至最高优先级并统一 0x331 回显避免双路径冲突、维修模式恢复唤醒补发；CAN 遥测/灯光参考/蓝牙桥接与 Web API 同步优化。延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
+  "version": "v3.1.0",
+  "fwVersion": "v3.1.0-Link",
+  "notes": "3.1.0 正式版：全功能审计修正 + 车控/智驾/车况视觉重构；延续 PSRAM 两阶段 OTA。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.22.bin",
-      "size": 1712640,
-      "sha256": "8fb21dcf95604f4a645770d321321cce888000dfc07e720408ae4f4e1d268487",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.22.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.0.bin",
+      "size": 1712672,
+      "sha256": "a5b50c43df11b8c6b3f5e3b090b599faa74bfba72aad596e9ec393a3e682311d",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.0.bin"
     }
   ]
 }
