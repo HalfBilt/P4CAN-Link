@@ -710,8 +710,8 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
         <div class="jog-box"><div class="jog-label">整体高度</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="liftUp">升高</button><button class="jog-btn" data-seat-mask="liftDown">降低</button></div></div>
         <div class="jog-box"><div class="jog-label">坐垫倾角</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="tiltUp">抬高</button><button class="jog-btn" data-seat-mask="tiltDown">降低</button></div></div>
       </div>
-      <div id="seatLumbarWrap">
-        <div class="sec-head" style="padding:8px 16px 2px"><div class="sec-title" style="font-size:14px" id="seatLumbarTitle">副驾四向腰托</div><div class="sec-note">主/副驾均支持 · 按住调节</div></div>
+      <div id="seatLumbarWrap" hidden>
+        <div class="sec-head" style="padding:8px 16px 2px"><div class="sec-title" style="font-size:14px" id="seatLumbarTitle">主驾四向腰托</div><div class="sec-note">仅主驾支持 · 按住调节</div></div>
         <div class="lumbar-grid">
           <button class="jog-btn" data-seat-mask="lumbarUp">上</button><button class="jog-btn" data-seat-mask="lumbarDown">下</button><button class="jog-btn" data-seat-mask="lumbarOut">顶出</button><button class="jog-btn" data-seat-mask="lumbarIn">收回</button>
         </div>
@@ -1906,7 +1906,8 @@ function renderWifiRow() {
 function renderTlssc() {
   const t = S.tlssc; if (!t) return;
   setSwitch($('autoTlssc'), t.enabled, false);
-  $('autoTlsscState').textContent = (t.enabled ? '已开启' : '已关闭') + (t.cacheValid ? ' · 缓存有效' : ' · 等待 0x331 缓存') + ' · 补发成功 ' + (t.replayOk || 0) + ' / 失败 ' + (t.replayFail || 0) + (t.windowLeft ? (' · 窗口剩余 ' + t.windowLeft + 's') : '');
+  const restoreTip = (t.prereq === false) ? ' · 未开 0x331 恢复' : '';
+  $('autoTlsscState').textContent = (t.enabled ? '已开启' : '已关闭') + restoreTip + (t.cacheValid ? ' · 缓存有效' : ' · 等待 0x331 缓存') + ' · 补发 ' + (t.replayOk || 0) + ' / 回显 ' + (t.echoOk || 0) + (t.windowLeft ? (' · 护航剩余 ' + t.windowLeft + 's') : '');
   syncQuickGrid();
 }
 function renderBlinkA() {
@@ -2057,7 +2058,7 @@ function renderDrive() {
 /* ── 座椅 ── */
 const SEAT_MASKS = {
   L: { fwd: 0x000004, back: 0x000008, recline: 0x000040, upright: 0x000080, tiltUp: 0x000400, tiltDown: 0x000800, liftUp: 0x004000, liftDown: 0x008000, lumbarUp: 0x00010000, lumbarDown: 0x00020000, lumbarOut: 0x00200000, lumbarIn: 0x00100000 },
-  R: { fwd: 0x000001, back: 0x000002, recline: 0x000010, upright: 0x000020, tiltUp: 0x000100, tiltDown: 0x000200, liftUp: 0x001000, liftDown: 0x002000, lumbarUp: 0x00040000, lumbarDown: 0x00080000, lumbarOut: 0x00800000, lumbarIn: 0x00400000 }
+  R: { fwd: 0x000001, back: 0x000002, recline: 0x000010, upright: 0x000020, tiltUp: 0x000100, tiltDown: 0x000200, liftUp: 0x001000, liftDown: 0x002000 }
 };
 const SEAT_ACT_NAMES = ['空闲', '移向有人位', '移向无人位', '手动调节'];
 const SEAT_RES_NAMES = ['待命', '已到达目标', '已在目标位置', '物理按键已让行', '超时停止', '已取消', '总线未就绪', '未保存目标'];
@@ -2085,8 +2086,8 @@ function renderSeat() {
   $('seatSaveOcc').disabled = !supported || !posOk; $('seatSaveUnocc').disabled = !supported || !posOk;
   $('seatStop').disabled = !supported;
   qsa('.jog-btn').forEach(b => { b.disabled = !supported; });
-  if ($('seatLumbarWrap')) $('seatLumbarWrap').hidden = false;
-  if ($('seatLumbarTitle')) $('seatLumbarTitle').textContent = sideName + '四向腰托';
+  if ($('seatLumbarWrap')) $('seatLumbarWrap').hidden = (S.seatSide !== 'L');
+  if ($('seatLumbarTitle')) $('seatLumbarTitle').textContent = '主驾四向腰托';
   syncQuickGrid();
 }
 let seatHoldTimer = 0, seatHoldMask = 0, seatHoldInFlight = false;
@@ -3120,7 +3121,8 @@ function openBlinkDetail() {
 function openTlsscDetail() {
   const t = S.tlssc || {}, sm = S.summon || {};
   const html = '<div class="card">'
-    + dRow('启用 TLSSC 免重启', '0x331 缓存回放，避免重启后需要等红灯', dSw('dtTlEn', t.enabled))
+    + dRow('启用 TLSSC 免重启', '唤醒前 3s 50Hz / 15s 20Hz / 90s 10Hz 抢占补发 0x331，防止车机反复重启', dSw('dtTlEn', t.enabled))
+    + dRow('0x331 TLSSC 恢复（防重启生效前提）', '将 0x331 补丁为 SELF_DRIVING 并与服务模式联动', dSw('dtTlRestore', !!t.restore))
     + dRow('高速门控', '高速/特定道路下限制回放', dSw('dtTlHw', sm.tlsscHighwayGateEnabled))
     + dRow('NOA 屏蔽', 'NOA 激活时屏蔽 TLSSC 注入', dSw('dtTlNoa', sm.tlsscBlockInNoa))
     + '<div class="btn-row" style="padding-top:0"><button class="btn ghost" id="dtTlClear" style="grid-column:1/-1">清除 0x331 缓存（换车/异常时）</button></div>'
@@ -3133,7 +3135,8 @@ function openTlsscDetail() {
     + dInfo('dtTlSkip', '回放忙 / 跳过', (t.replayBusy || 0) + ' / ' + (t.replaySkip || 0))
     + '</div>';
   openSheet('detail', 'TLSSC 详细设置', html, () => {
-    dToggle('dtTlEn', v => '/api/tlssc-nr/set?key=on&enabled=' + v, 'TLSSC 已开启', 'TLSSC 已关闭');
+    dToggle('dtTlEn', v => '/api/tlssc-nr/set?key=on&enabled=' + v, 'TLSSC 免重启已开启', 'TLSSC 免重启已关闭');
+    dToggle('dtTlRestore', v => '/api/service-mode/restore?enabled=' + v, '0x331 TLSSC 恢复已开启', '0x331 TLSSC 恢复已关闭');
     dToggle('dtTlHw', v => '/api/summon/tlssc-highway-gate?enabled=' + v, '高速门控已开启', '高速门控已关闭');
     dToggle('dtTlNoa', v => '/api/summon/tlssc-noa-block?enabled=' + v, 'NOA 屏蔽已开启', 'NOA 屏蔽已关闭');
     $('dtTlClear').onclick = async () => { const yes = await confirmDialog('清除 0x331 缓存', '将删除已缓存的 0x331 帧，换车或缓存异常时使用；不影响开关状态。确定清除？', '清除'); if (yes) dPost('/api/tlssc-nr/set?clear=1', '0x331 缓存已清除'); };
