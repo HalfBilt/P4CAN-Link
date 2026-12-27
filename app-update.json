@@ -1,6 +1,6 @@
 {
-  "version": "3.0.20",
-  "build": 30020,
+  "version": "3.0.21",
+  "build": 30021,
   "notes": "3.0.20：Android/iOS 原生壳新增本地图片资源（webp/png/jpg/svg）直出，避免图片走蓝牙 HTTP 隧道；界面同步更新。延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.20.apk",

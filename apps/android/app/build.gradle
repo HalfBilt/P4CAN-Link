@@ -12,8 +12,8 @@ android {
         applicationId "com.p4can.fusion"
         minSdk 26
         targetSdk 34
-        versionCode 30020
-        versionName "3.0.20"
+        versionCode 30021
+        versionName "3.0.21"
     }
 
     compileOptions {
