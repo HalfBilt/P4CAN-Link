@@ -1,13 +1,13 @@
 {
-  "version": "v3.0.10",
-  "fwVersion": "v3.0.10-Link",
-  "notes": "3.0.10：Android/iOS 原生壳新增本地图片资源（webp/png/jpg/svg）直出，避免图片走蓝牙 HTTP 隧道；界面同步更新。延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
+  "version": "v3.0.20",
+  "fwVersion": "v3.0.20-Link",
+  "notes": "3.0.20：Android/iOS 原生壳新增本地图片资源（webp/png/jpg/svg）直出，避免图片走蓝牙 HTTP 隧道；界面同步更新。延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.10.bin",
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.0.20.bin",
       "size": 1710720,
-      "sha256": "b474dfba12952a1b681fdda27f663c67bf9687903bb74b22083084fc66915633",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.10.bin"
+      "sha256": "b730db9e89456da138d4cce934053a45f77f55e12eb9d6bf2f8a79803a4d85be",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.20.bin"
     }
   ]
 }
