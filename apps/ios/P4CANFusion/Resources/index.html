@@ -3215,7 +3215,7 @@ function openUpdateSheet() {
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
     const appCur = 'v' + (st.appVersion || '3.1.5') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 22);
-    const uiCur = '界面 v' + (st.uiVersion || 30130) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const uiCur = '界面 v' + (st.uiVersion || 30150) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
