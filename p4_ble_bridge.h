@@ -1151,20 +1151,25 @@ static void p4BleBridgeTask(void *) {
   String lastReportedApIp;
   String lastReportedStaIp;
   for (;;) {
-    // Wi-Fi HTTP OTA 期间让出 Core 0 与 ESP-Hosted C6 SDIO 通道，避免 BLE 轮询争抢。
+    // Wi-Fi HTTP OTA 期间主动让出 Core 0 与 ESP-Hosted C6 SDIO 通道，避免射频/SDIO 争抢。
     if (otaInProgress && !p4BleOtaActive) {
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
     }
+    // Wi-Fi 网页大包下发期间短暂停顿 BLE 后台巡检，让出 ESP-Hosted C6 SDIO 通道
+    if (p4WifiLargeTxActive && !p4BleOtaActive) {
+      vTaskDelay(pdMS_TO_TICKS(15));
+      continue;
+    }
     const uint32_t now = millis();
     // 主机生命周期跟随 BLEDevice：若系统层关闭蓝牙导致 host deinit，这里放弃旧指针。
-    if (now - lastHostCheckMs >= 200u) {
+    if (now - lastHostCheckMs >= 500u) {
       lastHostCheckMs = now;
       const bool hostUp = BLEDevice::getInitialized();
       if (!hostUp && p4BleBridgeStarted) p4BleBridgeTeardown();
     }
-    // 每秒检测一次热点/STA 动态 IP 变化：自动刷新 BLE INFO 特征并向已连 App 主动推送最新 IP
-    if (p4BleBridgeStarted && p4BleInfoChar && (uint32_t)(now - lastIpSyncMs) >= 1000u) {
+    // 每 5 秒低频检测热点/STA 动态 IP 变化（避免每秒高频跨芯片 WiFi RPC 与 BLE/HTTP 抢 SDIO）
+    if (p4BleBridgeStarted && p4BleInfoChar && (uint32_t)(now - lastIpSyncMs) >= 5000u) {
       lastIpSyncMs = now;
       const String curApIp = WiFi.softAPIP().toString();
       const String curStaIp = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
@@ -1191,8 +1196,8 @@ static void p4BleBridgeTask(void *) {
       if (p4BleTxn.active) p4BleTxnReset(false);
       p4BleDrainApiJobQueue();
       if (p4BleOtaActive) p4BleOtaAbortAndRecover(nullptr);
-      // 延迟 250 ms 重开广播：避免 ESP-Hosted C6 尚未释放连接句柄时立刻广播报 EBUSY 导致永久失联
-      p4BleAdvRetryAtMs = now + 250u;
+      // 延迟 300 ms 重开广播：避免 ESP-Hosted C6 尚未释放连接句柄时立刻广播报 EBUSY 导致永久失联
+      p4BleAdvRetryAtMs = now + 300u;
     }
     if (p4BleBridgeStarted && !p4BleConnected && p4BleAdvRetryAtMs != 0u &&
         (int32_t)(now - p4BleAdvRetryAtMs) >= 0) {
@@ -1202,20 +1207,15 @@ static void p4BleBridgeTask(void *) {
         p4BleAdvKickCount++;
       }
     }
-    // 蓝牙广播存活与幽灵连接自愈看门狗（每 2.5 秒巡检一次）
+    // 蓝牙广播存活与幽灵连接自愈看门狗（每 5 秒低频巡检）：
+    // 修复 v3.1.7 致命缺陷：
+    // 1) 绝不重复调用 adv->addServiceUUID()（会不断追加 UUID 导致广播包超 31B 永久失败并引发每 2.5s SDIO HCI 风暴）；
+    // 2) 不在非 NimBLE 主机任务中直接调 ble_gap_conn_find()，避免跨任务锁竞态。
     if (p4BleBridgeStarted && p4BleServer && BLEDevice::getInitialized() &&
-        (uint32_t)(now - lastAdvWatchdogMs) >= 2500u) {
+        (uint32_t)(now - lastAdvWatchdogMs) >= 5000u) {
       lastAdvWatchdogMs = now;
       if (p4BleConnected) {
-        bool linkAlive = p4BleServer->getConnectedCount() > 0;
-#if defined(CONFIG_NIMBLE_ENABLED)
-        if (linkAlive) {
-          const uint16_t ch = p4BleServer->getConnId();
-          if (ch == BLE_HS_CONN_HANDLE_NONE || ble_gap_conn_find(ch, nullptr) != 0) {
-            linkAlive = false;
-          }
-        }
-#endif
+        const bool linkAlive = p4BleServer->getConnectedCount() > 0;
         if (!linkAlive) {
           if (++ghostTicks >= 2u) {
             ghostTicks = 0;
@@ -1229,13 +1229,6 @@ static void p4BleBridgeTask(void *) {
         ghostTicks = 0;
 #if defined(CONFIG_NIMBLE_ENABLED)
         if (!ble_gap_adv_active()) {
-          BLEAdvertising *adv = BLEDevice::getAdvertising();
-          if (adv) {
-            adv->addServiceUUID(P4BLE_SVC_UUID);
-            adv->setScanResponse(true);
-            adv->setMinPreferred(0x10);
-            adv->setMaxPreferred(0x28);
-          }
           BLEDevice::startAdvertising();
           p4BleAdvKickCount++;
         }

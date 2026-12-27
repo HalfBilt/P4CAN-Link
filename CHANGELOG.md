@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## 固件 v3.1.8-Link（仅固件 · C6 单射频与 SDIO 争抢根治） / App 沿用 v3.1.7
+
+- **网页大包下发节拍化 + ETag 缓存（`web_api.h`）**：新增 `p4SendPacedProgmem()`，首页 / 图标 / 字体以 4 KB 分片、每片让出 2 ms 发送并带 `ETag / 304` 缓存；大包传输期间通过 `p4WifiLargeTxActive` 暂停 STA 轮询、BLE 后台巡检与 WebServer 看门狗，避免 Core 0/1 同时争抢 ESP-Hosted C6 SDIO。
+- **C6 发射功率限制（`p4_network.h`）**：2.4 GHz AP 发射功率限制至 15 dBm（`esp_wifi_set_max_tx_power(60)`），降低近距离峰值电流与发热，避免大包下发时 C6 欠压假死或压死 BLE 射频。
+- **WebServer 看门狗收敛**：移除跨任务 `select()` 探测 Core 0 socket 的 LWIP 竞态，改为仅硬超时（常规 18 s / 长导出 45 s）回收连接；首页、图标与字体等静态资源豁免。
+- **BLE 广播自愈修正 v3.1.7 缺陷（`p4_ble_bridge.h`）**：不再重复 `adv->addServiceUUID()`（避免广播包超 31 B 与每 2.5 s SDIO HCI 风暴），不在非 NimBLE 主机任务调 `ble_gap_conn_find()`；巡检周期 2.5→5 s、断连重开广播 250→300 ms、IP 同步 1→5 s、主机检查 200→500 ms。
+- **冷启动与 OTA 修正**：`P4CAN-Link.ino` 新增 `webBeat` 连续 25 s 无推进时安全重启自愈；`p4_uplink.h` 仅在启用中继时每 5 s 刷新信道；`web_api.h` 修正 OTA `otaInProgress` 释放时机与 `otaTotal` 赋值顺序。
+- **发布范围**：仅固件 `v3.1.8-Link`（中英文 OTA + FULLFLASH）与 `ota/manifest.json`；App 沿用 `3.1.7 / 30170 / Shell 22`、内置界面 `v30180`，无需重装 App。
+
 ## 界面热更新 v30180（仅 UI，无需重装 App / 重刷固件）
 
 - **首页快捷控制增强**：新增「泊车免安全带」（`apBeltFree`）、「安全带提醒抑制」（`comfortBelt`）与「车控总开关」（`moduleSwitch`，关闭前二次确认）三个快捷项；分组调整为「舒适与座椅」「安全维护」，新增「恢复推荐」按钮，默认快捷组合更新为 `preheat / nag / blinkA / sru / doorHz / apBeltFree / strobeActive / fogBurst`；`renderAutopark` / `renderComfort` / `renderModuleSwitch` 同步刷新快捷网格。

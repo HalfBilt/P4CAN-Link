@@ -42,7 +42,7 @@ struct WebWdgArmGuard {
 static bool webServerWatchdogMiddleware(WebServer &srv, Middleware::Callback next) {
   ultraWifiTouch();
   const String uri = srv.uri();
-  const bool exempt = (uri == "/update") || otaInProgress;
+  const bool exempt = (uri == "/update") || (uri == "/") || (uri == "/apple-touch-icon.png") || uri.startsWith("/fonts/") || otaInProgress;
   const bool isLongExport = uri.endsWith(".csv") || uri.endsWith(".json");
   bool armed = false;
   SemaphoreHandle_t mtx = __atomic_load_n(&webWdgMutex, __ATOMIC_ACQUIRE);
@@ -62,7 +62,7 @@ static bool webServerWatchdogMiddleware(WebServer &srv, Middleware::Callback nex
 }
 
 static void webServerWatchdogTick() {
-  if (otaInProgress) return;
+  if (otaInProgress || p4WifiLargeTxActive) return;
   SemaphoreHandle_t mtx = __atomic_load_n(&webWdgMutex, __ATOMIC_ACQUIRE);
   if (mtx == nullptr) return;
   if (xSemaphoreTake(mtx, 0) != pdTRUE) return;
@@ -70,47 +70,28 @@ static void webServerWatchdogTick() {
   const int fd = webWdgActiveFd;
   const uint32_t startMs = webWdgReqStartMs;
   const bool isLong = webWdgReqIsLongExport;
-  if (fd < 0 || otaInProgress) {
+  if (fd < 0 || otaInProgress || p4WifiLargeTxActive) {
     webWdgUnwritableTicks = 0u;
     xSemaphoreGive(mtx);
     return;
   }
 
+  // Do not call select() from Core 1 on Core 0's active LWIP socket (unsafe cross-task LWIP race).
+  // Only intervene on a hard timeout when a non-static request is genuinely wedged.
   const uint32_t now = millis();
   const uint32_t elapsed = now - startMs;
-  const uint32_t stallMs = isLong ? 12000u : 8000u;
-  const uint32_t hardMs = isLong ? 45000u : 16000u;
-  const uint8_t needTicks = isLong ? 4u : 2u;
+  const uint32_t hardMs = isLong ? 45000u : 18000u;
 
-  if (elapsed >= stallMs) {
-    bool writable = false;
-    if (fd < FD_SETSIZE) {
-      fd_set wfds;
-      FD_ZERO(&wfds);
-      FD_SET(fd, &wfds);
-      struct timeval tv;
-      tv.tv_sec = 0;
-      tv.tv_usec = 0;
-      const int sel = select(fd + 1, nullptr, &wfds, nullptr, &tv);
-      writable = (sel > 0 && FD_ISSET(fd, &wfds));
-    }
-    if (!writable) {
-      if (webWdgUnwritableTicks < 255u) webWdgUnwritableTicks++;
-    } else {
-      webWdgUnwritableTicks = 0u;
-    }
-
-    if ((webWdgUnwritableTicks >= needTicks || elapsed >= hardMs) && !otaInProgress) {
-      shutdown(fd, SHUT_RDWR);
-      webWdgActiveFd = -1;
-      webWdgReqStartMs = 0u;
-      webWdgUnwritableTicks = 0u;
-      __atomic_fetch_add(&webWdgStallCount, 1u, __ATOMIC_RELAXED);
-      __atomic_store_n(&webWdgLastStallMs, now, __ATOMIC_RELAXED);
-      const uint32_t prevPeak = __atomic_load_n(&webWdgStallPeakMs, __ATOMIC_RELAXED);
-      if (elapsed > prevPeak) {
-        __atomic_store_n(&webWdgStallPeakMs, elapsed, __ATOMIC_RELAXED);
-      }
+  if (elapsed >= hardMs && !otaInProgress && !p4WifiLargeTxActive) {
+    shutdown(fd, SHUT_RDWR);
+    webWdgActiveFd = -1;
+    webWdgReqStartMs = 0u;
+    webWdgUnwritableTicks = 0u;
+    __atomic_fetch_add(&webWdgStallCount, 1u, __ATOMIC_RELAXED);
+    __atomic_store_n(&webWdgLastStallMs, now, __ATOMIC_RELAXED);
+    const uint32_t prevPeak = __atomic_load_n(&webWdgStallPeakMs, __ATOMIC_RELAXED);
+    if (elapsed > prevPeak) {
+      __atomic_store_n(&webWdgStallPeakMs, elapsed, __ATOMIC_RELAXED);
     }
   }
   xSemaphoreGive(mtx);
@@ -3196,22 +3177,23 @@ static void httpOtaUpload() {
         otaUploadEnded = true;
         if (!otaError && otaHttpUsePsram) {
             otaStage = "flash";
-            otaTotal = otaBytes;
             const char *errStage = "flash";
             char errBuf[64] = "";
             uint8_t errCode = 0;
-            const bool flashed = p4OtaCommitPsramToFlash(otaHttpPsramBuf, otaBytes,
-                                                         errStage, errBuf, sizeof(errBuf), errCode);
+            const bool committed = p4OtaCommitPsramToFlash(
+                otaHttpPsramBuf, otaBytes, errStage, errBuf, sizeof(errBuf), errCode);
             otaHttpFreePsram();
-            if (flashed) {
+            if (committed) {
                 otaSuccess = true;
                 otaStage   = "complete";
+                otaTotal   = otaBytes;
                 otaSaveLastResultToNvs(true, otaTotal);
-                P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash success: %u bytes\n", (unsigned)otaTotal);
+                P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash Success: %u bytes\n", (unsigned)otaTotal);
             } else {
-                otaRecordFailure(errStage, errBuf[0] ? errBuf : "Flash commit failed", errCode);
+                otaRecordFailure(errStage, errBuf[0] ? errBuf : "PSRAM flash commit failed", errCode);
                 P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash failed (%s): %s\n", errStage, otaErrMsg);
             }
+            otaInProgress = false;
         } else if (!otaError) {
             if (Update.end(true)) {
                 otaSuccess = true;
@@ -3224,10 +3206,11 @@ static void httpOtaUpload() {
                 Update.abort();
                 P4CAN_SERIAL_PRINTF("[OTA] end() failed: %s\n", otaErrMsg);
             }
+            otaInProgress = false;
         } else {
             otaHttpFreePsram();
+            otaInProgress = false;
         }
-        otaInProgress = false;
     } else if (up.status == UPLOAD_FILE_ABORTED) {
         const uint32_t received = up.totalSize + (otaUploadEnded ? 0 : up.currentSize);
         if (received > otaBytes) otaBytes = received;
@@ -3245,12 +3228,10 @@ static void httpOtaUpload() {
 }
 
 static void httpOtaFinish() {
-    bool ok = otaSuccess && !otaError;
+    const bool ok = otaSuccess && !otaError;
     server.sendHeader("Connection", "close");
     server.send(200, "application/json", otaStatusJson());
     server.client().flush();
-    // 对齐 No-Reboot：只有确认刷写成功才重启。失败时保持 SoftAP 在线、允许直接
-    // 重试 OTA 或手动重启恢复 CAN，绝不出现「失败后 Wi-Fi 自动断开」。
     if (ok) {
         vTaskDelay(pdMS_TO_TICKS(900));
         restartP4CanSafely();
@@ -5039,23 +5020,57 @@ static void httpCaptiveOrNotFound() {
   server.send(404, "text/plain", "Not Found");
 }
 
+static void p4SendPacedProgmem(const char *contentType, const uint8_t *data, size_t len, bool isGzip, const char *etagSuffix) {
+  char etag[96];
+  snprintf(etag, sizeof(etag), "\"p4-%s-%s-%u\"", FW_VERSION, etagSuffix, (unsigned)len);
+  server.sendHeader("ETag", etag);
+  server.sendHeader("Cache-Control", "public, max-age=86400");
+  if (server.hasHeader("If-None-Match") && server.header("If-None-Match") == etag) {
+    server.send(304, "", "");
+    return;
+  }
+  if (isGzip) {
+    server.sendHeader("Content-Encoding", "gzip");
+  }
+  server.setContentLength(len);
+  server.send(200, contentType, "");
+  auto cli = server.client();
+  p4WifiLargeTxActive = true;
+  size_t offset = 0;
+  constexpr size_t kChunkSize = 4096u;
+  uint32_t stallStartMs = 0u;
+  while (offset < len && cli.connected() && !otaInProgress) {
+    size_t toWrite = len - offset;
+    if (toWrite > kChunkSize) toWrite = kChunkSize;
+    size_t written = cli.write(data + offset, toWrite);
+    if (written > 0u) {
+      offset += written;
+      stallStartMs = 0u;
+      webBeat++;
+      vTaskDelay(pdMS_TO_TICKS(2));
+    } else {
+      const uint32_t now = millis();
+      if (stallStartMs == 0u) stallStartMs = now;
+      if ((now - stallStartMs) > 4000u) break;
+      webBeat++;
+      vTaskDelay(pdMS_TO_TICKS(5));
+    }
+  }
+  p4WifiLargeTxActive = false;
+}
+
 static void httpRoot() {
   if (p4DnsHandleHttpSpoofIfApplicable()) return;
-  server.sendHeader("Content-Encoding", "gzip");
-  server.sendHeader("Cache-Control", "no-store");
-  server.send_P(200, "text/html", (const char*)INDEX_HTML_GZ, INDEX_HTML_GZ_LEN);
+  p4SendPacedProgmem("text/html", INDEX_HTML_GZ, INDEX_HTML_GZ_LEN, true, "root");
 }
 static void httpAppleTouchIcon() {
-  server.sendHeader("Cache-Control", "no-cache");
-  server.send_P(200, "image/png", (const char*)APPLE_TOUCH_ICON, APPLE_TOUCH_ICON_LEN);
+  p4SendPacedProgmem("image/png", APPLE_TOUCH_ICON, APPLE_TOUCH_ICON_LEN, false, "icon");
 }
 static void httpLabGeistFont() {
-  server.sendHeader("Cache-Control", "no-store");
-  server.send_P(200, "font/woff2", (const char*)LAB_GEIST_FONT, LAB_GEIST_FONT_LEN);
+  p4SendPacedProgmem("font/woff2", LAB_GEIST_FONT, LAB_GEIST_FONT_LEN, false, "geist");
 }
 static void httpLabGeistMonoFont() {
-  server.sendHeader("Cache-Control", "no-store");
-  server.send_P(200, "font/woff2", (const char*)LAB_GEIST_MONO_FONT, LAB_GEIST_MONO_FONT_LEN);
+  p4SendPacedProgmem("font/woff2", LAB_GEIST_MONO_FONT, LAB_GEIST_MONO_FONT_LEN, false, "gmono");
 }
 static void httpNagConfig() { server.send(200, "application/json", nagCfgToJson()); }
 static void httpNagStats()  { server.send(200, "application/json", nagStatsToJson()); }
@@ -8224,8 +8239,8 @@ static void webTask(void *arg) {
   }
   if (!webWdgMutex) webWdgMutex = xSemaphoreCreateMutex();
   server.addMiddleware(webServerWatchdogMiddleware);
-  const char *kHdrKeys[] = {"Host", "User-Agent"};
-  server.collectHeaders(kHdrKeys, 2);
+  const char *kHdrKeys[] = {"Host", "User-Agent", "If-None-Match"};
+  server.collectHeaders(kHdrKeys, 3);
   server.onNotFound(httpCaptiveOrNotFound);
   server.begin();
   p4WebServicesStart();

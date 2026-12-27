@@ -1,6 +1,6 @@
 # P4CAN Link 手机 App（v3.1.7 正式版 · Shell 22）
 
-Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30180`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。配套固件为 `v3.1.7-Link`。
+Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30180`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。配套固件为 `v3.1.8-Link`。
 
 ## 1. 5-Tab 功能结构
 

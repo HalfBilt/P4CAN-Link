@@ -45,6 +45,7 @@ static int32_t p4WifiLastBandErr = 0;
 static int32_t p4WifiLastProtoErr = 0;
 static bool p4WifiRadioLoaded = false;
 static uint32_t p4NetworkApConfigEpoch = 0;
+static volatile bool p4WifiLargeTxActive = false;
 
 static inline IPAddress p4WifiApIp() {
   return (p4WifiApIpModeCfg == P4_WIFI_AP_IP_PUBLIC)
@@ -167,6 +168,9 @@ static void p4WifiApplyRadioSettings() {
   const bool useHt20 = (bm == WIFI_BAND_MODE_2G_ONLY) || (p4WifiEffectiveChannel() <= 14);
 #else
   const bool useHt20 = true;
+  // C6 单射频（2.4GHz Wi-Fi 与 BLE 共用天线/PA）：车内近距离限制发射功率至 15 dBm（60×0.25dBm），
+  // 显著降低峰值电流与发热量，避免大包下发时 C6 欠压假死或压死 BLE 射频。
+  (void)esp_wifi_set_max_tx_power(60);
 #endif
   (void)esp_wifi_set_bandwidth(WIFI_IF_AP, useHt20 ? WIFI_BW_HT20 : WIFI_BW_HT40);
   const wifi_mode_t m = WiFi.getMode();

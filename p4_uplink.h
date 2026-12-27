@@ -259,13 +259,14 @@ static void p4UpBeginAttempt(uint32_t now) {
 
 // 每秒调一次（loop()）。
 static void p4UpLoop() {
-  // OTA / 维护停车期间冻结一切 STA 扫描、重连与 NAPT/DNS 变更：
-  // C6 单射频下 STA 发起扫描换信道会直接惊动 SoftAP，导致 OTA 中途「Wi-Fi 断开」。
-  if (otaInProgress || canMaintenanceActive()) return;
+  // OTA / 维护停车 / 网页大包下发期间冻结 STA 轮询与跨芯片 SDIO RPC，
+  // 避免 Core 1 与 Core 0 WebServer/BLE 同时争抢 ESP-Hosted C6 SDIO 通道。
+  if (otaInProgress || canMaintenanceActive() || p4WifiLargeTxActive) return;
   const uint32_t now = (uint32_t)millis();
-  p4UpRealChannel = (int32_t)WiFi.channel();
-  p4UpScanPoll();
-  if (p4UpScanBusy) return;  // 扫描期间暂缓发起 STA 连接，避免驱动状态冲突
+  if (p4UpScanBusy) {
+    p4UpScanPoll();
+    return;  // 扫描期间暂缓发起 STA 连接，避免驱动状态冲突
+  }
 
   if (!p4UplinkWanted()) {
     p4UpConnected = false;
@@ -275,6 +276,13 @@ static void p4UpLoop() {
     p4UpGwOk = false;
     p4UpNetOk = false;
     return;
+  }
+
+  // 仅在启用 Wi-Fi 中继时低频刷新信道，避免未开中继时每秒发无意义的跨芯片 SDIO RPC。
+  static uint32_t lastChanSyncMs = 0;
+  if ((uint32_t)(now - lastChanSyncMs) >= 5000u) {
+    lastChanSyncMs = now;
+    p4UpRealChannel = (int32_t)WiFi.channel();
   }
 
   if (p4UpPending) {

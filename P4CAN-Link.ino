@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.1.7-Link"
+#define FW_VERSION "v3.1.8-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -438,5 +438,28 @@ void loop() {
   webServerWatchdogTick();
   ultraWifiSleepTick();
   p4UpLoop();
+
+  // webTask / ESP-Hosted C6 SDIO 死锁自愈看门狗：
+  // 若热点已启动且非 OTA 刷机期间，Core 0 的 webBeat 连续 25 秒无任何推进，
+  // 说明 WebServer 或 C6 SDIO 传输层已彻底卡死，自动安全重启恢复（无需手动断电）。
+  static uint32_t lastSeenWebBeat = 0;
+  static uint8_t webBeatStallSec = 0;
+  if (p4NetworkApStarted && !otaInProgress) {
+    const uint32_t curBeat = webBeat;
+    if (curBeat == lastSeenWebBeat) {
+      if (++webBeatStallSec >= 25u) {
+        webBeatStallSec = 0;
+        P4CAN_SERIAL_PRINTLN("[WDG] webTask/SDIO stalled >25s; safe rebooting");
+        restartP4CanSafely();
+      }
+    } else {
+      lastSeenWebBeat = curBeat;
+      webBeatStallSec = 0;
+    }
+  } else {
+    lastSeenWebBeat = webBeat;
+    webBeatStallSec = 0;
+  }
+
   vTaskDelay(pdMS_TO_TICKS(1000));
 }

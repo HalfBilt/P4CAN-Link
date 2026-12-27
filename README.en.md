@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.1.7-Link`, apps `3.1.7` (Shell 22), built-in UI `v30180`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.1.8-Link`, apps `3.1.7` (Shell 22), built-in UI `v30180`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,10 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.1.8 firmware highlights
+
+- **C6 single-radio / SDIO contention fix**: AP TX power capped at 15 dBm (`esp_wifi_set_max_tx_power(60)`); `p4SendPacedProgmem()` streams root/icon/font assets in 4 KB chunks with 2 ms yields and `ETag / 304`, freezing STA polling, BLE housekeeping and WebServer watchdog during large Tx via `p4WifiLargeTxActive`; WebServer watchdog drops cross-task `select()` (LWIP race) and only intervenes on hard timeout (18 s / 45 s); BLE watchdog fixes v3.1.7's repeated `addServiceUUID()` and cross-task `ble_gap_conn_find()`; `webBeat` 25 s stall triggers safe reboot; OTA `otaInProgress` release order fixed.
 
 ## v3.1.7 highlights
 
@@ -61,8 +65,8 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.1.7.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.7.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.1.8.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.8.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds

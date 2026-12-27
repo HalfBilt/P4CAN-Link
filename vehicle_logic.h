@@ -5821,7 +5821,7 @@ static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
       return false;
     }
     off += n;
-    // 每写完一个 4KB 扇区短让出 2ms，喂狗并让 SDIO 保活心跳正常调度
+    // 每写完一个 4KB 扇区短让出 2ms，喂狗并让系统看门狗正常调度
     vTaskDelay(pdMS_TO_TICKS(2));
   }
 

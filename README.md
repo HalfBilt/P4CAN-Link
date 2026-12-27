@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.1.7`（Shell `22` / 内置界面 `v30180` 正式版） / 固件 `v3.1.7-Link` |
+| **正式版本** | App `v3.1.7`（Shell `22` / 内置界面 `v30180` 正式版） / 固件 `v3.1.8-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（Wi-Fi 优先直连，离线毫秒级回退蓝牙隧道；文件导出走原生后台直下） |
@@ -15,9 +15,14 @@
 
 ---
 
-## 最新版本更新摘要（v3.1.7）
+## 最新版本更新摘要（固件 v3.1.8-Link / App v3.1.7）
 
-- **BLE 广播存活与幽灵连接自愈（`p4_ble_bridge.h`）**：
+- **C6 单射频与 SDIO 争抢根治（v3.1.8-Link 固件）**：
+  - `p4_network.h` 将 2.4 GHz AP 发射功率限制至 **15 dBm**（`esp_wifi_set_max_tx_power(60)`），降低近距离峰值电流与发热，避免大包下发时 C6 欠压假死或压死 BLE 射频；
+  - `web_api.h` 新增 `p4SendPacedProgmem()`，首页 / 图标 / 字体以 **4 KB 分片 + 2 ms 让出**节拍发送，并带 `ETag / 304` 缓存；传输期间通过 `p4WifiLargeTxActive` 冻结 STA 轮询、BLE 巡检与 WebServer 看门狗，避免 Core 0/1 争抢 ESP-Hosted SDIO；
+  - WebServer 看门狗移除跨任务 `select()` 探测（LWIP 竞态），改为仅硬超时（常规 18 s / 长导出 45 s）回收；BLE 广播自愈修正 v3.1.7 的重复 `addServiceUUID()` 与跨任务 `ble_gap_conn_find()` 缺陷，巡检降至 5 s；
+  - `P4CAN-Link.ino` 新增 `webBeat` 连续 25 s 无推进时安全重启自愈；`p4_uplink.h` 仅在开中继时每 5 s 刷新信道；`httpOtaUpload` 修正 `otaInProgress` 释放时机与 `otaTotal` 赋值顺序。
+- **BLE 广播存活与幽灵连接自愈（`p4_ble_bridge.h`，v3.1.7）**：
   - 首选连接间隔由 `7.5–22.5 ms` 调整为 **20–50 ms**（`0x10–0x28`），适配 ESP32-C6 Wi-Fi/BLE 单射频共存，显著降低监督超时掉线；
   - 链路断开后 **延迟 250 ms** 重开广播，避开 ESP-Hosted 尚未释放连接句柄导致的 `EBUSY` 永久失联；
   - 每 2.5 秒巡检广播状态与 NimBLE 连接句柄，连续 2 次幽灵连接触发 `p4BleOnLinkDown()` 自愈，广播意外停止自动重启；`/api/ble-bridge/stats` 新增 `advActive` / `advKicks` / `ghostResets`。
@@ -192,10 +197,10 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 ### 5.1 刷写固件
 1. **首次 USB 线刷（或救砖）**：使用 `FULLFLASH.merged.bin` 整包从 `0x0` 烧录：
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.7.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.8.merged.bin
    ```
 2. **已有旧版在线升级（保留全部 NVS 配置）**：
-   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.7.bin` 刷写（Wi-Fi 直连仅需数秒）。
+   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.8.bin` 刷写（Wi-Fi 直连仅需数秒）。
    - **网页后台升级**：连接热点 `P4-CAN`（密码 `12345678`），浏览器打开 `http://192.168.4.1` → `设置` → `在线刷机` → 上传 `.OTA.bin`。
 
 > **注意**：OTA 在线升级**仅支持 `.OTA.bin` 增量应用包**，请勿上传 `FULLFLASH.merged.bin` 整包（网页端和 App 均会自动校验拦截）。OTA 上传 100% 后等待 15–20 秒离线写 Flash，期间请勿断电。
@@ -294,7 +299,7 @@ P4CAN-Fusion/
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与 OTA 包
 ├── p4-ui-update.json              # App 界面在线热更新包（v30180, minShell=21）
 ├── app-update.json                # App 原生壳版本检查清单（v3.1.7）
-├── version.json                   # 统一版本元信息（3.1.7 / 30170 / Shell 22）
+├── version.json                   # 统一版本元信息（3.1.8 / 30170 / Shell 22，build 为 App 原生包版本）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图
 ├── tools/                         # 固件编译、网页打包、UI 热更新与协议校验脚本
 ├── tests/                         # 纯函数逻辑单元测试
@@ -317,7 +322,7 @@ P4CAN-Fusion/
 4. **连接热点后手机无法上外网？**
    - 在 `设备 → Wi-Fi 上游中继` 中配置家庭 Wi-Fi 或随身热点，开启 NAPT 转发；若与上级路由器同为 `192.168.4.x` 网段，在「热点与频段」一键切换至 `100.100.1.1`。
 5. **蓝牙频繁掉线或显示已连接却无响应？**
-   - 升级到 `v3.1.7-Link`：首选连接间隔已调整至 20–50 ms 适配 C6 单射频共存，断连后延迟 250 ms 重开广播并带幽灵连接自愈看门狗；可在 `/api/ble-bridge/stats` 查看 `advActive` / `advKicks` / `ghostResets` 辅助判断。若手机长时间无操作，也可优先使用 Wi-Fi 直连。
+   - 升级到 `v3.1.8-Link`：C6 发射功率已限制至 15 dBm、网页大包分片节拍发送、BLE 广播自愈修正了重复追加 UUID 的问题，且 `webBeat` 连续 25 s 停滞自动安全重启；可在 `/api/ble-bridge/stats` 查看 `advActive` / `advKicks` / `ghostResets` 辅助判断。若手机长时间无操作，也可优先使用 Wi-Fi 直连。
 6. **抓包 CSV 或运行日志导出时卡住？**
    - 确认 App 已升级到 Shell ≥20（支持 `downloadAndSave` 原生后台直下）；导出在 BLE 下会按 120 行/片拉取，大抓包请耐心等待，或连接 Wi-Fi 高速直连后再导出。
 7. **编译固件时 TWAI 报错或总线异常？**
