@@ -4330,7 +4330,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
   // ── 座椅面板重做（替换旧副驾面板）──
   var SEAT_MASKS = {
     L: { fwd:0x000004, back:0x000008, recline:0x000040, upright:0x000080, tiltUp:0x000400, tiltDown:0x000800, liftUp:0x004000, liftDown:0x008000, lumbarUp:0x00010000, lumbarDown:0x00020000, lumbarOut:0x00200000, lumbarIn:0x00100000 },
-    R: { fwd:0x000001, back:0x000002, recline:0x000010, upright:0x000020, tiltUp:0x000100, tiltDown:0x000200, liftUp:0x001000, liftDown:0x002000, lumbarUp:0x00040000, lumbarDown:0x00080000, lumbarOut:0x00800000, lumbarIn:0x00400000 }
+    R: { fwd:0x000001, back:0x000002, recline:0x000010, upright:0x000020, tiltUp:0x000100, tiltDown:0x000200, liftUp:0x001000, liftDown:0x002000 }
   };
   var seatSide = 'R', seatData = null, seatTimer = 0, seatMask = 0;
   function fmtAxes(a){ return a && a.valid ? (a.track + ' / ' + a.back + ' / ' + a.lift + ' / ' + a.tilt) : T.notSaved; }
@@ -4360,7 +4360,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
       + '<section class="card"><div class="fv22JogGrid">'
       + jogBox('track', 'fwd', 'back', T.fwd, T.back) + jogBox('backAngle', 'upright', 'recline', T.upright, T.recline)
       + jogBox('height', 'liftUp', 'liftDown', T.liftUp, T.liftDown) + jogBox('tilt', 'tiltUp', 'tiltDown', T.tiltUp, T.tiltDown)
-      + '</div><div id="fv22SeatLumbarWrap"><div class="fv22Sub">' + T.lumbar + '</div><div class="fv22JogGrid four">'
+      + '</div><div id="fv22SeatLumbarWrap" hidden style="display:none"><div class="fv22Sub">' + T.lumbar + '</div><div class="fv22JogGrid four">'
       + singleJog('lumbarUp', T.lumbarUp) + singleJog('lumbarDown', T.lumbarDown) + singleJog('lumbarOut', T.lumbarOut) + singleJog('lumbarIn', T.lumbarIn)
       + '</div></div></section>';
     $('fv22SeatBack').onclick = function(){ if (typeof closePanels === 'function') closePanels('back'); else panel.classList.remove('show'); };
@@ -4423,7 +4423,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="Use
     $('fv22SeatSaveOcc').disabled = !supported || !posOk; $('fv22SeatSaveUnocc').disabled = !supported || !posOk;
     $('fv22SeatStop').disabled = !supported;
     document.querySelectorAll('.fv22JogBtn').forEach(function(b){ b.disabled = !supported; });
-    if ($('fv22SeatLumbarWrap')) $('fv22SeatLumbarWrap').hidden = false;
+    if ($('fv22SeatLumbarWrap')) { var showL = (seatSide === 'L'); $('fv22SeatLumbarWrap').hidden = !showL; $('fv22SeatLumbarWrap').style.display = showL ? '' : 'none'; }
   }
   window.fetchSeatMemory = seatFetch;
   buildSeatPanel();

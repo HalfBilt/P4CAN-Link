@@ -246,8 +246,9 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .dev-hero-state{font-size:12px;color:rgba(255,255,255,.84);margin-top:2px}
 .dev-ble-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.26);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650;flex:0 0 auto;backdrop-filter:blur(6px)}
 .dev-ble-pill:active{background:rgba(255,255,255,.28)}
+[hidden]{display:none!important}
 .dev-buses{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.dev-bus{background:var(--field);border:.5px solid rgba(60,60,67,.07);border-radius:14px;padding:10px 6px 9px;text-align:center;min-width:0;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box}
+.dev-bus{background:var(--field);border:.5px solid rgba(60,60,67,.07);border-radius:14px;padding:10px 6px 9px;text-align:center;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-sizing:border-box}
 .dev-bus .n{font-size:10px;color:var(--muted2);font-weight:700;letter-spacing:.03em;white-space:nowrap;line-height:1.2}
 .dev-bus .r{font-size:13px;font-weight:750;margin-top:1px;white-space:nowrap;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .dev-bus .s{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;line-height:1.2;max-width:100%;font-weight:600;font-variant-numeric:tabular-nums}
@@ -519,6 +520,65 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 .telem-tile.wide{grid-column:1/-1}
 .telem-k{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
 .telem-v{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.3;word-break:break-word}
+
+/* ══ v3.1.0 车控 / 智驾 / 车况 视觉重构（参考 Xingheee p4can-bluetooth-v4-hybrid） ══ */
+body{background:linear-gradient(180deg,#eaf3ff 0%,#f4f7fc 300px,#f2f4f8 100%) fixed}
+.page-sub{font-size:13px;color:#7b8494;font-weight:550;margin:-6px 2px 14px;letter-spacing:.01em}
+#page-control .page-title,#page-auto .page-title,#page-car .page-title{font-size:34px;font-weight:800;letter-spacing:-.045em;padding:8px 2px 4px;color:#111827}
+#page-control .seg,#page-auto .seg,#page-car .seg{background:transparent;padding:0;gap:8px;margin-bottom:14px}
+#page-control .seg button,#page-auto .seg button,#page-car .seg button{min-height:38px;padding:8px 10px;border-radius:999px;background:rgba(255,255,255,.78);border:.5px solid rgba(15,23,42,.06);color:#64748b;font-size:13.5px;font-weight:650;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+#page-control .seg button.on,#page-auto .seg button.on,#page-car .seg button.on{background:linear-gradient(135deg,#0a84ff 0%,#0071e3 100%);color:#fff;box-shadow:0 6px 16px rgba(0,122,255,.28);border-color:transparent}
+#page-control .card,#page-auto .card,#page-car .card{border-radius:22px;border:.5px solid rgba(15,23,42,.05);box-shadow:0 8px 24px rgba(15,23,42,.06);margin-bottom:12px}
+#page-control .card-pad,#page-auto .card-pad,#page-car .card-pad{padding:18px 18px 8px}
+#page-control .card-title,#page-auto .card-title,#page-car .card-title{font-size:18px;font-weight:780;letter-spacing:-.02em}
+#page-control .card-sub,#page-auto .card-sub,#page-car .card-sub{font-size:12.5px;color:#7b8494;margin-top:3px}
+#page-control .sec-head,#page-auto .sec-head,#page-car .sec-head{padding:18px 4px 8px;flex-wrap:wrap;gap:4px 8px}
+#page-control .sec-title,#page-auto .sec-title,#page-car .sec-title{font-size:18px;font-weight:780;color:#111827;letter-spacing:-.02em;flex:0 0 auto;white-space:nowrap}
+#page-control .sec-note,#page-auto .sec-note,#page-car .sec-note{font-size:12px;color:#7b8494;font-weight:550;flex:1 1 auto;min-width:0;text-align:right;line-height:1.45}
+#page-control .sec-note#ctlLightStatus{flex:1 1 100%;text-align:left}
+#page-control .sec-note:empty,#page-auto .sec-note:empty,#page-car .sec-note:empty{display:none}
+#page-control .row,#page-auto .row,#page-car .row{padding:14px 18px;min-height:62px;gap:13px}
+#page-control .row + .row:before,#page-auto .row + .row:before,#page-car .row + .row:before{left:18px}
+#page-control .row:has(.icon-tile) + .row:has(.icon-tile):before,#page-auto .row:has(.icon-tile) + .row:has(.icon-tile):before,#page-car .row:has(.icon-tile) + .row:has(.icon-tile):before{left:70px}
+#page-control .row-title,#page-auto .row-title,#page-car .row-title{font-size:15.5px;font-weight:640;letter-spacing:-.01em}
+#page-control .row-sub,#page-auto .row-sub,#page-car .row-sub{font-size:12.5px;color:#7b8494;margin-top:3px;line-height:1.42}
+#page-control .row-val,#page-auto .row-val,#page-car .row-val{font-size:13.5px;color:#64748b;font-weight:600}
+#page-control .icon-tile,#page-auto .icon-tile,#page-car .icon-tile{width:40px;height:40px;border-radius:12px}
+#page-control .icon-tile svg,#page-auto .icon-tile svg,#page-car .icon-tile svg{width:20px;height:20px}
+#page-control .status-line,#page-auto .status-line,#page-car .status-line{padding:4px 18px 14px;font-size:12.5px;color:#7b8494}
+#page-control .act-grid{gap:12px;margin-bottom:12px}
+#page-control .act-card{border-radius:20px;padding:15px;box-shadow:0 8px 22px rgba(15,23,42,.06);border:.5px solid rgba(15,23,42,.05);gap:14px;min-height:128px}
+#page-control .act-card.amber{background:linear-gradient(155deg,#fffdf6 0%,#fff7e0 100%);border-color:rgba(255,159,10,.22)}
+#page-control .act-card.red{background:linear-gradient(155deg,#fff8f7 0%,#ffedea 100%);border-color:rgba(255,59,48,.18)}
+#page-control .act-title{font-size:15px;font-weight:720}
+#page-control .act-sub{font-size:12px;color:#7b8494}
+#page-control .jog-box{border-radius:18px;background:#f4f7fc;border:.5px solid rgba(15,23,42,.05);padding:12px}
+#page-control .jog-label{font-size:12px;color:#64748b;font-weight:650}
+#page-control .jog-btn{min-height:46px;border-radius:14px;border:1px solid rgba(15,23,42,.08);box-shadow:0 2px 0 rgba(15,23,42,.05);font-size:13.5px}
+#page-control .seat-hero{border-radius:22px;border:.5px solid rgba(15,23,42,.05);box-shadow:0 8px 24px rgba(15,23,42,.06);padding:16px}
+#page-control .seat-illus{border-radius:18px}
+#page-car .batt-hero{background:linear-gradient(160deg,#ffffff 0%,#f1f7ff 100%);border:.5px solid rgba(15,23,42,.05)}
+#page-car .batt-stats{padding:6px 18px 14px;gap:10px}
+#page-car .batt-stat .v{font-size:30px;font-weight:800;letter-spacing:-.04em}
+#page-car .batt-stat .k{font-size:12px;color:#7b8494}
+#page-car .batt-bar-wrap{padding:0 18px 14px}
+#page-car .batt-bar-track{height:8px;background:rgba(15,23,42,.07)}
+#page-car .batt-bar-track i{background:linear-gradient(90deg,#34c759,#0a84ff)}
+#page-car .tire-card{padding:18px 16px 14px;border-radius:22px}
+#page-car .tpms-stage{gap:10px;padding:8px 2px 4px}
+#page-car .tpms-stage .tire{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:18px;padding:12px 13px}
+#page-car .tpms-stage .tire .v{font-size:23px;font-weight:800;letter-spacing:-.03em}
+#page-car .tpms-stage .tire .k,#page-car .tpms-stage .tire .t{font-size:12px;color:#7b8494}
+#page-car .tpms-stage .tire .pos{font-size:10px;color:#94a3b8;font-weight:700}
+#page-car .telem-grid{gap:10px;padding:6px 16px 16px}
+#page-car .telem-tile{background:#f4f8fe;border:.5px solid rgba(15,23,42,.05);border-radius:16px;padding:12px 13px}
+#page-car .telem-k{font-size:11.5px;color:#7b8494;font-weight:600}
+#page-car .telem-v{font-size:15px;font-weight:750}
+#page-car .accel-card.pro{border-radius:22px}
+#page-car .hist-wrap{border-radius:16px;margin:0 14px 14px}
+#page-car .btn.sm.ghost{background:rgba(255,255,255,.82);border:.5px solid rgba(15,23,42,.07);border-radius:999px;padding:7px 12px;font-weight:650}
+#page-car .page-title + div .btn.sm.ghost{box-shadow:0 2px 8px rgba(15,23,42,.05)}
+#page-auto .status-line{min-height:18px}
 </style>
 </head>
 <body>
@@ -610,6 +670,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 <!-- ══════════ 车控 ══════════ -->
 <main class="page" id="page-control" data-tab="control">
   <div class="page-title">车控</div>
+  <div class="page-sub">灯光、车门、座椅与动力温控 · 所有开关直连板端</div>
   <div class="seg" id="catPills" style="margin-bottom:12px">
     <button data-cat="light" class="on">灯光与车门</button>
     <button data-cat="seat">座椅</button>
@@ -710,7 +771,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
         <div class="jog-box"><div class="jog-label">整体高度</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="liftUp">升高</button><button class="jog-btn" data-seat-mask="liftDown">降低</button></div></div>
         <div class="jog-box"><div class="jog-label">坐垫倾角</div><div class="jog-btns"><button class="jog-btn" data-seat-mask="tiltUp">抬高</button><button class="jog-btn" data-seat-mask="tiltDown">降低</button></div></div>
       </div>
-      <div id="seatLumbarWrap" hidden>
+      <div id="seatLumbarWrap" hidden style="display:none">
         <div class="sec-head" style="padding:8px 16px 2px"><div class="sec-title" style="font-size:14px" id="seatLumbarTitle">主驾四向腰托</div><div class="sec-note">仅主驾支持 · 按住调节</div></div>
         <div class="lumbar-grid">
           <button class="jog-btn" data-seat-mask="lumbarUp">上</button><button class="jog-btn" data-seat-mask="lumbarDown">下</button><button class="jog-btn" data-seat-mask="lumbarOut">顶出</button><button class="jog-btn" data-seat-mask="lumbarIn">收回</button>
@@ -744,6 +805,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="page-title">实时车况</div>
     <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px"><span class="sec-note" id="carLive" style="color:var(--muted)">● 未连接</span><button class="btn sm ghost" id="carRefresh">刷新</button></div>
   </div>
+  <div class="page-sub">只读 CAN 遥测：电池、胎压、充电与热管理 · 不发控制帧</div>
   <div class="seg" id="carPills" style="margin-bottom:12px">
     <button data-car-tab="overview" class="on">日常概览</button>
     <button data-car-tab="detail">深度遥测</button>
@@ -797,12 +859,11 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
 
     <div class="card" style="margin-top:12px">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">充电与车身状态</div><div class="card-sub" id="carChargeSub">CAN 只读</div></div>
-      <div class="telem-grid" style="padding-bottom:8px">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">充电状态</div><div class="card-sub" id="carChargeSub">CAN 只读</div></div>
+      <div class="telem-grid" style="padding-bottom:14px">
         <div class="telem-tile"><div class="telem-k">充电功率（当前 / 最大 AC）</div><div class="telem-v" id="carChgPower">--</div></div>
         <div class="telem-tile"><div class="telem-k">充电限流 / 终止 SOC</div><div class="telem-v" id="carChgLimit">--</div></div>
       </div>
-      <div class="chips" id="carChips"></div>
     </div>
 
     <div class="card accel-card pro" style="margin-top:12px">
@@ -858,6 +919,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 <!-- ══════════ 智驾 ══════════ -->
 <main class="page" id="page-auto" data-tab="auto">
   <div class="page-title">智驾</div>
+  <div class="page-sub">AP 防打盹、变道、召唤与 TLSSC · 实时状态与高级参数</div>
   <div class="seg" id="autoPills" style="margin-bottom:12px">
     <button data-auto-tab="core" class="on">常用智驾</button>
     <button data-auto-tab="summon">召唤与红绿灯</button>
@@ -1004,7 +1066,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
     <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link"><div class="row-main"><div class="row-title">GitHub 项目主页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>
     <div class="row clickable" data-ext-path="issues"><div class="row-main"><div class="row-title">问题反馈与建议</div><div class="row-sub">提交 Bug、适配反馈或使用交流（Issues）</div></div><span class="row-val blue">反馈 ›</span></div>
-    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link/blob/main/THIRD_PARTY.md"><div class="row-main"><div class="row-title">开源致谢与出处</div><div class="row-sub">基于 P4can-universal-noreboot-plus / P4-CAN 社区项目二次开发</div></div><span class="row-val blue">查看 ›</span></div>
+    <div class="row clickable" data-ext-url="https://github.com/HalfBilt/P4CAN-Link/blob/main/THIRD_PARTY.md"><div class="row-main"><div class="row-title">开源致谢与出处</div><div class="row-sub">P4-CAN 社区上游 + Xingheee 双通道/界面参考 + baicyber 等，详见 THIRD_PARTY</div></div><span class="row-val blue">查看 ›</span></div>
   </div>
 </main>
 
@@ -1029,7 +1091,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.0.21 稳定版（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.1.0 稳定版（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -1526,8 +1588,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.22') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.22') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.0') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.0') + ' · UI v' + uiVer;
   renderCarLiveBadge();
   // connect hero
   const showHero = !connected && !S.demo;
@@ -1851,12 +1913,12 @@ function renderHomeStatus() {
   const box = $('homeBuses');
   if (box) {
     const buses = (S.board && Array.isArray(S.board.buses) && S.board.buses.length) ? S.board.buses : ((Array.isArray(a.buses) && a.buses.length) ? a.buses : null);
-    let onlineCnt = 0, errSum = 0;
-    if (buses) buses.forEach(x => { if (x && x.online) onlineCnt++; if (x) errSum += (Number(x.txFail) || 0) + (Number(x.rxDrop) || 0) + (Number(x.busErr) || 0) + (Number(x.busOff) || 0); });
+    let onlineCnt = 0;
+    if (buses) buses.forEach(x => { if (x && x.online) onlineCnt++; });
     box.innerHTML = renderBusCardsHtml(buses);
     if ($('hsCanNote')) {
-      $('hsCanNote').textContent = buses ? (onlineCnt + '/3 路在线' + (errSum > 0 ? (' · ' + errSum + ' 异常') : (onlineCnt ? ' · 正常' : ' · 未接车'))) : '等待连接';
-      $('hsCanNote').style.color = errSum > 0 ? 'var(--amber)' : '';
+      $('hsCanNote').textContent = buses ? (onlineCnt + '/3 路在线' + (onlineCnt ? ' · 正常' : ' · 未接车')) : '等待连接';
+      $('hsCanNote').style.color = '';
     }
   }
 }
@@ -1946,7 +2008,7 @@ function renderPreheat() {
   const p = S.preheat; if (!p) return;
   setSwitch($('autoPreheat'), p.enabled, p.supported === false);
   let st = p.enabled ? ('已开启 · 目标 ' + n1(p.targetC, 1) + '°C') : ('已关闭 · 当前 ' + n1(p.packTempAvgC, 1) + '°C');
-  if (p.active) st += ' · 加热中'; if (p.targetReached) st += ' · 已达目标'; if (p.blocked) st += ' · ' + (p.lastReason || '条件不满足');
+  if (p.active) st += ' · 加热中'; if (p.targetReached) st += ' · 已达目标'; if (p.blocked) st += ' · ' + (p.blockedReason || '条件不满足');
   $('autoPreheatState').textContent = st;
   if (document.activeElement !== $('autoPreheatTarget')) $('autoPreheatTarget').value = n1(p.targetC, 1);
   syncQuickGrid();
@@ -1955,8 +2017,10 @@ function renderSmartShift() {
   const s = S.smartshift; if (!s) return;
   const supported = s.topologySupported !== false;
   setSwitch($('autoSmartShift'), s.gearAutomationEnabled, !supported);
-  const st = !supported ? '当前车型拓扑不支持' : (s.gearAutomationEnabled ? '已启用' : '已关闭') + (s.suspended ? ' · 已挂起' : '') + (s.currentGearText ? (' · 当前 ' + s.currentGearText + (s.targetText ? ' → ' + s.targetText : '')) : '');
-  $('autoSmartShiftState').textContent = st + ' · 换挡上限 ' + (s.gearShiftLimit != null ? s.gearShiftLimit : '--') + ' 次/刹车';
+  const pendingTarget = s.gearPendingTargetText || s.targetText || '';
+  const st = !supported ? '当前车型拓扑不支持' : (s.gearAutomationEnabled ? '已启用' : '已关闭') + (s.suspended ? ' · 已挂起' : '') + (s.currentGearText ? (' · 当前 ' + s.currentGearText + (pendingTarget ? ' → ' + pendingTarget : '')) : '');
+  const limitTxt = s.gearShiftLimit == null ? '--' : (Number(s.gearShiftLimit) === 0 ? '不限' : (s.gearShiftLimit + ' 次/刹车'));
+  $('autoSmartShiftState').textContent = st + ' · 换挡上限 ' + limitTxt;
   syncQuickGrid();
 }
 function fmtK(v) {
@@ -1991,16 +2055,8 @@ function renderBusCardsHtml(buses) {
     const hasIo = x && (x.rxCount != null || x.txOk != null);
     const rxStr = hasIo ? fmtK(x.rxCount || 0) : '--';
     const txStr = (x && x.txOk != null) ? fmtK(x.txOk) : '--';
-    const errCnt = x ? ((Number(x.txFail) || 0) + (Number(x.rxDrop) || 0) + (Number(x.busErr) || 0)) : 0;
-    const busOff = x ? (Number(x.busOff) || 0) : 0;
-    let errHtml = '';
-    if (x && x.txOk != null) {
-      if (busOff > 0) errHtml = '<div class="bus-err bad">Bus-Off ' + busOff + '</div>';
-      else if (errCnt > 0) errHtml = '<div class="bus-err warn">异常 ' + fmtK(errCnt) + '</div>';
-      else errHtml = '<div class="bus-err ok">0 错误</div>';
-    }
     const ioHtml = hasIo ? ('<div class="bus-io"><span>收 ' + rxStr + '</span><span>发 ' + txStr + '</span></div>') : '';
-    return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc(name) + '</div><div class="s' + cls + '"><i></i>' + label + '</div>' + ioHtml + errHtml + '</div>';
+    return '<div class="dev-bus"><div class="n">CAN ' + (i + 1) + '</div><div class="r">' + esc(name) + '</div><div class="s' + cls + '"><i></i>' + label + '</div>' + ioHtml + '</div>';
   }).join('');
 }
 function renderNag() {
@@ -2065,11 +2121,14 @@ const SEAT_RES_NAMES = ['待命', '已到达目标', '已在目标位置', '物�
 function fmtAxes(a) { return a && a.valid ? (a.track + ' / ' + a.back + ' / ' + a.lift + ' / ' + a.tilt) : '未保存'; }
 function seatSideObj() { const s = S.seat || {}; return S.seatSide === 'L' ? (s.left || {}) : (s.right || {}); }
 function renderSeat() {
+  setSeg('seatSideSeg', S.seatSide, 'side');
+  const lw = $('seatLumbarWrap');
+  if (lw) { const showL = (S.seatSide === 'L'); lw.hidden = !showL; lw.style.display = showL ? '' : 'none'; }
+  if ($('seatLumbarTitle')) $('seatLumbarTitle').textContent = '主驾四向腰托';
   const s = S.seat; if (!s) return;
   const supported = s.supported !== false;
   const sd = seatSideObj();
   const sideName = S.seatSide === 'L' ? '主驾' : '副驾';
-  setSeg('seatSideSeg', S.seatSide, 'side');
   const pills = [];
   pills.push('<span class="seat-pill ' + (s.tmplSeen ? 'ok' : 'warn') + '">模板 0x4F3 ' + (s.tmplSeen ? '已见' : '未见') + '</span>');
   pills.push('<span class="seat-pill ' + (s.restraintFresh ? 'ok' : '') + '">副驾 ' + (s.restraintFresh ? ((s.occupied ? '有人' : '无人') + ' / ' + (s.buckled ? '已系安全带' : '未系安全带')) : '占位信号等待中') + '</span>');
@@ -2086,8 +2145,6 @@ function renderSeat() {
   $('seatSaveOcc').disabled = !supported || !posOk; $('seatSaveUnocc').disabled = !supported || !posOk;
   $('seatStop').disabled = !supported;
   qsa('.jog-btn').forEach(b => { b.disabled = !supported; });
-  if ($('seatLumbarWrap')) $('seatLumbarWrap').hidden = (S.seatSide !== 'L');
-  if ($('seatLumbarTitle')) $('seatLumbarTitle').textContent = '主驾四向腰托';
   syncQuickGrid();
 }
 let seatHoldTimer = 0, seatHoldMask = 0, seatHoldInFlight = false;
@@ -2196,18 +2253,6 @@ function renderCar() {
   $('carChgLimit').textContent = v.chargeLimitSeen ? (v.chargeLimitA + ' A / ' + n1(v.chargeLimitPct, 1) + ' %') : '--';
   $('carChargeSub').textContent = v.chargeSeen ? (v.chargeFault ? '检测到充电故障' : (v.charging ? '充电中' : '未在充电')) : 'CAN 只读 · 等待充电状态帧';
   drawHist();
-  const chips = []; const chip = (label, state, cls) => chips.push('<span class="chip ' + (cls || '') + '">' + esc(label) + (state ? ' ' + esc(state) : '') + '</span>');
-  if (v.closureSeen) {
-    const dOpen = v.doorFlOpen || v.doorFrOpen || v.doorRlOpen || v.doorRrOpen;
-    chip('车门', dOpen ? ('开 ' + [v.doorFlOpen?'FL':'', v.doorFrOpen?'FR':'', v.doorRlOpen?'RL':'', v.doorRrOpen?'RR':''].filter(Boolean).join(' ')) : '关闭', dOpen ? 'on' : 'ok');
-    chip('前备箱', v.frunkOpen ? '开' : '关', v.frunkOpen ? 'on' : 'ok'); chip('后备箱', v.trunkOpen ? '开' : '关', v.trunkOpen ? 'on' : 'ok'); chip('喇叭', v.hornOn ? '开' : '关', v.hornOn ? 'on' : '');
-  }
-  if (v.lightsSeen) {
-    chip('近光', v.lowBeam ? '开' : '关', v.lowBeam ? 'on' : ''); chip('远光', v.highBeam ? '开' : '关', v.highBeam ? 'on' : ''); chip('雾灯', v.fogLight ? '开' : '关', v.fogLight ? 'on' : '');
-    chip('左转', v.turnLeft ? '开' : '关', v.turnLeft ? 'on' : ''); chip('右转', v.turnRight ? '开' : '关', v.turnRight ? 'on' : ''); chip('双闪', v.hazard ? '开' : '关', v.hazard ? 'on' : ''); chip('刹车灯', v.brakeLight ? '开' : '关', v.brakeLight ? 'on' : '');
-  }
-  if (v.chargeSeen) { if (v.chargeFault) chip('充电故障', '是', 'bad'); else if (v.charging) chip('充电中', '是', 'ok'); else chip('充电', '未充电', ''); }
-  $('carChips').innerHTML = chips.join('') || '<span class="chip">等待 CAN 数据…</span>';
 }
 function drawHist() {
   const v = S.vehicle || {}; const all = Array.isArray(v.packTempHistC) ? v.packTempHistC : [];
@@ -2788,8 +2833,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.22') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
-    const uiCur = '界面 v' + (st.uiVersion || 30021) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.1.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const uiCur = '界面 v' + (st.uiVersion || 30100) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -2969,6 +3014,13 @@ function openLightingDetail() {
     dSegPost('dtLBrake', v => upd('dynamicBrakeMode=' + v), '动态刹车灯已更新');
     dSegPost('dtLPilot', v => upd('pilotMode=' + v), '后雾灯领航模式已更新');
     $('dtLBurst').onclick = () => dPost(upd('rearFogBurst=1'), '已触发后雾灯爆闪（20 次）');
+    if (l.bodyTxSupported === false) {
+      ['dtLHorn', 'dtLRev', 'dtLBurst'].forEach(id => { const el = $(id); if (el) el.disabled = true; });
+      qsa('#dtLBrake button, #dtLPilot button').forEach(b => { b.disabled = true; });
+    }
+    if (l.stalkSupported === false) {
+      ['dtLAp', 'dtLSg', 'dtLSa'].forEach(id => { const el = $(id); if (el) el.disabled = true; });
+    }
   });
 }
 
@@ -2980,7 +3032,7 @@ function openNagDetail() {
     + dRow('忽略 AP 状态', 'AP 未激活时也按配置发送', dSw('dtNagIgn', c.ignoreApState))
     + dSegRow('防打盹模式', 'A 标准 · B 轻柔 · C 响应 · H 人工接管', 'dtNagMode', [[0, 'A 标准'], [1, 'B 轻柔'], [3, 'C 响应'], [7, 'H 接管']], c.mode != null ? c.mode : 0)
     + dRow('零速暂停', '车辆静止时暂停发送，避免停车时方向盘抖动', dSw('dtNagZero', c.pauseAtZeroSpeed))
-    + dSegRow('停走行为（模式 H）', '原厂驻车 / 硬暂停（0-TX）', 'dtNagStop', [[1, '原厂驻车'], [0, '硬暂停']], c.modeHStopBehavior != null ? c.modeHStopBehavior : 1)
+    + dSegRow('停走行为（模式 H）', '原厂驻车载体 / 硬暂停（0-TX）', 'dtNagStop', [[1, '原厂驻车载体'], [0, '硬暂停']], c.modeHStopBehavior != null ? c.modeHStopBehavior : 0)
     + '</div>'
     + '<div class="sec-head"><div class="sec-title">右滚轮辅助</div></div>'
     + '<div class="card">'
@@ -2993,8 +3045,8 @@ function openNagDetail() {
     + '<div class="card">'
     + dSegRow('TSL9 序列', 'V8.2 原版 4→1 / 扩展 2/3/4→1', 'dtNagSeq', [[0, 'V8.2 原版'], [1, '扩展序列']], c.tsl9Sequence || 0)
     + dSegRow('输入辅助', '左侧音量键 / 右侧速度键', 'dtNagInput', [[0, '左侧音量'], [1, '右侧速度']], c.tsl9InputMode || 0)
-    + dRow('降级窗口', 'AP 降级时按原版时间窗处理', dSw('dtNagWin', c.tsl9Window))
-    + dSegRow('22 款 TSL9 路由', 'Body 0x39B（22 款推荐）/ Chassis 0x399', 'dtNagRoute', [[0, 'Body 0x39B'], [1, 'Chassis 0x399']], c.tsl9LegacyRoute || 0)
+    + dSegRow('降级窗口', 'AP 降级后 TSL9 模拟的作用窗口：前 12 秒 / 整个 AP 会话', 'dtNagWin', [[0, '前 12 秒'], [1, '整个 AP 会话']], c.tsl9Window || 0)
+    + dSegRow('TSL9 旧路由', 'Body 0x39B（22 款推荐）/ Chassis 0x399' + (c.tsl9EffectiveRoute ? (' · 当前生效 ' + c.tsl9EffectiveRoute) : ''), 'dtNagRoute', [[0, 'Body 0x39B'], [1, 'Chassis 0x399']], c.tsl9LegacyRoute || 0)
     + dRow('TSL9 右滚轮周期发送', '周期性发送右侧滚轮输入', dSw('dtNagPer', c.tsl9RightPeriodicEnabled))
     + dNum('dtNagPerInt', '周期间隔（秒，1..600）', c.tsl9RightPeriodicIntervalSeconds, 1, 600, 1)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtNagPerSave" style="grid-column:1/-1">保存周期间隔</button><button class="btn danger" id="dtNagReset" style="grid-column:1/-1">恢复默认参数</button></div>'
@@ -3007,7 +3059,7 @@ function openNagDetail() {
     dToggle('dtNagEn', v => upd('enabled=' + v), 'NAG 已开启', 'NAG 已关闭');
     dToggle('dtNagIgn', v => upd('ignoreApState=' + v), '已忽略 AP 状态', '已按 AP 状态判断');
     dToggle('dtNagZero', v => upd('pauseAtZeroSpeed=' + v), '零速暂停已开启', '零速暂停已关闭');
-    dToggle('dtNagWin', v => upd('tsl9Window=' + v), '降级窗口已开启', '降级窗口已关闭');
+    dSegPost('dtNagWin', v => upd('tsl9Window=' + v), '降级窗口已更新');
     dToggle('dtNagScroll', v => upd('torqueRightScrollEnabled=' + v), '右滚轮扭矩已开启', '右滚轮扭矩已关闭');
     dToggle('dtNagPer', v => upd('tsl9RightPeriodicEnabled=' + v), '右滚轮周期发送已开启', '右滚轮周期发送已关闭');
     dSegPost('dtNagMethod', v => upd('method=' + v), 'NAG 方法已切换');
@@ -3016,6 +3068,7 @@ function openNagDetail() {
     dSegPost('dtNagSeq', v => upd('tsl9Sequence=' + v), 'TSL9 序列已更新');
     dSegPost('dtNagInput', v => upd('tsl9InputMode=' + v), 'TSL9 输入辅助已更新');
     dSegPost('dtNagRoute', v => upd('tsl9LegacyRoute=' + v), 'TSL9 旧路由已更新');
+    if (c.tsl9LegacyRouteSelectable === false) { qsa('#dtNagRoute button').forEach(b => { b.disabled = true; }); }
     dSegBind('dtNagMode', v => dPost('/api/nag/mode?m=' + v, 'NAG 模式已切换'));
     $('dtNagScrollSave').onclick = () => { const v = Math.round(Number($('dtNagScrollInt').value)); if (!isFinite(v) || v < 1 || v > 600) { toast('间隔需在 1~600 秒', true); return; } dPost(upd('torqueRightScrollIntervalSeconds=' + v), '右滚轮间隔已保存'); };
     $('dtNagPerSave').onclick = () => { const v = Math.round(Number($('dtNagPerInt').value)); if (!isFinite(v) || v < 1 || v > 600) { toast('间隔需在 1~600 秒', true); return; } dPost(upd('tsl9RightPeriodicIntervalSeconds=' + v), '周期间隔已保存'); };
@@ -3048,7 +3101,7 @@ function openSmartShiftDetail() {
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtSsSave" style="grid-column:1/-1">保存基础参数</button><button class="btn" id="dtSsSmooth" style="grid-column:1/-1">应用平顺预设（1000ms · 30°/60°/30°）</button></div>'
     + '</div>'
     + '<div class="sec-head"><div class="sec-title">运行状态</div></div><div class="card">'
-    + dInfo('dtSsCur', '当前档位 / 目标', (s.currentGearText || '--') + (s.targetText ? (' → ' + s.targetText) : ''))
+    + dInfo('dtSsCur', '当前档位 / 待执行目标', (s.currentGearText || '--') + ((s.gearPendingTargetText || s.targetText) ? (' → ' + (s.gearPendingTargetText || s.targetText)) : ' · 无待执行'))
     + dInfo('dtSsSub', '状态', (s.topologySupported === false ? '当前拓扑不支持' : (s.gearAutomationEnabled ? '已启用' : '已关闭')) + (s.suspended ? ' · 已挂起' : ''))
     + dInfo('dtSsProtoSt', '检测协议 / 硬件代际', protoName + ' · 代际 ' + (s.detectedHardwareGen != null ? s.detectedHardwareGen : '--'))
     + dInfo('dtSsTpl', '模板就绪（0x678 / 0x229）', (s.gearTemplate678Ready ? '就绪' : '等待') + ' / ' + (s.gearTemplate229Ready ? '就绪' : '等待'))
@@ -3095,7 +3148,7 @@ function openBlinkDetail() {
     + dNum('dtBkDelay', '触发延迟（ms，0..30000）', b.delayMs, 0, 30000, 100)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtBkDelaySave" style="grid-column:1/-1">保存延迟</button></div>'
     + dNum('dtBkNoa', 'NOA 稳定时间（秒，1..20）', b.noaStabilizationSeconds, 1, 20, 1)
-    + dNum('dtBkPause', '取消后暂停（秒）', b.cancelPauseSeconds, 1, 120, 1)
+    + dNum('dtBkPause', '取消后暂停（秒，10..100）', b.cancelPauseSeconds, 10, 100, 1)
     + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtBkTimeSave" style="grid-column:1/-1">保存时序参数</button></div>'
     + dSegRow('信号发送模式', '单次发送 / 350ms 连发（兼容不同车型）', 'dtBkMode', [[0, '单次发送'], [1, '350ms 连发']], b.txMode || 0)
     + dInfo('dtBkStat', '发送成功 / 失败 / 请求 / 阻止', (b.txOk || 0) + ' / ' + (b.txFail || 0) + ' / ' + (b.txRequests || 0) + ' / ' + (b.txBlocked || 0))
@@ -3111,7 +3164,7 @@ function openBlinkDetail() {
     $('dtBkTimeSave').onclick = () => {
       const n = Math.round(Number($('dtBkNoa').value)), p = Math.round(Number($('dtBkPause').value));
       if (!isFinite(n) || n < 1 || n > 20) { toast('NOA 稳定时间需在 1~20 秒', true); return; }
-      if (!isFinite(p) || p < 1 || p > 120) { toast('取消暂停需在 1~120 秒', true); return; }
+      if (!isFinite(p) || p < 10 || p > 100) { toast('取消暂停需在 10~100 秒', true); return; }
       dPost('/api/blinkA/timing?noaStabilizationSeconds=' + n + '&cancelPauseSeconds=' + p, '时序参数已保存');
     };
     dSegPost('dtBkMode', v => '/api/blinkA/tx-mode?mode=' + v, '发送模式已更新');
@@ -3172,11 +3225,11 @@ function openR79Detail() {
       + dSegRow('Mode1 MUX1 发送', '快速回显 0 ms / 等待 2 ms', 'dtR79Wait', [[0, '0 ms'], [1, '2 ms 等待']], r.mode1TxWaitMode || 0)
       + dRow('Mode1 重注', '重复注入 R79 帧', dSw('dtR79Reinj', r.mode1ReinjectEnabled))
       + dNum('dtR79Delay', 'Mode1 固定延迟（ms）', r.mode1DelayMs, 0, 2000, 1)
-      + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtR79Save" style="grid-column:1/-1">保存 bit18 / Mode1 参数</button></div>'
+      + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtR79Save" style="grid-column:1/-1">保存 Mode1 延迟</button></div>'
       + '</div><div class="sec-head"><div class="sec-title">R79 AP 控制</div></div><div class="card">'
       + dRow('启用 R79 AP 控制', 'AP 期间按策略控制 R79 注入', dSw('dtR79Ap', a.enabled))
       + dSegRow('AP 策略', 'AP 期间阻止 / AP 退出后延迟', 'dtR79ApMode', [[0, 'AP 期间阻止'], [1, 'AP 后延迟']], a.mode || 0)
-      + dNum('dtR79ApDelay', '退出 AP 后延迟（秒）', a.delaySeconds, 0, 600, 1)
+      + dNum('dtR79ApDelay', '退出 AP 后延迟（秒，2..10）', a.delaySeconds, 2, 10, 1)
       + dRow('手动驾驶时允许 R79', '未开 AP 时也允许 R79 注入', dSw('dtR79Manual', a.allowManualDriving))
       + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtR79ApSave" style="grid-column:1/-1">保存 AP 控制策略</button></div>'
       + dInfo('dtR79Gate', 'AP 门控', (a.gateAllowed ? '放行' : '阻止') + (a.gateReason ? ' · ' + a.gateReason : '') + (a.apActive ? ' · AP 激活' : ''))
@@ -3199,11 +3252,23 @@ function openR79Detail() {
     $('dtR79TmCsv').onclick = () => downloadFromBoard('/api/r79/timing/csv', 'P4_R79_Timing-' + stamp() + '.csv', 'R79 时序 CSV');
     dToggle('dtR79Hw3', v => '/api/r79/update?hw3Enabled=' + v, 'HW3 设置已保存', 'HW3 设置已保存');
     dToggle('dtR79Reinj', v => '/api/r79/update?mode1Reinject=' + v, '重注已开启', '重注已关闭');
-    dToggle('dtR79Ap', v => '/api/r79/ap-control/update?enabled=' + v, 'AP 控制已开启', 'AP 控制已关闭');
-    dToggle('dtR79Manual', v => '/api/r79/ap-control/update?allowManualDriving=' + v, '已允许手动驾驶时 R79', '已禁止手动驾驶时 R79');
+    let curAp = { enabled: !!a.enabled, mode: Number(a.mode) || 0, delaySeconds: Number(a.delaySeconds) || 2, allowManualDriving: !!a.allowManualDriving };
+    const postAp = (patch, msg) => {
+      const next = Object.assign({}, curAp, patch);
+      const sec = Math.round(Number(next.delaySeconds));
+      if (!isFinite(sec) || sec < 2 || sec > 10) { toast('AP 退出延迟需在 2~10 秒', true); return Promise.resolve(null); }
+      const url = '/api/r79/ap-control/update?enabled=' + (next.enabled ? 1 : 0) + '&mode=' + (Number(next.mode) || 0) + '&delaySeconds=' + sec + '&allowManualDriving=' + (next.allowManualDriving ? 1 : 0);
+      return dPost(url, msg, d => {
+        if (d && d.enabled != null) curAp = { enabled: !!d.enabled, mode: Number(d.mode) || 0, delaySeconds: Number(d.delaySeconds) || sec, allowManualDriving: !!d.allowManualDriving };
+        const g = $('dtR79Gate'); if (g && d) g.textContent = (d.gateAllowed ? '放行' : '阻止') + (d.gateReason ? ' · ' + d.gateReason : '') + (d.apActive ? ' · AP 激活' : '');
+      });
+    };
+    const bindApToggle = (id, key, onMsg, offMsg) => { const el = $(id); if (!el) return; el.onchange = (e) => { const want = e.target.checked; el.disabled = true; postAp({ [key]: want }, want ? onMsg : offMsg).then(d => { if (!d) el.checked = !want; el.disabled = false; }); }; };
+    bindApToggle('dtR79Ap', 'enabled', 'AP 控制已开启', 'AP 控制已关闭');
+    bindApToggle('dtR79Manual', 'allowManualDriving', '已允许手动驾驶时 R79', '已禁止手动驾驶时 R79');
     dSegPost('dtR79B18', v => '/api/r79/update?bit18Mode=' + v, 'bit18 已更新');
     dSegPost('dtR79Wait', v => '/api/r79/update?mode1TxWaitMode=' + v, 'Mode1 发送等待已更新');
-    dSegPost('dtR79ApMode', v => '/api/r79/ap-control/update?mode=' + v, 'AP 策略已更新');
+    dSegBind('dtR79ApMode', v => postAp({ mode: Number(v) || 0 }, 'AP 策略已更新'));
     $('dtR79Save').onclick = () => {
       const ms = Math.round(Number($('dtR79Delay').value));
       if (!isFinite(ms) || ms < 0 || ms > 2000) { toast('延迟需在 0~2000 ms', true); return; }
@@ -3211,8 +3276,8 @@ function openR79Detail() {
     };
     $('dtR79ApSave').onclick = () => {
       const sec = Math.round(Number($('dtR79ApDelay').value));
-      if (!isFinite(sec) || sec < 0 || sec > 600) { toast('延迟需在 0~600 秒', true); return; }
-      dPost('/api/r79/ap-control/update?delaySeconds=' + sec, 'AP 控制策略已保存');
+      if (!isFinite(sec) || sec < 2 || sec > 10) { toast('AP 退出延迟需在 2~10 秒', true); return; }
+      postAp({ delaySeconds: sec }, 'AP 控制策略已保存');
     };
   });
 }
@@ -3223,15 +3288,22 @@ function openVisionDetail() {
   openSheet('detail', '视觉限速解除', html, async () => {
     let v = {};
     try { v = await apiJson('/api/vision-control/stats'); } catch (e) { handleApiError(e); }
+    const selected = v.requestDisabled != null ? !!v.requestDisabled : !!v.visionDisabled;
+    const busOk = v.busSupported !== false && v.supported !== false;
+    const showBus = v.busSelectorVisible !== false;
     const h = '<div class="card">'
-      + dRow('解除 AP 视觉限速', '默认关闭；开启后在 AP 激活时请求 0x3FD MUX1 bit49=0', dSw('dtVisDis', v.visionDisabled, v.supported === false))
-      + dSegRow('注入总线', 'Chassis / Body', 'dtVisBus', [[0, 'Chassis'], [1, 'Body']], v.bus != null ? v.bus : 0)
-      + dInfo('dtVisStat', '状态', (v.state || '--') + (v.apActive ? ' · AP 激活' : ' · AP 未激活'))
+      + dRow('解除 AP 视觉限速', '默认关闭；开启后在 AP 激活时请求 0x3FD MUX1 bit49=0（状态：' + (v.state || '--') + '）', dSw('dtVisDis', selected, v.supported === false))
+      + (showBus ? dSegRow('注入总线', 'Chassis / Body', 'dtVisBus', [[0, 'Chassis'], [1, 'Body']], v.bus != null ? v.bus : 0) : dInfo('dtVisBusInfo', '注入总线', (v.bus === 1 ? 'Body' : 'Chassis') + '（当前车型固定）'))
+      + dInfo('dtVisStat', '车型支持 / 总线可用', (v.supported === false ? '不支持' : '支持') + ' / ' + (busOk ? '可用' : '不可用'))
+      + dInfo('dtVisState', '请求状态 / AP 状态', (v.state || '--') + (v.apActive ? ' · AP 激活' : ' · AP 未激活') + (v.stockValid ? (' · 原厂 bit49=' + v.stockBit) : ' · 等待 0x3FD 原厂帧'))
       + dInfo('dtVisTx', '发送成功 / 失败', (v.txOk || 0) + ' / ' + (v.txFail || 0))
       + '</div>';
     $('dtVisCard').outerHTML = h;
-    $('dtVisDis').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/vision-control/update?disabled=' + (want ? 1 : 0), '视觉限速设置已保存').then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
-    dSegPost('dtVisBus', val => '/api/vision-control/update?bus=' + val, '注入总线已更新');
+    $('dtVisDis').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/vision-control/update?disabled=' + (want ? 1 : 0), '视觉限速设置已保存').then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }).finally(() => { e.target.disabled = false; }); };
+    if ($('dtVisBus')) {
+      dSegPost('dtVisBus', val => '/api/vision-control/update?bus=' + val, '注入总线已更新');
+      qsa('#dtVisBus button').forEach(b => { b.disabled = !busOk; });
+    }
   });
 }
 
@@ -3252,7 +3324,7 @@ function openLaneDetail() {
       + dSegRow('生效时机', 'OFF · AP 激活后 / ON · AP 启动前', 'dtLcTiming', [[0, 'AP 激活后'], [1, 'AP 启动前']], u.stalkConfirmTimingMode || 0)
       + dSegRow('全路况变道（ALC）', 'AP 激活时放开非高速道路的自动变道限制', 'dtLcAlcOff', [[0, '关闭'], [1, '开启']], Number(u.alcMode) === 2 ? 1 : 0)
       + dSegRow('ULC 全路况标志', 'AP 期间覆盖 ULC 非高速道路标志', 'dtLcUlcOff', [['stock', '原厂'], ['0', '关闭'], ['1', '开启']], ulcOffVal)
-      + dSegRow('ULC 盲区灵敏度', 'AP 期间变道盲区检测策略', 'dtLcBlind', [['stock', '原厂'], ['0', '标准'], ['1', '积极'], ['2', '激进']], blindVal)
+      + dSegRow('ULC 盲区档位', 'AP 期间覆盖 0x3F8 盲区配置原始值 0/1/2（原厂枚举，具体含义随车型而定）', 'dtLcBlind', [['stock', '原厂'], ['0', '档位 0'], ['1', '档位 1'], ['2', '档位 2']], blindVal)
       + dInfo('dtLcStat', '门控 / 发送成功 / 失败', (u.stalkConfirmGateOpen ? '放行' : '等待') + ' / ' + (u.txOk || 0) + ' / ' + (u.txFail || 0))
       + '</div>';
     $('dtLaneCard').outerHTML = h;
@@ -3262,7 +3334,7 @@ function openLaneDetail() {
     dSegPost('dtLcTiming', v => '/api/ulc/update?timing=' + v, '生效时机已更新');
     dSegPost('dtLcAlcOff', v => '/api/ulc/update?alcOff=' + v, '全路况变道（ALC）已更新');
     dSegPost('dtLcUlcOff', v => '/api/ulc/update?ulcOff=' + v, 'ULC 全路况标志已更新');
-    dSegPost('dtLcBlind', v => '/api/ulc/update?blind=' + v, 'ULC 盲区灵敏度已更新');
+    dSegPost('dtLcBlind', v => '/api/ulc/update?blind=' + v, 'ULC 盲区档位已更新');
   });
 }
 
@@ -3572,7 +3644,7 @@ function openSruDetail() {
       + dInfo('dtSruDist', '实测手机距离 / 目标点距离', (r.stockValid ? (r.stockM + ' m') : '--') + ' / ' + (r.goalValid ? (r.goalM + ' m') : '--'))
       + dInfo('dtSruRx', '底盘接收 (0x309 / 0x3DB / 0x3DC)', (r.rx309 || 0) + ' / ' + (r.rx3db || 0) + ' / ' + (r.rx3dc || 0))
       + dInfo('dtSruTx', '回显 / 心跳 / 跳过 / 失败', (r.modified || 0) + ' / ' + (r.hb || 0) + ' / ' + (r.skipped || 0) + ' / ' + (r.txFail || 0))
-      + '</div><div class="mini-note">说明：消除车端（DAS）距离校验，避免地库漂移或行进中超距中止，完整保留松手即停安全机制；手机端 Tesla App 地图上的 85 米蓝圈为 App 本地绘制。</div>';
+      + '</div><div class="mini-note">说明：本功能把 0x3DB 手机坐标镜像为车端 0x309 坐标，只绕过车端（DAS）距离校验，保留松手即停；手机端 Tesla App 自身仍可能按版本显示 15 m / 85 m 限制圈并拦截操作，以实车与 App 版本为准。</div>';
     $('dtSruCard').outerHTML = h;
     dToggle('dtSruEn', v => '/api/summon-range/update?enabled=' + v, '无限距离召唤已开启', '无限距离召唤已关闭', d => { S.sru = d; renderAux(); });
   });
@@ -3810,7 +3882,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.22') + ' · UI v' + (S.native.uiVersion || 30022) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.0') + ' · UI v' + (S.native.uiVersion || 30100) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

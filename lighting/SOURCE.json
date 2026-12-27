@@ -9,12 +9,17 @@
   "copied_reference": "lighting_features_pure.h",
   "active_features": [
     "AP Forced High Beam (route 1, 0x3E9 + 0x249)",
-    "Dynamic Brake Light"
+    "High-Beam Strobe Gesture (3 pulls + long pull, 0x249)",
+    "High-Beam Strobe Immediate (session only)",
+    "Horn-to-High-Beam Flash (0x3C2 MUX0)",
+    "Dynamic Brake Light (0x145/0x39D -> 0x3E9)",
+    "Rear Fog Pilot Mode (0x273: Off / gesture 20x / 1Hz pulse / steady)",
+    "Reverse Gear Rear Fog Assist (0x118 R -> 0x273)",
+    "Rear Fog Burst trigger (20 flashes, 100ms half-period)"
   ],
   "excluded_features": [
     "Albert V12 high-beam route 2",
-    "strobe",
-    "rear fog",
     "maintenance mode"
-  ]
+  ],
+  "notes": "Earlier v3.0.x README claimed only AP Forced High Beam and Dynamic Brake Light were active; v3.1.0 audit confirms strobe, horn flash, rear fog pilot and reverse fog assist are implemented in lighting_runtime.h / lighting_web.h and exposed in the App UI."
 }

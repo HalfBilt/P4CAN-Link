@@ -500,10 +500,11 @@ static void seatControlTask(void *) {
 static const char *seatManualStart(uint8_t side, uint32_t mask) {
   if (side >= SEAT_SIDE_COUNT) return "bad-side";
   if (!seatTxSupported()) return "body-tx-unsupported";
-  const uint32_t allowed = SEAT_MASKS[side].all | SEAT_MASKS[side].allLumbar;
+  const uint32_t allowedLumbar = (P4_MY22_LEAN && side == SEAT_SIDE_R) ? 0u : SEAT_MASKS[side].allLumbar;
+  const uint32_t allowed = SEAT_MASKS[side].all | allowedLumbar;
   if (mask == 0u || (mask & ~allowed) != 0u) return "bad-mask";
   const uint32_t axisMask = mask & SEAT_MASKS[side].all;
-  const uint32_t lumbMask = mask & SEAT_MASKS[side].allLumbar;
+  const uint32_t lumbMask = mask & allowedLumbar;
   if (axisMask == 0u && lumbMask == 0u) return "bad-mask";
   const uint32_t now = (uint32_t)millis();
   portENTER_CRITICAL(&seatMux);

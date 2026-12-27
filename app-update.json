@@ -1,6 +1,6 @@
 {
-  "version": "3.0.22",
-  "build": 30022,
+  "version": "3.1.0",
+  "build": 30100,
   "notes": "3.0.22：TLSSC 免重启补发任务提至最高优先级并统一 0x331 回显避免双路径冲突、维修模式恢复唤醒补发；CAN 遥测/灯光参考/蓝牙桥接与 Web API 同步优化。延续 PSRAM 两阶段 OTA（上传 100% 后约 15–20 秒板端离线写 Flash 自动重启）。",
   "android": {
     "name": "P4CAN-Link.Android.v3.0.22.apk",

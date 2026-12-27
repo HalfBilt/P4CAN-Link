@@ -1,19 +1,19 @@
-# P4CAN Link 手机 App（v3.0.21 正式稳定版 · Shell 18）
+# P4CAN Link 手机 App（v3.1.0 正式版 · Shell 18）
 
-Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30021`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。
+Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30100`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。
 
 ## 1. 5-Tab 功能结构
 
 - **总览（Home）**：珍珠白 2022 款 Model Y 主视觉、SOC 电量条与续航、挡位/车外温度/电池均温、智驾与辅助状态总览、三路 CAN（`BODY / CHASSIS / PARTY`）实时收发与错误状态、Wi-Fi 中继入口、可自定义快捷开关、芯片温度入口。
 - **车控（Control）**：
   - *灯光与车门*：远光爆闪（即时 + 手势）、后雾灯 20 闪、AP 强制远光、喇叭联动远光、动态刹车灯、后雾灯领航模式、倒车后雾灯照明、开门自动双闪、车门键取消自动变道。
-  - *座椅*：主/副驾切换、四轴长按微调（原车按键让行）、主/副驾四向腰托、有人位/无人位两档记忆、副驾自动便利进出、传感器与坐标明细。
+  - *座椅*：主/副驾切换、四轴长按微调（原车按键让行）、主驾四向腰托（副驾无腰托，自动隐藏）、有人位/无人位两档记忆、副驾自动便利进出、传感器与坐标明细。
   - *动力与温控*：加速踏板映射（原厂/舒适/运动/性能）、AP 期间动能回收（标准/减弱/最小）、主动电池预热（20~50°C）。
 - **智驾（Auto）**：
   - *常用智驾*：AP 防打盹（A 标准 / B 轻柔 / C 响应 / H 接管，扭矩 / TSL9 路由、Mode H 参数）、连续 AP（22 款推荐拨杆双击）、NOA 自动打灯、SmartShift 自动换挡。
   - *召唤与红绿灯*：TLSSC 免重启（`0x331` 缓存回放）、TLSSC 红绿灯启停解锁、无限距离召唤。
   - *进阶策略*：车内摄像头监测抑制（DMS）、自动变道与车道辅助、视觉限速解除（`0x3FD bit49`）、R79 欧规解锁（HW3）。
-- **车况（Car）**：日常概览（电池状态与 30m/1h 温度曲线、可视化四轮胎压/胎温、充电与车身状态、0–100 km/h 加速计时）+ 深度遥测（SoH 与 BoL 容量标定、电芯压差、高压功率、热管理与进水目标温度）。
+- **车况（Car）**：日常概览（电池状态与 30m/1h 温度曲线、可视化四轮胎压/胎温、充电状态、0–100 km/h 加速计时）+ 深度遥测（SoH 与 BoL 容量标定、电芯压差、高压功率、热管理与进水目标温度）。
 - **设备（Device）**：蓝牙 + Wi-Fi 双通道管理、Wi-Fi 上游中继与 DNS 过滤、热点与频段、固件 OTA（优先 Wi-Fi 直连，支持本地 `.bin` 与在线检查）、App 界面热更新、App 原生壳更新、车控总开关（维修模式）、诊断与恢复（9 项 JSON/CSV 导出）、运行日志、独立 CAN 抓包、板卡健康与 RTC 启动黑匣子、维护与恢复出厂。
 
 所有控制均为闭环：调用真实板端 `/api/*` → 失败自动回滚并提示原因 → 成功后回读渲染。
@@ -36,7 +36,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
 - **三端 HTML 同步**：`apps/app_ui.html` 为主源码；修改后需同步复制到：
   - `apps/ios/P4CANFusion/Resources/index.html`
   - `apps/android/app/src/main/assets/index.html`
-- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30021`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30021`）及根目录 `version.json`，并运行 `python tools/make_ui_update.py --version 30021 --min-shell 18`。
+- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30100`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30100`）及根目录 `version.json`，并运行 `python tools/make_ui_update.py --version 30100 --min-shell 18`。
 - **Android 编译**：`cd apps/android && .\gradlew.bat clean assembleRelease`（或 `assembleDebug`）。
 - **iOS 编译**：Xcode 打开 `apps/ios/P4CANFusion.xcodeproj`，`Shift + Cmd + K` 清理后 `Run` 到真机；CI 命令行打包见 `.github/workflows/build-apps.yml`。
 - **无板卡预览**：浏览器直接打开 `apps/app_ui.html?demo=1`。

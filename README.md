@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.0.21`（Shell `18` / 内置界面 `v30021` 稳定版） / 固件 `v3.0.20-Link` |
+| **正式版本** | App `v3.1.0`（Shell `18` / 内置界面 `v30100` 正式版） / 固件 `v3.1.0-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（同网段自动切换高速 Wi-Fi 直连，离线毫秒级回退蓝牙隧道） |
@@ -12,6 +12,15 @@
 | **开源协议** | GPL-3.0-or-later，详见 [LICENSE](LICENSE) 与 [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 > **安全提示**：本项目仅用于封闭场地和台架测试。所有涉及灯光、座椅、换挡、辅助驾驶提示的功能均会向车辆 CAN 总线发送报文并影响实车状态；使用前请确认周边环境安全、遵守当地道路交通法规，并随时准备人工接管。使用本项目所产生的一切风险由使用者自行承担。
+
+---
+
+## v3.1.0 正式版更新摘要
+
+- **全功能审计**：对照 `THIRD_PARTY.md` 所列上游（P4can-universal-noreboot / noreboot-plus / unlock、SmartShift、baicyber No-Reboot、Kaiser-DMr、Xingheee 双通道等）逐项核对固件实现、Web API 字段与 App 显示项，修正 8 类界面/参数不一致（视觉限速 `requestDisabled`、SmartShift 目标挡位、NOA 打灯取消暂停 10~100s、NAG TSL9 降级窗口 0/1、预热阻塞原因、R79 AP 控制整组提交与 2~10s 延迟、灯光不支持项禁用、SRU/ULC 文案），详见 [CHANGELOG.md](CHANGELOG.md)。
+- **车控 / 智驾 / 车况视觉重构**：大号标题 + 副标题、胶囊分段标签、22px 圆角卡片、40px 彩色图标块与更紧凑的设置行；参考 [Xingheee/p4can-bluetooth-v4-hybrid](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid)，已写入 [THIRD_PARTY.md](THIRD_PARTY.md) 第 6 节。
+- **双通道架构**：蓝牙 BLE + Wi-Fi 智能双通道（Wi-Fi 优先，不可达时毫秒级回退 BLE 隧道），架构思路借鉴 `Xingheee` 系列项目；实现代码（`p4_ble_bridge.h`、`p4_network.h`、`ble-shim.js`）均为独立实现。
+- **2022 款 Model Y 精简**：副驾腰托在 App/网页隐藏并由固件拒绝；`ota/` 仅保留当前版本固件；签名证书移出 Git 并由 CI Secret 恢复。
 
 ---
 
@@ -33,11 +42,11 @@
 本分支面向 **2022 款 Model Y Legacy** 车主打造，设计目标只有三条：
 
 1. **零虚构按钮、零伪遥测**：界面上每一个开关、参数和遥测数值都 100% 绑定板端真实 `/api/*` 固件接口；操作失败自动回滚状态并提示真实错误原因。
-2. **命名清晰、无歧义**：`v3.0.21` 对照固件底层逻辑（`vehicle_logic.h`、`web_api.h`）重新审计了全部功能名称与二级说明，统一使用特斯拉与 P4CAN 社区直观术语，避免混淆。
+2. **命名清晰、无歧义**：`v3.1.0` 对照固件底层逻辑与上游来源（`vehicle_logic.h`、`web_api.h`）重新审计了全部功能名称与二级说明，统一使用特斯拉与 P4CAN 社区直观术语，避免混淆。
 3. **专注 2022 款 Model Y 稳定运行（`P4_MY22_LEAN`）**：
    - 首次上电（无 NVS 配置时）自动初始化为 `Model Y Legacy`（Profile 3、三路标准拓扑、实体拨杆），开箱即用；
    - 裁剪不适用于 2022 款国内车型的冗余注入（如焕新版专属协议、国家/地图覆写、EU ISA 限速音抑制、FSD 可视化覆写、氛围灯与仪表盘），降低 CAN 中断与内存开销；
-   - 保留 2022 款实用且稳定的全部核心能力（含主/副驾座椅四轴记忆、便利进出与四向腰托）。
+   - 保留 2022 款实用且稳定的全部核心能力（含主/副驾座椅四轴手动记忆、副驾自动便利进出与主驾四向腰托）。
 
 ---
 
@@ -64,7 +73,7 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 - **座椅**：
   - 支持主驾 / 副驾切换，实时显示传感器占位、安全带与四轴位置坐标（`0x4E2` / `0x4E3`）
   - 四轴长按微调（前后导轨、靠背角度、整体高度、坐垫倾角），松手即停，检测到原车实体按键立刻让行
-  - 主/副驾 **四向腰托** 调节（上 / 下 / 顶出 / 收回）
+  - 主驾 **四向腰托** 调节（上 / 下 / 顶出 / 收回；2022 款 Model Y 副驾无腰托，界面与固件均隐藏并拒绝副驾腰托指令）
   - 两档位置记忆（有人位 / 无人位保存与一键召回）+ 副驾自动便利进出（P 挡系安全带进有人位，离座解带 1.5s 退回无人位）
 - **动力与温控**：
   - 加速踏板映射（原厂 / 舒适 / 运动 / 性能）
@@ -79,7 +88,7 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
   - **NOA 自动打灯**：自定义触发延迟（0 ~ 30000 ms）、NOA 稳定时间、取消暂停时长与发包模式
   - **SmartShift 自动换挡**：2022 款三路 CAN 怀挡辅助，支持一键应用平顺预设、刹车开关/滚轮/转向换挡阈值与实时运行状态
 - **召唤与红绿灯**：
-  - **TLSSC 免重启**：`0x331` 缓存回放机制，上电 60 秒窗口 10 Hz 补发防止车机状态异常，支持清除缓存与高速门控/NOA 屏蔽配置
+  - **TLSSC 免重启**：`0x331` 缓存回放机制，每次上电/唤醒开启 90 秒护航窗口（前 3 秒 50 Hz、3–15 秒 20 Hz、15–90 秒 10 Hz）抢占补发，车端自己发 `0x331` 时立即让行；支持清除缓存、高速门控与 NOA 屏蔽配置
   - **TLSSC 红绿灯启停解锁**：解锁红绿灯与停车标志控制（`setTlsscEnabled`）
   - **无限距离召唤**：解除召唤距离限制，详情页可查看 `0x309 / 0x3DB` 状态与统计
 - **进阶策略**：
@@ -87,12 +96,13 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
   - **自动变道与车道辅助**：ALC / 无确认变道 / ULC 全路况与精准配置
   - **视觉限速解除**：解除 AP 视觉限速约束（`0x3FD bit49`）
   - **R79 欧规解锁（HW3）**：2022 款 HW3 适用，支持 bit18 / Mode1 / AP 控制策略与 R79 时序采集导出
+  - **2022 款精简说明**：ISA 提示音抑制、FSD 可视化覆写、国家/地图区域覆写、S3XY 蓝牙按键等模块在 `P4_MY22_LEAN` 固件中被禁用/不生效（对应接口返回 `disabled-in-my22-lean` 或 `removed`），App 与网页端均不展示，避免误操作。
 
 ### 2.4 车况（Car）
 纯只读 CAN 遥测（不向总线发送控制帧），分为 **日常概览** 与 **深度遥测**：
 - **电池状态与温度曲线**：SOC 电量条、预估续航、电池均温、30 分钟 / 1 小时历史温度折线图
 - **四轮胎压与胎温**：可视化底盘布局，支持 `bar / kPa` 切换，低于 `2.50 bar` 自动告警高亮
-- **充电与车身状态**：当前/最大 AC 充电功率、充电限流与终止 SOC、车门/前后备箱/灯光状态芯片
+- **充电状态**：当前/最大 AC 充电功率、充电限流与终止 SOC（只读 CAN 遥测）
 - **0–100 km/h 加速计时**：静止起步自动计时，记录 `0–60`、`0–100` 与历史最佳成绩（存 NVS）
 - **深度遥测**：电池健康度 SoH（支持 30~150 kWh 手动 BoL 容量标定）、满充/剩余能量、高压电压/电流/功率、电芯最大压差、额定能耗、理想续航、可用能量 uSOE、热管理散热功率、冷却液流量与目标进水温度
 
@@ -153,10 +163,10 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 ### 5.1 刷写固件
 1. **首次 USB 线刷（或救砖）**：使用 `FULLFLASH.merged.bin` 整包从 `0x0` 烧录：
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.0.20.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.0.merged.bin
    ```
 2. **已有旧版在线升级（保留全部 NVS 配置）**：
-   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.0.20.bin` 刷写（Wi-Fi 直连仅需数秒）。
+   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.0.bin` 刷写（Wi-Fi 直连仅需数秒）。
    - **网页后台升级**：连接热点 `P4-CAN`（密码 `12345678`），浏览器打开 `http://192.168.4.1` → `设置` → `在线刷机` → 上传 `.OTA.bin`。
 
 > **注意**：OTA 在线升级**仅支持 `.OTA.bin` 增量应用包**，请勿上传 `FULLFLASH.merged.bin` 整包（网页端和 App 均会自动校验拦截）。
@@ -194,7 +204,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 2. 同步递增 `UiUpdater.swift`（`builtinUiVersion`）、`UiUpdater.java`（`BUILTIN_UI_VERSION`）与 `version.json`。
 3. 生成仓库根目录热更新包 `p4-ui-update.json`：
    ```bash
-   python tools/make_ui_update.py --version 30021 --min-shell 18 --log "v3.0.21 正式稳定版界面"
+   python tools/make_ui_update.py --version 30100 --min-shell 18 --log "v3.1.0 正式版界面：审计修正 + 车控/智驾/车况视觉重构"
    ```
 4. Android / iOS 原生壳发布包也可由 GitHub Actions（`.github/workflows/build-apps.yml`）在推送 `apps/**` 后自动构建。
 
@@ -249,9 +259,9 @@ P4CAN-Fusion/
 │   ├── ios/                       # iOS 原生壳（Shell 18）与 ble-shim.js
 │   └── README.md                  # 手机端架构、原生桥与构建细则
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与最新 OTA 包
-├── p4-ui-update.json              # App 界面在线热更新包（v30021）
-├── app-update.json                # App 原生壳版本检查清单（v3.0.21）
-├── version.json                   # 统一版本元信息（3.0.21 / 30021 / Shell 18）
+├── p4-ui-update.json              # App 界面在线热更新包（v30100）
+├── app-update.json                # App 原生壳版本检查清单（v3.1.0）
+├── version.json                   # 统一版本元信息（3.1.0 / 30100 / Shell 18）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图
 ├── tools/                         # 固件编译、网页打包、UI 热更新与协议校验脚本
 ├── tests/                         # 纯函数逻辑单元测试
@@ -266,9 +276,9 @@ P4CAN-Fusion/
 ## 9. 常见问题排查（FAQ）
 
 1. **手机装了新版 App 但界面没变？**
-   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30021`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」。
+   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30100`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」。
 2. **Wi-Fi 环境下本地 OTA 无法选择 `.bin`？**
-   - `v3.0.21` 已修复 iOS 端 Wi-Fi 探测期间弹窗阻断文件选择器的问题，并增加 `192.168.4.1` 兜底探测。确认手机已连上板子热点或与板子在同一局域网后，直接点击「选择本地 `.bin` 文件」即可。
+   - `v3.1.0` 已修复 iOS 端 Wi-Fi 探测期间弹窗阻断文件选择器的问题，并增加 `192.168.4.1` 兜底探测。确认手机已连上板子热点或与板子在同一局域网后，直接点击「选择本地 `.bin` 文件」即可。
 3. **首页车辆提示“维修模式已开启”且所有开关无效？**
    - 在 `设备 → 安全、诊断与维护` 中检查「车控总开关（维修模式）」是否被关闭；开启后恢复所有车控发送。
 4. **连接热点后手机无法上外网？**
@@ -283,7 +293,7 @@ P4CAN-Fusion/
 本项目站在众多特斯拉 P4-CAN 社区开发者的成果之上，完整出处与许可证说明请查阅 [THIRD_PARTY.md](THIRD_PARTY.md)：
 
 - **VictorHall6055 / P4can-universal-noreboot-plus**：直接固件基线及上游社区贡献者
-- **Xingheee / p4can-bluetooth-v4-hybrid**：功能模块组织与双通道交互基准参考
+- **[Xingheee](https://github.com/Xingheee?tab=repositories) / [p4can-bluetooth-v4-hybrid](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid) & [p4can-bluetooth-wifi-hybrid](https://github.com/Xingheee/p4can-bluetooth-wifi-hybrid)**：蓝牙 + Wi-Fi 双通道（Wi-Fi 优先 / 自动回退 BLE）架构思路与 v3.1.0 车控 / 智驾 / 车况界面视觉改版参考
 - **CARyanChan / P4can-universal-noreboot**：通用免重启扩展功能参考
 - **06066060606060 / P4can-universal-unlock**：P4-CAN 通用底层框架
 - **baicyber / P4can-No-Reboot & P4can-Bluetooth**：`0x331` TLSSC 缓存回放、蓝牙桥与 JSON 界面热更新参考

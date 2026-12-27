@@ -59,3 +59,11 @@ flipper-tesla-fsd：0x331 TLSSC 恢复原理参考。
 - **Kaiser-DMr/p4can-firmware-ban-reboot-fix**（GPL-3.0）：`seat_control.h` / `seat_control_pure.h` / `seat_lumbar_pure.h`（基于 VictorHall6055 `seat_memory` 修复：主副驾、去模板化组帧、腰托、5 种按摩、自动回位）、`door_hazard.h`（开门自动双闪）、模块总开关思路，以及只读遥测字段参考。
 - **joshwardell/Model3CAN**（MIT）与 **commaai/opendbc**：CAN 信号位定义与帧格式核对。
 - **Espressif esp_hosted / ESP-IDF**：ESP32-P4 + ESP32-C6 SDIO Wi-Fi、网络自愈机制参考。
+
+## 6. 双通道（蓝牙 + Wi-Fi）与界面设计参考
+
+- **[Xingheee](https://github.com/Xingheee?tab=repositories)**
+  - **[p4can-bluetooth-v4-hybrid](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid)**：P4-CAN 4.0「官方 UI147 + Wi-Fi 数据通道」补丁项目。本项目 **蓝牙 BLE + Wi-Fi 双通道自动切换（Wi-Fi 优先、不可达时毫秒级回退蓝牙隧道）** 的架构思路，以及 `v3.1.0` 车控 / 智驾 / 车况三页的视觉改版（大号标题、胶囊分段、圆角卡片、彩色图标块、紧凑设置行），均参考该项目。
+  - **[p4can-bluetooth-wifi-hybrid](https://github.com/Xingheee/p4can-bluetooth-wifi-hybrid)**：Wi-Fi-first 传输与固件内嵌网页后台整合的参考。
+  - **[p4can-companion-no-reboot](https://github.com/Xingheee/p4can-companion-no-reboot)**：统一 Wi-Fi + Bluetooth 传输、Wi-Fi 优先连接界面的参考。
+  - **边界说明**：本项目仅借鉴其双通道传输思路与界面视觉风格；双通道实现（`p4_ble_bridge.h`、`p4_network.h`、双端 `ble-shim.js`）与全部界面代码均为独立实现，未复制其二进制补丁、签名证书或私有框架，也不与其更新服务器互通。

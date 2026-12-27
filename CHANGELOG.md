@@ -1,5 +1,22 @@
 # 更新日志 / Changelog
 
+## App v3.1.0（正式版 · 全功能审计 + 三页视觉重构） / 固件 v3.1.0-Link
+
+- **对照上游来源完成全功能审计**（`THIRD_PARTY.md`：P4can-universal-noreboot / noreboot-plus / unlock、SmartShift、baicyber No-Reboot、Kaiser-DMr、Xingheee 双通道等），逐项核对固件实现、Web API 字段与 App 显示项，修正以下不一致：
+  - **视觉限速解除**：App 详情页误读 `visionDisabled`，实际固件字段为 `requestDisabled`，导致开关始终显示关闭；已修正，并按 `busSelectorVisible` / `busSupported` 控制总线选择与状态显示。
+  - **SmartShift**：App 主行与详情页误读 `targetText`，固件实际字段为 `gearPendingTargetText`，导致目标挡位从不显示；已修正；换挡上限为 0 时显示「不限」。
+  - **NOA 自动打灯**：App「取消后暂停」允许 1~120 秒，固件实际校验 10~100 秒，输入会被拒绝；已修正为 10~100 秒。
+  - **AP 防打盹**：TSL9「降级窗口」原为开关且发送 true/false，固件只接受 `0/1` 导致保存必失败；改为「前 12 秒 / 整个 AP 会话」分段控件；旧路由在不可选车型上禁用并显示当前生效路由；Mode H 停走默认值修正为硬暂停。
+  - **电池预热**：主行阻塞原因误用数字枚举 `lastReason`，改为固件字符串 `blockedReason`。
+  - **R79 AP 控制**：固件要求每次提交同时携带 `enabled / mode / delaySeconds / allowManualDriving`，App 原实现逐项单发导致全部被 400 拒绝；改为整组提交，退出延迟范围由 0~600 修正为固件实际 2~10 秒。
+  - **灯光**：详情页按 `stalkSupported / bodyTxSupported` 禁用不支持的拨杆与 BODY 发送项；`lighting/README.md` 与 `SOURCE.json` 同步更新为实际已启用的 8 项功能。
+  - **无限距离召唤**：修正说明，明确只绕过车端 DAS 距离校验，Tesla App 端仍可能按版本保留 15 m / 85 m 限制。
+  - **ULC 盲区**：不再使用未经验证的「标准/积极/激进」命名，改为原厂枚举档位 0/1/2。
+  - **2022 款精简**：副驾腰托在 App 与网页端隐藏，固件拒绝副驾腰托 mask；README / apps/README 同步修正「主驾四向腰托」「TLSSC 90 秒窗口（3s 50Hz / 15s 20Hz / 90s 10Hz）」「充电状态」等过期描述。
+- **车控 / 智驾 / 车况三页视觉重构**（参考 `Xingheee/p4can-bluetooth-v4-hybrid`）：34px 大标题 + 副标题、胶囊分段标签（蓝色渐变选中态）、22px 大圆角卡片与柔和阴影、40px 彩色图标块、更紧凑的设置行与 30px 大号电池数值；保留全部控件 ID 与接口绑定不变。
+- **致谢与出处**：`THIRD_PARTY.md` 新增第 6 节，明确蓝牙 + Wi-Fi 双通道（Wi-Fi 优先、自动回退 BLE）架构思路与三页视觉改版参考 `Xingheee`（`p4can-bluetooth-v4-hybrid` / `p4can-bluetooth-wifi-hybrid` / `p4can-companion-no-reboot`）；App「开源致谢与出处」与 README 同步。
+- **版本**：`3.1.0 / 30100 / Shell 18`，固件 `v3.1.0-Link`，界面热更新包 `v30100`。
+
 ## App v3.0.21（正式稳定版 · 2022 款 Model Y 专项审计） / 固件 v3.0.20-Link
 
 - **全量功能命名与固件源码实查审计**：
