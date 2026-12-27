@@ -3,18 +3,18 @@
   "build": 30160,
   "notes": "3.1.6 正式版：自动泊车辅助与离车泊入实验模式、CAN-First 冷启动、TPMS 实车解析、远光爆闪参数可调、热管理实时回路图；固件 v3.1.6-Link、Shell 22。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.1.5.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/951294186",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.5/P4CAN-Link.Android.v3.1.5.apk",
-    "sha256": "b13813f267b8f4e125cb55ba7259d8645b82159cbcc06fb8cbc4cab0d6a3a8c0",
-    "size": 572102
+    "name": "P4CAN-Link.Android.v3.1.6.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/951775680",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.6/P4CAN-Link.Android.v3.1.6.apk",
+    "sha256": "c9cebd0bcb25f4f5e092043a29496aa9f7326e07a5e75f7e9c95326ea941b9be",
+    "size": 582974
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.1.5-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/951295666",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.1.5",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.5/P4CAN-Link.iOS.v3.1.5-unsigned.ipa",
-    "sha256": "eaf03b4efb58dbc7418cc89e970a331647298ef2679b336de3cd08144a45e72d",
-    "size": 1731238
+    "name": "P4CAN-Link.iOS.v3.1.6-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/951777369",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.1.6",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.6/P4CAN-Link.iOS.v3.1.6-unsigned.ipa",
+    "sha256": "c3452db7be10737f60d38dcde8444b087339e2a1e02431bd76e992e8098e6316",
+    "size": 1741711
   }
 }
