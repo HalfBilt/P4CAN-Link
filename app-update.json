@@ -3,18 +3,18 @@
   "build": 30200,
   "notes": "3.2.0 正式版：热更新多源自动回退（国内网络可用）、Apple HIG + Liquid Glass 视觉重构与自动深浅色切换；内置界面 v30200、Shell 23，固件沿用 v3.1.9-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.1.9.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/953026047",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.9/P4CAN-Link.Android.v3.1.9.apk",
-    "sha256": "432bcb1f2f428e04c3a446d34664e347c006805ca0ac7fa8a6e263abe38c70d0",
-    "size": 584690
+    "name": "P4CAN-Link.Android.v3.2.0.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/954357550",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.2.0/P4CAN-Link.Android.v3.2.0.apk",
+    "sha256": "b8ea03d6791e83de2fe9e003093b931f396a15ae1b0ffcb1527332de27bc04fa",
+    "size": 590614
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.1.9-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/953027888",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.1.9",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.1.9/P4CAN-Link.iOS.v3.1.9-unsigned.ipa",
-    "sha256": "55f4526e3c5fe62cd77f247673f8ee16c43d17360c2223f08f07c2d954572be6",
-    "size": 1744218
+    "name": "P4CAN-Link.iOS.v3.2.0-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/954358869",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.2.0",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.2.0/P4CAN-Link.iOS.v3.2.0-unsigned.ipa",
+    "sha256": "7ad83ce5be3c8dd9ae386ce7e98676931c97c84ecd759055758277af0a1b6e15",
+    "size": 1752586
   }
 }
