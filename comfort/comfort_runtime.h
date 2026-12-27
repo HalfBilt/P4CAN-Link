@@ -21,13 +21,13 @@
 #define COMFORT_HVAC_MAX_AGE_MS    3000u
 #define COMFORT_HVAC_TPL_CACHE_MS  1800000u   // 0x2F3 模板缓存 30 min（锁车静置期间不丢失）
 #define COMFORT_DRY_TX_INTERVAL_MS 250u       // 干燥运行期间每 250ms 主动注入 0x2F3 保活
-#define COMFORT_DRY_OFF_BURST_CNT  3u         // 干燥结束后发送 3 帧关机帧让风机平滑停止
+#define COMFORT_DRY_OFF_BURST_CNT  5u         // 干燥结束/停止后发送 5 帧关机帧确保风机关闭
 #define COMFORT_DRY_OFF_GAP_MS     100u
 #define COMFORT_DRY_MIN_SOC_X10    200u       // 电量低于 20.0% 跳过自动干燥保护电池
-#define COMFORT_AC_WET_MIN_MS      30000u     // 连续/累计制冷 30 s 才认为蒸发器潮湿
+#define COMFORT_AC_WET_MIN_MS      120000u    // 连续/累计制冷 2 分钟才认为蒸发器潮湿
 #define COMFORT_AC_WET_HOLD_MS     900000u    // 熄火/停 AC 后 15 min 内仍可触发
-#define COMFORT_DRY_CLOSED_HOLD_MS 15000u     // 锁车关门后静置 15 s 再启动
-#define COMFORT_DRY_COOLDOWN_MS    60000u     // 两次干燥之间至少间隔 60 s
+#define COMFORT_DRY_CLOSED_HOLD_MS 30000u     // 锁车关门后静置 30 s 再启动
+#define COMFORT_DRY_COOLDOWN_MS    1800000u   // 两次自动干燥之间至少间隔 30 分钟
 #define COMFORT_DRY_BLOWER_DEFAULT 4u         // 默认 4 档外循环吹风（可配 1..7 档）
 
 // 干燥阶段
@@ -118,6 +118,7 @@ static bool comfortDryStopReq = false;
 static uint32_t comfortAcRunAccumMs = 0u;
 static bool comfortAcWet = false;
 static uint32_t comfortAcWetUntilMs = 0u;
+static bool comfortDryCycleArmed = false;  // 严格每趟行车最多自动触发 1 次（必须先挂离 P 挡行车）
 static bool comfortDriverExitSeen = false;
 static bool comfortDriverPresent = false;
 static uint32_t comfortDriverPresentMs = 0u;
@@ -159,6 +160,7 @@ static void comfortResetDryLocked(uint32_t now) {
   comfortAcRunAccumMs = 0u;
   comfortAcWet = false;
   comfortAcWetUntilMs = 0u;
+  comfortDryCycleArmed = false;
   comfortDriverExitSeen = false;
   comfortAllClosedSinceMs = 0u;
   comfortAcFbRunSinceMs = 0u;
@@ -173,10 +175,13 @@ static void comfortStopDryLocked(uint32_t now, uint8_t phase, uint8_t reason) {
   comfortAcRunAccumMs = 0u;
   comfortAcWet = false;
   comfortAcWetUntilMs = 0u;
+  comfortDryCycleArmed = false;
   comfortDriverExitSeen = false;
   comfortAllClosedSinceMs = 0u;
   comfortAcFbRunSinceMs = 0u;
-  if (wasRunning && (reason == COMFORT_DRY_REASON_DONE || reason == COMFORT_DRY_REASON_STOP_USER)) {
+  // 无论正常结束、用户停止还是异常中止，只要刚在运行就发送关机帧避免风机残留
+  if (wasRunning && reason != COMFORT_DRY_REASON_STOP_TRANSPORT &&
+      reason != COMFORT_DRY_REASON_STOP_TEMPLATE) {
     comfortDryOffBurstLeft = COMFORT_DRY_OFF_BURST_CNT;
     comfortDryOffLastTxMs = 0u;
   } else {
@@ -192,6 +197,7 @@ static void comfortStartDryLocked(uint32_t now, uint8_t minutes, bool manual) {
   comfortDryPhase = COMFORT_DRY_PHASE_RUNNING;
   comfortDryReason = COMFORT_DRY_REASON_RUNNING;
   comfortDryManual = manual;
+  comfortDryCycleArmed = false;  // 一旦启动即消费本趟行车额度，绝不重复触发
   comfortDryStartMs = now;
   comfortDryEndMs = now + (uint32_t)minutes * 60000u;
   comfortDryLastTxMs = 0u;
@@ -420,6 +426,10 @@ static void comfortService() {
   if (!parkedFresh || !speedZero) {
     comfortAllClosedSinceMs = 0u;
     comfortDriverExitSeen = false;
+    // 只有真正挂离 P 挡行车过，才允许本趟停车后触发一次自动干燥
+    if (gearFresh && gear != TESLA_GEAR_P) {
+      comfortDryCycleArmed = true;
+    }
   } else {
     if (doorsClosed) {
       if (comfortAllClosedSinceMs == 0u) comfortAllClosedSinceMs = now;
@@ -433,8 +443,16 @@ static void comfortService() {
   // 手动启停请求
   if (comfortDryStopReq) {
     comfortDryStopReq = false;
-    if (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING)
+    if (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING) {
       comfortStopDryLocked(now, COMFORT_DRY_PHASE_ABORTED, COMFORT_DRY_REASON_STOP_USER);
+    } else if (comfortHvacTplValid && comfortHvacTplDlc >= 5u) {
+      // 即使状态机已不在 RUNNING，用户主动点「停止干燥」也强制发一轮关机帧
+      comfortDryCycleArmed = false;
+      comfortAcWet = false;
+      comfortDryOffBurstLeft = COMFORT_DRY_OFF_BURST_CNT;
+      comfortDryOffLastTxMs = 0u;
+      comfortDryReason = COMFORT_DRY_REASON_STOP_USER;
+    }
   }
   if (comfortDryStartReq) {
     comfortDryStartReq = false;
@@ -454,8 +472,9 @@ static void comfortService() {
     }
   }
 
-  const bool driverAway = comfortDriverExitSeen || driverUnoccupied ||
-                          (driverPresentFresh && !driverPresent);
+  // 严格离车判定：必须曾开启主驾门下车，且主驾无人（避免人在车内误触发反复开空调）
+  const bool driverAbsent = driverUnoccupied || (driverPresentFresh && !driverPresent);
+  const bool driverAway = comfortDriverExitSeen && driverAbsent;
   if (comfortDryPhase == COMFORT_DRY_PHASE_RUNNING) {
     if (!transport) {
       comfortStopDryLocked(now, COMFORT_DRY_PHASE_ABORTED, COMFORT_DRY_REASON_STOP_TRANSPORT);
@@ -479,9 +498,9 @@ static void comfortService() {
                             (uint32_t)(now - comfortLastDryEndMs) >= COMFORT_DRY_COOLDOWN_MS;
     const bool closedLongEnough = comfortAllClosedSinceMs != 0u &&
                                   (uint32_t)(now - comfortAllClosedSinceMs) >= COMFORT_DRY_CLOSED_HOLD_MS;
-    if (comfortAcDryEnabled && transport && parkedFresh && speedZero && doorsClosed &&
-        closedLongEnough && hvacTemplateCached && comfortAcWet && !acRunningNow && driverAway &&
-        cooldownOk) {
+    if (comfortAcDryEnabled && comfortDryCycleArmed && transport && parkedFresh && speedZero &&
+        doorsClosed && closedLongEnough && hvacTemplateCached && comfortAcWet && !acRunningNow &&
+        driverAway && cooldownOk) {
       // 低电量保护：仅当已知 SOC 且低于 20% 时跳过自动干燥
       bool lowSoc = false;
       #ifdef P4_COMFORT_SOC_LOW
@@ -489,6 +508,7 @@ static void comfortService() {
       #endif
       if (lowSoc) {
         comfortDryReason = COMFORT_DRY_REASON_BLOCK_LOW_SOC;
+        comfortDryCycleArmed = false;
         comfortLastDryEndMs = now ? now : 1u;
       } else {
         comfortStartDryLocked(now, comfortAcDryMinutes, false);

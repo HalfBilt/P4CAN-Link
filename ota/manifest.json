@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.4",
-  "fwVersion": "v3.1.4-Link",
-  "notes": "3.1.4 正式版：4 项 P0 稳定性补丁（自动变道防抢盘、WebServer 看门狗与低内存守卫、0x331 休眠唤醒防拉起、Wi-Fi 空闲自动休眠）+ 首页实时智驾状态卡。",
+  "version": "v3.1.6",
+  "fwVersion": "v3.1.6-Link",
+  "notes": "3.1.6 正式版：新增自动泊车辅助（免安全带检测 + 离车泊入实验模式）、CAN-First 冷启动、TPMS 实车 MUX 解析、远光爆闪参数可调、灯光/召唤/干燥稳定性加固。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.4.bin",
-      "size": 1730432,
-      "sha256": "550fdf986c45c084b528dc7775d1158903d596ac9643099b72e2695df4190bcc",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.4.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.6.bin",
+      "size": 1739392,
+      "sha256": "f9050db0199fc4a59600853d989ad487ce286818d865e849ce8af4984919ca5a",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.6.bin"
     }
   ]
 }

@@ -981,16 +981,6 @@ static constexpr uint32_t LIGHTING_HS_EDGE_GUARD_MS = 40u;
 // it has settled: the next pull of the triple-pull arrives ~200 ms after the
 // previous one and must not cancel the train it just armed.
 static constexpr uint32_t LIGHTING_HS_CANCEL_GUARD_MS = 600u;
-// v2.5: after the three short pulls the driver must hold one more deliberate
-// long pull before the strobe starts. Holding the stalk for 800 ms is far less
-// likely to happen by accident than a third quick pull, and the extra release
-// requirement below makes sure the long pull is a separate fourth action.
-static constexpr uint32_t LIGHTING_HS_LONG_PULL_MS = 800u;
-// Time allowed between finishing the third pull and starting the long pull.
-static constexpr uint32_t LIGHTING_HS_LONG_WINDOW_MS = 5000u;
-// Safety ceiling: a gesture-started strobe stops itself after 30 s even if the
-// driver never pulls again.
-static constexpr uint32_t LIGHTING_HS_MAX_RUN_MS = 30000u;
 
 // Where the pull is read from on 0x249 SCCM_leftStalk.
 //
@@ -1183,12 +1173,38 @@ static inline bool lightingAp1RunActivePure(const LightingAp1RunPure &s) {
 // flips instead of waiting for the next grid slot; otherwise one half would come
 // out 80 ms and the other 60 ms. See lightingServiceHs2 in lighting_features.h.
 static constexpr uint32_t LIGHTING_HS2_HOLD_MS = 70u;
+static constexpr uint16_t LIGHTING_HS2_HOLD_MIN_MS = 40u;
+static constexpr uint16_t LIGHTING_HS2_HOLD_MAX_MS = 300u;
+static constexpr uint8_t  LIGHTING_HS_PULLS_MIN = 2u;
+static constexpr uint8_t  LIGHTING_HS_PULLS_MAX = 5u;
+static constexpr uint16_t LIGHTING_HS_MAX_SEC_MIN = 5u;
+static constexpr uint16_t LIGHTING_HS_MAX_SEC_LIMIT = 120u;
+
+static inline uint16_t lightingClampStrobeHalfMsPure(uint16_t halfMs) {
+  if (halfMs < LIGHTING_HS2_HOLD_MIN_MS) return LIGHTING_HS2_HOLD_MIN_MS;
+  if (halfMs > LIGHTING_HS2_HOLD_MAX_MS) return LIGHTING_HS2_HOLD_MAX_MS;
+  return halfMs;
+}
+
+static inline uint8_t lightingClampStrobePullsPure(uint8_t pulls) {
+  if (pulls < LIGHTING_HS_PULLS_MIN) return LIGHTING_HS_PULLS_MIN;
+  if (pulls > LIGHTING_HS_PULLS_MAX) return LIGHTING_HS_PULLS_MAX;
+  return pulls;
+}
+
+static inline uint16_t lightingClampStrobeMaxSecPure(uint16_t maxSec) {
+  if (maxSec == 0u) return 0u;
+  if (maxSec < LIGHTING_HS_MAX_SEC_MIN) return LIGHTING_HS_MAX_SEC_MIN;
+  if (maxSec > LIGHTING_HS_MAX_SEC_LIMIT) return LIGHTING_HS_MAX_SEC_LIMIT;
+  return maxSec;
+}
 
 struct LightingHs2Pure {
-  uint32_t lastEdgeMs;  // when the current half cycle started
-  uint32_t armedAtMs;   // when a stalk gesture raised the switch; 0 = panel
-  bool pull;            // true: the half cycle holds PULL, false: holds IDLE
-  bool armed;           // RAM-only master switch
+  uint32_t lastEdgeMs;   // when the current half cycle started
+  uint32_t armedAtMs;    // when a stalk gesture raised the switch; 0 = panel
+  uint32_t startedAtMs;  // when the current strobe run started (for auto-timeout)
+  bool pull;             // true: the half cycle holds PULL, false: holds IDLE
+  bool armed;            // RAM-only master switch
 };
 
 static inline void lightingHs2ResetPure(LightingHs2Pure &s) {
@@ -1200,9 +1216,11 @@ static inline void lightingHs2ResetPure(LightingHs2Pure &s) {
 // gesture did it, so a single pull cannot cancel the train it just started; a
 // panel arm passes 0 and is therefore cancellable at once.
 static inline void lightingHs2ArmAtPure(LightingHs2Pure &s, uint32_t nowMs) {
+  const uint32_t stamp = (nowMs != 0u) ? nowMs : 1u;
   s.armed = true;
   s.pull = true;
-  s.lastEdgeMs = (nowMs != 0u) ? nowMs : 1u;
+  s.lastEdgeMs = stamp;
+  s.startedAtMs = stamp;
   s.armedAtMs = nowMs;
 }
 
@@ -1215,6 +1233,7 @@ static inline void lightingHs2DisarmPure(LightingHs2Pure &s) {
   s.armed = false;
   s.pull = false;
   s.lastEdgeMs = 0u;
+  s.startedAtMs = 0u;
   s.armedAtMs = 0u;
 }
 
@@ -1222,17 +1241,25 @@ static inline bool lightingHs2RunningPure(const LightingHs2Pure &s) {
   return s.armed;
 }
 
+static inline bool lightingHs2ExpiredPure(const LightingHs2Pure &s, uint32_t nowMs,
+                                          uint16_t maxSec) {
+  if (!s.armed || maxSec == 0u || s.startedAtMs == 0u) return false;
+  return (uint32_t)(nowMs - s.startedAtMs) >= (uint32_t)maxSec * 1000u;
+}
+
 // true = assert PULL on this tick, false = assert the released (dark) level.
 // The flip happens on the wall clock, not on how often the service happens to be
 // called, so a slow tick can never stretch one half of the cycle.
-static inline bool lightingHs2LevelPure(LightingHs2Pure &s, uint32_t nowMs) {
+static inline bool lightingHs2LevelPure(LightingHs2Pure &s, uint32_t nowMs,
+                                        uint16_t halfMs = (uint16_t)LIGHTING_HS2_HOLD_MS) {
   if (!s.armed) return false;
+  const uint32_t holdMs = lightingClampStrobeHalfMsPure(halfMs);
   if (s.lastEdgeMs == 0u) {
     s.lastEdgeMs = (nowMs != 0u) ? nowMs : 1u;
     s.pull = true;
     return true;
   }
-  if ((uint32_t)(nowMs - s.lastEdgeMs) >= LIGHTING_HS2_HOLD_MS) {
+  if ((uint32_t)(nowMs - s.lastEdgeMs) >= holdMs) {
     s.lastEdgeMs = nowMs;
     s.pull = !s.pull;
   }
@@ -1256,10 +1283,6 @@ struct LightingHsTriplePullPure {
   uint8_t pulls;
   uint32_t windowStartMs;
   uint32_t lastEdgeMs;
-  // v2.5 long-pull stage
-  bool waitingLong;      // three short pulls done, waiting for one long pull
-  bool needRelease;      // the 3rd pull must be released before the long pull counts
-  uint32_t longStartMs;  // when the separate long pull began (0 = not holding yet)
 };
 
 // What one gesture edge asks the caller to do.
@@ -1271,21 +1294,18 @@ static inline void lightingHsTriplePullResetPure(LightingHsTriplePullPure &s) {
   s = LightingHsTriplePullPure{};
 }
 
-// Feed one stalk frame. `pullHeld` is the current level of 0x249 d1 bits7..4 ==
-// PULL, `upPullEdge` is its rising edge, `master` is the current strobe state.
+// Feed one stalk frame. `upPullEdge` is the rising edge of 0x249 d1 bits7..4 ==
+// PULL, `master` is the current strobe state.
 //
 // 3-pull gesture:
 //   1) three pulls inside LIGHTING_HS_WINDOW_MS (3000 ms) -> ARM immediately
 //   2) while the strobe runs, a single pull stops it (after the settle guard)
 static inline int8_t lightingHsGestureFeedPure(LightingHsTriplePullPure &s, uint32_t nowMs,
-                                               bool pullHeld, bool upPullEdge, bool master,
-                                               uint32_t armedAtMs) {
-  (void)pullHeld;
+                                               bool upPullEdge, bool master,
+                                               uint32_t armedAtMs,
+                                               uint8_t pullsRequired = LIGHTING_HS_PULLS_REQUIRED) {
   // Running train: one pull closes it, but only after the opening gesture settled.
   if (master) {
-    s.waitingLong = false;
-    s.needRelease = false;
-    s.longStartMs = 0u;
     s.pulls = 0u;
     if (!upPullEdge) return LIGHTING_HS_ACTION_NONE;
     if (armedAtMs != 0u && (uint32_t)(nowMs - armedAtMs) < LIGHTING_HS_CANCEL_GUARD_MS) {
@@ -1294,7 +1314,7 @@ static inline int8_t lightingHsGestureFeedPure(LightingHsTriplePullPure &s, uint
     return LIGHTING_HS_ACTION_DISARM;
   }
 
-  // Count pulls within LIGHTING_HS_WINDOW_MS; 3rd pull arms immediately.
+  // Count pulls within LIGHTING_HS_WINDOW_MS; Nth pull arms immediately.
   if (!upPullEdge) return LIGHTING_HS_ACTION_NONE;
   if (s.pulls != 0u && (uint32_t)(nowMs - s.lastEdgeMs) < LIGHTING_HS_EDGE_GUARD_MS) {
     return LIGHTING_HS_ACTION_NONE;
@@ -1305,7 +1325,8 @@ static inline int8_t lightingHsGestureFeedPure(LightingHsTriplePullPure &s, uint
     s.windowStartMs = nowMs;
   }
   s.pulls++;
-  if (s.pulls < LIGHTING_HS_PULLS_REQUIRED) return LIGHTING_HS_ACTION_NONE;
+  const uint8_t targetPulls = lightingClampStrobePullsPure(pullsRequired);
+  if (s.pulls < targetPulls) return LIGHTING_HS_ACTION_NONE;
   lightingHsTriplePullResetPure(s);
   return LIGHTING_HS_ACTION_ARM;
 }

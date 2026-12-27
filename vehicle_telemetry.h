@@ -499,25 +499,32 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x219u: { // VCSEC_TPMSData: d[0] bits0..1 轮位(0FL 1FR 2RL 3RR), d[1] 压力*0.025bar, d[2] 温度-40
-      if (dlc < 5) return;
-      const uint8_t loc = d[0] & 0x03u;
-      const uint8_t rawP = d[1];
-      const uint8_t rawT = d[2];
-      // 合法胎压范围 0.50..5.50 bar (raw 20..220)；合法胎温范围 -30..+120°C (raw 10..160)
-      const bool pOk = (rawP >= 20u && rawP <= 220u);
-      const bool tOk = (rawT >= 10u && rawT <= 160u);
-      if (!pOk && !tOk) return;
-      portENTER_CRITICAL(&vtMux);
-      if (pOk) {
-        vt.tires[loc].barX100 = (uint16_t)(((uint32_t)rawP * 25u + 5u) / 10u);
-        vt.tires[loc].ms = now;
+    case 0x219u: { // VCSEC_TPMSData (P4_BODY, DLC>=6):
+      // 实车 2022 Model Y 抓包验证：
+      //   MUX 5 (d[0]==0x05): d[2..5] 依次为 FL/FR/RL/RR 实时胎压 (*0.025 bar)，驻车不断播
+      //   MUX 0..3 (d[0]==0..3): 单轮传感器帧，d[3] 为胎温 (raw - 40 °C，0xFF=休眠/无效)
+      //   MUX 4 (d[0]==0x04): 前后目标胎压，不覆盖实时胎压
+      //   注：Bus B 上存在 3 字节无关 0x219，必须限定 P4_BODY 且 dlc >= 6
+      if (bus != P4_BODY || dlc < 6u) return;
+      const uint8_t mux = d[0];
+      if (mux == 5u) {
+        portENTER_CRITICAL(&vtMux);
+        for (uint8_t w = 0u; w < 4u; ++w) {
+          const uint8_t rawP = d[2u + w];
+          if (rawP < 20u || rawP > 220u) continue;
+          vt.tires[w].barX100 = (uint16_t)(((uint32_t)rawP * 25u + 5u) / 10u);
+          vt.tires[w].ms = now;
+        }
+        portEXIT_CRITICAL(&vtMux);
+      } else if (mux <= 3u) {
+        const uint8_t rawT = d[3];
+        if (rawT >= 10u && rawT <= 160u) {
+          portENTER_CRITICAL(&vtMux);
+          vt.tires[mux].tempC = (int8_t)((int16_t)rawT - 40);
+          vt.tires[mux].tempMs = now;
+          portEXIT_CRITICAL(&vtMux);
+        }
       }
-      if (tOk) {
-        vt.tires[loc].tempC = (int8_t)((int16_t)rawT - 40);
-        vt.tires[loc].tempMs = now;
-      }
-      portEXIT_CRITICAL(&vtMux);
       break;
     }
     case 0x31Fu: { // UI_tirePressures / TPMS_data: d[0..3] 依次为 FL/FR/RL/RR 胎压(*0.025 bar)，不含胎温！

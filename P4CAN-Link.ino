@@ -83,7 +83,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.1.4-Link"
+#define FW_VERSION "v3.1.6-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -119,6 +119,7 @@
     return _ok && _s < COMFORT_DRY_MIN_SOC_X10; \
   }(nowMs))
 #include "comfort/comfort_runtime.h"
+#include "autopark_assist.h"
 #include "module_switch.h"
 #include "summon_range_unlock.h"
 // Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
@@ -137,15 +138,11 @@ void setup() {
   canDiagInit(diagnosticBootId);
   bootTime = millis();
   Serial.begin(115200);
-  delay(300);
-  Serial.println("[P4CAN] BOOT " FW_VERSION);
-  if (!p4NetworkPrepare())
-    Serial.println("[P4-CAN WiFi] HOSTED_PINS_FAILED: WiFi/BLE initialization blocked");
-  else
-    Serial.println("[P4-CAN WiFi] HOSTED_PINS_OK");
+  // CAN-First 冷启动优化：移除 400ms 固定延迟并将 C6 SDIO Wi-Fi 准备后移至 CAN 就绪之后，
+  // 让 0x331 防重启补发在冷上电 <120ms 内抢占总线，压过车机 MCU 首次配置锁存。
+  Serial.println("[P4CAN] BOOT " FW_VERSION " (CAN-First)");
   canUsbLoadMode();
   setCanTxAdministrativeHold(false);
-  delay(100); // Boot settle retained for behavior compatibility; CAN startup is not held here
 
   rtcBootCount++;
 #if P4CAN_SERIAL_DIAGNOSTICS
@@ -252,6 +249,7 @@ void setup() {
     Serial.printf("[P4CAN] BOOT SAFE SETUP MODE profile=%u nvsError=%s migrationNotice=%s\n",
                   (unsigned)activeVehicleProfile, vehicleProfileNvsError ? "YES" : "NO",
                   vehicleProfileMigrationNotice ? "YES" : "NO");
+    (void)p4NetworkPrepare();
     wifiApBootStart();
     BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) {
@@ -282,6 +280,7 @@ void setup() {
   seatLoad();
   doorHazardConfigLoad();
   comfortConfigLoad();
+  autoparkConfigLoad();
   moduleSwitchLoad();
   continuousApControlLoad();
   nagCfgLoad();
@@ -333,6 +332,7 @@ void setup() {
   // remains available to repair wiring; never install CAN/start its tasks or BLE.
   if (!p4CanGpioValid) {
     Serial.printf("[P4-CAN] %s; WiFi/dashboard recovery only\n", p4CanGpioLastError);
+    (void)p4NetworkPrepare();
     wifiApBootStart();
     const BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);
     if (retWeb != pdPASS) restartP4CanSafely();
@@ -365,8 +365,10 @@ void setup() {
   if(xTaskCreatePinnedToCore(lightingTask,"lighting",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(seatControlTask,"seatCtl",5120,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(comfortTask,"comfort",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
+  if(xTaskCreatePinnedToCore(autoparkTask,"autopark",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   // 免重启补发独立最高优先级任务（prio 4）：确保 0x331 抢占高于灯光/座椅/监督任务。
   if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,4,nullptr,0)!=pdPASS)restartP4CanSafely();
+  tlssNrBootCanReadyMs = (uint32_t)(millis() - bootTime);
   bootCaptureMarkOnce(&bootCapCanTasksStartedMs);
 
   BaseType_t retSup = xTaskCreatePinnedToCore(canSupervisorTask, "canSup", 6144, nullptr, 3, &canSupervisorHandle, 0);
@@ -375,9 +377,13 @@ void setup() {
     restartP4CanSafely();
   }
 
-  P4CAN_SERIAL_PRINTF("[BOOT] CAN RX tasks started at %lu ms\n", (unsigned long)(millis() - bootTime));
+  Serial.printf("[P4CAN] CAN-First ready in %lu ms\n", (unsigned long)tlssNrBootCanReadyMs);
 
-  // Start Wi-Fi/web after the CAN receive path is live.
+  // CAN 通道与 0x331 防重启均已上线后，再初始化 C6 SDIO 与 Wi-Fi/Web。
+  if (!p4NetworkPrepare())
+    Serial.println("[P4-CAN WiFi] HOSTED_PINS_FAILED: WiFi/BLE initialization blocked");
+  else
+    Serial.println("[P4-CAN WiFi] HOSTED_PINS_OK");
   wifiApBootStart();
   Serial.println("[P4CAN] AP boot requested; starting web task");
   BaseType_t retWeb = xTaskCreatePinnedToCore(webTask, "web", 20480, nullptr, 1, &webTaskHandle, 0);

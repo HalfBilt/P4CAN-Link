@@ -25,12 +25,15 @@
 #include <Arduino.h>
 #include <math.h>
 
-#define SRU_NVS_NS            "features"
-#define SRU_NVS_KEY_ON        "sruOn"
-#define SRU_STOCK_FRESH_MS    5000u
-#define SRU_CAR_FRESH_MS      5000u
-#define SRU_GOAL_FRESH_MS     10000u
-#define SRU_HEARTBEAT_MS      100u
+#define SRU_NVS_NS               "features"
+#define SRU_NVS_KEY_ON           "sruOn"
+#define SRU_STOCK_FRESH_MS       8000u
+#define SRU_CAR_FRESH_MS         15000u
+#define SRU_GOAL_FRESH_MS        10000u
+#define SRU_HEARTBEAT_MS         100u
+#define SRU_MIN_ECHO_GAP_MS      20u
+#define SRU_SELF_ECHO_WINDOW_MS  60u
+#define SRU_TX_FAIL_BACKOFF_MS   250u
 
 static portMUX_TYPE sruMux = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t sruCarEpoch = 0, sruStockEpoch = 0;
@@ -38,20 +41,25 @@ static volatile bool     sruEnabled = false;
 static uint8_t           sruCarRaw[8] = {};
 static uint8_t           sruStockRaw[8] = {};
 static uint8_t           sruGoalRaw[8] = {};
+static uint8_t           sruLastTxRaw[8] = {};
 static volatile uint8_t  sruStockBus = P4_CHASSIS;
 static volatile bool     sruCarValid = false;
 static volatile bool     sruStockValid = false;
 static volatile bool     sruGoalValid = false;
+static volatile bool     sruLastTxValid = false;
 static volatile uint32_t sruCarMs = 0;
 static volatile uint32_t sruStockMs = 0;
 static volatile uint32_t sruGoalMs = 0;
 static volatile uint32_t sruLastTxMs = 0;
+static volatile uint32_t sruTxBackoffUntilMs = 0;
+static volatile uint8_t  sruConsecTxFail = 0;
 static volatile uint32_t sruRx309 = 0;
 static volatile uint32_t sruRx3db = 0;
 static volatile uint32_t sruRx3dc = 0;
 static volatile uint32_t sruModified = 0;
 static volatile uint32_t sruHeartbeat = 0;
 static volatile uint32_t sruSkipped = 0;
+static volatile uint32_t sruEchoIgnored = 0;
 static volatile uint32_t sruTxFail = 0;
 
 static void sruLoad() {
@@ -77,8 +85,12 @@ static bool sruSetEnabled(bool on) {
   if (saved) {
     portENTER_CRITICAL(&sruMux);
     sruEnabled = on;
-    sruCarValid = sruStockValid = false;
-    sruStockEpoch = sruCarEpoch = 0;
+    // 热开启时保留已缓存的有效车端 GPS（0x309），避免干等下一帧；关闭时清除回显缓存
+    if (!on) {
+      sruLastTxValid = false;
+      sruConsecTxFail = 0;
+      sruTxBackoffUntilMs = 0;
+    }
     portEXIT_CRITICAL(&sruMux);
   }
   xSemaphoreGive(canTxBarrierMutex);
@@ -129,6 +141,28 @@ static esp_err_t sruTransmitChassisDirect(const uint8_t payload[8], TickType_t t
   return err;
 }
 
+static inline void sruRecordTxResult(esp_err_t err, const uint8_t patched[8], uint32_t now, bool isHeartbeat) {
+  const uint32_t ts = now ? now : 1u;
+  portENTER_CRITICAL(&sruMux);
+  if (err == ESP_OK) {
+    if (isHeartbeat) sruHeartbeat++;
+    else sruModified++;
+    memcpy(sruLastTxRaw, patched, 8u);
+    sruLastTxValid = true;
+    sruLastTxMs = ts;
+    sruConsecTxFail = 0;
+    sruTxBackoffUntilMs = 0;
+  } else {
+    sruTxFail++;
+    if (sruConsecTxFail < 255u) sruConsecTxFail++;
+    // 连续发送失败 >= 3 次触发退避，避免总线繁忙或异常时诱发 BUS_OFF 风暴
+    if (sruConsecTxFail >= 3u) {
+      sruTxBackoffUntilMs = ts + SRU_TX_FAIL_BACKOFF_MS;
+    }
+  }
+  portEXIT_CRITICAL(&sruMux);
+}
+
 static void sruObserve(uint8_t bus, uint32_t id, uint8_t dlc,
                        const uint8_t *data, uint32_t epoch, uint32_t ms) {
   if (!data || dlc != 8u || bus != P4_CHASSIS) return;
@@ -160,29 +194,51 @@ static void sruObserve(uint8_t bus, uint32_t id, uint8_t dlc,
     return;
   }
 
+  // 0x3DB 自回显去重：忽略本板刚发出的同负载 0x3DB，防止自激循环与 BUS_OFF
+  bool isSelfEcho = false;
   bool enabled = false, carValid = false;
-  uint32_t carMs = 0;
+  uint32_t carMs = 0, lastTxMs = 0, backoffUntil = 0;
   uint8_t carCopy[8] = {};
   portENTER_CRITICAL(&sruMux);
-  memcpy(sruStockRaw, data, 8);
-  sruStockBus = bus;
-  sruStockEpoch = epoch;
-  sruStockMs = stamp;
-  sruStockValid = true;
-  sruRx3db++;
-  enabled = sruEnabled;
-  carValid = sruCarValid && sruCarEpoch == epoch;
-  carMs = sruCarMs;
-  if (carValid) memcpy(carCopy, sruCarRaw, 8);
+  if (sruLastTxValid &&
+      (uint32_t)(stamp - sruLastTxMs) <= SRU_SELF_ECHO_WINDOW_MS &&
+      memcmp(data, sruLastTxRaw, 8u) == 0) {
+    sruEchoIgnored++;
+    isSelfEcho = true;
+  } else {
+    memcpy(sruStockRaw, data, 8);
+    sruStockBus = bus;
+    sruStockEpoch = epoch;
+    sruStockMs = stamp;
+    sruStockValid = true;
+    sruRx3db++;
+    enabled = sruEnabled;
+    carValid = sruCarValid && (sruCarEpoch == epoch || sruCarEpoch == 0u);
+    carMs = sruCarMs;
+    lastTxMs = sruLastTxMs;
+    backoffUntil = sruTxBackoffUntilMs;
+    if (carValid) memcpy(carCopy, sruCarRaw, 8);
+  }
   portEXIT_CRITICAL(&sruMux);
 
+  if (isSelfEcho) return;
   if (!enabled || activeProfileIsYl() || !moduleControlEnabled) return;
   if (!carValid || (uint32_t)(stamp - carMs) > SRU_CAR_FRESH_MS) {
     sruSkipped++;
     return;
   }
+  // 最小发包间隔防抖与失败退避保护
+  if (backoffUntil && (int32_t)(stamp - backoffUntil) < 0) {
+    sruSkipped++;
+    return;
+  }
+  if (lastTxMs && (uint32_t)(stamp - lastTxMs) < SRU_MIN_ECHO_GAP_MS) {
+    sruSkipped++;
+    return;
+  }
 #ifdef P4_TLSSC_NR_PRIORITY_YIELD
-  if (P4_TLSSC_NR_PRIORITY_YIELD((uint32_t)millis())) {
+  // 仅在 0x331 免重启实际占锁发送的瞬间让行，不再提前 12ms 丢弃 0x3DB 立即覆写
+  if (__atomic_load_n(&tlssNrPriorityActive, __ATOMIC_ACQUIRE)) {
     sruSkipped++;
     return;
   }
@@ -191,20 +247,14 @@ static void sruObserve(uint8_t bus, uint32_t id, uint8_t dlc,
     sruSkipped++;
     return;
   }
+  // 0x3DB 本身属于召唤核心帧，不再受 twaiNonSummonAdmissionOpen() 误伤限流
   if (!canTxAdministrativeHold && !canUsbPassive() && moduleControlEnabled &&
       p4CanHandles[P4_CHASSIS] && p4CanOnline[P4_CHASSIS] &&
-      epoch != 0u && epoch == canTxBarrierState.epoch && sruEnabled && sruStockValid && sruCarValid &&
-      (bus != p4CanBusB() || twaiNonSummonAdmissionOpen())) {
+      epoch != 0u && epoch == canTxBarrierState.epoch && sruEnabled && sruStockValid && sruCarValid) {
     uint8_t patched[8] = {};
     sruBuildPatched3db(patched, data, carCopy);
     const esp_err_t err = sruTransmitChassisDirect(patched, pdMS_TO_TICKS(1));
-    if (err == ESP_OK) {
-      sruModified++;
-      sruLastTxMs = (uint32_t)millis();
-      if (sruLastTxMs == 0) sruLastTxMs = 1u;
-    } else {
-      sruTxFail++;
-    }
+    sruRecordTxResult(err, patched, (uint32_t)millis(), false);
   } else {
     sruSkipped++;
   }
@@ -215,12 +265,13 @@ static void sruTick() {
   if (activeProfileIsYl() || !moduleControlEnabled) return;
   portENTER_CRITICAL(&sruMux);
   const bool enabled = sruEnabled;
-  const uint32_t epoch = sruCarEpoch;
-  const bool carValid = sruCarValid && epoch && epoch == sruStockEpoch;
+  const uint32_t epoch = sruStockEpoch;
+  const bool carValid = sruCarValid && epoch && (sruCarEpoch == epoch || sruCarEpoch == 0u);
   const bool stockValid = sruStockValid;
   const uint32_t carMs = sruCarMs;
   const uint32_t stockMs = sruStockMs;
-  const uint8_t bus = sruStockBus;
+  const uint32_t lastTxMs = sruLastTxMs;
+  const uint32_t backoffUntil = sruTxBackoffUntilMs;
   uint8_t carCopy[8], stockCopy[8];
   if (carValid) memcpy(carCopy, sruCarRaw, 8);
   if (stockValid) memcpy(stockCopy, sruStockRaw, 8);
@@ -230,25 +281,20 @@ static void sruTick() {
   const uint32_t now = (uint32_t)millis();
   if ((uint32_t)(now - stockMs) > SRU_STOCK_FRESH_MS) return;
   if ((uint32_t)(now - carMs) > SRU_CAR_FRESH_MS) return;
-  if (sruLastTxMs && (uint32_t)(now - sruLastTxMs) < SRU_HEARTBEAT_MS) return;
+  if (backoffUntil && (int32_t)(now - backoffUntil) < 0) return;
+  if (lastTxMs && (uint32_t)(now - lastTxMs) < SRU_HEARTBEAT_MS) return;
 #ifdef P4_TLSSC_NR_PRIORITY_YIELD
-  if (P4_TLSSC_NR_PRIORITY_YIELD(now)) return;
+  if (__atomic_load_n(&tlssNrPriorityActive, __ATOMIC_ACQUIRE)) return;
 #endif
 
   if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(1)) != pdTRUE) return;
   if (!canTxAdministrativeHold && !canUsbPassive() && moduleControlEnabled &&
       p4CanHandles[P4_CHASSIS] && p4CanOnline[P4_CHASSIS] &&
-      canTxBarrierState.epoch == epoch && sruEnabled && sruStockValid && sruCarValid &&
-      (bus != p4CanBusB() || twaiNonSummonAdmissionOpen())) {
+      canTxBarrierState.epoch == epoch && sruEnabled && sruStockValid && sruCarValid) {
     uint8_t patched[8] = {};
     sruBuildPatched3db(patched, stockCopy, carCopy);
     const esp_err_t err = sruTransmitChassisDirect(patched, pdMS_TO_TICKS(1));
-    if (err == ESP_OK) {
-      sruHeartbeat++;
-      sruLastTxMs = now ? now : 1u;
-    } else {
-      sruTxFail++;
-    }
+    sruRecordTxResult(err, patched, now, true);
   }
   xSemaphoreGive(canTxBarrierMutex);
 }
@@ -258,7 +304,7 @@ static String sruStatsJson() {
   const uint32_t now = (uint32_t)millis();
   bool enabled = false, carValid = false, stockValid = false, goalValid = false;
   uint32_t carMs = 0, stockMs = 0, goalMs = 0;
-  uint32_t rx309 = 0, rx3db = 0, rx3dc = 0;
+  uint32_t rx309 = 0, rx3db = 0, rx3dc = 0, echoIgnored = 0;
   uint8_t carCopy[8] = {}, stockCopy[8] = {}, goalCopy[8] = {};
   portENTER_CRITICAL(&sruMux);
   enabled = sruEnabled;
@@ -271,6 +317,7 @@ static String sruStatsJson() {
   rx309 = sruRx309;
   rx3db = sruRx3db;
   rx3dc = sruRx3dc;
+  echoIgnored = sruEchoIgnored;
   if (carValid) memcpy(carCopy, sruCarRaw, 8);
   if (stockValid) memcpy(stockCopy, sruStockRaw, 8);
   if (goalValid) memcpy(goalCopy, sruGoalRaw, 8);
@@ -310,6 +357,7 @@ static String sruStatsJson() {
   jw.u32("modified", sruModified);
   jw.u32("hb", sruHeartbeat);
   jw.u32("skipped", sruSkipped);
+  jw.u32("echoIgnored", echoIgnored);
   jw.u32("txFail", sruTxFail);
   jw.u32("stockM", stockM);
   jw.u32("goalM", goalM);

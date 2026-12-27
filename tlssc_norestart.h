@@ -114,6 +114,7 @@ static volatile bool tlssNrWakeConfirmPending = false; // 休眠后等待连续 
 static volatile uint32_t tlssNrWakeConfirmFirstMs = 0; // 唤醒确认窗第 1 帧 0x331 时刻
 static volatile bool tlssNrLastEchoOk = true;   // 上一次 0x331 读改重发是否实际发出
 static volatile bool tlssNrPriorityActive = false; // 防重启 TX 正在抢占最高优先级
+static volatile uint32_t tlssNrBootCanReadyMs = 0; // CAN-First 冷启动就绪耗时 (ms)
 static TaskHandle_t tlssNrTaskHandle = nullptr;
 static portMUX_TYPE tlssNrStateMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -136,6 +137,8 @@ static inline bool tlssNrRestoreActive() {
 static inline uint32_t tlssNrCurrentPeriodMs(uint32_t elapsedMs) {
   if (elapsedMs < TLSS_NR_BURST_FAST_MS) return TLSS_NR_BURST_PERIOD_MS;
   if (elapsedMs < TLSS_NR_WAKE_FAST_MS) return TLSS_NR_WAKE_PERIOD_MS;
+  // 驻车且原厂 0x331 仍未带 SELF_DRIVING 时，维持 20Hz 护航防止车机/MCU 锁存未补丁帧
+  if (gateParked && tlssNrStockUnpatched) return TLSS_NR_WAKE_PERIOD_MS;
   return TLSS_NR_PERIOD_MS;
 }
 
@@ -150,7 +153,7 @@ static inline bool tlssNrPriorityYieldDue(uint32_t now) {
   const uint32_t elapsed = (uint32_t)(now - tlssNrArmedMs);
   if (tlssNrStockRx == 0u && elapsed > TLSS_NR_BOOT_BLIND_MS) return false;
   if (elapsed > TLSS_NR_WINDOW_MS) return false;
-  const bool wakeLockout = (elapsed < TLSS_NR_WAKE_FAST_MS) && tlssNrStockUnpatched;
+  const bool wakeLockout = ((elapsed < TLSS_NR_WAKE_FAST_MS) || gateParked) && tlssNrStockUnpatched;
   if (!wakeLockout && tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return false;
   const uint32_t period = tlssNrCurrentPeriodMs(elapsed);
   return tlssNrLastReplayMs == 0u ||
@@ -494,9 +497,9 @@ static void tlsscNrTick() {
   if (burst >= TLSS_NR_MAX_FRAMES) return;
   if (!valid || flen == 0u) { tlssNrReplaySkip++; return; }
 
-  // 唤醒前 15s 锁存护航期内，如果车端原厂 0x331 仍未带 SELF_DRIVING，绝不让位，持续高频压制原厂帧；
-  // 15s 后且车端在发且 echo 成功，才让位给低负载读改重发。
-  const bool wakeLockout = (elapsed < TLSS_NR_WAKE_FAST_MS) && tlssNrStockUnpatched;
+  // 唤醒前 15s 锁存护航期或驻车未补丁期（parkedFast），持续高频压制原厂 0x331，
+  // 防止 MCU 唤醒/驻车切换瞬间锁存封禁配置；行车稳态且 echo 成功时才让位给低负载回显。
+  const bool wakeLockout = ((elapsed < TLSS_NR_WAKE_FAST_MS) || gateParked) && tlssNrStockUnpatched;
   if (!wakeLockout && tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return;
   const uint32_t period = tlssNrCurrentPeriodMs(elapsed);
   if (tlssNrLastReplayMs && (uint32_t)(now - tlssNrLastReplayMs) < period) return;
@@ -631,6 +634,8 @@ static String tlsscNrStatusJson() {
   j += ",\"windowLeft\":"; j += String((unsigned long)left);
   j += ",\"windowMs\":";   j += String((unsigned long)TLSS_NR_WINDOW_MS);
   j += ",\"maxFrames\":";  j += String((unsigned)TLSS_NR_MAX_FRAMES);
+  j += ",\"bootCanReadyMs\":"; j += String((unsigned long)tlssNrBootCanReadyMs);
+  j += ",\"parkedFast\":"; j += (gateParked && tlssNrStockUnpatched) ? "true" : "false";
   j += ",\"epoch\":\"";    j += canTxEpochSnapshot() ? "live" : "boot";
   j += "\"}";
   return j;

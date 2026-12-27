@@ -52,8 +52,8 @@ static constexpr uint8_t D0_BIT_HORN  = 0x04u;   // 喇叭，发帧前清零
 static constexpr uint8_t D0_BIT_HAZARD = 0x08u;  // 双闪键按下
 
 static constexpr uint32_t TPL_MAX_AGE_MS   = 10000u;
-static constexpr uint32_t WINDOW_MS        = 45u;    // 收到原车 MUX0 后的发送窗
-static constexpr uint32_t RELEASE_MS       = 50u;    // 按下 → 松开
+static constexpr uint32_t WINDOW_MS        = 60u;    // 收到原车 MUX0 后的发送窗（0x3C2 周期 100 ms）
+static constexpr uint32_t RELEASE_MS       = 80u;    // 按下 → 松开（足够 VCLEFT 稳定消抖识别）
 static constexpr uint32_t COOLDOWN_MS      = 650u;   // 一次翻转后的观察期
 static constexpr uint32_t LIGHT_MAX_AGE_MS = 600u;   // 0x3F5 状态有效期
 static constexpr uint8_t  MAX_TRIES        = 3u;
@@ -64,7 +64,7 @@ static constexpr uint32_t ECHO_WINDOW_MS   = 30u;
 // 我方按下后，车机可能把 bit3=1 保持得比 30 ms 回显窗更久（交换机状态反映）。
 // 那段时间里的 bit3=1 必须当成自己的回声，不能误判成「车主在按」——
 // 一旦误判就会清掉 autoOwned / closeLatch，关门后再也不熄灯。
-static constexpr uint32_t SELF_PRESS_GUARD_MS = 400u;
+static constexpr uint32_t SELF_PRESS_GUARD_MS = 650u;
 // 关门不自停修复（2026-12-12）：关灯不能再是「一次性意图」。双闪工作时
 // 0x3C2 常被占用，关门那一刻未必有干净模板窗口，旧逻辑 6 秒超时就永久放弃
 // 关灯，而关门沿不会再来 → 双闪一直亮。改为关灯意图锁存，持续在窗口内重试。
@@ -414,11 +414,10 @@ static void doorHazardTick(uint32_t now) {
     auto &rt = doorHzRt;
     rt.pulsePressed = false;
     rt.lastPulseMs = now;
-    // 关闭脉冲落地 = 本次「自动开的那次」收工，所有权交还
+    // 注意：绝不能在发完释放帧时提前清掉 autoOwned / closeLatch！
+    // 若本次 0x3C2 脉冲被车机漏接，必须保持 closeLatch 有效，等下方 0x3F5
+    // 闭环确认 lightOn == false 后才交还所有权，否则关门后双闪会一直亮着。
     if (rt.pulseIsClose) {
-      rt.autoOwned = false;
-      rt.closeLatch = false;
-      rt.autoOnMs = 0;
       rt.pulseIsClose = false;
     }
   }
@@ -449,9 +448,14 @@ static void doorHazardTick(uint32_t now) {
         // 不知道双闪现在什么状态就不按 —— 盲按可能把车主已经开着的双闪关掉。
         rt.skips++;
         rt.autoOwned = false;
+        rt.closeLatch = false;
       } else if (rt.lightOn) {
         // 开门前就开着：车主自己开的（autoOwned=false）不认领；本功能开的
-        // （autoOwned=true）保留所有权，关门时仍然负责熄灭。
+        // （autoOwned=true）保留所有权并清掉之前的关灯锁存，确保再次关门时能重新触发熄灭。
+        if (rt.autoOwned) {
+          rt.closeLatch = false;
+          rt.tries = 0u;
+        }
       } else if (!rt.autoOwned) {
         rt.autoOwned = true;
         rt.autoOnMs = now;         // 记录自动点亮时刻，供 5 分钟兜底

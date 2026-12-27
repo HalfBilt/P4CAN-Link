@@ -5465,6 +5465,44 @@ static void httpServiceSettingsRestore(){bool enabled;if(!httpBoolArg("enabled",
 #include "comfort/comfort_web.h"
 #include "compat_diag.h"
 
+static void httpAutoparkStatus() {
+  server.send(200, "application/json", autoparkStatusJson());
+}
+static void httpAutoparkConfig() {
+  bool beltFree = false;
+  if (!httpBoolArg("beltFree", beltFree)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-beltFree\"}");
+    return;
+  }
+  if (!autoparkSetBeltFree(beltFree)) {
+    server.send(503, "application/json", "{\"ok\":false,\"error\":\"nvs-write-failed\"}");
+    return;
+  }
+  server.send(200, "application/json", autoparkStatusJson());
+}
+static void httpAutoparkWalkAway() {
+  bool armed = false;
+  if (!httpBoolArg("armed", armed)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-armed\"}");
+    return;
+  }
+  const char *note = "applied";
+  if (!autoparkSetWalkAwayArmed(armed, note)) {
+    server.send(409, "application/json", String("{\"ok\":false,\"error\":\"") + note + "\"}");
+    return;
+  }
+  server.send(200, "application/json", autoparkStatusJson());
+}
+static void httpAutoparkAction() {
+  const String act = server.arg("action");
+  const char *note = "applied";
+  if (!autoparkAction(act.c_str(), note)) {
+    server.send(409, "application/json", String("{\"ok\":false,\"error\":\"") + note + "\"}");
+    return;
+  }
+  server.send(200, "application/json", autoparkStatusJson());
+}
+
 static void httpFsdSettingsStats() {
 #if P4_MY22_LEAN
   server.send(200, "application/json", "{\"ok\":true,\"supported\":false,\"enabled\":false,\"values\":0,\"suspendDuringAp\":false,\"apBlocked\":false,\"note\":\"disabled-in-my22-lean\"}");
@@ -7652,6 +7690,7 @@ static void httpFastState() {
     merge("blinkA", blinkAStatsToJson());
     merge("lighting", lightingStatsJson());
     merge("comfort", comfortStatsJson());
+    merge("autopark", autoparkStatusJson());
     merge("preheat", preheatStatsToJson());
     merge("doorHz", doorHazardStatsJson());
     merge("features", v3FeaturePolicyJson());
@@ -8044,6 +8083,10 @@ static void webTask(void *arg) {
     server.on("/api/lighting/update",HTTP_POST,httpLightingUpdate);
     server.on("/api/comfort/stats",HTTP_GET,httpComfortStats);
     server.on("/api/comfort/update",HTTP_POST,httpComfortUpdate);
+    server.on("/api/autopark/status",HTTP_GET,httpAutoparkStatus);
+    server.on("/api/autopark/config",HTTP_POST,httpAutoparkConfig);
+    server.on("/api/autopark/walkaway",HTTP_POST,httpAutoparkWalkAway);
+    server.on("/api/autopark/action",HTTP_POST,httpAutoparkAction);
     server.on("/api/seat/stats", HTTP_GET, httpSeatStats);
     server.on("/api/seat/config", HTTP_POST, httpSeatConfig);
     server.on("/api/seat/action", HTTP_POST, httpSeatAction);

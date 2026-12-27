@@ -1,7 +1,7 @@
 {
-  "version": "3.1.5",
-  "build": 30150,
-  "notes": "3.1.5 正式版：全五页统一浅色视觉 + 舒适开关乐观更新；固件沿用 v3.1.4-Link，App 3.1.5 / Shell 22。",
+  "version": "3.1.6",
+  "build": 30160,
+  "notes": "3.1.6 正式版：自动泊车辅助与离车泊入实验模式、CAN-First 冷启动、TPMS 实车解析、远光爆闪参数可调、热管理实时回路图；固件 v3.1.6-Link、Shell 22。",
   "android": {
     "name": "P4CAN-Link.Android.v3.1.5.apk",
     "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/951294186",
