@@ -59,16 +59,18 @@
 #define TLSS_NR_KEY_HEX     "hex"       // 缓存的 0x331 载荷（hex）
 #define TLSS_NR_KEY_LEN     "len"       // 缓存帧精确长度（通常 Model 3/Y 为 6 字节）
 
-static constexpr uint32_t TLSS_NR_WINDOW_MS      = 60000u;  // 每次上电的补发窗口
-static constexpr uint32_t TLSS_NR_PERIOD_MS      = 100u;    // 稳态补发周期 10 Hz
-static constexpr uint32_t TLSS_NR_WAKE_PERIOD_MS = 50u;     // 唤醒前 5s 高频 20 Hz 抢占补发
-static constexpr uint32_t TLSS_NR_WAKE_FAST_MS   = 5000u;
-static constexpr uint16_t TLSS_NR_MAX_FRAMES     = 600u;    // 单窗口最多补发帧数
-static constexpr uint32_t TLSS_NR_STOCK_FRESH_MS = 2000u;   // 车自己在发且回显成功时的让位阈值
-static constexpr uint32_t TLSS_NR_IDLE_REARM_MS  = 6000u;   // 总线静默 >=6s 后恢复即视为休眠唤醒
-static constexpr uint32_t TLSS_NR_STOCK_GAP_MS   = 6000u;   // 0x331 静默 >=6s 后恢复即视为车机唤醒
-static constexpr uint16_t TLSS_NR_ID                = 0x331u;
-static constexpr uint8_t  TLSS_NR_SELF_DRIVING_BITS  = 0x1Bu; // byte0 低 6 位
+static constexpr uint32_t TLSS_NR_WINDOW_MS        = 90000u;  // 每次上电/唤醒的补发护航窗口 90s
+static constexpr uint32_t TLSS_NR_PERIOD_MS        = 100u;    // 稳态补发周期 10 Hz
+static constexpr uint32_t TLSS_NR_WAKE_PERIOD_MS   = 50u;     // 唤醒中期（3~15s）20 Hz 抢占补发
+static constexpr uint32_t TLSS_NR_BURST_PERIOD_MS  = 20u;     // 唤醒极速期（前 3s）50 Hz 抢占补发，压过车机首帧读取
+static constexpr uint32_t TLSS_NR_BURST_FAST_MS    = 3000u;
+static constexpr uint32_t TLSS_NR_WAKE_FAST_MS     = 15000u;  // 前 15s 车机启动锁存期：原厂仍未补丁时不让位
+static constexpr uint16_t TLSS_NR_MAX_FRAMES       = 1000u;   // 单窗口最多补发帧数
+static constexpr uint32_t TLSS_NR_STOCK_FRESH_MS   = 2000u;   // 车自己在发且回显成功时的让位阈值
+static constexpr uint32_t TLSS_NR_IDLE_REARM_MS    = 6000u;   // 总线静默 >=6s 后恢复即视为休眠唤醒
+static constexpr uint32_t TLSS_NR_STOCK_GAP_MS     = 6000u;   // 0x331 静默 >=6s 后恢复即视为车机唤醒
+static constexpr uint16_t TLSS_NR_ID               = 0x331u;
+static constexpr uint8_t  TLSS_NR_SELF_DRIVING_BITS = 0x1Bu;  // byte0 低 6 位
 
 // TX 结果：把「锁忙 / 门未开」与「真发失败」分开，避免页面上出现假失败。
 enum TlssNrTxResult : uint8_t {
@@ -85,11 +87,13 @@ static volatile bool tlssNrRestore = false;   // TLSSC 恢复默认关闭
 static uint8_t tlssNrFrame[8] = {};           // 缓存的 0x331（已补丁）
 static volatile uint8_t tlssNrFrameLen = 0;
 static volatile bool tlssNrFrameValid = false;
-static volatile bool tlssNrPersisted = false; // 本轮上电是否已写过 NVS
+static volatile bool tlssNrPersisted = false;      // 本轮上电是否已写过 NVS
+static volatile bool tlssNrPersistPending = false; // 延迟由后台任务落盘，绝不阻塞 CAN B RX 线程
+static volatile bool tlssNrStockUnpatched = false; // 最近收到的车端原厂 0x331 仍未带 SELF_DRIVING
 
 static volatile uint32_t tlssNrStockRx = 0;   // 车端 0x331 帧数
 static volatile uint32_t tlssNrStockMs = 0;   // 最近一次车端 0x331 时刻
-static volatile uint32_t tlssNrWakeRearms = 0; // 0x331 静默>15s 后恢复触发的重开窗次数
+static volatile uint32_t tlssNrWakeRearms = 0; // 0x331 静默>6s 后恢复触发的重开窗次数
                                               // （与闭源 rebootfix 的 wakeRearms 诊断字段同义）
 static volatile uint32_t tlssNrReplayOk = 0;
 static volatile uint32_t tlssNrReplayFail = 0;
@@ -109,26 +113,40 @@ static volatile bool tlssNrPriorityActive = false; // 防重启 TX 正在抢占�
 static TaskHandle_t tlssNrTaskHandle = nullptr;
 static portMUX_TYPE tlssNrStateMux = portMUX_INITIALIZER_UNLOCKED;
 
-// ── 车型能力 ─────────────────────────────────────────────────
-// 与 v3.29.3 的 vehicleProfileTlsscRestoreSupported() 同义：
+// ── 车型能力与统一激活条件 ──────────────────────────────────
 // 只有 Standard 3/Y 的 Body+Chassis 拓扑（CAN B = Chassis）支持；
 // Model Y L 的 0x331 语义未经确认，明确排除。
 static bool tlssNrProfileSupported() {
   return activeCanBIsChassis() && !activeProfileIsYl();
 }
 
-// 返回 true 时，其他周期性注入（如灯光/领航）应主动让出 canTxBarrierMutex
+// 统一联动：无论用户是在 TLSSC 面板打开「被封车辆 + TLSSC 恢复」，还是在服务模式打开「TLSSC 恢复 (chinaRestore)」，
+// 只要需要 0x331 改写，就必须由防重启引擎统一接管，杜绝「只被动回显不抢先补发」导致的车机反复重启。
+static inline bool tlssNrRestoreActive() {
+  portENTER_CRITICAL(&serviceSettingsMux);
+  const bool svcRestore = chinaRestoreEnabled;
+  portEXIT_CRITICAL(&serviceSettingsMux);
+  return (tlssNrBanned && tlssNrRestore) || svcRestore;
+}
+
+static inline uint32_t tlssNrCurrentPeriodMs(uint32_t elapsedMs) {
+  if (elapsedMs < TLSS_NR_BURST_FAST_MS) return TLSS_NR_BURST_PERIOD_MS;
+  if (elapsedMs < TLSS_NR_WAKE_FAST_MS) return TLSS_NR_WAKE_PERIOD_MS;
+  return TLSS_NR_PERIOD_MS;
+}
+
+// 返回 true 时，其他周期性注入（如灯光/领航/座椅）应主动让出 canTxBarrierMutex
 static inline bool tlssNrPriorityYieldDue(uint32_t now) {
   if (__atomic_load_n(&tlssNrPriorityActive, __ATOMIC_ACQUIRE)) return true;
-  if (!tlssNrEnabled || !tlssNrBanned || !tlssNrRestore) return false;
+  if (!tlssNrEnabled || !tlssNrRestoreActive()) return false;
   if (!tlssNrProfileSupported() || !tlssNrFrameValid) return false;
   if (canUsbPassive() || canTxAdministrativeHold || !twaiReady) return false;
   if (tlssNrArmedMs == 0u || tlssNrBurst >= TLSS_NR_MAX_FRAMES) return false;
-  if ((uint32_t)(now - tlssNrArmedMs) > TLSS_NR_WINDOW_MS) return false;
-  if (tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return false;
-  const uint32_t period = ((uint32_t)(now - tlssNrArmedMs) < TLSS_NR_WAKE_FAST_MS)
-                              ? TLSS_NR_WAKE_PERIOD_MS
-                              : TLSS_NR_PERIOD_MS;
+  const uint32_t elapsed = (uint32_t)(now - tlssNrArmedMs);
+  if (elapsed > TLSS_NR_WINDOW_MS) return false;
+  const bool wakeLockout = (elapsed < TLSS_NR_WAKE_FAST_MS) && tlssNrStockUnpatched;
+  if (!wakeLockout && tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return false;
+  const uint32_t period = tlssNrCurrentPeriodMs(elapsed);
   return tlssNrLastReplayMs == 0u ||
          (uint32_t)(now - tlssNrLastReplayMs) + 12u >= period;
 }
@@ -247,7 +265,7 @@ static TlssNrTxResult tlssNrTransmit(const twai_message_t &msg, bool priorityWai
   if (canTxAdministrativeHold) return TLSS_NR_TX_GATED;
   if (!canTxBarrierMutex) return TLSS_NR_TX_BUSY;
   if (priorityWait) __atomic_store_n(&tlssNrPriorityActive, true, __ATOMIC_RELEASE);
-  const TickType_t waitTicks = priorityWait ? pdMS_TO_TICKS(5) : 0;
+  const TickType_t waitTicks = priorityWait ? pdMS_TO_TICKS(8) : 0;
   if (xSemaphoreTake(canTxBarrierMutex, waitTicks) != pdTRUE) {
     if (priorityWait) __atomic_store_n(&tlssNrPriorityActive, false, __ATOMIC_RELEASE);
     return TLSS_NR_TX_BUSY;
@@ -305,8 +323,34 @@ static void tlsscNrObserve331(const twai_message_t &f) {
   const uint8_t n = f.data_length_code > 8u ? 8u : f.data_length_code;
   memcpy(patched, f.data, n);
   patched[0] = (uint8_t)((patched[0] & 0xC0U) | TLSS_NR_SELF_DRIVING_BITS);
+  const bool stockUnpatched = (patched[0] != f.data[0]);
+  tlssNrStockUnpatched = stockUnpatched;
 
-  bool needPersist = false;
+  // 1) 零延迟优先回显：绝不在写 Flash 之后才回显，把 0x331 响应压到亚毫秒级。
+  const bool restoreActive = tlssNrRestoreActive();
+  if (restoreActive && !canUsbPassive()) {
+    if (!stockUnpatched) {
+      tlssNrLastEchoOk = true;
+    } else {
+      twai_message_t out = f;
+      out.flags = 0;
+      memcpy(out.data, patched, n);
+      out.data_length_code = n;
+      const TlssNrTxResult r = tlssNrTransmit(out, true);
+      if (r == TLSS_NR_TX_OK) {
+        tlssNrEchoOk++;
+        tlssNrLastEchoOk = true;
+      } else {
+        tlssNrLastEchoOk = false;
+        if (r == TLSS_NR_TX_FAIL) tlssNrEchoFail++;
+        TaskHandle_t h = tlssNrTaskHandle;
+        if (h) xTaskNotifyGive(h);
+      }
+    }
+  }
+
+  // 2) 更新 RAM 缓存，绝不在 CAN B RX 线程里直接写 NVS Flash（避免 10~40ms 擦写卡顿导致漏帧/重启）。
+  //    每个上电周期仅置一次延迟落盘标志，由 tlsscNrTask 在唤醒高频期结束后写入一次。
   portENTER_CRITICAL(&tlssNrStateMux);
   if (tlssNrEnabled && tlssNrFrameValid && prevStockMs != 0u &&
       (uint32_t)(now - prevStockMs) > TLSS_NR_STOCK_GAP_MS) {
@@ -315,42 +359,14 @@ static void tlsscNrObserve331(const twai_message_t &f) {
     tlssNrLastReplayMs = 0;
     if (tlssNrWakeRearms != 0xFFFFFFFFu) tlssNrWakeRearms++;
   }
-  bool changed = (tlssNrFrameLen != n) || !tlssNrFrameValid;
-  for (uint8_t i = 0; i < n && !changed; i++)
-    if (tlssNrFrame[i] != patched[i]) changed = true;
-  if (changed) {
-    memcpy(tlssNrFrame, patched, n);
-    tlssNrFrameLen = n;
-    tlssNrFrameValid = true;
-    tlssNrPersisted = false;
-    needPersist = tlssNrEnabled;
+  const bool firstValid = !tlssNrFrameValid || (tlssNrFrameLen != n);
+  memcpy(tlssNrFrame, patched, n);
+  tlssNrFrameLen = n;
+  tlssNrFrameValid = true;
+  if (tlssNrEnabled && (!tlssNrPersisted || firstValid)) {
+    tlssNrPersistPending = true;
   }
   portEXIT_CRITICAL(&tlssNrStateMux);
-  if (needPersist) tlssNrPersistFrame();
-
-  // 读-改-重发：只在两个开关都开着、且车型受支持时动作。
-  if (!tlssNrBanned || !tlssNrRestore) return;
-  if (!tlssNrProfileSupported()) return;
-  if (canUsbPassive()) return;
-  if (patched[0] == f.data[0]) {
-    tlssNrLastEchoOk = true;
-    return;          // 车已经是 SELF_DRIVING
-  }
-
-  twai_message_t out = f;
-  out.flags = 0;
-  memcpy(out.data, patched, n);
-  out.data_length_code = n;
-  const TlssNrTxResult r = tlssNrTransmit(out, true);
-  if (r == TLSS_NR_TX_OK) {
-    tlssNrEchoOk++;
-    tlssNrLastEchoOk = true;
-  } else {
-    tlssNrLastEchoOk = false;
-    if (r == TLSS_NR_TX_FAIL) tlssNrEchoFail++;
-    TaskHandle_t h = tlssNrTaskHandle;
-    if (h) xTaskNotifyGive(h);
-  }
 }
 
 // ── 重开窗口：epoch 变化 / 恢复唤醒 / 总线静默后唤醒 ────────
@@ -403,13 +419,20 @@ static void tlssNrMaybeRearm(uint32_t now) {
   portEXIT_CRITICAL(&tlssNrStateMux);
 }
 
-// ── 周期补发（独立任务：唤醒前 5s 为 50ms，其余为 100ms）──────
+// ── 周期补发（独立高优任务：前 3s 50Hz，3~15s 20Hz，15~90s 10Hz）──
 static void tlsscNrTick() {
   const uint32_t now = (uint32_t)millis();
   tlssNrMaybeRearm(now);
 
+  // 唤醒高速期（前 15s）结束后，在后台把本轮首次缓存安全写入 NVS（每个上电周期最多写一次）
+  if (tlssNrPersistPending && !tlssNrPersisted &&
+      (tlssNrArmedMs == 0u || (uint32_t)(now - tlssNrArmedMs) >= TLSS_NR_WAKE_FAST_MS)) {
+    tlssNrPersistPending = false;
+    tlssNrPersistFrame();
+  }
+
   if (!tlssNrEnabled) return;
-  if (!tlssNrBanned || !tlssNrRestore) return;   // 少一个都不动手
+  if (!tlssNrRestoreActive()) return;
   if (!tlssNrProfileSupported()) return;
   if (canUsbPassive() || canTxAdministrativeHold || !twaiReady) return;
 
@@ -423,15 +446,16 @@ static void tlsscNrTick() {
   if (valid) memcpy(frameCopy, tlssNrFrame, 8);
   portEXIT_CRITICAL(&tlssNrStateMux);
 
-  if ((uint32_t)(now - armedMs) > TLSS_NR_WINDOW_MS) return;
+  const uint32_t elapsed = (uint32_t)(now - armedMs);
+  if (elapsed > TLSS_NR_WINDOW_MS) return;
   if (burst >= TLSS_NR_MAX_FRAMES) return;
   if (!valid || flen == 0u) { tlssNrReplaySkip++; return; }
 
-  // 车自己在发且刚才 echo 成功才让位；若 echo 未发成功（例如 CAN A 未醒/短暂被挡），立即由补发接管。
-  if (tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return;
-  const uint32_t period = ((uint32_t)(now - armedMs) < TLSS_NR_WAKE_FAST_MS)
-                              ? TLSS_NR_WAKE_PERIOD_MS
-                              : TLSS_NR_PERIOD_MS;
+  // 唤醒前 15s 锁存护航期内，如果车端原厂 0x331 仍未带 SELF_DRIVING，绝不让位，持续高频压制原厂帧；
+  // 15s 后且车端在发且 echo 成功，才让位给低负载读改重发。
+  const bool wakeLockout = (elapsed < TLSS_NR_WAKE_FAST_MS) && tlssNrStockUnpatched;
+  if (!wakeLockout && tlssNrStockMs && tlssNrLastEchoOk && (uint32_t)(now - tlssNrStockMs) < TLSS_NR_STOCK_FRESH_MS) return;
+  const uint32_t period = tlssNrCurrentPeriodMs(elapsed);
   if (tlssNrLastReplayMs && (uint32_t)(now - tlssNrLastReplayMs) < period) return;
 
   twai_message_t out = {};
@@ -461,9 +485,10 @@ static void tlsscNrTask(void *) {
   for (;;) {
     tlsscNrTick();
     const uint32_t now = (uint32_t)millis();
-    const bool fast = tlssNrArmedMs != 0u &&
-                      (uint32_t)(now - tlssNrArmedMs) < TLSS_NR_WAKE_FAST_MS;
-    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(fast ? TLSS_NR_WAKE_PERIOD_MS : TLSS_NR_PERIOD_MS));
+    const uint32_t waitMs = (tlssNrArmedMs != 0u)
+                                ? tlssNrCurrentPeriodMs((uint32_t)(now - tlssNrArmedMs))
+                                : TLSS_NR_PERIOD_MS;
+    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitMs));
   }
 }
 
@@ -519,11 +544,12 @@ static bool tlssNrClearCache(const char *&note) {
 static String tlsscNrStatusJson() {
   const uint32_t now = (uint32_t)millis();
   const bool profileOk = tlssNrProfileSupported();
-  const bool prereq = tlssNrBanned && tlssNrRestore && profileOk;
+  const bool restoreOn = tlssNrRestoreActive();
+  const bool prereq = restoreOn && profileOk;
   String j = "{";
   j += "\"enabled\":"; j += tlssNrEnabled ? "true" : "false";
-  j += ",\"banned\":";  j += tlssNrBanned ? "true" : "false";
-  j += ",\"restore\":"; j += tlssNrRestore ? "true" : "false";
+  j += ",\"banned\":";  j += (tlssNrBanned || restoreOn) ? "true" : "false";
+  j += ",\"restore\":"; j += restoreOn ? "true" : "false";
   j += ",\"profileOk\":"; j += profileOk ? "true" : "false";
   j += ",\"prereq\":";  j += prereq ? "true" : "false";
   j += ",\"cacheValid\":"; j += tlssNrFrameValid ? "true" : "false";

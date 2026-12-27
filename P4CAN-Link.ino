@@ -346,8 +346,8 @@ void setup() {
   if(xTaskCreatePinnedToCore(gearShiftTask,"autoShift",12288,nullptr,2,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(lightingTask,"lighting",4096,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
   if(xTaskCreatePinnedToCore(seatControlTask,"seatCtl",5120,nullptr,1,nullptr,0)!=pdPASS)restartP4CanSafely();
-  // 免重启补发单独一个 100 ms 高优先级任务：确保防重启优先级高于灯光等周期性注入。
-  if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,3,nullptr,0)!=pdPASS)restartP4CanSafely();
+  // 免重启补发独立最高优先级任务（prio 4）：确保 0x331 抢占高于灯光/座椅/监督任务。
+  if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,4,nullptr,0)!=pdPASS)restartP4CanSafely();
   bootCaptureMarkOnce(&bootCapCanTasksStartedMs);
 
   BaseType_t retSup = xTaskCreatePinnedToCore(canSupervisorTask, "canSup", 6144, nullptr, 3, &canSupervisorHandle, 0);
