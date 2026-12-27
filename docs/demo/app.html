@@ -468,6 +468,65 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 .qedit-grp{font-size:12.5px;font-weight:650;color:var(--muted);padding:14px 6px 6px}
 .qedit-grp:first-child{padding-top:4px}
 
+/* ── 车控 / 车况 / 智驾 视觉升级 ── */
+.icon-tile.amber{background:linear-gradient(145deg,#fef3c7,#fde68a);color:#b45309}
+.icon-tile.red{background:linear-gradient(145deg,#fee2e2,#fecaca);color:#dc2626}
+.icon-tile.purple{background:linear-gradient(145deg,#ede9fe,#ddd6fe);color:#6d28d9}
+.icon-tile.teal{background:linear-gradient(145deg,#ccfbf1,#99f6e4);color:#0f766e}
+.icon-tile.slate{background:linear-gradient(145deg,#f1f5f9,#e2e8f0);color:#334155}
+.icon-tile.blue{background:linear-gradient(145deg,#dbeafe,#bfdbfe);color:#1d4ed8}
+.row-ico{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.row-ico svg{width:18px;height:18px}
+.act-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.act-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(15,23,42,.04);text-align:left}
+.act-card.amber{background:linear-gradient(155deg,#fffbeb,#fef3c7 90%);border-color:#fde68a}
+.act-card.red{background:linear-gradient(155deg,#fff5f5,#fee2e2 90%);border-color:#fecaca}
+.act-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.act-title{font-size:14px;font-weight:700;color:var(--ink);line-height:1.25}
+.act-sub{font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:2px}
+.act-btn{width:100%;border:0;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:650;background:#dc2626;color:#fff;cursor:pointer}
+.act-btn:active{transform:scale(.97);opacity:.9}
+.seat-hero{background:linear-gradient(160deg,#ffffff 0%,#f4f7fb 100%);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 4px 16px rgba(15,23,42,.05)}
+.seat-hero-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.seat-illus{width:64px;height:64px;border-radius:16px;background:linear-gradient(145deg,#eff6ff,#dbeafe);color:#1d4ed8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.seat-illus svg{width:40px;height:40px}
+.seat-pri-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.seat-pri-row .btn{padding:11px 10px;font-size:13.5px;font-weight:650;border-radius:12px}
+.seat-sec-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.seat-sec-row .btn{padding:8px 10px;font-size:12.5px;border-radius:10px}
+.batt-hero{background:linear-gradient(160deg,#ffffff 0%,#f0fdf4 100%);border:1px solid #dcfce7}
+.batt-bar-wrap{padding:0 16px 12px}
+.batt-bar-track{height:8px;border-radius:99px;background:rgba(15,23,42,.08);overflow:hidden}
+.batt-bar-track>i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#16a34a,#22c55e,#4ade80);transition:width .4s ease}
+.tpms-stage{display:grid;grid-template-columns:1fr 94px 1fr;gap:8px;align-items:center;padding:6px 14px 14px}
+.tpms-col{display:flex;flex-direction:column;gap:10px}
+.tpms-stage .tire{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:10px 11px}
+.tpms-stage .tire.low{background:#fef2f2;border-color:#fca5a5}
+.tpms-stage .tire .v{font-size:20px;font-weight:750;letter-spacing:-.02em;margin:2px 0}
+.tpms-chassis{display:flex;align-items:center;justify-content:center;padding:4px 0}
+.tpms-chassis svg{width:84px;height:158px;filter:drop-shadow(0 6px 10px rgba(15,23,42,.12))}
+.accel-card.pro{background:linear-gradient(155deg,#0f172a 0%,#1e293b 100%);border-color:#334155;color:#f8fafc}
+.accel-card.pro .accel-big{color:#ffffff;font-size:34px;letter-spacing:-.03em}
+.accel-card.pro .accel-big small{color:#94a3b8}
+.accel-card.pro .accel-k{color:#94a3b8}
+.accel-card.pro .accel-cell{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 6px}
+.accel-card.pro .accel-cell .v{color:#f8fafc}
+.accel-card.pro .accel-cell .k{color:#94a3b8}
+.accel-card.pro .btn.ghost{background:rgba(255,255,255,.1);color:#e2e8f0;border:1px solid rgba(255,255,255,.15)}
+.accel-card.pro .card-sub{color:#94a3b8}
+.telem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 14px 14px}
+.telem-tile{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+.telem-tile.wide{grid-column:1/-1}
+.telem-k{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.telem-v{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.3;word-break:break-word}
+.ap-hero{background:linear-gradient(145deg,#0f172a 0%,#1d4ed8 100%);border-radius:18px;padding:15px 16px;color:#fff;margin-bottom:12px;box-shadow:0 6px 20px rgba(29,78,216,.2)}
+.ap-hero-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ap-hero-title{font-size:16px;font-weight:750;letter-spacing:-.01em}
+.ap-hero-sub{font-size:11.5px;color:rgba(255,255,255,.78);margin-top:2px}
+.ap-pills{display:flex;flex-wrap:wrap;gap:6px}
+.ap-pill{font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.16);transition:all .2s}
+.ap-pill.on{background:rgba(34,197,94,.24);color:#dcfce7;border-color:rgba(134,239,172,.5)}
+
 </style>
 </head>
 <body>
@@ -489,7 +548,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
     <div class="my-stage">
       <div class="my-floor-shadow" aria-hidden="true"></div>
-      <img class="my-car-img" src="car-modely-white.webp" alt="2022 Tesla Model Y">
+      <img class="my-car-img" src="data:image/webp;base64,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" alt="2022 Tesla Model Y">
     </div>
 
     <div class="my-energy">
@@ -565,29 +624,45 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <button data-cat="drive">动力与温控</button>
   </div>
 
-  <!-- 灯光与车门：分组清晰，常用开关置顶 -->
+  <!-- 灯光与车门 -->
   <div class="cat-panel" data-cat-panel="light">
-    <div class="sec-head" style="padding-top:6px"><div class="sec-title">远光与爆闪</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
+    <div class="act-grid">
+      <div class="act-card amber">
+        <div class="act-top">
+          <div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+          <label class="switch"><input type="checkbox" id="ctlLightStrobeActive"><span></span></label>
+        </div>
+        <div><div class="act-title">立即远光爆闪</div><div class="act-sub">70ms 高频爆闪（重启不保留）</div></div>
+      </div>
+      <div class="act-card red">
+        <div class="act-top">
+          <div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9l2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9l2.12-2.12"/></svg></div>
+          <span class="sec-note" style="color:#dc2626;font-weight:650">一键触发</span>
+        </div>
+        <div><div class="act-title">后雾灯 20 闪</div><div class="act-sub">快速警示后车</div></div>
+        <button class="act-btn" id="ctlLightFogBurst">立即触发</button>
+      </div>
+    </div>
+
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">远光控制</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">AP 强制远光</div><div class="row-sub">AP 下前推拨杆强制远光，再推恢复自动</div></div><label class="switch"><input type="checkbox" id="ctlLightAp"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">喇叭联动远光</div><div class="row-sub">轻按快闪 2 下，长按连闪，松手即停</div></div><label class="switch"><input type="checkbox" id="ctlLightHorn"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">远光爆闪手势</div><div class="row-sub">左拨杆三连拉后长拉 0.8s 启停（最长 30s）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeGesture"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">立即远光爆闪</div><div class="row-sub">手动开关 70ms 高频爆闪（重启不保留）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeActive"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div><div class="row-main"><div class="row-title">AP 强制远光</div><div class="row-sub">AP 下前推拨杆强制远光，再推恢复自动</div></div><label class="switch"><input type="checkbox" id="ctlLightAp"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zm13.5-2.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6"/></svg></div><div class="row-main"><div class="row-title">喇叭联动远光</div><div class="row-sub">轻按快闪 2 下，长按连闪，松手即停</div></div><label class="switch"><input type="checkbox" id="ctlLightHorn"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><div class="row-main"><div class="row-title">远光爆闪手势</div><div class="row-sub">左拨杆三连拉后长拉 0.8s 启停（最长 30s）</div></div><label class="switch"><input type="checkbox" id="ctlLightStrobeGesture"><span></span></label></div>
     </div>
 
     <div class="sec-head"><div class="sec-title">刹车灯与后雾灯</div><span class="sec-note">BODY 灯光控制</span></div>
     <div class="card">
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">动态刹车灯</div><div class="seg" id="ctlLightBrakeSeg"><button data-val="0">关闭</button><button data-val="1">轻踩</button><button data-val="2">深踩</button></div></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">后雾灯领航模式</div><div class="seg" id="ctlLightPilotSeg"><button data-val="0">关闭</button><button data-val="1">手势·20闪</button><button data-val="2">领航脉冲</button><button data-val="3">领航常亮</button></div></div>
-      <div class="row"><div class="row-main"><div class="row-title">倒车后雾灯照明</div><div class="row-sub">挂 R 挡自动点亮后雾灯辅助照明</div></div><label class="switch"><input type="checkbox" id="ctlLightRevFog"><span></span></label></div>
-      <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="ctlLightFogBurst">触发后雾灯 20 闪</button></div>
-      <div class="row clickable" data-open-detail="lighting"><div class="row-main"><div class="row-title">模板状态与发送统计</div><div class="row-sub">0x273 / 0x3E9 就绪与计数详情</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row"><div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h16M7 8l-3 4 3 4m10-8l3 4-3 4"/></svg></div><div class="row-main"><div class="row-title">倒车后雾灯照明</div><div class="row-sub">挂 R 挡自动点亮后雾灯辅助照明</div></div><label class="switch"><input type="checkbox" id="ctlLightRevFog"><span></span></label></div>
+      <div class="row clickable" data-open-detail="lighting"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">模板状态与发送统计</div><div class="row-sub">0x273 / 0x3E9 就绪与计数详情</div></div><span class="row-val">详情 ›</span></div>
     </div>
 
     <div class="sec-head"><div class="sec-title">车门联动</div><span class="sec-note">0x3C2 闭环控制</span></div>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">开门自动双闪</div><div class="row-sub" id="autoDoorHzState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoDoorHz"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">开门自动取消</div><div class="row-sub" id="ctlDoorCancelSub">主驾开门时自动取消当前辅助保持状态</div></div><label class="switch"><input type="checkbox" id="ctlDoorCancel"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4m0 4h.01"/></svg></div><div class="row-main"><div class="row-title">开门自动双闪</div><div class="row-sub" id="autoDoorHzState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoDoorHz"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14l5-5-5-5m5 5H9"/></svg></div><div class="row-main"><div class="row-title">开门自动取消</div><div class="row-sub" id="ctlDoorCancelSub">主驾开门时自动取消当前辅助保持状态</div></div><label class="switch"><input type="checkbox" id="ctlDoorCancel"><span></span></label></div>
       <details class="adv-fold">
         <summary>双闪触发车门与点亮时长</summary>
         <div class="adv-fold-body">
@@ -599,19 +674,28 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
   </div>
 
-  <!-- 座椅：一键记忆置顶，四轴+四向腰托紧随，原始坐标折叠 -->
+  <!-- 座椅 -->
   <div class="cat-panel" data-cat-panel="seat" hidden>
     <div class="seg seat-tabs" id="seatSideSeg"><button data-side="R" class="on">副驾座椅</button><button data-side="L">主驾座椅</button></div>
-    <div class="card seat-status-card">
-      <div class="btn-row" style="padding-bottom:8px">
+    <div class="seat-hero">
+      <div class="seat-hero-top">
+        <div class="seat-illus"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10l4 18h14a3 3 0 0 1 3 3v3H17a4 4 0 0 1-3.9-3.1L9.5 13a3 3 0 0 1 2.9-3.6H16z"/><path d="M13 38h22"/></svg></div>
+        <div><div class="card-title">座椅位置记忆</div><div class="card-sub">一键恢复预设坐姿，操作实体键自动让行停止</div></div>
+      </div>
+      <div class="seat-pri-row">
         <button class="btn primary" id="seatRecallOcc">恢复有人位</button>
         <button class="btn primary" id="seatRecallUnocc">恢复无人位</button>
+      </div>
+      <div class="seat-sec-row">
         <button class="btn" id="seatSaveOcc">存为有人位</button>
         <button class="btn" id="seatSaveUnocc">存为无人位</button>
-        <button class="btn danger" id="seatStop" style="flex-basis:100%">立即停止移动</button>
+        <button class="btn danger" id="seatStop">停止</button>
       </div>
-      <div class="row"><div class="row-main"><div class="row-title">副驾自动便利进出</div><div class="row-sub">P 挡有人且系带后自动调至有人位</div></div><label class="switch"><input type="checkbox" id="seatAuto"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">离座自动回无人位</div><div class="row-sub">P 挡无人且解带 1.5s 后回无人位</div></div><label class="switch"><input type="checkbox" id="seatReturn"><span></span></label></div>
+    </div>
+
+    <div class="card seat-status-card">
+      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div><div class="row-main"><div class="row-title">副驾自动便利进出</div><div class="row-sub">P 挡有人且系带后自动调至有人位</div></div><label class="switch"><input type="checkbox" id="seatAuto"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14l-4-4 4-4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg></div><div class="row-main"><div class="row-title">离座自动回无人位</div><div class="row-sub">P 挡无人且解带 1.5s 后回无人位</div></div><label class="switch"><input type="checkbox" id="seatReturn"><span></span></label></div>
       <details class="adv-fold">
         <summary>传感器状态与坐标详情</summary>
         <div class="adv-fold-body">
@@ -649,15 +733,15 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     <div class="sec-head" style="padding-top:6px"><div class="sec-title">踏板与动能回收</div></div>
     <div class="card">
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">加速踏板映射</div><div class="seg" id="ctlPedalMap"><button data-val="STOCK">原厂</button><button data-val="CHILL">舒适</button><button data-val="SPORT">运动</button><button data-val="PERFORMANCE">性能</button></div></div>
-      <div class="row"><div class="row-main"><div class="row-title">AP 驾驶模式 / 动能回收</div><div class="row-sub" id="ctlApDriveSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlApDrive"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/></svg></div><div class="row-main"><div class="row-title">AP 驾驶模式 / 动能回收</div><div class="row-sub" id="ctlApDriveSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlApDrive"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">AP 动能回收强度</div><div class="seg" id="ctlApRegenSeg"><button data-val="STANDARD">标准</button><button data-val="REDUCED">减弱</button><button data-val="MINIMAL">最小</button></div></div>
       <div class="status-line" id="ctlDriveStatus"></div>
     </div>
     <div class="sec-head"><div class="sec-title">电池温控</div></div>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">主动电池预热</div><div class="row-sub" id="autoPreheatState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoPreheat"><span></span></label></div>
-      <div class="field"><label>目标温度（20.0 ~ 50.0 °C）</label><div style="display:flex;gap:8px"><input class="input" id="autoPreheatTarget" type="number" min="20" max="50" step="0.5"><button class="btn sm" id="autoPreheatSave">保存目标</button></div></div>
-      <div class="row clickable" data-open-detail="preheat"><div class="row-main"><div class="row-title">预热状态与发送统计</div><div class="row-sub">电池均温 · 加热功率 · 冷却液流量</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></div><div class="row-main"><div class="row-title">主动电池预热</div><div class="row-sub" id="autoPreheatState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoPreheat"><span></span></label></div>
+      <div class="field"><label>目标温度（20.0 ~ 50.0 °C）</label><div style="display:flex;gap:8px"><input class="input" id="autoPreheatTarget" type="number" min="20" max="50" step="0.5"><button class="btn sm primary" id="autoPreheatSave">保存目标</button></div></div>
+      <div class="row clickable" data-open-detail="preheat"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">预热状态与发送统计</div><div class="row-sub">电池均温 · 加热功率 · 冷却液流量</div></div><span class="row-val">详情 ›</span></div>
     </div>
   </div>
 </main>
@@ -674,13 +758,14 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   </div>
 
   <div class="car-panel" data-car-panel="overview">
-    <div class="card">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池状态</div></div>
+    <div class="card batt-hero">
+      <div class="card-pad" style="padding-bottom:2px"><div class="card-title">电池状态</div><div class="card-sub">BMS 实时电量、续航与温度趋势</div></div>
       <div class="batt-stats">
         <div class="batt-stat"><div class="v" id="carSoc">--</div><div class="k">剩余电量</div></div>
         <div class="batt-stat"><div class="v" id="carRange">--</div><div class="k">预计续航</div></div>
         <div class="batt-stat"><div class="v" id="carBattTemp">--</div><div class="k">电池均温</div></div>
       </div>
+      <div class="batt-bar-wrap"><div class="batt-bar-track"><i id="carSocBar"></i></div></div>
       <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 16px 10px;gap:10px">
         <div style="font-size:13px;font-weight:700">电池温度曲线</div>
         <div class="seg" style="width:150px;padding:3px"><button data-hist="30" class="on">30 分钟</button><button data-hist="60">1 小时</button></div>
@@ -690,25 +775,45 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
     <div class="card tire-card" style="margin-top:12px">
       <div class="tire-head">
-        <div><div class="card-title">轮胎压力</div><div class="card-sub">四轮实时胎压与胎温 · 低于 2.50 bar 自动提醒</div></div>
+        <div><div class="card-title">四轮胎压与胎温</div><div class="card-sub">低于 2.50 bar 自动标红提醒</div></div>
         <button class="btn sm" id="carTireUnit">bar ⌄</button>
       </div>
-      <div class="tire-grid">
-        <div class="tire"><div class="tire-top"><span class="k">左前</span><span class="pos">FL</span></div><div class="v" id="carTireFL">--</div><div class="t">--</div></div>
-        <div class="tire"><div class="tire-top"><span class="k">右前</span><span class="pos">FR</span></div><div class="v" id="carTireFR">--</div><div class="t">--</div></div>
-        <div class="tire"><div class="tire-top"><span class="k">左后</span><span class="pos">RL</span></div><div class="v" id="carTireRL">--</div><div class="t">--</div></div>
-        <div class="tire"><div class="tire-top"><span class="k">右后</span><span class="pos">RR</span></div><div class="v" id="carTireRR">--</div><div class="t">--</div></div>
+      <div class="tpms-stage">
+        <div class="tpms-col">
+          <div class="tire"><div class="tire-top"><span class="k">左前</span><span class="pos">FL</span></div><div class="v" id="carTireFL">--</div><div class="t">--</div></div>
+          <div class="tire"><div class="tire-top"><span class="k">左后</span><span class="pos">RL</span></div><div class="v" id="carTireRL">--</div><div class="t">--</div></div>
+        </div>
+        <div class="tpms-chassis" aria-hidden="true">
+          <svg viewBox="0 0 92 174" fill="none">
+            <rect x="6" y="26" width="10" height="28" rx="4" fill="#334155"/>
+            <rect x="76" y="26" width="10" height="28" rx="4" fill="#334155"/>
+            <rect x="6" y="118" width="10" height="28" rx="4" fill="#334155"/>
+            <rect x="76" y="118" width="10" height="28" rx="4" fill="#334155"/>
+            <path d="M24 14C31 7 61 7 68 14C75 21 77 36 77 56V128C77 148 74 160 66 165C58 169 34 169 26 165C18 160 15 148 15 128V56C15 36 17 21 24 14Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+            <path d="M24 44C32 37 60 37 68 44L64 66C55 62 37 62 28 66L24 44Z" fill="#1e293b" opacity=".86"/>
+            <rect x="27" y="70" width="38" height="46" rx="8" fill="#0f172a" opacity=".8"/>
+            <path d="M27 122C36 125 56 125 65 122L62 146C53 150 39 150 30 146L27 122Z" fill="#1e293b" opacity=".84"/>
+            <path d="M24 160h12m20 0h12" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M24 16h10m24 0h10" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="tpms-col">
+          <div class="tire"><div class="tire-top"><span class="k">右前</span><span class="pos">FR</span></div><div class="v" id="carTireFR">--</div><div class="t">--</div></div>
+          <div class="tire"><div class="tire-top"><span class="k">右后</span><span class="pos">RR</span></div><div class="v" id="carTireRR">--</div><div class="t">--</div></div>
+        </div>
       </div>
     </div>
 
     <div class="card" style="margin-top:12px">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">充电状态</div><div class="card-sub" id="carChargeSub">CAN 只读</div></div>
-      <div class="kv"><b>充电功率（当前 / 最大 AC）</b><span id="carChgPower">--</span></div>
-      <div class="kv"><b>充电限流 / 终止 SOC</b><span id="carChgLimit">--</span></div>
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">充电与车身状态</div><div class="card-sub" id="carChargeSub">CAN 只读</div></div>
+      <div class="telem-grid" style="padding-bottom:8px">
+        <div class="telem-tile"><div class="telem-k">充电功率（当前 / 最大 AC）</div><div class="telem-v" id="carChgPower">--</div></div>
+        <div class="telem-tile"><div class="telem-k">充电限流 / 终止 SOC</div><div class="telem-v" id="carChgLimit">--</div></div>
+      </div>
       <div class="chips" id="carChips"></div>
     </div>
 
-    <div class="card accel-card" style="margin-top:12px">
+    <div class="card accel-card pro" style="margin-top:12px">
       <div class="accel-top">
         <div><div class="accel-big" id="accelBest">--<small>s</small></div><div class="accel-k">最佳 0-100 km/h 加速成绩</div></div>
         <button class="btn sm ghost" id="accelReset">清除最佳</button>
@@ -725,12 +830,14 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <div class="car-panel" data-car-panel="detail" hidden>
     <div class="card">
       <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池健康与电芯</div></div>
-      <div class="kv"><b>电池健康 SoH</b><span id="carSoh">--</span></div>
-      <div class="kv"><b>满充 / 剩余能量</b><span id="carEnergy">--</span></div>
-      <div class="kv"><b>高压电压 / 电流</b><span id="carHv">--</span></div>
-      <div class="kv"><b>电池功率</b><span id="carPower">--</span></div>
-      <div class="kv"><b>电芯压差</b><span id="carCell">--</span></div>
-      <div class="kv"><b>电池加热</b><span id="carHeat">--</span></div>
+      <div class="telem-grid">
+        <div class="telem-tile"><div class="telem-k">电池健康 SoH</div><div class="telem-v" id="carSoh">--</div></div>
+        <div class="telem-tile"><div class="telem-k">满充 / 剩余能量</div><div class="telem-v" id="carEnergy">--</div></div>
+        <div class="telem-tile"><div class="telem-k">高压电压 / 电流</div><div class="telem-v" id="carHv">--</div></div>
+        <div class="telem-tile"><div class="telem-k">电池功率</div><div class="telem-v" id="carPower">--</div></div>
+        <div class="telem-tile wide"><div class="telem-k">电芯压差</div><div class="telem-v" id="carCell">--</div></div>
+        <div class="telem-tile wide"><div class="telem-k">电池加热状态</div><div class="telem-v" id="carHeat">--</div></div>
+      </div>
       <details class="adv-fold">
         <summary>满充参考容量（BoL）手动标定</summary>
         <div class="adv-fold-body">
@@ -744,12 +851,14 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 
     <div class="card" style="margin-top:12px">
       <div class="card-pad" style="padding-bottom:4px"><div class="card-title">能耗与热管理</div></div>
-      <div class="kv"><b>额定能耗（UI_ratedWHpM）</b><span id="carRatedWh">--</span></div>
-      <div class="kv"><b>理想续航（UI_idealRange）</b><span id="carIdealRange">--</span></div>
-      <div class="kv"><b>可用能量 uSOE</b><span id="carUsoe">--</span></div>
-      <div class="kv"><b>距充满还需（0x352）</b><span id="carToCharge">--</span></div>
-      <div class="kv"><b>热管理散热 / 冷却液流量</b><span id="carThermal">--</span></div>
-      <div class="kv"><b>进液目标温度（冷 / 热 / 被动）</b><span id="carInlet">--</span></div>
+      <div class="telem-grid">
+        <div class="telem-tile"><div class="telem-k">额定能耗</div><div class="telem-v" id="carRatedWh">--</div></div>
+        <div class="telem-tile"><div class="telem-k">理想续航</div><div class="telem-v" id="carIdealRange">--</div></div>
+        <div class="telem-tile"><div class="telem-k">可用能量 uSOE</div><div class="telem-v" id="carUsoe">--</div></div>
+        <div class="telem-tile"><div class="telem-k">距充满还需</div><div class="telem-v" id="carToCharge">--</div></div>
+        <div class="telem-tile wide"><div class="telem-k">热管理散热 / 冷却液流量</div><div class="telem-v" id="carThermal">--</div></div>
+        <div class="telem-tile wide"><div class="telem-k">进液目标温度（冷 / 热 / 被动）</div><div class="telem-v" id="carInlet">--</div></div>
+      </div>
     </div>
   </div>
 </main>
@@ -757,16 +866,30 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
 <!-- ══════════ 智驾 ══════════ -->
 <main class="page" id="page-auto" data-tab="auto">
   <div class="page-title">智驾</div>
+  <div class="ap-hero">
+    <div class="ap-hero-head">
+      <div><div class="ap-hero-title">Autopilot 辅助增强</div><div class="ap-hero-sub">实时同步板卡注入策略 · 所有开关直连固件</div></div>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M3.6 9.5L9.7 11.2M20.4 9.5L14.3 11.2"/></svg>
+    </div>
+    <div class="ap-pills">
+      <span class="ap-pill" id="apPillNag">提醒抑制</span>
+      <span class="ap-pill" id="apPillCont">连续 AP</span>
+      <span class="ap-pill" id="apPillBlink">自动转向灯</span>
+      <span class="ap-pill" id="apPillShift">SmartShift</span>
+      <span class="ap-pill" id="apPillTlssc">TLSSC</span>
+    </div>
+  </div>
+
   <div class="seg" id="autoPills" style="margin-bottom:12px">
     <button data-auto-tab="core" class="on">常用智驾</button>
     <button data-auto-tab="summon">召唤与红绿灯</button>
     <button data-auto-tab="adv">进阶注入</button>
   </div>
 
-  <!-- 常用智驾：95% 日常开关与模式都在这一屏 -->
+  <!-- 常用智驾 -->
   <div class="auto-panel" data-auto-panel="core">
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">AP 方向盘提醒抑制（Nag Killer）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M3.6 9.5L9.7 11.2M20.4 9.5L14.3 11.2"/></svg></div><div class="row-main"><div class="row-title">AP 方向盘提醒抑制（Nag Killer）</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">抑制模式</div><div class="seg" id="autoNagModes"><button data-nagmode="0">A 标准</button><button data-nagmode="1">B 轻柔</button><button data-nagmode="3">C 响应</button><button data-nagmode="7">H 接管</button></div></div>
       <div class="status-line" id="autoNagDetail"></div>
       <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">详细参数与波形设置</div><div class="row-sub">扭矩/TSL9 方法 · 右滚轮 · 零速暂停</div></div><span class="row-val">设置 ›</span></div>
@@ -774,12 +897,12 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
 
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">连续 AP（变道后自动续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div><div class="row-main"><div class="row-title">连续 AP（变道后自动续接）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">续接触发方式</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
     </div>
 
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">自动转向灯</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg></div><div class="row-main"><div class="row-title">自动转向灯</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
       <details class="adv-fold">
         <summary>触发延迟与详细参数</summary>
         <div class="adv-fold-body">
@@ -790,7 +913,7 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
     </div>
 
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6 8v4h12V8M12 12v4"/></svg></div><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoSmartShiftPreset">应用平顺预设（smooth）</button></div>
       <div class="row clickable" data-open-detail="smartshift"><div class="row-main"><div class="row-title">换挡门限与方式设置</div><div class="row-sub">安全带/刹车门 · 协议 · 滚轮/转向换挡</div></div><span class="row-val">设置 ›</span></div>
     </div>
@@ -799,13 +922,13 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <!-- 召唤与红绿灯 -->
   <div class="auto-panel" data-auto-panel="summon" hidden>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">TLSSC 免重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">红绿灯召唤（TLSSC）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/></svg></div><div class="row-main"><div class="row-title">TLSSC 免重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4"/></svg></div><div class="row-main"><div class="row-title">红绿灯召唤（TLSSC）</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
       <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">TLSSC 高速门控与 NOA 屏蔽</div><div class="row-sub">0x331 回放策略与统计详情</div></div><span class="row-val">设置 ›</span></div>
     </div>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
       <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
     </div>
   </div>
@@ -813,11 +936,11 @@ textarea.input{min-height:92px;resize:vertical;line-height:1.5}
   <!-- 进阶注入与监测 -->
   <div class="auto-panel" data-auto-panel="adv" hidden>
     <div class="card">
-      <div class="row"><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
-      <div class="row clickable" data-open-detail="dms"><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
-      <div class="row clickable" data-open-detail="lane"><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 全路况/盲区</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="vision"><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="r79"><div class="row-main"><div class="row-title">R79 模式</div><div class="row-sub">HW3 · bit18 · Mode1 等待/重注 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="row-main"><div class="row-title">驾驶员监测（DMS）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
+      <div class="row clickable" data-open-detail="dms"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · 详细参数</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row clickable" data-open-detail="lane"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L8 4m12 16L16 4M12 6v3m0 4v3m0 4v1"/></svg></div><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 全路况/盲区</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="vision"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></div><div class="row-main"><div class="row-title">视觉限速控制</div><div class="row-sub">0x3FD bit49 请求 · 注入总线</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="r79"><div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">R79 模式</div><div class="row-sub">HW3 · bit18 · Mode1 等待/重注 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
     </div>
   </div>
 </main>
@@ -1425,8 +1548,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.10') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.10') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.0.20') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.0.20') + ' · UI v' + uiVer;
   // connect hero
   const showHero = !connected && !S.demo;
   const hero = $('connectHero');
@@ -1612,12 +1735,21 @@ function renderQuickGrid() {
   }).join('');
   qsa('.qa-item', grid).forEach(btn => { btn.onclick = () => quickToggle(btn, btn.dataset.quick); });
 }
+function syncAutoHero() {
+  const setP = (id, on) => { const el = $(id); if (el) el.classList.toggle('on', !!on); };
+  setP('apPillNag', !!(S.nag && S.nag.enabled));
+  setP('apPillCont', !!(S.contAp && S.contAp.enabled));
+  setP('apPillBlink', !!(S.blinkA && S.blinkA.enabled));
+  setP('apPillShift', !!(S.smartshift && S.smartshift.enabled));
+  setP('apPillTlssc', !!((S.tlssc && S.tlssc.enabled) || (S.summon && S.summon.tlsscEnabled)));
+}
 function syncQuickGrid() {
   quickKeys.forEach(k => {
     const btn = qs('.qa-item[data-quick="' + k + '"]', $('quickGrid')); const st = quickState(k);
     if (btn) { btn.classList.toggle('on', st.on); btn.classList.toggle('disabled', !!st.disabled); }
     const sub = qs('[data-quick-sub="' + k + '"]', $('quickGrid')); if (sub) sub.textContent = st.sub;
   });
+  syncAutoHero();
 }
 const FAST_KEYS = {
   tlssc: 'tlssc', blinkA: 'blinkA', preheat: 'preheat',
@@ -2033,6 +2165,7 @@ function renderCar() {
     const tempEl = box ? qs('.t', box) : null; if (tempEl) tempEl.textContent = (t[1] && t[3] != null) ? (Number(t[3]) + ' °C') : '--';
   });
   $('carSoc').innerHTML = v.socSeen ? (n0(v.socPct) + '<small>%</small>') : '--';
+  if ($('carSocBar')) $('carSocBar').style.width = v.socSeen ? (Math.max(0, Math.min(100, Number(v.socPct) || 0)) + '%') : '0%';
   $('carRange').innerHTML = v.rangeSeen ? (n0(v.rangeKm) + '<small>km</small>') : '--';
   $('carBattTemp').innerHTML = v.packTempSeen ? (n1(v.packTempAvgC, 1) + '<small>°C</small>') : '--';
   // accel
@@ -2642,7 +2775,7 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.0.10') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
+    const appCur = 'v' + (st.appVersion || '3.0.20') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 18);
     const uiCur = '界面 v' + (st.uiVersion || 20) + (st.uiCustom ? '（热更新）' : '（内置）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
@@ -3662,7 +3795,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.10') + ' · UI v' + (S.native.uiVersion || 30010);
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.0.20') + ' · UI v' + (S.native.uiVersion || 30020);
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
