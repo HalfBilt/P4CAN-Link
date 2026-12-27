@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.1.0-Link`, apps `3.1.0` (Shell 18), built-in UI `v30100`
+- **Stable release**: firmware `v3.1.7-Link`, apps `3.1.7` (Shell 22), built-in UI `v30170`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,17 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.1.7 highlights
+
+- **BLE stability**: 20–50 ms preferred connection interval for ESP32-C6 Wi-Fi/BLE coexistence, 250 ms delayed advertising restart after link drop (avoids `EBUSY`), and a 2.5 s advertising / ghost-connection watchdog with NimBLE connection-handle validation. `/api/ble-bridge/stats` exposes `advActive`, `advKicks`, `ghostResets`.
+- **Door-open hazard lights**: occupancy observation from `0x3C2` / `0x3C3` / `0x3A1` plus an all-empty + all-doors-closed ≥1.2 s fallback that reliably turns hazard lights off; 90 ms TX window, 100 ms press/release, 1000 ms self-press echo guard; comfort seatbelt echo yields while hazard pulses are active.
+- **Autopark assist (`autopark_assist.h`, v3.1.6, Standard 3/Y only)**: NVS-persisted seatbelt-check bypass during `0x399` park-ready/parking at ≤15 km/h, plus RAM-only walk-away park experimental mode (120 s auto-disarm, `0x293` start/abort, 5-frame echo edits, 3-pass stock-frame restore).
+- **CAN-First cold boot (v3.1.6)**: C6 SDIO / Wi-Fi initialization moved after CAN + `0x331` anti-reboot tasks are live (<120 ms bus takeover); `0x331` 20 Hz parked protection while stock frames remain unpatched.
+- **TPMS real-vehicle decode (v3.1.6)**: `0x219` restricted to `P4_BODY` with `dlc>=6`; MUX 5 = four-wheel live pressure, MUX 0..3 = per-wheel temperature, MUX 4 = target pressure (does not overwrite live values).
+- **Configurable high-beam strobe (v3.1.6)**: 2–5 stalk pulls (default 3), 40–300 ms half-period (default 70 ms), 0 / 5–120 s auto-stop, persisted in NVS.
+- **P0 stability patches (v3.1.4)**: automatic lane-change torque pause (`0x399` + `0x370`), WebServer cross-core dead-socket watchdog + low-heap `503` guard, `0x331` 12V always-on sleep/wake anti-wakeup, Wi-Fi idle auto-sleep.
+- **Native direct file export (v3.1.2)**: capture CSV / log export runs on native background threads (Wi-Fi first, BLE 120-row chunks), no WebView JS chunking or Base64 bridge round-trips.
 
 ## v3.1.0 highlights
 
@@ -36,9 +47,9 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Autopilot**: NAG suppression (A/B/C/H modes, torque or TSL9 `0x399` route, right-scroll torque assist, zero-speed pause, Mode H human-interaction profile), Continuous AP (stalk double-click / scroll single / scroll double), Auto Blinker / Advanced EAP (NOA turn signal with delay, stabilization, cancel pause, TX mode), TLSSC traffic-light/stop-sign unlock (with highway gate and NOA block), Confirm-Free lane change / ULC (`0x3F8`: off-highway, blind-spot enum, timing), ALC (`0x293` experimental), Vision speed control disable (`0x3FD` bit49), DMS cabin-camera suppression, R79 EU unlock (HW3 bit47/bit18/Mode1 + AP control + timing capture), unlimited-range summon (SRU `0x309 → 0x3DB` 10 Hz heartbeat).
 - **TLSSC anti-reboot**: caches `0x331`; replays at 50 Hz (0–3 s) / 20 Hz (3–15 s) / 10 Hz (15–90 s) on boot/wake, yields when the car sends its own `0x331`; unified with service-mode TLSSC restore.
 - **SmartShift**: auto gear shift engine (V12 `0x229` / V13-V14 `0x678`), brake/seatbelt/speed/door interlocks, steering/scroll/obstacle shift, smooth preset.
-- **Lighting**: AP forced high beam, 3-pull + long-pull strobe gesture, immediate strobe, horn-to-high-beam flash, dynamic brake light (Off/Light/Hard), rear fog pilot mode (Off/gesture 20×/1 Hz/steady), reverse rear-fog assist, 20× rear-fog burst.
+- **Lighting**: AP forced high beam, configurable stalk-pull strobe gesture (2–5 pulls, 40–300 ms half-period, 0 / 5–120 s auto-stop), immediate strobe, horn-to-high-beam flash, dynamic brake light (Off/Light/Hard), rear fog pilot mode (Off/gesture 20×/1 Hz/steady), reverse rear-fog assist, 20× rear-fog burst.
 - **Comfort**: main/passenger 4-axis seat memory (occupied/unoccupied slots, long-press jog, physical-switch yield), passenger auto convenience entry/return, **driver-only** 4-way lumbar (2022 lean), door-open auto hazard, door-button cancel NOA lane change, pedal map (Stock/Chill/Sport/Performance), AP regen profile (Standard/Reduced/Minimal), active battery preheat (20–50 °C, `0x082`/`0x347`), Wi-Fi uplink relay (NAPT + DNS filter), 0–100 km/h timer, full read-only telemetry (SOC/range/pack temp, TPMS, charging, SoH/BoL, cell delta, HV power, thermal/coolant, uSOE).
-- **Comfort (web Features → Comfort, `/api/comfort/*`)**: per-seat seatbelt reminder mute (master switch + driver / front passenger / rear left / rear center / rear right, default off) via BODY echo-edits of the stock buckle frames (`0x3C2` / `0x3C3` / `0x31A` / `0x3A1`: unbuckled → buckled, occupancy and all other switch bits untouched; BODY echo TX on 2022 Model Y Legacy only), and automatic A/C drying (after ≥30 s of A/C running, once parked in P at 0 km/h with all doors closed and the driver away, echo-edit stock `0x2F3` to low blower / fresh air / compressor off / second row off for 1–15 selectable minutes, plus manual Dry now / Stop in P; requires a captured stock `0x2F3` template and sends nothing when absent). Both are echo-edits whose real-vehicle effect is hardware-unverified.
+- **Comfort (web Features → Comfort, `/api/comfort/*`)**: per-seat seatbelt reminder mute (master switch + driver / front passenger / rear left / rear center / rear right, default off) via BODY echo-edits of the stock buckle frames (`0x3C2` / `0x3C3` / `0x31A` / `0x3A1`: unbuckled → buckled, occupancy and all other switch bits untouched; yields to hazard pulses; BODY echo TX on 2022 Model Y Legacy only), and automatic A/C drying (after ≥2 min of A/C running, at most once per drive after leaving P gear and opening the driver door, P at 0 km/h with all doors closed and driver away for 30 s, 30 min cooldown, low-SOC <20% protection; echo-edit stock `0x2F3` to low blower / fresh air / compressor off / second row off for 1–15 selectable minutes and blower level 1–7, plus manual Dry now / Stop in P; 5-frame shutdown burst). Both are echo-edits whose real-vehicle effect is hardware-unverified.
 
 ### Apps
 
@@ -50,20 +61,20 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.1.0.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.0.merged.bin`
-- Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.1.7.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.7.merged.bin`
+- Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.1.0` (versionCode 30100), iOS `3.1.0` (build 30100), Shell `18`, built-in UI `30100`.
+- Android `3.1.7` (versionCode 30170), iOS `3.1.7` (build 30170), Shell `22`, built-in UI `30170`.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
-1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html` and `apps/ios/P4CANFusion/Resources/index.html`.
-2. Run `python tools/make_ui_update.py --version 30100 --min-shell 18 --log "..."` to generate `p4-ui-update.json`.
+1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
+2. Run `python tools/make_ui_update.py --version 30170 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

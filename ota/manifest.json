@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.6",
-  "fwVersion": "v3.1.6-Link",
-  "notes": "3.1.6 正式版：新增自动泊车辅助（免安全带检测 + 离车泊入实验模式）、CAN-First 冷启动、TPMS 实车 MUX 解析、远光爆闪参数可调、灯光/召唤/干燥稳定性加固。",
+  "version": "v3.1.7",
+  "fwVersion": "v3.1.7-Link",
+  "notes": "3.1.7 正式版：BLE 广播间隔优化与幽灵连接自愈、开门双闪全车无人兜底关闭、舒适 0x3C2 回显避让。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.6.bin",
-      "size": 1739392,
-      "sha256": "f9050db0199fc4a59600853d989ad487ce286818d865e849ce8af4984919ca5a",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.6.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.7.bin",
+      "size": 1740544,
+      "sha256": "39927be96df718718c57a512edaf6197b29a2a1653fdd9868d82fa462175363d",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.7.bin"
     }
   ]
 }

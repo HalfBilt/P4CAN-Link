@@ -38,10 +38,12 @@
 
 namespace doorhazard {
 
-static constexpr uint16_t ID_DOOR_L   = 0x102u;
-static constexpr uint16_t ID_DOOR_R   = 0x103u;
-static constexpr uint16_t ID_SWITCH_L = 0x3C2u;
-static constexpr uint16_t ID_LIGHTING = 0x3F5u;
+static constexpr uint16_t ID_DOOR_L     = 0x102u;
+static constexpr uint16_t ID_DOOR_R     = 0x103u;
+static constexpr uint16_t ID_SWITCH_L   = 0x3C2u;
+static constexpr uint16_t ID_SWITCH_R   = 0x3C3u;
+static constexpr uint16_t ID_FRONT_STAT = 0x3A1u;
+static constexpr uint16_t ID_LIGHTING   = 0x3F5u;
 
 static constexpr uint8_t DOOR_FL = 0x1u;
 static constexpr uint8_t DOOR_FR = 0x2u;
@@ -51,20 +53,21 @@ static constexpr uint8_t DOOR_RR = 0x8u;
 static constexpr uint8_t D0_BIT_HORN  = 0x04u;   // 喇叭，发帧前清零
 static constexpr uint8_t D0_BIT_HAZARD = 0x08u;  // 双闪键按下
 
-static constexpr uint32_t TPL_MAX_AGE_MS   = 10000u;
-static constexpr uint32_t WINDOW_MS        = 60u;    // 收到原车 MUX0 后的发送窗（0x3C2 周期 100 ms）
-static constexpr uint32_t RELEASE_MS       = 80u;    // 按下 → 松开（足够 VCLEFT 稳定消抖识别）
-static constexpr uint32_t COOLDOWN_MS      = 650u;   // 一次翻转后的观察期
-static constexpr uint32_t LIGHT_MAX_AGE_MS = 600u;   // 0x3F5 状态有效期
-static constexpr uint8_t  MAX_TRIES        = 3u;
-static constexpr uint32_t WANT_TIMEOUT_MS  = 6000u;  // 等不到窗口就放弃（仅用于开灯）
-static constexpr uint32_t USER_SUPPRESS_MS = 4000u;  // 车主手动操作后静默
-static constexpr uint32_t DOOR_SETTLE_MS   = 400u;   // 全门关闭确认
-static constexpr uint32_t ECHO_WINDOW_MS   = 30u;
-// 我方按下后，车机可能把 bit3=1 保持得比 30 ms 回显窗更久（交换机状态反映）。
-// 那段时间里的 bit3=1 必须当成自己的回声，不能误判成「车主在按」——
-// 一旦误判就会清掉 autoOwned / closeLatch，关门后再也不熄灯。
-static constexpr uint32_t SELF_PRESS_GUARD_MS = 650u;
+static constexpr uint32_t TPL_MAX_AGE_MS        = 10000u;
+static constexpr uint32_t WINDOW_MS             = 90u;    // 收到原车 MUX0 后的发送窗（覆盖 0x3C2 100 ms 周期）
+static constexpr uint32_t RELEASE_MS            = 100u;   // 按下 → 松开（跨完整 100 ms 采样周期，提高 VCLEFT 识别率）
+static constexpr uint32_t COOLDOWN_MS           = 650u;   // 一次翻转后的观察期
+static constexpr uint32_t LIGHT_MAX_AGE_MS      = 600u;   // 0x3F5 状态有效期
+static constexpr uint32_t OCC_MAX_AGE_MS        = 5000u;  // 座位占位状态有效期
+static constexpr uint8_t  MAX_TRIES             = 3u;
+static constexpr uint32_t WANT_TIMEOUT_MS       = 6000u;  // 等不到窗口就放弃（仅用于开灯）
+static constexpr uint32_t USER_SUPPRESS_MS      = 4000u;  // 车主手动操作后静默
+static constexpr uint32_t DOOR_SETTLE_MS        = 400u;   // 全门关闭确认
+static constexpr uint32_t EMPTY_CLOSE_SETTLE_MS = 1200u;  // 全车无人+全门关闭兜底关双闪确认时长
+static constexpr uint32_t ECHO_WINDOW_MS        = 40u;
+// 我方按下后，车机可能把 bit3=1 保持得比回显窗更久（交换机状态反映）。
+// 延长至 1000 ms，避免把车机回声误判成「车主在按」导致关门后不熄灯。
+static constexpr uint32_t SELF_PRESS_GUARD_MS   = 1000u;
 // 关门不自停修复（2026-12-12）：关灯不能再是「一次性意图」。双闪工作时
 // 0x3C2 常被占用，关门那一刻未必有干净模板窗口，旧逻辑 6 秒超时就永久放弃
 // 关灯，而关门沿不会再来 → 双闪一直亮。改为关灯意图锁存，持续在窗口内重试。
@@ -112,11 +115,22 @@ struct Runtime {
   uint32_t releaseAtMs = 0;
   uint32_t lastPulseMs = 0;
   bool autoOwned = false;
-  bool closeLatch = false;     // 关门后待熄灭：持续重试，不因单次超时放弃
-  uint32_t autoOnMs = 0;       // 自动点亮时刻，用于 5 分钟兜底熄灭
-  uint32_t closeLatchMs = 0;   // 关灯意图起始时刻
+  bool closeLatch = false;        // 关门后待熄灭：持续重试，不因单次超时放弃
+  bool manualHazardOwned = false; // 明确观测到车主在车内手动按双闪键开启
+  uint32_t autoOnMs = 0;          // 自动点亮时刻，用于 5 分钟兜底熄灭
+  uint32_t closeLatchMs = 0;      // 关灯意图起始时刻
+  uint32_t lastDoorActivityMs = 0;// 最近一次开门时刻，用于全车无人兜底关闭
   uint32_t userSuppressUntil = 0;
-  uint32_t selfPressUntil = 0; // 我方按下窗口：窗内的 bit3=1 是回显，不是车主
+  uint32_t selfPressUntil = 0;    // 我方按下窗口：窗内的 bit3=1 是回显，不是车主
+  // 座位占位（0x3C2 主驾 / 0x3C3 副驾 / 0x3A1 driverPresent & 后排未系占位）
+  uint8_t driverOccRaw = 0;       // 1=无人 2=有人
+  uint32_t driverOccMs = 0;
+  uint8_t passOccRaw = 0;         // 1=无人 2=有人
+  uint32_t passOccMs = 0;
+  bool driverPresent = false;
+  uint32_t driverPresentMs = 0;
+  bool rearOccupiedHint = false;
+  uint32_t rearHintMs = 0;
   // 自发回环
   bool selfSent = false;
   uint32_t selfSentMs = 0;
@@ -254,9 +268,34 @@ static inline bool doorHazardHoldSatisfied(uint32_t now) {
   return (uint32_t)(now - rt.autoOnMs) >= doorHazardHoldMs();
 }
 
+// 供 comfort_runtime.h 在回显 0x3C2 安全带时让路，避免打架覆盖双闪脉冲或回显旧 bit3=1。
+static inline bool doorHazardBusyWith3C2(uint32_t now) {
+  doorhazard::ScopedMux lock(&doorHzMux);
+  const auto &rt = doorHzRt;
+  return rt.pulsePressed || rt.wantToggle || (int32_t)(rt.selfPressUntil - now) > 0;
+}
+#define P4_COMFORT_HAZARD_BUSY_3C2(nowMs) doorHazardBusyWith3C2(nowMs)
+
+static inline bool doorHazardAllSeatsEmptyLocked(const doorhazard::Runtime &rt, uint32_t now) {
+  const bool drvOccFresh = rt.driverOccMs != 0u && (uint32_t)(now - rt.driverOccMs) <= doorhazard::OCC_MAX_AGE_MS;
+  const bool drvPreFresh = rt.driverPresentMs != 0u && (uint32_t)(now - rt.driverPresentMs) <= doorhazard::OCC_MAX_AGE_MS;
+  const bool passFresh = rt.passOccMs != 0u && (uint32_t)(now - rt.passOccMs) <= doorhazard::OCC_MAX_AGE_MS;
+  const bool rearFresh = rt.rearHintMs != 0u && (uint32_t)(now - rt.rearHintMs) <= doorhazard::OCC_MAX_AGE_MS;
+  if (!drvOccFresh && !drvPreFresh) return false;
+  const bool driverEmpty = (drvOccFresh && rt.driverOccRaw == 1u) || (drvPreFresh && !rt.driverPresent);
+  if (!driverEmpty) return false;
+  if (drvOccFresh && rt.driverOccRaw == 2u) return false;
+  if (passFresh && rt.passOccRaw == 2u) return false;
+  if (rearFresh && rt.rearOccupiedHint) return false;
+  return true;
+}
+
 // 发一帧 0x3C2 MUX0：press=true 置 bit3，press=false 清 bit3；bit2 一律清零。
 static bool doorHazardSendPulse(uint32_t now, bool press) {
-  if (P4_TLSSC_NR_PRIORITY_YIELD(now)) return false;
+#ifdef P4_TLSSC_NR_PRIORITY_YIELD
+  // 仅在 0x331 实际占锁瞬间让行，不再被驻车 20Hz 提前 12ms 预让路窗截断按键脉冲
+  if (__atomic_load_n(&tlssNrPriorityActive, __ATOMIC_ACQUIRE)) return false;
+#endif
   if (!doorHazardBusOk()) return false;
 
   CanFrame out = {};
@@ -314,7 +353,8 @@ static void doorHazardObserve(uint8_t bus, uint16_t id, const uint8_t *d, uint8_
                               uint32_t nowMs) {
   if (bus != P4_BODY || d == nullptr || dlc > 8u) return;
   if (id != doorhazard::ID_DOOR_L && id != doorhazard::ID_DOOR_R &&
-      id != doorhazard::ID_LIGHTING && id != doorhazard::ID_SWITCH_L) {
+      id != doorhazard::ID_LIGHTING && id != doorhazard::ID_SWITCH_L &&
+      id != doorhazard::ID_SWITCH_R && id != doorhazard::ID_FRONT_STAT) {
     return;
   }
   const uint32_t now = nowMs ? nowMs : 1u;
@@ -336,6 +376,7 @@ static void doorHazardObserve(uint8_t bus, uint16_t id, const uint8_t *d, uint8_
       if (rt.allClosedMs == 0u) rt.allClosedMs = now;
     } else {
       rt.allClosedMs = 0u;
+      rt.lastDoorActivityMs = now;
     }
     return;
   }
@@ -346,6 +387,27 @@ static void doorHazardObserve(uint8_t bus, uint16_t id, const uint8_t *d, uint8_
       rt.lightOn = (d[0] & 0x10u) != 0u;
       rt.lightSeen = true;
       rt.lightMs = now;
+      if (!rt.lightOn) { rt.manualHazardOwned = false; }
+    }
+    return;
+  }
+
+  if (id == doorhazard::ID_SWITCH_R) {
+    if (dlc >= 6u) {
+      rt.passOccRaw = (uint8_t)((d[5] >> 2) & 0x03u);  // frontOccupancySwitch: 1=无人 2=有人
+      rt.passOccMs = now;
+    }
+    return;
+  }
+
+  if (id == doorhazard::ID_FRONT_STAT) {
+    if (dlc == 8u) {
+      rt.driverPresent = (d[0] & 0x80u) != 0u;
+      rt.driverPresentMs = now;
+      rt.rearOccupiedHint = (((d[4] >> 4) & 0x03u) == 1u) ||
+                            (((d[4] >> 6) & 0x03u) == 1u) ||
+                            ((d[5] & 0x03u) == 1u);
+      rt.rearHintMs = now;
     }
     return;
   }
@@ -353,6 +415,10 @@ static void doorHazardObserve(uint8_t bus, uint16_t id, const uint8_t *d, uint8_
   if (id == doorhazard::ID_SWITCH_L) {
     if ((d[0] & 0x03u) != 0u) return;   // 只认 MUX0
     rt.rx3C2++;
+    if (dlc >= 7u) {
+      rt.driverOccRaw = (uint8_t)((d[6] >> 2) & 0x03u);  // frontOccupancySwitch: 1=无人 2=有人
+      rt.driverOccMs = now;
+    }
     // 自发回环：刚发的那帧原样回来，不算原车帧，也不算「车主在按」。
     const bool echo = rt.selfSent && rt.selfSentMs != 0u &&
                       (uint32_t)(now - rt.selfSentMs) <= doorhazard::ECHO_WINDOW_MS &&
@@ -369,12 +435,13 @@ static void doorHazardObserve(uint8_t bus, uint16_t id, const uint8_t *d, uint8_
       rt.tplDlc = dlc;
       memcpy(rt.tpl, d, sizeof(rt.tpl));
     }
-    // 车主自己在按双闪（bit3 为 1 且不是我们发的）→ 让位，别反抢开关。
-    // 但「刚按下 400 ms 内」的 bit3=1 是我方回声（车机会把开关状态多保持一会儿），
-    // 不能算车主操作，否则关门后不再熄灯。
+    // 车主自己在按双闪（bit3 为 1 且不在我方保护窗内）→ 让位并标记为车主手动。
+    // 若此时全车无人且车门全关，不可能有人在车内按顶灯按钮，忽略残留回声不误撤销关灯。
     if ((d[0] & doorhazard::D0_BIT_HAZARD) != 0u) {
       if ((int32_t)(rt.selfPressUntil - now) > 0) return;
+      if (rt.openBits == 0u && doorHazardAllSeatsEmptyLocked(rt, now)) return;
       rt.userSuppressUntil = now + doorhazard::USER_SUPPRESS_MS;
+      rt.manualHazardOwned = true;
       rt.autoOwned = false;
       rt.closeLatch = false;   // 车主接管，撤销我们的待熄灭意图
       rt.autoOnMs = 0;
@@ -471,9 +538,23 @@ static void doorHazardTick(uint32_t now) {
       }
     }
     // 关门自停：**电平触发**，明确不依赖门沿。
-    if (!anyOpen && rt.autoOwned && !rt.closeLatch && rt.allClosedMs != 0u &&
+    const bool allEmpty = doorHazardAllSeatsEmptyLocked(rt, now);
+    const bool recentDoorSession = rt.lastDoorActivityMs != 0u &&
+        (uint32_t)(now - rt.lastDoorActivityMs) <= doorhazard::AUTO_ON_MAX_MS;
+    // 规则 A：我方自动点亮的双闪在全门关闭 + 满足最短时长后熄灭
+    const bool normalCloseDue = !anyOpen && rt.autoOwned && !rt.closeLatch &&
+        rt.allClosedMs != 0u &&
         (uint32_t)(now - rt.allClosedMs) >= doorhazard::DOOR_SETTLE_MS &&
-        doorHazardHoldSatisfied(now)) {
+        doorHazardHoldSatisfied(now);
+    // 规则 B（全车无人兜底）：车上全空 + 四门全关 >= 1.2s + 非手动按按钮开启 + 近期开过门 + 双闪仍亮 -> 强制闭环关双闪
+    const bool emptyFallbackDue = doorHzCfg.enabled && !doorHazardForever() &&
+        !anyOpen && allEmpty && !rt.manualHazardOwned && !rt.closeLatch &&
+        recentDoorSession && lightFresh && rt.lightOn &&
+        rt.allClosedMs != 0u &&
+        (uint32_t)(now - rt.allClosedMs) >= doorhazard::EMPTY_CLOSE_SETTLE_MS &&
+        doorHazardHoldSatisfied(now);
+    if (normalCloseDue || emptyFallbackDue) {
+      rt.autoOwned = true;
       rt.closeLatch = true;
       rt.closeLatchMs = now;
       rt.wantToggle = true;

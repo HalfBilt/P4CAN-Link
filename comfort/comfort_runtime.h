@@ -12,6 +12,9 @@
 #define P4_COMFORT_DOOR_SNAPSHOT(openBitsOut, msOut) \
   do { (openBitsOut) = 0xFFu; (msOut) = 0u; } while (0)
 #endif
+#ifndef P4_COMFORT_HAZARD_BUSY_3C2
+#define P4_COMFORT_HAZARD_BUSY_3C2(nowMs) (false)
+#endif
 
 #define COMFORT_NS              "features"
 #define COMFORT_KEY             "comfort"
@@ -544,7 +547,12 @@ static void comfortService() {
         const uint8_t dlc = s.dlc;
         memcpy(buf, s.data, dlc);
         bool changed = false;
-        if (i == CS_SW_L) changed = comfortPatchSwitchLeftPure(buf, dlc, beltMask);
+        if (i == CS_SW_L) {
+          // 双闪正在执行 0x3C2 按键脉冲或原帧带双闪位时让路，避免覆盖脉冲或回显旧 bit3=1
+          if (!P4_COMFORT_HAZARD_BUSY_3C2(now) && (buf[0] & 0x08u) == 0u) {
+            changed = comfortPatchSwitchLeftPure(buf, dlc, beltMask);
+          }
+        }
         else if (i == CS_SW_R) changed = comfortPatchSwitchRightPure(buf, dlc, beltMask);
         else if (i == CS_RESTR) changed = comfortPatchRestraint31APure(buf, dlc, beltMask);
         else if (i == CS_FRONT)

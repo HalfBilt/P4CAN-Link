@@ -58,7 +58,9 @@ static volatile bool p4BleConnected = false;
 static volatile bool p4BleBridgeStarted = false;
 static TaskHandle_t p4BleBridgeTaskHandle = nullptr;
 static uint32_t p4BleCmdCount = 0, p4BleApiCount = 0, p4BleApiFail = 0;
+static uint32_t p4BleAdvKickCount = 0, p4BleGhostResetCount = 0;
 static volatile uint32_t p4BleLinkGen = 0;
+static volatile uint32_t p4BleAdvRetryAtMs = 0;
 static SemaphoreHandle_t p4BleTxMutex = nullptr;
 static portMUX_TYPE p4BleTxMuxInit = portMUX_INITIALIZER_UNLOCKED;
 
@@ -1126,8 +1128,9 @@ static bool p4BleBridgeStartServer() {
   if (adv) {
     adv->addServiceUUID(P4BLE_SVC_UUID);
     adv->setScanResponse(true);
-    adv->setMinPreferred(0x06);
-    adv->setMaxPreferred(0x12);
+    // 20~50 ms 首选连接间隔：适配 ESP32-C6 Wi-Fi/BLE 单射频共存，显著降低监督超时掉线
+    adv->setMinPreferred(0x10);
+    adv->setMaxPreferred(0x28);
   }
   BLEDevice::startAdvertising();
   p4BleServer = srv;
@@ -1143,6 +1146,8 @@ static void p4BleBridgeTask(void *) {
   p4BleLineLen = 0;
   uint32_t lastHostCheckMs = 0;
   uint32_t lastIpSyncMs = 0;
+  uint32_t lastAdvWatchdogMs = 0;
+  uint8_t ghostTicks = 0;
   String lastReportedApIp;
   String lastReportedStaIp;
   for (;;) {
@@ -1181,11 +1186,61 @@ static void p4BleBridgeTask(void *) {
       p4BleLinkDownPending = false;
       p4BleQueueFullPending = false;
       p4BleLineLen = 0;
+      ghostTicks = 0;
       if (p4BleCmdQueue) xQueueReset(p4BleCmdQueue);
       if (p4BleTxn.active) p4BleTxnReset(false);
       p4BleDrainApiJobQueue();
       if (p4BleOtaActive) p4BleOtaAbortAndRecover(nullptr);
-      if (BLEDevice::getInitialized() && !p4BleConnected) BLEDevice::startAdvertising();
+      // 延迟 250 ms 重开广播：避免 ESP-Hosted C6 尚未释放连接句柄时立刻广播报 EBUSY 导致永久失联
+      p4BleAdvRetryAtMs = now + 250u;
+    }
+    if (p4BleBridgeStarted && !p4BleConnected && p4BleAdvRetryAtMs != 0u &&
+        (int32_t)(now - p4BleAdvRetryAtMs) >= 0) {
+      p4BleAdvRetryAtMs = 0u;
+      if (BLEDevice::getInitialized()) {
+        BLEDevice::startAdvertising();
+        p4BleAdvKickCount++;
+      }
+    }
+    // 蓝牙广播存活与幽灵连接自愈看门狗（每 2.5 秒巡检一次）
+    if (p4BleBridgeStarted && p4BleServer && BLEDevice::getInitialized() &&
+        (uint32_t)(now - lastAdvWatchdogMs) >= 2500u) {
+      lastAdvWatchdogMs = now;
+      if (p4BleConnected) {
+        bool linkAlive = p4BleServer->getConnectedCount() > 0;
+#if defined(CONFIG_NIMBLE_ENABLED)
+        if (linkAlive) {
+          const uint16_t ch = p4BleServer->getConnId();
+          if (ch == BLE_HS_CONN_HANDLE_NONE || ble_gap_conn_find(ch, nullptr) != 0) {
+            linkAlive = false;
+          }
+        }
+#endif
+        if (!linkAlive) {
+          if (++ghostTicks >= 2u) {
+            ghostTicks = 0;
+            p4BleGhostResetCount++;
+            p4BleOnLinkDown();
+          }
+        } else {
+          ghostTicks = 0;
+        }
+      } else {
+        ghostTicks = 0;
+#if defined(CONFIG_NIMBLE_ENABLED)
+        if (!ble_gap_adv_active()) {
+          BLEAdvertising *adv = BLEDevice::getAdvertising();
+          if (adv) {
+            adv->addServiceUUID(P4BLE_SVC_UUID);
+            adv->setScanResponse(true);
+            adv->setMinPreferred(0x10);
+            adv->setMaxPreferred(0x28);
+          }
+          BLEDevice::startAdvertising();
+          p4BleAdvKickCount++;
+        }
+#endif
+      }
     }
     if (!p4BleBridgeStarted) {
       if (p4NetworkAllowsBle() && !otaInProgress) {
@@ -1276,11 +1331,16 @@ static String p4BleBridgeStatsJson() {
   String j = "{";
   j += "\"started\":"; j += p4BleBridgeStarted ? "true" : "false";
   j += ",\"connected\":"; j += p4BleConnected ? "true" : "false";
+#if defined(CONFIG_NIMBLE_ENABLED)
+  j += ",\"advActive\":"; j += (BLEDevice::getInitialized() && ble_gap_adv_active()) ? "true" : "false";
+#endif
   j += ",\"mtu\":"; j += String((unsigned)p4BleMtu);
   j += ",\"chunk\":"; j += String((unsigned)p4BleChunkSize());
   j += ",\"cmds\":"; j += String((unsigned long)p4BleCmdCount);
   j += ",\"apiOk\":"; j += String((unsigned long)(p4BleApiCount - p4BleApiFail));
   j += ",\"apiFail\":"; j += String((unsigned long)p4BleApiFail);
+  j += ",\"advKicks\":"; j += String((unsigned long)p4BleAdvKickCount);
+  j += ",\"ghostResets\":"; j += String((unsigned long)p4BleGhostResetCount);
   j += ",\"otaActive\":"; j += p4BleOtaActive ? "true" : "false";
   j += ",\"otaWritten\":"; j += String((unsigned long)p4BleOtaWritten);
   j += ",\"otaSize\":"; j += String((unsigned long)p4BleOtaSize);
