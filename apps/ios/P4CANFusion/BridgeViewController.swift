@@ -1256,6 +1256,15 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         return n
     }
 
+    private func stripCsvHeader(_ body: Data) -> Data {
+        guard body.count >= 5, body[0] == 0x73, body[1] == 0x65, body[2] == 0x71, body[3] == 0x2C else { return body }
+        let limit = min(body.count, 128)
+        if let nl = body[0..<limit].firstIndex(of: 0x0A) {
+            return body.subdata(in: body.index(after: nl)..<body.endIndex)
+        }
+        return body
+    }
+
     private func closeExportFile() {
         try? exportHandle?.close()
         exportHandle = nil
@@ -1499,6 +1508,96 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             closeExportFile()
             exportFileUrl = nil
             resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
+        case "downloadAndSave":
+            let path = args["path"] as? String ?? ""
+            let name = sanitizeFileName(args["name"] as? String ?? "p4can-export.csv")
+            guard path.hasPrefix("/api/") else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "invalid-path"])
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self = self else { return }
+                self.closeExportFile()
+                do {
+                    let url = try self.openExportFile(name)
+                    var bytes = 0
+                    var transport = ""
+                    var lastErr = ""
+                    var ok = false
+                    let isCapCsv = path.contains("/api/capture/export.csv")
+                    let csvHdr = Data("seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n".utf8)
+                    if isCapCsv {
+                        try self.exportHandle?.write(contentsOf: csvHdr)
+                        bytes += csvHdr.count
+                    }
+                    let (pc, pdata, _) = self.wifiHttp("GET", "/api/capture/status", body: nil, ct: "")
+                    let wifiOk = pc == 200
+                    if !wifiOk { lastErr = "HTTP \(pc)" }
+                    if wifiOk {
+                        let (code, data, _) = self.wifiHttp("GET", path, body: nil, ct: "")
+                        if code == 200 && data.count <= 8 * 1024 * 1024 {
+                            var body = data
+                            if isCapCsv {
+                                body = self.stripCsvHeader(body)
+                            }
+                            if !body.isEmpty {
+                                try self.exportHandle?.write(contentsOf: body)
+                                bytes += body.count
+                            }
+                            ok = bytes > 0
+                            transport = "wifi"
+                        } else { lastErr = "HTTP \(code)" }
+                    }
+                    if !ok {
+                        let statusData = wifiOk ? pdata : self.bridge.http("GET", "/api/capture/status", body: nil, timeout: 6.0)?.body
+                        var rows = 0
+                        if let sd = statusData, let sj = try? JSONSerialization.jsonObject(with: sd) as? [String: Any] {
+                            rows = min(Int(sj["total"] as? Int ?? 0), Int(sj["cap"] as? Int ?? 0))
+                        }
+                        if isCapCsv {
+                            let LIM = 120
+                            let deadline = Date().addingTimeInterval(90)
+                            var fails = 0
+                            var off = 0
+                            while off < rows && Date() < deadline {
+                                guard let r = self.bridge.http("GET", "/api/capture/export.csv?offset=\(off)&limit=\(LIM)", body: nil, timeout: 8.0), r.code == 200 else {
+                                    fails += 1
+                                    if fails >= 3 { lastErr = "ble-export-failed"; break }
+                                    continue
+                                }
+                                fails = 0
+                                let body = self.stripCsvHeader(r.body)
+                                if !body.isEmpty {
+                                    try self.exportHandle?.write(contentsOf: body)
+                                    bytes += body.count
+                                }
+                                off += LIM
+                                transport = "ble"
+                            }
+                            ok = fails < 3 && bytes > 0
+                        } else if let r = self.bridge.http("GET", path, body: nil, timeout: 20.0), r.code == 200 {
+                            try self.exportHandle?.write(contentsOf: r.body)
+                            bytes = r.body.count
+                            ok = true
+                            transport = "ble"
+                        } else { lastErr = "ble-export-failed" }
+                    }
+                    self.closeExportFile()
+                    if !ok || bytes == 0 {
+                        self.exportFileUrl = nil
+                        resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": lastErr.isEmpty ? "export-unavailable" : lastErr])
+                        return
+                    }
+                    let saved = url.lastPathComponent
+                    self.exportFileUrl = nil
+                    resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "path": saved, "bytes": bytes, "transport": transport])
+                    self.presentExportPicker(url)
+                } catch {
+                    self.closeExportFile()
+                    self.exportFileUrl = nil
+                    resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "download-failed: \(error.localizedDescription)"])
+                }
+            }
         case "openExternal":
             if let s = args["url"] as? String, let url = URL(string: s) {
                 DispatchQueue.main.async { UIApplication.shared.open(url, options: [:], completionHandler: nil) }

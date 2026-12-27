@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## App v3.1.2（正式版 · 原生直下导出 + App 舒适开关） / 固件沿用 v3.1.1-Link
+
+- **彻底修复抓包 CSV / 运行日志导出卡死**：v3.1.1 虽已做固件分片，但 App 仍由 WebView JS 循环 `fetch` 并把每片 Base64 经原生桥回传，BLE 下多次跨桥与 Android `appIo` 单线程文件写入会长时间独占线程，导致界面冻结甚至只能重启。参考 `Xingheee/p4can-companion-no-reboot` 的原生 `downloadData` 直下模式，新增 `downloadAndSave`：
+  - Android 在 `netIo` 后台线程池、iOS 在 `DispatchQueue.global(.userInitiated)` 中直接下载并写文件，不再经过 JS 分片循环与 Base64 往返，也不占用 `appIo` 主线程；
+  - **Wi-Fi 优先**：先用 `/api/capture/status` 轻量探测，可用则流式直下（上限 8 MB）；**BLE 兜底**：抓包 CSV 按 120 行/片（约 7 KB/片）拉取并直接写文件，90 秒截止、连续 3 次失败报错；
+  - CSV 表头只在客户端写一次，自动剥离固件分片自带表头；Android MediaStore 打开模式 `"wa"` 改回 `"w"`，导出流加锁保护，杜绝写串或空文件误判成功。
+- **App 车控页补齐舒适功能开关**：接入 `/api/state` 中的 `comfort` 与 `POST /api/comfort/update`，在「车控 → 动力与温控 → 舒适辅助」新增分座位安全带提醒抑制总开关 + 主驾/副驾/后排左/后排中/后排右五个座位勾选（bit `1/2/4/8/16`，与网页端一致）、空调自动干燥开关、1–15 分钟时长、立即干燥/停止按钮及模板/发送/干燥状态显示；不支持 BODY 回写的车型自动禁用。未改动另一个 AI 的固件与网页端舒适功能实现。
+- **版本**：App `3.1.2 / 30120 / Shell 20`，内置界面 `v30120`、热更新包 `minShell=20`（需升级原生壳后方可使用 `downloadAndSave`）；固件无改动，仍为 `v3.1.1-Link`，OTA 清单不变。
+
 ## App v3.1.1（正式版 · 续航与文件导出修复） / 固件 v3.1.1-Link
 
 - **修正总览续航（里程）显示**：`0x33A` 的 `UI_Range` 与 `UI_Range_Ideal` 单位为英里，固件换算写入 `rangeKmX10` / `idealRangeKmX10` 时误除以 100000（应为 10000），导致总览、车况及网页端续航显示为真实值的 1/10（例如 426 km 显示为 42.6 km）；已修正为 `mi * 160934 / 10000`，API 的 `rangeKm` / `idealRangeKm` 与车机一致。
@@ -12,7 +21,7 @@
 
 - **分座位安全带提醒抑制**：网页端 Features → Comfort 新增总开关与主驾 / 副驾 / 后排左 / 后排中 / 后排右五个座位独立勾选（默认关闭，NVS `features/comfort` 持久化）。仅对勾选座位回显改写原车 BODY 安全带回读帧（`0x3C2` mux0 / `0x3C3` / `0x31A` / `0x3A1`）中的未系字段，占位、SNA 与其它开关位不改动；`0x31A` 校验无效时不改写，`0x3A1` 从原车帧学习加和种子并递增 4bit 计数器；250 ms 内自回显不作为下一次模板。发送沿用与灯光一致的 TX 门控（barrier epoch、总线新鲜度、维修模式、USB 被动、TLSSC 321 让行、车型 BODY TX 支持），非 Legacy 车型返回 `409 body-tx-unsupported`。
 - **空调自动干燥**：制冷累计运行 ≥30 秒（潮湿记忆保持 10 分钟）后，在 P 挡、车速 0、全部车门关闭 ≥15 秒且主驾离车时，回显改写原车 `0x2F3` 空调请求为低风量 2 档 / 外循环 / 压缩机关闭 / 手动除雾关闭 / 后排关闭 / Keep Climate 关闭，保留温度与出风方向，按 1–15 分钟（可设）运行并自动停止；运行中遇到发送门控失效、挡位/车速变化、任意车门打开、`0x2F3` 模板丢失、`0x243` 反馈压缩机运行 ≥5 秒或手动停止立即中止；支持 P 挡下「立即干燥 / 停止」。原车 `0x2F3` 模板缺失时不发送任何帧。
-- **Web API**：新增 `GET /api/comfort/stats`、`POST /api/comfort/update`（字段 `beltEnabled`、`beltMask`、`acDryEnabled`、`acDryMinutes`、`acDryNow`）；中英文仪表盘新增 Comfort 面板（实时显示模板、发送成功/失败计数、干燥状态/原因、触发条件与观测到的 `0x3A1` 种子）。未启用 App 原生界面按钮（App UI 未改动），无虚构控件。
+- **Web API**：新增 `GET /api/comfort/stats`、`POST /api/comfort/update`（字段 `beltEnabled`、`beltMask`、`acDryEnabled`、`acDryMinutes`、`acDryNow`）；中英文仪表盘新增 Comfort 面板（实时显示模板、发送成功/失败计数、干燥状态/原因、触发条件与观测到的 `0x3A1` 种子）。该次改动未启用 App 原生界面按钮（无虚构控件）；App 端对应开关于 v3.1.2 补齐。
 - **独立实现与致谢**：`THIRD_PARTY.md` 新增第 7 节；`baicyber/P4can-No-Reboot` 的安全带/空调干燥菜单项属于 TSL BLE 配置字段（三路 CAN 不可达），未复制；`lingxin7377/P4CAN-ProMax` 仅作为驻车空调干燥思路参考；`baicyber` 的 feifan P4 原生项（`0x334` 加速、`0x2B6` 越野/关 ESP、`0x229` 滚轮换挡）未移植。信号位定义参考 `joshwardell/Model3CAN` DBC 并与本仓库既有解析交叉核对。
 - **验证状态**：`tests/test_comfort.cpp` 主机单测覆盖纯帧改写、逐座位回显、自回显/错总线忽略、发送门控与 epoch 重置、失败计数、主开关关闭、手动干燥/中止路径、自动潮湿触发至完成、NVS 持久化与 HTTP 校验；固件 `P4_MY22_LEAN` 编译通过。**实车效果（回显改写能否真正消除安全带提示音、空调是否接受改写后的 `0x2F3` 及 `0x243`/`0x2F3` 是否在本车 BODY 周期广播）尚未实车验证，需台架 / 封闭场地确认。**
 

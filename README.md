@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.1.1`（Shell `19` / 内置界面 `v30110` 正式版） / 固件 `v3.1.1-Link` |
+| **正式版本** | App `v3.1.2`（Shell `20` / 内置界面 `v30120` 正式版） / 固件 `v3.1.2-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（同网段自动切换高速 Wi-Fi 直连，离线毫秒级回退蓝牙隧道） |

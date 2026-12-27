@@ -107,6 +107,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     private ArrayAdapter<String> scanAdapter;
 
     private String shimJs = "";
+    private final Object exportLock = new Object();
     private OutputStream exportStream = null;
     private String exportPath = "";
     private long exportBytes = 0;
@@ -1369,6 +1370,152 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     resolveJs(cbId, true, new JSONObject().put("ok", true));
                     break;
                 }
+                case "downloadAndSave": {
+                    // 参考上游 companion 的原生直下：原生层按 Wi-Fi 优先 / BLE 兜底直接取数据写文件，
+                    // 不经过 WebView fetch + Base64 往返，也不会长期占用 appIo 单线程导致界面冻结。
+                    final String path = args.optString("path", "");
+                    final String name = sanitizeFileName(args.optString("name", "p4can-export.csv"));
+                    final String mime = args.optString("mime", "text/csv");
+                    netIo.execute(() -> {
+                        try {
+                            if (!path.startsWith("/api/")) throw new Exception("invalid-path");
+                            closeExportStream();
+                            String saved;
+                            synchronized (exportLock) {
+                                exportStream = openExportStream(name, mime);
+                                saved = exportPath;
+                            }
+                            final boolean isCapCsv = path.indexOf("/api/capture/export.csv") == 0;
+                            final byte[] csvHdr = "seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n".getBytes(StandardCharsets.US_ASCII);
+                            long bytes = 0;
+                            if (isCapCsv) {
+                                synchronized (exportLock) {
+                                    if (exportStream == null) throw new Exception("stream-closed");
+                                    exportStream.write(csvHdr);
+                                }
+                                bytes = csvHdr.length;
+                            }
+                            String transport = "";
+                            Exception lastErr = null;
+                            boolean ok = false;
+                            boolean wifiOk = false;
+                            // 先用轻量接口探测 Wi-Fi，避免写一半再切换通道产生半成品文件
+                            try {
+                                java.net.HttpURLConnection probe = wifiConnection("/api/capture/status", "GET", null, "", 1500, 2500);
+                                if (probe != null) {
+                                    int pc = probe.getResponseCode();
+                                    if (pc == 200) wifiOk = true;
+                                    else lastErr = new Exception("HTTP " + pc);
+                                    probe.disconnect();
+                                }
+                            } catch (Exception e) { lastErr = e; }
+                            if (wifiOk) {
+                                try {
+                                    java.net.HttpURLConnection c = wifiConnection(path, "GET", null, "", 2000, 30000);
+                                    if (c != null) {
+                                        int code = c.getResponseCode();
+                                        if (code == 200) {
+                                            java.io.InputStream is = c.getInputStream();
+                                            byte[] buf = new byte[8192];
+                                            int n;
+                                            boolean firstChunk = true;
+                                            while ((n = is.read(buf)) > 0) {
+                                                byte[] out = buf;
+                                                int off = 0, len = n;
+                                                if (firstChunk) {
+                                                    firstChunk = false;
+                                                    if (isCapCsv) {
+                                                        // 固件已在 offset=0 输出表头，客户端只保留自己写的一次
+                                                        int nl = -1;
+                                                        for (int i = 0; i < n && i < 128; i++) if (buf[i] == '\n') { nl = i; break; }
+                                                        if (nl >= 0 && n >= 4 && buf[0] == 's' && buf[1] == 'e' && buf[2] == 'q' && buf[3] == ',') {
+                                                            off = nl + 1;
+                                                            len = n - off;
+                                                        }
+                                                    }
+                                                }
+                                                if (len > 0) {
+                                                    synchronized (exportLock) {
+                                                        if (exportStream == null) throw new Exception("stream-closed");
+                                                        exportStream.write(out, off, len);
+                                                    }
+                                                    bytes += len;
+                                                }
+                                                if (bytes > 8L * 1024 * 1024) throw new Exception("too-large");
+                                            }
+                                            is.close();
+                                            ok = true;
+                                            transport = "wifi";
+                                        } else lastErr = new Exception("HTTP " + code);
+                                        c.disconnect();
+                                    }
+                                } catch (Exception e) { lastErr = e; }
+                            }
+                            if (!ok && bleReady && !otaRunning) {
+                                if (isCapCsv) {
+                                    // BLE 窄通道：按 120 行小片拉取（~7 KB/片），直接写文件
+                                    long rows = 0;
+                                    try {
+                                        BleBridge.HttpResult st = ble.http("GET", "/api/capture/status", null, 6000);
+                                        if (st != null && st.code == 200) {
+                                            String s = new String(st.body, StandardCharsets.UTF_8);
+                                            rows = Math.min(extractJsonLong(s, "total"), extractJsonLong(s, "cap"));
+                                        }
+                                    } catch (Exception ignored) {}
+                                    final int LIM = 120;
+                                    final long deadline = System.currentTimeMillis() + 90000;
+                                    int fails = 0;
+                                    for (long off = 0; off < rows && System.currentTimeMillis() < deadline; off += LIM) {
+                                        String url = "/api/capture/export.csv?offset=" + off + "&limit=" + LIM;
+                                        BleBridge.HttpResult r = null;
+                                        try { r = ble.http("GET", url, null, 8000); } catch (Exception ignored) {}
+                                        if (r == null || r.code != 200) {
+                                            if (++fails >= 3) { lastErr = new Exception("ble-export-failed"); break; }
+                                            off -= LIM;
+                                            continue;
+                                        }
+                                        fails = 0;
+                                        byte[] body = r.body;
+                                        if (body.length >= 4 && body[0] == 's' && body[1] == 'e' && body[2] == 'q' && body[3] == ',') {
+                                            int nl = -1;
+                                            for (int i = 0; i < body.length && i < 128; i++) if (body[i] == '\n') { nl = i; break; }
+                                            if (nl >= 0) body = java.util.Arrays.copyOfRange(body, nl + 1, body.length);
+                                        }
+                                        if (body.length > 0) {
+                                            synchronized (exportLock) {
+                                                if (exportStream == null) throw new Exception("stream-closed");
+                                                exportStream.write(body);
+                                            }
+                                            bytes += body.length;
+                                        }
+                                        transport = "ble";
+                                    }
+                                    ok = fails < 3 && bytes > 0;
+                                } else {
+                                    BleBridge.HttpResult r = ble.http("GET", path, null, 20000);
+                                    if (r != null && r.code == 200) {
+                                        synchronized (exportLock) {
+                                            if (exportStream == null) throw new Exception("stream-closed");
+                                            exportStream.write(r.body);
+                                        }
+                                        bytes = r.body.length;
+                                        ok = true;
+                                        transport = "ble";
+                                    } else lastErr = new Exception(r != null && r.code == 413 ? "payload-too-large-for-ble" : "ble-export-failed");
+                                }
+                            }
+                            closeExportStream();
+                            if (!ok) throw (lastErr != null ? lastErr : new Exception("export-unavailable"));
+                            JSONObject o = new JSONObject();
+                            o.put("ok", true); o.put("path", saved); o.put("bytes", bytes); o.put("transport", transport);
+                            resolveJs(cbId, true, o);
+                        } catch (Exception e) {
+                            closeExportStream();
+                            resolveJs(cbId, true, errObj("download-failed: " + e.getMessage()));
+                        }
+                    });
+                    break;
+                }
                 case "openExternal": {
                     final String url = args.optString("url", "");
                     mainHandler.post(() -> {
@@ -1433,6 +1580,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
     }
 
     private OutputStream openExportStream(String name, String mime) throws Exception {
+        synchronized (exportLock) {
+        closeExportStream();
         Exception firstErr = null;
         if (Build.VERSION.SDK_INT >= 29) {
             try {
@@ -1442,7 +1591,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/P4CAN-Link");
                 Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                 if (uri == null) throw new Exception("mediastore-failed");
-                OutputStream os = getContentResolver().openOutputStream(uri, "wa");
+                OutputStream os = getContentResolver().openOutputStream(uri, "w");
                 if (os == null) throw new Exception("open-output-failed");
                 exportPath = "\u4e0b\u8f7d/P4CAN-Link/" + name;
                 return os;
@@ -1455,13 +1604,31 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         File out = new File(dir, name);
         exportPath = out.getAbsolutePath();
         return new FileOutputStream(out);
+        }
     }
 
     private void closeExportStream() {
-        if (exportStream != null) {
-            try { exportStream.close(); } catch (Exception ignored) {}
-            exportStream = null;
+        synchronized (exportLock) {
+            if (exportStream != null) {
+                try { exportStream.close(); } catch (Exception ignored) {}
+                exportStream = null;
+            }
         }
+    }
+
+    private static long extractJsonLong(String json, String key) {
+        if (json == null) return 0L;
+        String needle = "\"" + key + "\"";
+        int i = json.indexOf(needle);
+        if (i < 0) return 0L;
+        i = json.indexOf(':', i + needle.length());
+        if (i < 0) return 0L;
+        int j = i + 1;
+        while (j < json.length() && (json.charAt(j) == ' ' || json.charAt(j) == '\t')) j++;
+        int k = j;
+        while (k < json.length() && (Character.isDigit(json.charAt(k)) || json.charAt(k) == '-')) k++;
+        if (k == j) return 0L;
+        try { return Long.parseLong(json.substring(j, k)); } catch (Exception e) { return 0L; }
     }
 
     private static String guessReplyType(String path) {
