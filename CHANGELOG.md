@@ -1,5 +1,11 @@
 # 更新日志 / Changelog
 
+## App v3.3.2（正式版 · 泊车免安全带死锁修复 + 抓包节拍导出） / 固件 v3.3.2-Link
+
+- **自动泊车免安全带死锁修复（`autopark_assist.h`）**：实车抓包证实 `0x399` 的 `autoparkReady` 本身依赖主驾安全带已系；原逻辑等待 `dasParkingOrReady` 才覆写，导致泊车前永远无法触发免安全带。现改为低速（`<=15 km/h`）即按需覆写，车速超过 15 km/h 或关闭开关后自动执行 3 轮原厂帧恢复。
+- **抓包 CSV / BIN 导出改为节拍写入（`web_api.h`）**：新增 `p4WritePacedBytes()`，4 KB 分块直写 `cli.write`、每块 2 ms 节拍、写阻塞 5 s 背压超时、持续 `webBeat++` 喂狗并在 `otaInProgress` 时立即退出；CSV 输出缓冲 8 KB → 4 KB，二进制导出每块 1,024 帧（16 KB）改为 256 帧（4 KB）经 `txStage` 中转，避免长时间阻塞触发看门狗重启。
+- **版本与构建**：`Compile-P4-Variants.ps1` 重编中英文固件；四份 HTML 与热更新包 `p4-ui-update.json` 对齐，App `3.3.2 / 30320 / Shell 24`（`minShell=21`），固件 `v3.3.2-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.3.1（正式版 · 智能去重 + 热点优先导出 + 泊车/召唤加固） / 固件 v3.3.1-Link
 
 - **抓包智能去重 `dedup=2`（`feifan_capture.h` / `web_api.h`）**：新增三级去重 `0=关闭 / 1=精确 8 字节 / 2=智能去重`；智能模式下对 `DLC >= 7` 的帧仅比对 `d[0..5]`，自动忽略末尾滚动计数器与校验和字节，App「仅变化帧」默认走 `dedup=2`，体积可再压缩 20–70 倍。

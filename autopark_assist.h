@@ -544,7 +544,10 @@ static void autoparkService() {
   }
 
   walkSimActive = apWalkAwayArmed && lowSpeedOk;
-  beltActive = apBeltFreeEnabled && !walkSimActive && lowSpeedOk && dasParkingOrReady;
+  // 解除死锁：实车抓包证实 0x399 ready=1 (autoparkReady) 本身依赖主驾安全带已系；
+  // 若继续等 ready=1 才覆写，泊车前永远无法触发免安全带。改为低速 (<=15 km/h) 即按需覆写，
+  // 车速超过 15 km/h 或关闭开关后自动执行 3 轮原厂帧恢复。
+  beltActive = apBeltFreeEnabled && !walkSimActive && lowSpeedOk;
   const bool anyActive = walkSimActive || beltActive;
 
   if (apWasActive && !anyActive && apRestorePassesLeft == 0u) {

@@ -1,6 +1,6 @@
 {
-  "version": "3.3.1",
-  "build": 30310,
+  "version": "3.3.2",
+  "build": 30320,
   "notes": "3.3.1 正式版：抓包智能去重（dedup=2）、P4CB 16 KB 直发块与 TCP_NODELAY、App 导出优先直连 P4-CAN 热点；自动泊车免安全带/离车泊入与召唤防 BUS_OFF 加固；内置界面 v30310、Shell 24，固件 v3.3.1-Link。",
   "android": {
     "name": "P4CAN-Link.Android.v3.3.1.apk",

@@ -4369,6 +4369,29 @@ struct FfCapExportLease {
 // · 导出期间循环零自旋锁，不与 3 路 CAN RX 抢锁；
 // · 8 KB 固定输出缓冲直写，每 1,024 帧让出 1 ms（比旧版 32 帧/3 ms 快近百倍）；
 // · 保留 ?offset=N&limit=M 供 BLE 窄通道分片拉取。
+static bool p4WritePacedBytes(WiFiClient &cli, const uint8_t *data, size_t len) {
+  size_t off = 0;
+  uint32_t stallStartMs = 0u;
+  while (off < len && cli.connected() && !otaInProgress) {
+    size_t toWrite = len - off;
+    if (toWrite > 4096u) toWrite = 4096u;
+    const size_t w = cli.write(data + off, toWrite);
+    if (w > 0u) {
+      off += w;
+      stallStartMs = 0u;
+      webBeat++;
+      vTaskDelay(pdMS_TO_TICKS(2));
+    } else {
+      const uint32_t now = millis();
+      if (stallStartMs == 0u) stallStartMs = now;
+      if ((now - stallStartMs) > 5000u) return false;
+      webBeat++;
+      vTaskDelay(pdMS_TO_TICKS(5));
+    }
+  }
+  return off == len;
+}
+
 static void httpCapCsv() {
   const bool autoPause = !(server.hasArg("pause") && server.arg("pause") == "0");
   uint32_t total = 0, cap = 0, head = 0;
@@ -4401,7 +4424,6 @@ static void httpCapCsv() {
   server.sendHeader("X-P4-CAN-CSV-Total", String((unsigned long)have));
   server.sendHeader("X-P4-CAN-CSV-Offset", String((unsigned long)offset));
   server.sendHeader("X-P4-CAN-CSV-HasMore", (end < have) ? "1" : "0");
-  server.client().setNoDelay(true);
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/csv", "");
   if (offset == 0u) {
@@ -4413,10 +4435,11 @@ static void httpCapCsv() {
   }
 
   static const char kHex[] = "0123456789ABCDEF";
-  static char outBuf[8192];
+  static char outBuf[4096];
   size_t outPos = 0;
   const uint32_t firstSeq = (total > have) ? (total - have) : 0u;
   const uint32_t startIdx = (total > cap) ? head : 0u;
+  auto cli = server.client();
 
   for (uint32_t i = 0; i < rows; ++i) {
     const uint32_t idx = (startIdx + offset + i) % cap;
@@ -4440,17 +4463,17 @@ static void httpCapCsv() {
     outBuf[outPos++] = '\r';
     outBuf[outPos++] = '\n';
     if (outPos >= sizeof(outBuf) - 96u) {
-      if (!server.client().connected()) break;
+      if (!cli.connected() || otaInProgress) break;
       server.sendContent(outBuf, outPos);
       outPos = 0;
-    }
-    if ((i & 0x3FFu) == 0x3FFu) {
-      if (!server.client().connected()) break;
-      vTaskDelay(1);
+      webBeat++;
+      vTaskDelay(pdMS_TO_TICKS(2));
     }
   }
-  if (outPos > 0u && server.client().connected()) {
+  if (outPos > 0u && cli.connected() && !otaInProgress) {
     server.sendContent(outBuf, outPos);
+    webBeat++;
+    vTaskDelay(pdMS_TO_TICKS(2));
   }
   server.sendContent("", 0);
 }
@@ -4487,22 +4510,24 @@ static void httpCapBin() {
   server.sendHeader("Cache-Control", "no-store");
   server.sendHeader("X-P4-CAN-BIN-Rows", String((unsigned long)have));
   server.sendHeader("X-P4-CAN-BIN-FirstSeq", String((unsigned long)firstSeq));
-  server.client().setNoDelay(true);
   server.setContentLength((size_t)totalBytes);
   server.send(200, "application/octet-stream", "");
-  server.sendContent((const char *)hdr, sizeof(hdr));
+  auto cli = server.client();
+  if (!p4WritePacedBytes(cli, hdr, sizeof(hdr))) return;
   if (have == 0u || !ffCapBuf) return;
 
-  // 最多两段连续内存（环绕前后各一段），每块 1,024 帧 = 16 KB 直发，每 4,096 帧让出 1 tick
+  // 与 p4SendPacedProgmem 同款防重启节拍：每块 256 帧 (4 KB) 直写 cli.write + 背压退避 + webBeat 喂狗
+  static uint8_t txStage[4096];
   uint32_t sent = 0;
-  while (sent < have && server.client().connected()) {
+  while (sent < have && cli.connected() && !otaInProgress) {
     const uint32_t idx = (startIdx + sent) % cap;
     uint32_t chunk = have - sent;
     if (idx + chunk > cap) chunk = cap - idx;
-    if (chunk > 1024u) chunk = 1024u;
-    server.sendContent((const char *)(ffCapBuf + idx), (size_t)chunk * sizeof(FfCapEntry));
+    if (chunk > 256u) chunk = 256u;
+    const size_t nBytes = (size_t)chunk * sizeof(FfCapEntry);
+    memcpy(txStage, ffCapBuf + idx, nBytes);
+    if (!p4WritePacedBytes(cli, txStage, nBytes)) break;
     sent += chunk;
-    if ((sent & 0xFFFu) == 0u) vTaskDelay(1);
   }
 }
 

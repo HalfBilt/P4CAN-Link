@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.1",
-  "fwVersion": "v3.3.1-Link",
-  "notes": "3.3.1 正式版：抓包智能去重（dedup=2）、P4CB 16 KB 直发块与 TCP_NODELAY、App 导出优先直连 P4-CAN 热点；自动泊车免安全带/离车泊入与召唤防 BUS_OFF 加固。",
+  "version": "v3.3.2",
+  "fwVersion": "v3.3.2-Link",
+  "notes": "3.3.2 正式版：修复自动泊车免安全带死锁（低速即按需覆写），抓包 CSV/BIN 导出改为 4 KB 节拍写入与 webBeat 喂狗防重启。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.1.bin",
-      "size": 1723856,
-      "sha256": "677f4b824e0f2b6c5559bc042a365fcad95755bbaf56477a9b95998d572b426c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.1.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.2.bin",
+      "size": 1724032,
+      "sha256": "96076e56c7100ac1529c12a4870369804380b319de52235a22a986bea0d82812",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.2.bin"
     }
   ]
 }
