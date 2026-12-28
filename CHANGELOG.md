@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## App v3.2.1（正式版 · HW4 自动识别保护） / 固件 v3.2.1-Link
+
+- **HW4（AI4）自动识别保护（`vehicle_telemetry.h`）**：复用 `preheatTripId == PREHEAT_TRIP_347` 识别 HW4 车辆，`/api/vehicle/status` 新增 `hw4Detected` / `statorTemp315Supported`；识别到 HW4 时自动屏蔽 `0x315` 后电机定子温度解码（HW4 上该帧定义不同），避免误显异常温度。
+- **App 车况页适配（`apps/app_ui.html`）**：读取 `hw4Detected` / `statorTemp315Supported`，HW4 车辆将后电机定子温度显示为「HW4 不支持」、前电机无数据时显示「未配备/无数据」，并更新卡片副标题明确提示已识别 HW4（0x347）。
+- **车型与硬件兼容性矩阵（`README.md` / `README.en.md`）**：补充五车型 Profile 的兼容状态与 2024 款 HW4 实车验证建议（保持写入关闭起步、逐项验证预热 / 0x273 后视镜 / AP 防打盹等）。
+- **界面与版本**：内置与在线热更新界面 `v30210`（`minShell=21`），四份 HTML 哈希一致（`cdbcd588…ff19`）；App `3.2.1 / 30210 / Shell 23`，固件 `v3.2.1-Link`；完整继承 v3.2.0 的热更新多源回退与 v3.1.9 的极速冷启动 / P 挡快捷车身控制。
+
 ## App v3.2.0（正式版 · 热更新多源回退 + Apple HIG 视觉重构） / 固件沿用 v3.1.9-Link
 
 - **热更新多源自动回退（Shell 23）**：Android `UiUpdater.java` / `MainActivity.java` 与 iOS `UiUpdater.swift` / `BridgeViewController.swift` 新增依次尝试多个更新源（GitHub Raw → `fastly.jsdelivr.net` CDN → v3.1.9 Release 资产），单源连接超时 8 s / 请求 20–25 s，任一成功即应用；自动热更新检查与手动检查均读取用户自定义更新源；解决国内手机网络下 `raw.githubusercontent.com` 不可达导致「检索不到热更新」的问题。
@@ -12,7 +19,7 @@
 - **P 挡一键车身快捷控制（`body_quick_ctrl.h`）**：新增 `GET/POST /api/body/quick`，仅实现经 `Model3CAN.dbc` 交叉验证的 `0x273 UI_mirrorFoldRequest`（折叠 / 展开后视镜）；严格仅在 P 挡（`gateParked && 0x118 gear==1`）且车速 ≤0.5 km/h 时发送 3 帧 80 ms 脉冲 + 1 帧释放，1.5 s 冷却，遵循 `0x331` 优先级让行与 `canTxBarrierMutex`；手套箱/前后备箱/充电口盖位定义待实车抓包核实后再接入，不猜测写入。App 车控页新增「P 挡快捷车身控制」双按钮与状态提示。
 - **Wi-Fi 延迟启动与 BLE 按需唤醒（`ultra_wifi_sleep.h` / `web_api.h` / `p4_ble_bridge.h` / `p4_network.h`）**：新增上电延迟启动热点（默认 15 s、0–60 s 可配，`bootDelaySec`），给 `0x331` 抢占让出窗口；BLE 新增 `wifi wake` / `wifi sleep` 指令与 `/api/wifi/sleep?wake=1`，App 设备页新增「唤醒热点」按钮；冷启动前 30 s 快广播（40–60 ms，上车秒连）后自动降频至 160–200 ms；`p4NetworkAllowsBle()` 放宽为 Hosted 就绪即允许 BLE。
 - **Cold Boot NVS 写入保护（`board_diag.h`）**：正常冷上电（`POWERON` / `DEEPSLEEP`）仅留存本次启动记录于 RAM，异常复位或首次无记录时才落盘 NVS，避免手套箱供电反复断电擦写 Flash 与断电瞬间写坏 NVS。
-- **电机与定子加热只读遥测（`vehicle_telemetry.h`）**：新增 `0x376 / 0x315` 前后电机定子温度与 `0x2E5 / 0x266` 前后定子加热功率解码并输出至 `/api/vehicle/status`，App 车况页新增「电机与定子加热（只读）」卡片。
+- **电机与定子加热只读遥测与 HW4 自动识别保护（`vehicle_telemetry.h`）**：新增 `0x376 / 0x315` 前后电机定子温度与 `0x2E5 / 0x266` 前后定子加热功率解码并输出至 `/api/vehicle/status`，App 车况页新增「电机与定子加热（只读）」卡片；复用 `preheatTripId == PREHEAT_TRIP_347` 识别 HW4（AI4）车辆，输出 `hw4Detected` / `statorTemp315Supported`，识别到 HW4 时自动屏蔽 `0x315` 后电机定子温度解码并在 App 明确提示，避免误显异常温度。
 - **界面与版本**：统一菜单视觉节奏，车控/智驾/车况分组标题与卡片间距优化；App `3.1.9 / 30190 / Shell 22`，内置与热更新界面 `v30190`（`minShell=21`），四份 HTML 100% 同步；固件 `v3.1.9-Link`。
 
 ## 固件 v3.1.8-Link（仅固件 · C6 单射频与 SDIO 争抢根治） / App 沿用 v3.1.7

@@ -1414,7 +1414,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
     </div>
 
     <div class="card" style="margin-top:12px">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电机与定子加热（只读）</div><div class="card-sub">0x376 / 0x315 定子温度 · 0x2E5 / 0x266 加热功率</div></div>
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电机与定子加热（只读）</div><div class="card-sub" id="carStatorSub">0x376 / 0x315 定子温度 · 0x2E5 / 0x266 加热功率</div></div>
       <div class="telem-grid" style="padding-bottom:14px">
         <div class="telem-tile"><div class="telem-k">前电机定子温度</div><div class="telem-v" id="carFrontMotorTemp">--</div></div>
         <div class="telem-tile"><div class="telem-k">后电机定子温度</div><div class="telem-v" id="carRearMotorTemp">--</div></div>
@@ -3159,8 +3159,10 @@ function renderCar() {
   $('carToCharge').textContent = v.energyToChargeSeen ? (n1(v.energyToChargeKwh, 1) + ' kWh') : '--';
   $('carThermal').textContent = v.thermalSeen ? (n1(v.thermalDissipationKw, 2) + ' kW / ' + n1(v.coolantFlowLpm, 1) + ' L/min' + (v.coolantNoFlow ? ' · 无流量请求' : '')) : '--';
   $('carInlet').textContent = v.thermalSeen ? (n1(v.inletCoolTargetC, 1) + ' / ' + n1(v.inletHeatTargetC, 1) + ' / ' + n1(v.inletPassiveTargetC, 1) + ' °C') : '--';
-  if ($('carFrontMotorTemp')) $('carFrontMotorTemp').textContent = v.frontMotorTempSeen ? (n1(v.frontMotorTempC, 0) + ' °C') : '--';
-  if ($('carRearMotorTemp')) $('carRearMotorTemp').textContent = v.rearMotorTempSeen ? (n1(v.rearMotorTempC, 0) + ' °C') : '--';
+  const isHw4 = !!(v.hw4Detected || v.statorTemp315Supported === false);
+  if ($('carStatorSub')) $('carStatorSub').textContent = isHw4 ? '已识别 HW4（0x347）· 后电机 0x315 帧定义不同已自动屏蔽' : '0x376 / 0x315 定子温度 · 0x2E5 / 0x266 加热功率';
+  if ($('carFrontMotorTemp')) $('carFrontMotorTemp').textContent = v.frontMotorTempSeen ? (n1(v.frontMotorTempC, 0) + ' °C') : (isHw4 ? '未配备/无数据' : '--');
+  if ($('carRearMotorTemp')) $('carRearMotorTemp').textContent = isHw4 ? 'HW4 不支持' : (v.rearMotorTempSeen ? (n1(v.rearMotorTempC, 0) + ' °C') : '--');
   if ($('carFrontStatorKw')) $('carFrontStatorKw').textContent = v.frontStatorKwSeen ? (n1(v.frontStatorKw, 2) + ' kW') : '--';
   if ($('carRearStatorKw')) $('carRearStatorKw').textContent = v.rearStatorKwSeen ? (n1(v.rearStatorKw, 2) + ' kW') : '--';
   // battery detail

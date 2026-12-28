@@ -1,13 +1,13 @@
 {
-  "version": "v3.1.9",
-  "fwVersion": "v3.1.9-Link",
-  "notes": "3.1.9 正式版：极速冷启动重排、P 挡折叠后视镜、Wi-Fi 延迟启动与 BLE 按需唤醒、Cold Boot NVS 写入保护、电机定子温度与加热功率遥测。",
+  "version": "v3.2.1",
+  "fwVersion": "v3.2.1-Link",
+  "notes": "3.2.1 正式版：HW4（0x347）自动识别保护，屏蔽 0x315 后电机定子温度解码并输出 hw4Detected / statorTemp315Supported；沿用极速冷启动、P 挡折叠后视镜与 Wi-Fi 延迟启动。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin",
-      "size": 1746032,
-      "sha256": "77fed55c8bb7b83ec5a294782480f2c1e4268abad4d4c88fb234e93630ff379a",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.2.1.bin",
+      "size": 1748928,
+      "sha256": "0f5bd015717a40680ad1ff4ea4d28a819a3fba0c709ef1239ab39fca45a09c97",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.1.bin"
     }
   ]
 }

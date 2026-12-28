@@ -1,7 +1,7 @@
 {
-  "version": "3.2.0",
-  "build": 30200,
-  "notes": "3.2.0 正式版：热更新多源自动回退（国内网络可用）、Apple HIG + Liquid Glass 视觉重构与自动深浅色切换；内置界面 v30200、Shell 23，固件沿用 v3.1.9-Link。",
+  "version": "3.2.1",
+  "build": 30210,
+  "notes": "3.2.1 正式版：HW4（0x347）自动识别保护，屏蔽 0x315 后电机定子温度并在 App 明确标注；内置界面 v30210、Shell 23，固件 v3.2.1-Link。",
   "android": {
     "name": "P4CAN-Link.Android.v3.2.0.apk",
     "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/954357550",

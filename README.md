@@ -4,7 +4,7 @@
 
 | 项目 | 当前稳定版信息 |
 | --- | --- |
-| **正式版本** | App `v3.2.0`（Shell `23` / 内置界面 `v30200` 正式版） / 固件 `v3.1.9-Link` |
+| **正式版本** | App `v3.2.1`（Shell `23` / 内置界面 `v30210` 正式版） / 固件 `v3.2.1-Link` |
 | **适用车型** | **2022 款 Model Y Legacy**（Profile 3，HW3，实体拨杆，热泵，三路 CAN：`BODY` / `CHASSIS` / `PARTY`） |
 | **硬件平台** | ESP32-P4 + ESP32-C6（ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2 板卡） |
 | **通信方式** | **蓝牙 BLE + Wi-Fi 智能双通道**（Wi-Fi 优先直连，离线毫秒级回退蓝牙隧道；文件导出走原生后台直下） |
@@ -15,16 +15,18 @@
 
 ---
 
-## 最新版本更新摘要（App v3.2.0 / 固件 v3.1.9-Link）
+## 最新版本更新摘要（App v3.2.1 / 固件 v3.2.1-Link）
 
-- **热更新多源自动回退（Shell 23）**：Android / iOS 原生壳依次尝试 GitHub Raw → `fastly.jsdelivr.net` CDN → Release 资产，单源连接超时 8 s，解决国内手机网络下 `raw.githubusercontent.com` 不可达导致「检索不到热更新」的问题；自动与手动检查均兼容自定义更新源。
-- **Apple HIG + Liquid Glass 视觉重构与自动深浅色切换**：App 与中英文网页后台统一 iOS / Apple HIG 层级（仅悬浮功能层使用磨砂玻璃，内容卡片保持高对比实底），自动跟随系统浅色/深色并补齐无障碍适配；`tools/update_readme_screenshots.py --dark` 一键刷新浅/深两套 README 预览图；内置与在线热更新界面 `v30200`（`minShell=21`）。
-- **固件 v3.1.9-Link 主要能力（沿用）**：
+- **HW4（AI4）自动识别保护与车型兼容性矩阵（`vehicle_telemetry.h`）**：复用 `preheatTripId == PREHEAT_TRIP_347` 识别 HW4 车辆，`/api/vehicle/status` 新增 `hw4Detected` / `statorTemp315Supported`；识别到 HW4 时自动屏蔽 `0x315` 后电机定子温度解码（该帧在 HW4 上定义不同），App 车况页明确显示「HW4 不支持」并更新卡片副标题，避免误显异常温度。新增「车型与硬件兼容性矩阵」章节，列出五车型 Profile 与 2024 款 HW4 实车验证建议。
+- **界面与版本**：内置与在线热更新界面 `v30210`（`minShell=21`），四份 HTML 哈希一致（`cdbcd588…ff19`）；App `3.2.1 / 30210 / Shell 23`，固件 `v3.2.1-Link`。
+- **热更新多源自动回退（Shell 23，沿用）**：Android / iOS 原生壳依次尝试 GitHub Raw → `fastly.jsdelivr.net` CDN → Release 资产，单源连接超时 8 s，解决国内手机网络下 `raw.githubusercontent.com` 不可达导致「检索不到热更新」的问题；自动与手动检查均兼容自定义更新源。
+- **Apple HIG + Liquid Glass 视觉重构与自动深浅色切换（沿用）**：App 与中英文网页后台统一 iOS / Apple HIG 层级（仅悬浮功能层使用磨砂玻璃，内容卡片保持高对比实底），自动跟随系统浅色/深色并补齐无障碍适配；`tools/update_readme_screenshots.py --dark` 一键刷新浅/深两套 README 预览图。
+- **固件 v3.2.1-Link 主要能力（含 v3.1.9 沿用）**：
 - **极速冷启动重排（`P4CAN-Link.ino`）**：仅先加载 `serviceSettingsLoad` + `tlssNrLoad` 两项轻量 NVS 配置就初始化三路 CAN、启动 CAN 收发任务与最高优先级 `tlsscNrTask`（prio 4）抢占 `0x331`，其余 20+ 项配置后移至 CAN 上线之后，压缩手套箱供电冷上电抢占总线耗时。
 - **P 挡一键车身快捷控制（`body_quick_ctrl.h`）**：新增 `GET/POST /api/body/quick`，仅实现经 `Model3CAN.dbc` 验证的 `0x273 UI_mirrorFoldRequest`（折叠 / 展开后视镜）；严格仅 P 挡静止（≤0.5 km/h）发送 3 帧 80 ms 脉冲 + 1 帧释放，1.5 s 冷却，遵循 `0x331` 优先级让行；手套箱/后备箱/充电口盖位定义待实车抓包确认后再接入，不猜测写入。
 - **Wi-Fi 延迟启动与 BLE 按需唤醒**：新增上电延迟启动热点（默认 15 s、0–60 s 可配 `bootDelaySec`），为 `0x331` 抢占让出窗口；BLE 新增 `wifi wake` / `wifi sleep` 与 `/api/wifi/sleep?wake=1`，App 设备页新增「唤醒热点」按钮；冷启动前 30 s 快广播（40–60 ms）上车秒连，之后自动降频至 160–200 ms。
 - **Cold Boot NVS 写入保护（`board_diag.h`）**：正常冷上电仅保留本次启动记录于 RAM，异常复位或首次无记录才落盘 NVS，避免手套箱反复断电擦写 Flash 与断电瞬间写坏 NVS。
-- **电机与定子加热只读遥测（`vehicle_telemetry.h`）**：新增 `0x376 / 0x315` 前后电机定子温度与 `0x2E5 / 0x266` 前后定子加热功率解码，输出至 `/api/vehicle/status`，App 车况页新增「电机与定子加热（只读）」卡片。
+- **电机与定子加热只读遥测（`vehicle_telemetry.h`）**：新增 `0x376 / 0x315` 前后电机定子温度与 `0x2E5 / 0x266` 前后定子加热功率解码，输出至 `/api/vehicle/status`，App 车况页新增「电机与定子加热（只读）」卡片；新增 **HW4（`0x347`）自动识别保护**（输出 `hw4Detected` / `statorTemp315Supported`，识别到 HW4 车辆时自动屏蔽 `0x315` 后电机定子温度解码并在 App 明确标注，避免误显异常温度）。
 - **C6 单射频与 SDIO 争抢根治（v3.1.8-Link 固件）**：
   - `p4_network.h` 将 2.4 GHz AP 发射功率限制至 **15 dBm**（`esp_wifi_set_max_tx_power(60)`），降低近距离峰值电流与发热，避免大包下发时 C6 欠压假死或压死 BLE 射频；
   - `web_api.h` 新增 `p4SendPacedProgmem()`，首页 / 图标 / 字体以 **4 KB 分片 + 2 ms 让出**节拍发送，并带 `ETag / 304` 缓存；传输期间通过 `p4WifiLargeTxActive` 冻结 STA 轮询、BLE 巡检与 WebServer 看门狗，避免 Core 0/1 争抢 ESP-Hosted SDIO；
@@ -79,6 +81,21 @@
    - 首次上电（无 NVS 配置时）自动初始化为 `Model Y Legacy`（Profile 3、三路标准拓扑、实体拨杆），开箱即用；
    - 裁剪不适用于 2022 款国内车型的冗余注入（如焕新版专属协议、国家/地图覆写、EU ISA 限速音抑制、FSD 可视化覆写、氛围灯与仪表盘），降低 CAN 中断与内存开销；
    - 保留 2022 款实用且稳定的全部核心能力（含主/副驾座椅四轴手动记忆、副驾自动便利进出与主驾四向腰托）。
+
+### 1.1 车型与硬件兼容性矩阵
+
+固件底层保留 P4-CAN Universal 五车型框架（`vehicle_profile.h`），需搭配 ESP32-P4 + C6 三路 CAN 板卡及对应车型线束使用：
+
+| 车型 / 年款 | 内置 Profile | 总线拓扑 | 兼容状态 | 说明与注意事项 |
+| :--- | :--- | :--- | :---: | :--- |
+| **Model Y Legacy（2021–2024初，HW3）** | `Model Y Legacy`（默认） | `BODY + CHASSIS + PARTY` | **原生支持** | 本分支主力验证车型，首次上电默认自动匹配，开箱即用。 |
+| **Model Y Legacy（2024.02+，HW4 / AI4）** | `Model Y Legacy`（默认） | `BODY + CHASSIS + PARTY` | **大部分支持（部分需实车确认）** | 电池预热已原生识别 `0x347` + `0x3A1`；`vehicle_telemetry.h` 已自动识别 HW4 并屏蔽 `0x315` 后电机定子温度避免误显。**请勿开启 R79 HW3 路线**；TSL9 如 `Body 0x39B` 无效请切至 `Chassis 0x399` 或方向盘扭矩模式；`0x331` 免重启、`0x273` 后视镜折叠与自动泊车辅助请原地逐项实测。 |
+| **Model 3 Legacy（2019–2023，实体拨杆）** | `Model 3 Legacy` | `BODY + CHASSIS + PARTY` | **高度兼容** | 首次上电需在「切换车型配置」中改为 `Model 3 Legacy`；注意本分支屏蔽了副驾腰托（早期 20–21 款带副驾腰托的车型无此项）。 |
+| **Model 3 Highland / Model Y Juniper（焕新版）** | `Model 3 Highland` / `Model Y Juniper` | `BODY + CHASSIS + PARTY` | **基础兼容** | 需使用对应焕新版线束，并**先切换车型配置再开启写入功能**；自动走 `0x399` 路由并屏蔽 `0x39B` / R79 HW3。 |
+| **Model Y L** | `Model Y L` | `VEHICLE + BODY + PARTY` | **有限兼容** | 代码自动禁用 `0x331` TLSSC、自动泊车辅助与车身快捷控制，仅支持通用智驾与预热功能。 |
+| **Model S / Model X** | 无 | — | **不支持** | CAN 总线拓扑与报文协议体系不同。 |
+
+> **2024 款 Model Y（HW4）实车验证建议**：① 首次装车先保持所有写入功能关闭（或开启维护总闸），在车况页确认车速、挡位、SOC、胎压正常刷新；② 确认预热页自动识别出 `0x347` 且车况页后电机定子温度显示「HW4 不支持」；③ 逐项测试 `0x273` 后视镜折叠、电池预热及 AP 防打盹（优先扭矩模式，再测 TSL9 路由），切勿一次性开启全部智驾写入开关。
 
 ---
 
@@ -210,10 +227,10 @@ App 与网页后台共用同一套板端 API，手机端采用原生 WebView 壳
 ### 5.1 刷写固件
 1. **首次 USB 线刷（或救砖）**：使用 `FULLFLASH.merged.bin` 整包从 `0x0` 烧录：
    ```bash
-   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.1.9.merged.bin
+   esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.2.1.merged.bin
    ```
 2. **已有旧版在线升级（保留全部 NVS 配置）**：
-   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.1.9.bin` 刷写（Wi-Fi 直连仅需数秒）。
+   - **App 升级（推荐）**：打开手机 App → `设备` → `固件升级（OTA）` → 在线检查或选择本地 `ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.1.bin` 刷写（Wi-Fi 直连仅需数秒）。
    - **网页后台升级**：连接热点 `P4-CAN`（密码 `12345678`），浏览器打开 `http://192.168.4.1` → `设置` → `在线刷机` → 上传 `.OTA.bin`。
 
 > **注意**：OTA 在线升级**仅支持 `.OTA.bin` 增量应用包**，请勿上传 `FULLFLASH.merged.bin` 整包（网页端和 App 均会自动校验拦截）。OTA 上传 100% 后等待 15–20 秒离线写 Flash，期间请勿断电。
@@ -248,7 +265,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 修改 `apps/app_ui.html`，并同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`（四份 HTML 应保持一致）。
 2. 生成仓库根目录热更新包 `p4-ui-update.json`（`--version` 需严格大于手机当前界面版本号，`--min-shell` 不低于所需原生壳版本）：
    ```bash
-   python tools/make_ui_update.py --version 30200 --min-shell 21 --log "Apple HIG + Liquid Glass 视觉重构与自动深浅色切换（仅界面热更新）"
+   python tools/make_ui_update.py --version 30210 --min-shell 21 --log "v3.2.1：HW4（0x347）自动识别保护，屏蔽 0x315 后电机定子温度并在 App 明确标注；车型与硬件兼容性矩阵"
    ```
 3. 将 `p4-ui-update.json` 推送至仓库（App 启动自动静默拉取），或直接发送到手机在 `设备 → App 与界面热更新 → 从本地文件导入 JSON 界面` 导入生效；仅在修改原生壳代码（`MainActivity.java` / `BridgeViewController.swift`）、默认热更新地址或 App 版本号时才需重新打包 APK / IPA。
 4. Android / iOS 原生壳发布包由 GitHub Actions（`.github/workflows/build-apps.yml`）在推送 `apps/**` 后自动构建；固件与 App 同步更新时应将 `ota/manifest.json`、`app-update.json`、`version.json` 与 `p4-ui-update.json` 一并更新并归档到 Release。
@@ -312,9 +329,9 @@ P4CAN-Fusion/
 │   ├── ios/                       # iOS 原生壳（Shell 23）与 ble-shim.js
 │   └── README.md                  # 手机端架构、原生桥与构建细则
 ├── ota/                           # App 在线检查使用的固件清单（manifest.json）与 OTA 包
-├── p4-ui-update.json              # App 界面在线热更新包（v30200, minShell=21）
-├── app-update.json                # App 原生壳版本检查清单（v3.2.0）
-├── version.json                   # 统一版本元信息（3.2.0 / 30200 / Shell 23）
+├── p4-ui-update.json              # App 界面在线热更新包（v30210, minShell=21）
+├── app-update.json                # App 原生壳版本检查清单（v3.2.1）
+├── version.json                   # 统一版本元信息（3.2.1 / 30210 / Shell 23）
 ├── docs/                          # BLE 协议文档、UI 热更新规范、演示页与截图
 ├── tools/                         # 固件编译、网页打包、UI 热更新与协议校验脚本
 ├── tests/                         # 纯函数逻辑单元测试
@@ -329,7 +346,7 @@ P4CAN-Fusion/
 ## 9. 常见问题排查（FAQ）
 
 1. **手机装了新版 App 但界面没变？**
-   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30200`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」；同时确认在线热更新包 `minShell=21` 与当前原生壳匹配。
+   - 原生壳在 `UiUpdater` 中会对比缓存热更新版本与 `builtinUiVersion`（`30210`）。若曾手动导入过更高版本号的旧测试包，可在 `设备 → App 与界面热更新` 中点击「恢复内置界面」；同时确认在线热更新包 `minShell=21` 与当前原生壳匹配。
 2. **Wi-Fi 环境下本地 OTA 无法选择 `.bin`？**
    - 确认手机已连上板子热点或与板子在同一局域网后，直接点击「选择本地 `.bin` 文件」；OTA 仅接受 `.OTA.bin`，整包 `.FULLFLASH.merged.bin` 请用 USB 线刷。
 3. **首页车辆提示“维修模式已开启”且所有开关无效？**
