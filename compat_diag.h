@@ -101,11 +101,12 @@ static String compatRebootRecordJson() {
 static String compatEapNrStatsJson() {
   const uint32_t now = (uint32_t)millis();
   const bool profileOk = tlssNrProfileSupported();
-  const bool prereq = tlssNrBanned && tlssNrRestore && profileOk;
+  const bool prereq = tlssNrRestoreActive() && profileOk;
+  const uint32_t winMs = tlssNrWindowMs();
   uint32_t left = 0;
-  if (tlssNrArmedMs != 0u && (uint32_t)(now - tlssNrArmedMs) <= TLSS_NR_WINDOW_MS)
-    left = (TLSS_NR_WINDOW_MS - (uint32_t)(now - tlssNrArmedMs)) / 1000u;
-  const bool windowActive = left > 0u;
+  if (tlssNrWindowActive && tlssNrArmedMs != 0u && (uint32_t)(now - tlssNrArmedMs) <= winMs)
+    left = (winMs - (uint32_t)(now - tlssNrArmedMs)) / 1000u;
+  const bool windowActive = tlssNrWindowActive && left > 0u;
   String hex;
   if (tlssNrFrameValid)
     for (uint8_t i = 0; i < tlssNrFrameLen; i++) {

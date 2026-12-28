@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## App v3.3.6（正式版 · 0x331 四选一防重启 + CAN 线束保护/自检 + Apple HIG 界面重构） / 固件 v3.3.6-Link
+
+- **0x331 防重启引擎重构（`tlssc_norestart.h` / `web_api.h`）**：新增 4 选 1 互斥抢发策略（NVS `bstMode`：`0` 关闭仅跟发 / `1` 收到首帧抢发 1 次 / `2` 收到首帧 50 Hz 持续 3 s / `3` 开机立即 50 Hz 抢发 3 s）；跟随原厂 `0x331` 即时回显 + `+200ms × 3` 事件补强；12 槽 25 ms 软件自发回声过滤；D/R/N 行车挡锁止；可选 P 挡 100 ms 保活（默认关）；OTA 期间 P 挡由 `tlsscNrTask` 轻量应答 `0x331`。
+- **CAN 线束保护与台架自检（`p4_can.h` / `pin_config.h` / `web_api.h`）**：CHASSIS 默认引脚改为 GPIO 22/23；三路独占 ID 错接检测与零发包熔断（App 顶部告警）；未接车时 80 µs 回环/短路自检（`/api/can/selftest`）；CAN 初始化前与停驱动后将 TX 拉高隐性电平；车身控制帧位掩码白名单校验；OTA 期间暂停 BODY/PARTY，仅保留 CHASSIS 应答 `0x331`。
+- **热管理与行车安全（`ultra_wifi_sleep.h` / `lighting/lighting_runtime.h` / `p4_ble_bridge.h` / `vehicle_telemetry.h` / `service_settings.h`）**：挂 D/R 挡满 3 s 自动关闭 Wi-Fi 射频降温、回 P 挡静止 2 s 自动恢复；左拨杆长拉 ≥1000 ms 直接启停远光爆闪（10 s 安全上限）；行车挡禁止 BLE OTA；新增芯片温度遥测（`0x353` 车机 CPU/PCB、`0x5E9` 智驾 SoC、`0x3FC`/`0x499` 回退）；`0x339` 服务模式严格仅 P 挡。
+- **App Apple HIG 界面重构（`apps/app_ui.html`）**：系统浅/深色色板、顶栏 BLE/三路总线状态胶囊、智驾页拆分为日常智驾 / 0x331 防重启 / 红绿灯与召唤 / 进阶域控四分区、首页车型一键切换、设备页三路总线实时状态 + 80 µs 硬件自检 + GPIO 引脚编辑；四份 HTML 与热更新包同步。
+- **版本与构建**：`Compile-P4-Variants.ps1` 重编中英文固件；App `3.3.6 / 30360 / Shell 24`（`minShell=21`），固件 `v3.3.6-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.3.4（正式版 · 泊车/召唤对齐 Ultra + ChinaRestore 4 模式 + TLSSC 双回显） / 固件 v3.3.4-Link
 
 - **自动泊车引擎对齐 Tesla-P4CAN-Ultra（`autopark_assist.h`）**：免安全带在低速（`<=15 km/h`）或静止时立即生效；紧跟原车帧零延迟覆写 `0x30A`（DLC 4/8）、`0x40A`（DLC 8）、`0x3A1`（精确驱动帧过滤 + 双 mux +1/+1 交替检测 + 自动学习校验种子）、`0x3C2` mux0（+15 ms 加固）；离车泊入模拟主驾在座 + 系安全带 + 关门，覆写 `0x30A/0x40A/0x3A1/0x3C2/0x102/0x2E1`，`0x293` 高 4 位滚动计数器 + 加法校验和按 50/100 ms 重发，完成/中止/超时后 3 轮原厂帧恢复。

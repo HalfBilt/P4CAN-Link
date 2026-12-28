@@ -86,8 +86,17 @@ static bool serviceSettingsSetMode(uint8_t requestedMode){
   xSemaphoreGive(canTxBarrierMutex);
   return saved;
 }
-// One enqueue attempt per explicit click; no saved entry request or retry.
+// Park-only safety gate for 0x339 Service Mode entry.
+static inline bool serviceSettingsIsParked(uint32_t now){
+  uint8_t gearRaw=TESLA_GEAR_INVALID;
+  portENTER_CRITICAL(&stateMux);
+  const bool valid=r79FreshGearRawLocked(now,gearRaw);
+  portEXIT_CRITICAL(&stateMux);
+  return valid&&gearRaw==TESLA_GEAR_P;
+}
+// One enqueue attempt per explicit click; strictly Park-only, no saved entry request or retry.
 static esp_err_t serviceSettingsEnter(){
+  if(!serviceSettingsIsParked((uint32_t)millis()))return ESP_ERR_INVALID_STATE;
   const uint32_t epoch=canTxEpochSnapshot();
   if(!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,pdMS_TO_TICKS(100))!=pdTRUE)return ESP_ERR_INVALID_STATE;
   esp_err_t err=ESP_ERR_INVALID_STATE;

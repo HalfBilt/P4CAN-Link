@@ -250,6 +250,7 @@ static void canSupervisorTask(void* arg);
 
 static bool canMaintenanceActive();
 static bool prepareCanForMaintenance();
+static bool prepareCanForOta();
 static void restartP4CanSafely();
 
 static inline bool continuousApOwnsInputRoute(ContApRoute route);

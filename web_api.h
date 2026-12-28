@@ -155,6 +155,7 @@ static void httpWifiSleepUpdate() {
   bool on = uWifiSleepEnabled;
   uint8_t minutes = uWifiSleepMin;
   uint8_t bootDelaySec = uWifiBootDelaySec;
+  bool driveAutoOff = uWifiDriveAutoOff;
   if (server.hasArg("enabled")) {
     const String v = server.arg("enabled");
     on = (v == "1" || v == "true" || v == "on");
@@ -169,9 +170,29 @@ static void httpWifiSleepUpdate() {
     if (d < 0) d = 0; else if (d > 60) d = 60;
     bootDelaySec = (uint8_t)d;
   }
-  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec);
+  if (server.hasArg("driveAutoOff")) {
+    const String v = server.arg("driveAutoOff");
+    driveAutoOff = (v == "1" || v == "true" || v == "on");
+  }
+  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec, driveAutoOff);
   server.sendHeader("Cache-Control", "no-store");
   server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
+}
+
+static void httpCanSelfTest() {
+  String err;
+  const bool ok = p4CanRunBenchSelfTest(err);
+  String resp;
+  JsonWriterArduino jw(resp);
+  jw.boolean("ok", ok);
+  if (!ok) jw.string("error", err.c_str());
+  jw.u32("st0", p4CanSelfTest[0]);
+  jw.u32("st1", p4CanSelfTest[1]);
+  jw.u32("st2", p4CanSelfTest[2]);
+  jw.boolean("anyMismatch", p4CanAnyRoleMismatch());
+  jw.finish();
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(ok ? 200 : 409, "application/json", resp);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -3151,9 +3172,21 @@ static void httpOtaUpload() {
         otaErrMsg[0]  = '\0';
         P4CAN_SERIAL_PRINTF("[OTA] Start: %s\n", up.filename.c_str());
 
+        // 行车中禁止 OTA 升级，防止升级过程影响行车总线
+        const uint32_t otaNow = (uint32_t)millis();
+        portENTER_CRITICAL(&vtMux);
+        const bool drvGear = (vt.gearMs != 0u && (uint32_t)(otaNow - vt.gearMs) <= 5000u && (vt.gearCode >= 2u && vt.gearCode <= 4u));
+        const bool drvSpd = (vt.speedMs != 0u && (uint32_t)(otaNow - vt.speedMs) <= 5000u && vt.speedKmhX10 >= 5);
+        portEXIT_CRITICAL(&vtMux);
+        if (drvGear || drvSpd) {
+            otaRecordFailure("driving", "行车中禁止 OTA 升级，请挂入 P 挡停稳后操作", 0);
+            otaInProgress = false;
+            return;
+        }
+
         bool maintOk = false;
         for (int attempt = 0; attempt < 3 && !maintOk; attempt++) {
-            maintOk = prepareCanForMaintenance();
+            maintOk = prepareCanForOta();
             if (!maintOk) vTaskDelay(pdMS_TO_TICKS(100));
         }
         if (!maintOk) {
@@ -4559,6 +4592,71 @@ static void httpTlsscNrSet() {
     server.send(200, "application/json", j);
     return;
   }
+  // crMode=0..3：切换 0x331 补丁模式（0=0x1B FSD 3+3, 1=0x12 EAP 2+2, 2=low3=3, 3=low3=2）
+  if (server.hasArg("crMode")) {
+    const int reqMode = server.arg("crMode").toInt();
+    if (reqMode < 0 || reqMode >= (int)CHINA_RESTORE_MODE_COUNT) {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid crMode\"}");
+      return;
+    }
+    if (!serviceSettingsSetMode((uint8_t)reqMode)) {
+      String j = "{\"ok\":false,\"error\":\"mode-save-failed\",\"state\":";
+      j += tlsscNrStatusJson();
+      j += "}";
+      server.send(503, "application/json", j);
+      return;
+    }
+    tlssNrOnModeChanged();
+    String j = "{\"ok\":true,\"note\":\"mode-applied\",\"state\":";
+    j += tlsscNrStatusJson();
+    j += "}";
+    server.send(200, "application/json", j);
+    return;
+  }
+  // burstMode=0..3：4选1抢发策略（0=关闭仅原车0x331跟发, 1=收到首帧抢发1次, 2=收到首帧抢发持续3秒, 3=开机立即抢发持续3秒）
+  if (server.hasArg("burstMode")) {
+    const int reqBurst = server.arg("burstMode").toInt();
+    if (reqBurst < 0 || reqBurst > (int)TLSS_NR_BURST_BOOT_3S) {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid burstMode (0..3)\"}");
+      return;
+    }
+    if (!tlssNrSetBurstMode((uint8_t)reqBurst, note)) {
+      String j = "{\"ok\":false,\"error\":\"";
+      j += note;
+      j += "\",\"state\":";
+      j += tlsscNrStatusJson();
+      j += "}";
+      server.send(500, "application/json", j);
+      return;
+    }
+    String j = "{\"ok\":true,\"note\":\"burstmode-applied\",\"state\":";
+    j += tlsscNrStatusJson();
+    j += "}";
+    server.send(200, "application/json", j);
+    return;
+  }
+  // winSec=15..120：配置冷启动抢发持续时长（秒）
+  if (server.hasArg("winSec")) {
+    const int reqSec = server.arg("winSec").toInt();
+    if (reqSec < (int)TLSS_NR_WINDOW_SEC_MIN || reqSec > (int)TLSS_NR_WINDOW_SEC_MAX) {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid winSec (15..120)\"}");
+      return;
+    }
+    if (!tlssNrSetWindowSec((uint16_t)reqSec, note)) {
+      String j = "{\"ok\":false,\"error\":\"";
+      j += note;
+      j += "\",\"state\":";
+      j += tlsscNrStatusJson();
+      j += "}";
+      server.send(500, "application/json", j);
+      return;
+    }
+    String j = "{\"ok\":true,\"note\":\"winsec-applied\",\"state\":";
+    j += tlsscNrStatusJson();
+    j += "}";
+    server.send(200, "application/json", j);
+    return;
+  }
   if (!server.hasArg("key") || !server.hasArg("enabled")) {
     server.send(400, "application/json", "{\"ok\":false,\"error\":\"missing key or enabled\"}");
     return;
@@ -4598,13 +4696,7 @@ static void httpProfileSelect() {
   }
 
   uint8_t topology = (uint8_t)vehicleProfileDefaultTopology((uint8_t)profile);
-  if ((uint8_t)profile != VEHICLE_MODEL_YL) {
-    if (!server.hasArg("topology")) {
-      server.send(400, "application/json", "{\"ok\":false,\"error\":\"missing topology\"}");
-      return;
-    }
-    topology = (uint8_t)server.arg("topology").toInt();
-  } else if (server.hasArg("topology")) {
+  if (server.hasArg("topology")) {
     topology = (uint8_t)server.arg("topology").toInt();
   }
   if (!vehicleProfileTopologyValid((uint8_t)profile, topology)) {
@@ -4616,11 +4708,7 @@ static void httpProfileSelect() {
   if (topology != VEHICLE_TOPOLOGY_RETIRED_PARTY_CHASSIS) {
     turn = (uint8_t)vehicleProfileDefaultTurn((uint8_t)profile);
     if ((uint8_t)profile == VEHICLE_MODEL_3_HIGHLAND) {
-      if (!server.hasArg("turn")) {
-        server.send(400, "application/json", "{\"ok\":false,\"error\":\"Highland Body+Chassis requires turn variant\"}");
-        return;
-      }
-      turn = (uint8_t)server.arg("turn").toInt();
+      turn = server.hasArg("turn") ? (uint8_t)server.arg("turn").toInt() : (uint8_t)TURN_SIGNAL_STALKLESS;
     }
   }
   if (!vehicleProfileTurnValid((uint8_t)profile, topology, turn)) {
@@ -4867,11 +4955,51 @@ static void httpCanGpioStatus() {
   jw.boolean("rebootRequired", canMaintenanceActive() || !p4CanGpioValid ||
       !savedValid || !p4CanGpioMapsEqualPure(active, saved));
   jw.boolean("canStopped", p4CanGpioCanStopped());
+  jw.boolean("anyMismatch", p4CanAnyRoleMismatch());
+  {
+    const uint32_t now = (uint32_t)millis();
+    static const char *const roleNames[P4_CAN_COUNT] = {"BODY", "CHASSIS", "PARTY"};
+    String buses = "[";
+    for (uint8_t i = 0; i < P4_CAN_COUNT; ++i) {
+      if (i) buses += ",";
+      const uint32_t rx = __atomic_load_n(&p4CanRxCount[i], __ATOMIC_RELAXED);
+      const uint32_t tx = __atomic_load_n(&p4CanTxAccepted[i], __ATOMIC_RELAXED);
+      const uint32_t txFail = __atomic_load_n(&p4CanTxRejected[i], __ATOMIC_RELAXED);
+      const uint32_t lastMs = __atomic_load_n(&p4CanLastRxMs[i], __ATOMIC_RELAXED);
+      const bool fresh = (rx > 0u && lastMs != 0u && (uint32_t)(now - lastMs) <= 3000u);
+      const int32_t ageMs = (rx > 0u && lastMs != 0u) ? (int32_t)(now - lastMs) : -1;
+      const uint8_t roleIdx = (activeProfileIsYl() && i < 2u) ? (uint8_t)(1u - i) : i;
+      buses += "{\"bus\":"; buses += String((unsigned)(i + 1u));
+      buses += ",\"role\":\""; buses += roleNames[roleIdx];
+      buses += "\",\"online\":"; buses += p4CanOnline[i] ? "true" : "false";
+      buses += ",\"fresh\":"; buses += fresh ? "true" : "false";
+      buses += ",\"rx\":"; buses += String((unsigned long)rx);
+      buses += ",\"tx\":"; buses += String((unsigned long)tx);
+      buses += ",\"txFail\":"; buses += String((unsigned long)txFail);
+      buses += ",\"ageMs\":"; buses += String((long)ageMs);
+      buses += ",\"tec\":"; buses += String((unsigned)p4CanTec[i]);
+      buses += ",\"rec\":"; buses += String((unsigned)p4CanRec[i]);
+      buses += ",\"mismatch\":"; buses += p4CanHasRoleMismatch(i) ? "true" : "false";
+      buses += ",\"busOff\":"; buses += (p4CanState[i] == TWAI_STATE_BUS_OFF) ? "true" : "false";
+      const uint8_t detRole = p4CanDetectedRole[i];
+      if (detRole < P4_CAN_COUNT) {
+        buses += ",\"detectedRole\":\""; buses += roleNames[detRole]; buses += "\"";
+      }
+      buses += ",\"selfTest\":"; buses += String((unsigned)p4CanSelfTest[i]);
+      buses += "}";
+    }
+    buses += "]";
+    jw.raw("buses", buses);
+  }
   jw.string("error", error);
   jw.finish();
   server.send(200, "application/json", json);
 }
 static void httpCanGpioSet() {
+  if (tlssNrIsDrivingGear((uint32_t)millis())) {
+    httpCanGpioFailure(409, "行车中（D/R/N 挡）禁止修改 CAN 引脚，请挂入 P 挡停稳后操作");
+    return;
+  }
   static const char *const keys[] = {"tx1", "rx1", "tx2", "rx2", "tx3", "rx3"};
   P4CanGpioMap candidate{};
   for (unsigned i = 0; i < 6; ++i) {
@@ -5620,9 +5748,10 @@ static void httpDasTelemetryStats() {
 
 
 static void httpServiceSettingsStats(){
-  portENTER_CRITICAL(&serviceSettingsMux);const bool enabled=chinaRestoreEnabled;const uint32_t ok=chinaRestoreTxOk,fail=chinaRestoreTxFail;portEXIT_CRITICAL(&serviceSettingsMux);
-  String json;JsonWriterArduino jw(json);jw.boolean("ok",true);jw.boolean("chinaRestore",enabled);jw.u32("restoreTxOk",ok);jw.u32("restoreTxFail",fail);
-  jw.boolean("canEnter",!canTxAdministrativeHold&&!canUsbPassive()&&p4CanAllRunning());jw.finish();server.send(200,"application/json",json);
+  portENTER_CRITICAL(&serviceSettingsMux);const bool enabled=chinaRestoreEnabled;const uint8_t crMode=chinaRestoreMode;const uint32_t ok=chinaRestoreTxOk,fail=chinaRestoreTxFail;portEXIT_CRITICAL(&serviceSettingsMux);
+  const bool parked=serviceSettingsIsParked((uint32_t)millis());
+  String json;JsonWriterArduino jw(json);jw.boolean("ok",true);jw.boolean("chinaRestore",enabled);jw.u32("crMode",crMode);jw.string("crModeName",chinaRestoreModeName(crMode));jw.u32("restoreTxOk",ok);jw.u32("restoreTxFail",fail);
+  jw.boolean("isParked",parked);jw.boolean("canEnter",parked&&!canTxAdministrativeHold&&!canUsbPassive()&&p4CanAllRunning());jw.finish();server.send(200,"application/json",json);
 }
 static void httpServiceSettingsEnter(){if(serviceSettingsEnter()!=ESP_OK){server.send(409,"application/json","{\"error\":\"tx-unavailable\"}");return;}httpServiceSettingsStats();}
 static void httpServiceSettingsRestore(){bool enabled;if(!httpBoolArg("enabled",enabled)){server.send(400,"application/json","{\"error\":\"invalid-enabled\"}");return;}if(!serviceSettingsSetRestore(enabled)){server.send(503,"application/json","{\"error\":\"save-failed-or-busy\"}");return;}if(enabled){tlsscNrNotifyWake((uint32_t)millis());}httpServiceSettingsStats();}
@@ -7699,7 +7828,7 @@ static String p4BleUiJson() {
   }
   const char *gStr = "-";
   if (gear == 1) gStr = "P"; else if (gear == 2) gStr = "R"; else if (gear == 3) gStr = "N"; else if (gear == 4) gStr = "D";
-  char buf[1536];
+  char buf[1792];
   const bool upCg = p4UpConnecting || p4UpProbeActive || p4UpBgScanning;
   bool apAct = false, apValid = false, alcValid = false;
   uint8_t apDs = 0, alcState = 0xFF;
@@ -7741,12 +7870,20 @@ static String p4BleUiJson() {
   const String staIpStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : String("");
   int busOnline[3] = {0, 0, 0};
   int busReadyMask = 0;
+  int busMismatchMask = 0;
+  int busOffMask = 0;
+  int busWarnMask = 0;
+  int busDet[3] = {-1, -1, -1};
   uint32_t busAge[3] = {0, 0, 0};
   for (uint8_t b = 0; b < 3 && b < P4_CAN_COUNT; ++b) {
     const uint32_t last = p4CanLastRxMs[b];
     busAge[b] = last ? (uint32_t)(now - last) : 0u;
     busOnline[b] = (last && busAge[b] <= 2500u) ? 1 : 0;
     if (p4CanOnline[b]) busReadyMask |= (1 << b);
+    if (p4CanHasRoleMismatch(b)) busMismatchMask |= (1 << b);
+    if (p4CanState[b] == TWAI_STATE_BUS_OFF) busOffMask |= (1 << b);
+    if (p4CanRec[b] >= 32u || p4CanTec[b] >= 96u) busWarnMask |= (1 << b);
+    busDet[b] = (p4CanDetectedRole[b] < 3u) ? (int)p4CanDetectedRole[b] : -1;
   }
   portENTER_CRITICAL(&comfortMux);
   const bool cBeltEn = comfortBeltEnabled;
@@ -7768,10 +7905,10 @@ static String p4BleUiJson() {
     "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
     "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"tqv\":%d,\"ho\":%u,"
     "\"alcv\":%d,\"alcs\":%u,\"rdv\":%d,\"rdh\":%d,\"rdn\":%d,\"rdr\":%d,"
-    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,"
+    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,\"wsDrv\":%d,\"wsDrvS\":%d,"
     "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu,"
     "\"sx\":%d,\"sxa\":%d,\"sxp\":%u,\"sxc\":%u,\"alc\":%d,"
-    "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"brm\":%d,\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
+    "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"brm\":%d,\"bmis\":%d,\"boff\":%d,\"bwarn\":%d,\"bst\":\"%u,%u,%u\",\"bdet\":\"%d,%d,%d\",\"brec\":\"%u,%u,%u\",\"btec\":\"%u,%u,%u\",\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
     FW_VERSION, vehicleProfileName(activeVehicleProfile), vehicleProfileTopologyName(activeVehicleTopology),
     socX10 / 10.0, socOk ? 1 : 0, rngX10 / 10.0, rngOk ? 1 : 0, gStr, fresh(gearMs, 5000UL) ? 1 : 0,
     amb / 10.0, ambOk ? 1 : 0, tAvg / 10.0, tpOk ? 1 : 0,
@@ -7789,10 +7926,14 @@ static String p4BleUiJson() {
     WiFi.softAPIP().toString().c_str(), staIpStr.c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
     (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, tqValid ? 1 : 0, (unsigned)nagHomeCtx.handsOnState,
     alcValid ? 1 : 0, (unsigned)alcState, rdValid ? 1 : 0, rdHighway ? 1 : 0, rdNav ? 1 : 0, rdRamp ? 1 : 0,
-    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0,
+    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0, uWifiDriveAutoOff ? 1 : 0, uWifiDriveSuspended ? 1 : 0,
     r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age,
     s3xyBt ? 1 : 0, s3xyAuto ? 1 : 0, (unsigned)s3xyPaired, (unsigned)s3xyConn, (int)alcOn,
-    busOnline[0], busOnline[1], busOnline[2], busReadyMask,
+    busOnline[0], busOnline[1], busOnline[2], busReadyMask, busMismatchMask, busOffMask, busWarnMask,
+    (unsigned)p4CanSelfTest[0], (unsigned)p4CanSelfTest[1], (unsigned)p4CanSelfTest[2],
+    busDet[0], busDet[1], busDet[2],
+    (unsigned)p4CanRec[0], (unsigned)p4CanRec[1], (unsigned)p4CanRec[2],
+    (unsigned)p4CanTec[0], (unsigned)p4CanTec[1], (unsigned)p4CanTec[2],
     (unsigned long)busAge[0], (unsigned long)busAge[1], (unsigned long)busAge[2]);
   return String(buf);
 }
@@ -8246,6 +8387,7 @@ static void webTask(void *arg) {
   server.on("/api/system/reboot", HTTP_POST, httpRebootP4Can);
   server.on("/api/system/can-gpio", HTTP_GET, httpCanGpioStatus);
   server.on("/api/system/can-gpio", HTTP_POST, httpCanGpioSet);
+  server.on("/api/system/can-selftest", HTTP_POST, httpCanSelfTest);
   server.on("/api/wifi/status", HTTP_GET, httpWifiStatus);
   server.on("/api/wifi/apply", HTTP_POST, httpWifiApply);
   server.on("/api/wifi/radio", HTTP_GET, httpWifiRadio);

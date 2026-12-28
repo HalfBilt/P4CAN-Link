@@ -30,6 +30,8 @@ struct LightingRuntime {
   bool brakeSeen[2]={}; uint32_t brakeMs[2]={};
   uint8_t prevPush=0, prevPull=0, beam5=0, beamD4=0, beam6=3;
   uint32_t carPushMs=0, beam5Ms=0, beam6Ms=0;
+  uint32_t pullHoldStartMs=0;
+  bool pullHoldTriggered=false, pullHoldOwned=false;
   bool dynSent=false, horn3e9Sent=false;
   bool strobeReleaseNeeded=false, lastStrobePullSent=false;
   bool lastHornPullSent=false, ap1ReleaseNeeded=false;
@@ -252,15 +254,34 @@ static void lightingObserve(uint8_t bus,uint32_t id,uint8_t dlc,const uint8_t *d
           lightingAp1RunStepPure(s.run,lightingPermission&&ap&&activeTurnSignalVariant==TURN_SIGNAL_STALK,dir==2u&&s.prevPush!=2u,quiet,ms);
           s.prevPush=dir;if(dir==2u&&quiet)s.carPushMs=ms;
           if(P4_LIGHTING_BODY_TX_SUPPORTED()&&lightingStrobeGesture&&activeTurnSignalVariant==TURN_SIGNAL_STALK&&(quiet||s.hs2.armed)){
-            const bool pullEdge=(dir==LIGHTING_249_HIGH_BEAM_PULL&&s.prevPull!=LIGHTING_249_HIGH_BEAM_PULL);
+            const bool isPull=(dir==LIGHTING_249_HIGH_BEAM_PULL);
+            const bool pullEdge=(isPull&&s.prevPull!=LIGHTING_249_HIGH_BEAM_PULL);
+            // 借鉴 ESP32-P4-3Can：左拨杆长拉 >=1000ms 直接启停远光爆闪（松手保持，再拉即停，10s 安全上限）
+            if(isPull){
+              if(s.pullHoldStartMs==0u)s.pullHoldStartMs=ms?ms:1u;
+              if(!s.hs2.armed&&!s.pullHoldTriggered&&(uint32_t)(ms-s.pullHoldStartMs)>=1000u){
+                s.pullHoldTriggered=true;
+                s.pullHoldOwned=true;
+                lightingHs2ArmAtPure(s.hs2,ms);
+                s.strobeReleaseNeeded=false;
+              }
+            }else{
+              s.pullHoldStartMs=0u;
+              s.pullHoldTriggered=false;
+            }
             const int8_t act=lightingHsGestureFeedPure(s.hsGesture,ms,pullEdge,s.hs2.armed,s.hs2.armedAtMs,lightingStrobePulls);
-            if(act==LIGHTING_HS_ACTION_ARM){
+            if(act==LIGHTING_HS_ACTION_ARM&&!s.hs2.armed){
+              s.pullHoldOwned=false;
               lightingHs2ArmAtPure(s.hs2,ms);
               s.strobeReleaseNeeded=false;
             }else if(act==LIGHTING_HS_ACTION_DISARM){
               if(s.hs2.pull)s.strobeReleaseNeeded=true;
+              s.pullHoldOwned=false;
               lightingHs2DisarmPure(s.hs2);
             }
+          }else{
+            s.pullHoldStartMs=0u;
+            s.pullHoldTriggered=false;
           }
           s.prevPull=dir;
         }
@@ -329,8 +350,10 @@ static void lightingService(){
     const bool stalkIdle=((s.stalk.data[1]>>4)&3u)==0u;
     const bool stalkReady=stalkFresh&&stalkIdle;
     const bool stalkReadyAp1=stalkFresh&&(stalkIdle||s.train.left>0u);
-    if(s.hs2.armed&&lightingHs2ExpiredPure(s.hs2,now,lightingStrobeMaxSec)){
+    const uint16_t effMaxSec=(s.pullHoldOwned&&lightingStrobeMaxSec==0u)?10u:lightingStrobeMaxSec;
+    if(s.hs2.armed&&lightingHs2ExpiredPure(s.hs2,now,effMaxSec)){
       if(s.hs2.pull)s.strobeReleaseNeeded=true;
+      s.pullHoldOwned=false;
       lightingHs2DisarmPure(s.hs2);
     }
     const bool strobeActive=s.hs2.armed&&isStalkCar;

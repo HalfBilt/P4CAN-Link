@@ -2,8 +2,8 @@
 // Waveshare ESP32-P4-WIFI6, P4 revision 1.X->3.2, C6/C5 ESP-Hosted over SDIO.
 #define CAN_BODY_TX 20
 #define CAN_BODY_RX 21
-#define CAN_CHASSIS_TX 50
-#define CAN_CHASSIS_RX 49
+#define CAN_CHASSIS_TX 22
+#define CAN_CHASSIS_RX 23
 #define CAN_PARTY_TX 26
 #define CAN_PARTY_RX 27
 #define HOSTED_CLK 18

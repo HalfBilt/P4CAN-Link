@@ -61,8 +61,8 @@ def main():
         f'static let builtinUiVersion = {BUILD}', 1)
 
     ui = 'apps/app_ui.html'
-    sub(ui, r'P4CAN Link App UI v[\d.]+ 稳定版（2022 款 Model Y 专版）',
-        f'P4CAN Link App UI v{VER} 稳定版（2022 款 Model Y 专版）', 1)
+    sub(ui, r'P4CAN Link App UI v[\d.]+（多车型通用版）',
+        f'P4CAN Link App UI v{VER}（多车型通用版）', 1)
     sub(ui, r"(appVersion \|\| ')[0-9.]+(')", lambda m: m.group(1) + VER + m.group(2), 4)
     sub(ui, r'S\.native\.uiVersion \|\| \d+', f'S.native.uiVersion || {BUILD}', 1)
     sub(ui, r'st\.uiVersion \|\| \d+', f'st.uiVersion || {BUILD}', 1)

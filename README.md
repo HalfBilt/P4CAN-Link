@@ -4,7 +4,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 固件 `v3.3.4-Link` / App `3.3.4`（原生壳 Shell `24` / 内置界面 `30340`），变更记录见 [CHANGELOG.md](CHANGELOG.md) |
+| 当前版本 | 固件 `v3.3.6-Link` / App `3.3.6`（原生壳 Shell `24` / Apple HIG 界面重构），变更记录见 [CHANGELOG.md](CHANGELOG.md) |
 | 支持车型 | Model 3 Legacy、Model 3 Highland、Model Y Legacy（HW3 / HW4）、Model Y Juniper、Model Y L（详见下方兼容表） |
 | 硬件平台 | Waveshare ESP32-P4-WIFI6（ESP32-P4 + ESP32-C6，ESP-Hosted over SDIO，32 MB Flash，32 MB PSRAM，v3.2） |
 | 通信方式 | Wi-Fi 直连 / STA 上游中继优先，离线自动切 BLE GATT 隧道；抓包支持 16 MB PSRAM 与 `.p4cb` 二进制流式导出 |
@@ -50,7 +50,7 @@
 
 ## 车型与总线拓扑兼容说明
 
-固件内置五套可切换车型 Profile（`vehicle_profile.h`），并支持在网页后台在线修改三路 CAN 的 GPIO 映射（`pin_config.h`）。使用前只需配齐对应车型的三路 CAN 转接线束，并在 App 或网页端选择匹配的车型配置即可：
+固件内置五套可切换车型 Profile（`vehicle_profile.h`），并支持在 **App「首页车型标题 / 设备 → 车型与线束架构」** 一键切换车型及在 **「设备 → 三路总线、硬件自检与 GPIO 引脚」** 中实时查看三路总线通信、执行 80 µs 收发器硬件自检与在线修改三路 CAN GPIO 映射（`pin_config.h`，行车挡锁止保护）。使用前只需配齐对应车型的三路 CAN 转接线束并匹配车型配置即可：
 
 | 车型与年款 | 固件 Profile | 总线拓扑 | 适配说明与注意事项 |
 | --- | --- | --- | --- |
@@ -89,15 +89,26 @@
   - **分座位安全带提醒抑制**：五座独立勾选，仅按需回显改写原车安全带状态位，不篡改占位信号，与双闪脉冲冲突时主动让行。
   - **空调自动干燥**：单程累计制冷 ≥2 min 后，离车关门静置 30 s 自动吹干蒸发箱（每趟最多 1 次，间隔 ≥30 min，SOC <20% 自动跳过，吹风时长 1–15 min、风量 1–7 档可调，支持 P 挡手动启停）。
 
-### 2. 智驾辅助与 TLSSC 免重启
+### 2. 智驾辅助与 0x331 防重启（四大独立分区）
 
-- **AP 防打盹（NAG 抑制）**：支持 `A 标准 / B 轻柔 / C 响应 / H 接管` 四档策略，可选方向盘扭矩注入或 TSL9 信号（`Body 0x39B` / `Chassis 0x399`），支持右滚轮辅助与零速暂停；自动变道期间及完成后 1.5 s 自动让行（`skipLaneChange`）。
-- **智驾状态监控**：实时解析当前路段、变道状态（`0x238` / `0x399`）与方向盘扭矩（`0x370`）。
-- **连续 AP**：变道完成后自动续接 AP（实体拨杆车型走拨杆双击，焕新版走滚轮单击/双击）。
-- **NOA 自动打灯**：触发延迟、稳定窗口、取消暂停时长与发包模式均可独立调整。
-- **SmartShift 自动换挡**（`automatic_shift/`）：内置平顺预设，带刹车、安全带、车速与车门多条件互锁。
-- **TLSSC 免重启**（`tlssc_norestart.h`）：冷上电优先拉起三路 CAN 与最高优先级 `0x331` 任务（`<120 ms` 抢占总线），90 s 阶梯护航 + 驻车未补丁期 20 Hz 护航；12V 常电休眠期自动防误拉起。
-- **无限距离召唤**（`summon_range_unlock.h`）：
+App「智驾」页按协议与功能职责拆分为 **日常智驾 / 防重启 / 红绿灯与召唤 / 进阶域控** 四个独立分区，彻底消除选项混杂：
+
+- **日常智驾**：
+  - **AP 防打盹（NAG 抑制）**：支持 `A 标准 / B 轻柔 / C 响应 / H 接管` 四档策略，可选方向盘扭矩注入或 TSL9 信号（`Body 0x39B` / `Chassis 0x399`），支持右滚轮辅助、零速暂停与变道期间自动让行（`skipLaneChange`）。
+  - **连续 AP**：变道完成后自动续接 AP（实体拨杆车型走拨杆双击，焕新版走滚轮单击/双击）。
+  - **NOA 自动打灯**：触发延迟、稳定窗口、取消暂停时长与发包模式均可独立调整。
+  - **SmartShift 自动换挡**（`automatic_shift/`）：内置平顺预设，带刹车、安全带、车速与车门多条件互锁。
+- **0x331 防重启护航（`tlssc_norestart.h`）**：
+  - 提供 **4 选 1 互斥冷启动/唤醒抢发策略**（NVS `bstMode` 持久化，默认 `0`）：
+    - `关闭（仅原车0x331跟发）`：零盲发，收到原厂 `0x331` 即时回显 + `+200ms × 3` 补强。
+    - `收到首帧抢发1次`：上电或休眠唤醒后收到 CHASSIS 首帧时抢发 1 次 NVS 缓存帧，随即收窗交回跟发。
+    - `收到首帧抢发持续3秒`：收到 CHASSIS 首帧后 50 Hz 持续抢发 3 秒，一旦收到原车 `0x331` 立即停止并切回跟发。
+    - `开机立即抢发持续3秒`：CHASSIS 驱动就绪即刻 50 Hz 抢发 3 秒（不等首帧），收到原车 `0x331` 或挂行车挡立即终止。
+  - **跟随原厂 `0x331` 即时回显 + `+200ms × 3` 事件补强**：仅在非行车挡（非 D/R/N 挡）且开启「`0x331` 增强配置恢复」时介入，支持 `0x12 EAP` / `0x1B FSD` / `low3` 补丁模式，严格保留 `byte0` 高 2 位与原车精确 `DLC`（6~8 字节）。
+  - 内置 **12 槽 25 ms 软件自发回声过滤**（防自激）、**行车挡（D/R/N）自动锁止**（杜绝行车途中车机重启）、**可选 P 挡 100 ms 周期保活**（默认关闭）及 **OTA 期间 P 挡 `0x331` 保活**。
+- **红绿灯与召唤**：
+  - **红绿灯识别启停解锁（`0x3FD` TLSSC）**：与 `0x331` 防重启完全独立，自带「高速门控」与「NOA 激活时屏蔽」安全开关。
+  - **无限距离召唤**（`summon_range_unlock.h`）：
   - 监听 CHASSIS `0x309`（车端 GPS）并覆写 `0x3DB`（手机 GPS），保留原厂松手即停机制。
   - 采用**按需回显 + 相位锁定单次加固（收到原车 `0x3DB` 后 35–75 ms 安全窗口内补发 1 次）**，并实时监测底盘 TWAI `TEC` 错误计数（`TEC ≥ 32` 立即退避 1 s），彻底避免盲发心跳与原车周期撞车导致的 CHASSIS BUS-OFF。
 - **进阶策略**：车内摄像头监测抑制（DMS `0x3FD`）、ALC / ULC 无确认变道、视觉限速解除（`0x3FD bit49`）、R79 欧规解锁（仅 HW3，含时序采集导出）。
@@ -181,16 +192,18 @@
 | 编译 FQBN | `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio` |
 | 默认热点与后台 | SSID `P4-CAN` / 密码 `12345678` / 网页地址 `http://192.168.4.1` |
 
-### 默认 GPIO 引脚（`pin_config.h`）
+### 默认 GPIO 引脚、上车前硬件自检与错接熔断（`pin_config.h` / `p4_can.h`）
 
-均可在网页后台「抓包与诊断 → CAN GPIO」在线调整并持久化至 NVS：
+三路 CAN 引脚均可在 **App「设备 → 三路总线、硬件自检与 GPIO 引脚」** 中在线查看实时通信、执行 80 µs 收发器回环自检（仅接 USB 未插车时查对地短路/开路虚焊）及修改持久化至 NVS（行车挡禁止修改）：
 
-| 通道 / 接口 | TX / 信号引脚 | RX / 辅助引脚 | 说明 |
+| 通道 / 接口 | TX / 信号引脚 | RX / 辅助引脚 | 说明与实车独占指纹 |
 | --- | --- | --- | --- |
-| **CAN 1（BODY）** | `GPIO 20` | `GPIO 21` | 车身总线（500 kbit/s） |
-| **CAN 2（CHASSIS）** | `GPIO 50` | `GPIO 49` | 底盘总线（500 kbit/s） |
-| **CAN 3（PARTY）** | `GPIO 26` | `GPIO 27` | PARTY 总线（500 kbit/s） |
-| **ESP-Hosted SDIO（C6）** | `CLK 18` / `CMD 19` | `D0–D3: 14, 15, 16, 17` / `RST 54` / `BOOT 6` | P4 ↔ C6 无线协处理器接口 |
+| **CAN 1（BODY）** | `GPIO 20` | `GPIO 21` | 车身总线（500 kbit/s，独占指纹 `0x243` / `0x343` / `0x332`） |
+| **CAN 2（CHASSIS）** | `GPIO 22` | `GPIO 23` | 底盘总线（500 kbit/s，独占指纹 `0x3FC` / `0x499`） |
+| **CAN 3（PARTY）** | `GPIO 26` | `GPIO 27` | PARTY 总线（500 kbit/s，独占指纹 `0x370` / `0x38E`） |
+| **ESP-Hosted SDIO（C6）** | `CLK 18` / `CMD 19` | `D0–D3: 14, 15, 16, 17` / `RST 54` / `BOOT 6` | P4 ↔ C6 无线协处理器接口（不可复用为 CAN） |
+
+> 上车后若检测到线束接反（如 BODY 与 CHASSIS 互换），`p4_can.h` 将自动触发零发包熔断并在 App 顶部高亮告警。
 
 ---
 
@@ -200,7 +213,7 @@
 
 - **首次 USB 线刷 / 救砖**（使用含引导与分区表的 `FULLFLASH.merged.bin`）：
   ```bash
-  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.4.merged.bin
+  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.6.merged.bin
   ```
 - **OTA 在线升级**（保留全部 NVS 配置，**仅上传 `.OTA.bin`**）：
   - **App**：`设备 → 固件升级（OTA）` → 在线拉取或选择本地 `.OTA.bin`（Wi-Fi 直连优先，离线自动切 BLE OTA）。
@@ -238,7 +251,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 编辑 `apps/app_ui.html`，同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`。
 2. 生成热更新清单 `p4-ui-update.json`（`--version` 需大于手机当前内置版本号）：
    ```bash
-   python tools/make_ui_update.py --version 30340 --min-shell 21 --log "更新说明"
+   python tools/make_ui_update.py --version 30360 --min-shell 21 --log "更新说明"
    ```
 3. 推送到仓库后 App 启动自动检测拉取（Shell 24 支持 GitHub Raw → `fastly.jsdelivr.net` → Release 多源回退），也可在 App「设备 → App 与界面热更新 → 从本地文件导入」离线生效。
 

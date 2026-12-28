@@ -1165,6 +1165,7 @@ static bool prepareCanForMaintenance() {
   nativeAReady = false;
   twaiReady = false; p4CanOnline[p4CanBusB()] = false;
   p4CanExtraFresh = false;
+  p4CanOtaKeep331Active = false;
   if (!p4CanStopAll()) return finish(false);
   invalidateCanTxStateForFullRecovery();
   __atomic_store_n(&canMaintenanceStopped, true, __ATOMIC_RELEASE);
@@ -1172,8 +1173,61 @@ static bool prepareCanForMaintenance() {
   return finish(true);
 }
 
+// 借鉴 ESP32-P4-3Can：OTA 期间在 P 挡静止且开启 0x331 恢复时，暂停 BODY/PARTY 与全部业务任务，
+// 仅保留 CHASSIS 驱动由 tlsscNrTask 轻量应答 0x331，防止刷写过程中车机重启。
+static bool prepareCanForOta() {
+  const uint32_t now = (uint32_t)millis();
+  portENTER_CRITICAL(&vtMux);
+  const bool gearFresh = (vt.gearMs != 0u && (uint32_t)(now - vt.gearMs) <= 5000u);
+  const bool spdFresh = (vt.speedMs != 0u && (uint32_t)(now - vt.speedMs) <= 5000u);
+  const bool parkedSafe = (!gearFresh || vt.gearCode == 1u) && (!spdFresh || vt.speedKmhX10 < 5);
+  portEXIT_CRITICAL(&vtMux);
+  const bool canKeep331 = parkedSafe && tlssNrRestoreActive() && tlssNrProfileSupported() &&
+                          p4CanOnline[P4_CHASSIS] && (p4CanHandles[P4_CHASSIS] != nullptr);
+  if (!canKeep331) return prepareCanForMaintenance();
+
+  __atomic_store_n(&canMaintenanceRequested, true, __ATOMIC_RELEASE);
+  if (!preheatSettingsQuiesceForMaintenance()) return false;
+  bool expected = false;
+  if (!__atomic_compare_exchange_n(&canMaintenancePreparing, &expected, true,
+                                  false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return false;
+  const auto finish = [](bool ok) {
+    __atomic_store_n(&canMaintenancePreparing, false, __ATOMIC_RELEASE);
+    return ok;
+  };
+  if (__atomic_load_n(&canMaintenanceStopped, __ATOMIC_ACQUIRE)) return finish(true);
+  __atomic_store_n(&canTxAdministrativeHold, true, __ATOMIC_RELEASE);
+  if (canTxBarrierMutex) {
+    if (xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(500)) != pdTRUE) return finish(false);
+    __atomic_store_n(&canTxAdministrativeHold, true, __ATOMIC_RELEASE);
+    xSemaphoreGive(canTxBarrierMutex);
+  }
+  uint32_t started = (uint32_t)millis();
+  while (canSupervisorHandle &&
+         !__atomic_load_n(&canMaintenanceSupervisorParked, __ATOMIC_ACQUIRE)) {
+    if ((uint32_t)((uint32_t)millis() - started) >= 2000u) return finish(false);
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  started = (uint32_t)millis();
+  while ((canTaskNativeAHandle && !canTaskNativeAQuiesced) ||
+         (canTaskTwaiHandle && !canTaskTwaiQuiesced)) {
+    if ((uint32_t)((uint32_t)millis() - started) >= 500u) return finish(false);
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  nativeAReady = false;
+  twaiReady = false;
+  p4CanExtraFresh = false;
+  if (!p4CanStopExcept(P4_CHASSIS)) return finish(false);
+  invalidateCanTxStateForFullRecovery();
+  p4CanOtaKeep331Active = true;
+  __atomic_store_n(&canMaintenanceStopped, true, __ATOMIC_RELEASE);
+  P4CAN_SERIAL_PRINTLN("[OTA] BODY/PARTY stopped; CHASSIS 0x331 keep-alive active during OTA");
+  return finish(true);
+}
+
 static void restartP4CanSafely() {
   // A failed handshake never falls through to an uncoordinated reboot.
+  p4CanOtaKeep331Active = false;
   while (!prepareCanForMaintenance()) vTaskDelay(pdMS_TO_TICKS(100));
   ESP.restart();
 }

@@ -637,9 +637,18 @@ static void p4BleOtaBegin(const String &args) {
     return;
   }
   if (p4BleTxn.active) p4BleTxnReset(false);
+  const uint32_t bleOtaNow = (uint32_t)millis();
+  portENTER_CRITICAL(&vtMux);
+  const bool drvGear = (vt.gearMs != 0u && (uint32_t)(bleOtaNow - vt.gearMs) <= 5000u && (vt.gearCode >= 2u && vt.gearCode <= 4u));
+  const bool drvSpd = (vt.speedMs != 0u && (uint32_t)(bleOtaNow - vt.speedMs) <= 5000u && vt.speedKmhX10 >= 5);
+  portEXIT_CRITICAL(&vtMux);
+  if (drvGear || drvSpd) {
+    p4BleNotifyLine("err ota driving\n");
+    return;
+  }
   bool maintOk = false;
   for (int attempt = 0; attempt < 3 && !maintOk; attempt++) {
-    maintOk = prepareCanForMaintenance();
+    maintOk = prepareCanForOta();
     if (!maintOk) vTaskDelay(pdMS_TO_TICKS(80));
   }
   if (!maintOk) {

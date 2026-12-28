@@ -55,6 +55,76 @@ static volatile uint32_t p4CanTxQueued[P4_CAN_COUNT] = {}, p4CanRxQueued[P4_CAN_
 static volatile uint32_t p4CanBusErrors[P4_CAN_COUNT] = {}, p4CanArbLost[P4_CAN_COUNT] = {};
 static volatile uint32_t p4CanDriverTxFailed[P4_CAN_COUNT] = {}, p4CanStatusMs[P4_CAN_COUNT] = {};
 static volatile uint32_t p4CanRecoveries[P4_CAN_COUNT] = {}, p4CanRecoveryFailures[P4_CAN_COUNT] = {};
+// 借鉴 ESP32-P4-3Can：三路独占 ID 错接检测、上车前 80us 回环自检、位掩码白名单拦截计数
+static volatile uint8_t  p4CanDetectedRole[P4_CAN_COUNT] = {0xFFu, 0xFFu, 0xFFu};
+static volatile uint8_t  p4CanMismatchHits[P4_CAN_COUNT] = {};
+static volatile uint8_t  p4CanSelfTest[P4_CAN_COUNT] = {}; // 0=未测, 1=通过, 2=短路到地, 3=开路/收发器异常
+static volatile uint32_t p4CanMaskBlocked = 0;
+static volatile bool     p4CanOtaKeep331Active = false;
+
+static inline void p4CanDriveTxRecessive() {
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    if (p4CanTxPins[bus] >= 0 && p4CanTxPins[bus] < (int)P4_CAN_GPIO_COUNT) {
+      pinMode(p4CanTxPins[bus], OUTPUT);
+      digitalWrite(p4CanTxPins[bus], HIGH);
+    }
+  }
+}
+static inline void p4CanResetMismatchState() {
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    p4CanDetectedRole[bus] = 0xFFu;
+    p4CanMismatchHits[bus] = 0u;
+  }
+}
+static inline uint8_t p4CanExpectedBusForExclusiveId(uint32_t id) {
+  // 返回物理总线索引（自动适配 YL CAN1/CAN2 交叉拓扑）
+  // 经 2022 Model Y 三路实车抓包复核：0x331(B/C 同号不同DLC)、0x3FD(A/B)、0x145(B/C)、0x257(A/B/C) 均跨总线出现，不可作为独占指纹
+  if (id == 0x243u || id == 0x343u || id == 0x332u) return activeProfileIsYl() ? P4_CHASSIS : P4_BODY;
+  if (id == 0x3FCu || id == 0x499u) return activeProfileIsYl() ? P4_BODY : P4_CHASSIS;
+  if (id == 0x370u || id == 0x38Eu) return P4_PARTY;
+  return 0xFFu;
+}
+static inline void p4CanObserveRoleFingerprint(uint8_t bus, uint32_t id) {
+  if (bus >= P4_CAN_COUNT) return;
+  const uint8_t expBus = p4CanExpectedBusForExclusiveId(id);
+  if (expBus == 0xFFu) return;
+  if (expBus == bus) {
+    p4CanMismatchHits[bus] = 0u;
+    p4CanDetectedRole[bus] = bus;
+  } else {
+    if (p4CanMismatchHits[bus] < 10u) p4CanMismatchHits[bus]++;
+    if (p4CanMismatchHits[bus] >= 3u) p4CanDetectedRole[bus] = expBus;
+  }
+}
+static inline bool p4CanHasRoleMismatch(uint8_t bus) {
+  if (bus >= P4_CAN_COUNT) return false;
+  const uint8_t det = p4CanDetectedRole[bus];
+  return det < P4_CAN_COUNT && det != bus;
+}
+static inline bool p4CanAnyRoleMismatch() {
+  return p4CanHasRoleMismatch(0) || p4CanHasRoleMismatch(1) || p4CanHasRoleMismatch(2);
+}
+// 统一高频车身控制帧位掩码白名单校验（防止误写未授权控制位）
+static inline bool p4CanMaskAllowedBodyCtrl(uint32_t id, const uint8_t *stock, uint8_t *out, uint8_t dlc) {
+  if (!stock || !out || dlc < 8u) return true;
+  static const uint8_t mask294[8] = {0x00, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  // 0x273: 覆盖座椅加热/后视镜折叠/后雾灯/前备箱/尾门/手套箱/门锁等所有已实现合法位
+  static const uint8_t mask273[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  static const uint8_t mask3B3[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  const uint8_t *mask = nullptr;
+  if (id == 0x294u) mask = mask294;
+  else if (id == 0x273u) mask = mask273;
+  else if (id == 0x3B3u) mask = mask3B3;
+  if (!mask) return true;
+  for (uint8_t i = 0; i < 8u; ++i) {
+    if (((out[i] ^ stock[i]) & ~mask[i]) != 0u) {
+      __atomic_add_fetch(&p4CanMaskBlocked, 1U, __ATOMIC_RELAXED);
+      out[i] = (uint8_t)((stock[i] & ~mask[i]) | (out[i] & mask[i]));
+      return false;
+    }
+  }
+  return true;
+}
 
 // A/B identify existing feature routes, not connectors. YL user names:
 // A=PARTY, B=VEHICLE(original VH), extra=BODY; internal enums are retained. Other models: A=Body, B=Chassis, extra=Party.
@@ -162,7 +232,9 @@ static bool p4CanUninstall(uint8_t bus) {
   if (twai_driver_uninstall_v2(p4CanHandles[bus]) != ESP_OK) return false;
   p4CanHandles[bus] = nullptr;
   p4CanState[bus] = TWAI_STATE_STOPPED;
-  pinMode(p4CanTxPins[bus], INPUT);
+  // 卸载驱动后主动将 TX 拉高（隐性态），防止悬空被干扰拉低而拖死原车 CAN 总线
+  pinMode(p4CanTxPins[bus], OUTPUT);
+  digitalWrite(p4CanTxPins[bus], HIGH);
   pinMode(p4CanRxPins[bus], INPUT);
   return true;
 }
@@ -185,6 +257,77 @@ static bool p4CanStopAll() {
     ok = stopped && ok;
   }
   return ok;
+}
+static bool p4CanStopExcept(uint8_t keepBus) {
+  bool ok = true;
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    if (bus == keepBus) continue;
+    const bool stopped = p4CanUninstall(bus);
+    ok = stopped && ok;
+  }
+  return ok;
+}
+// 上车前 80us 硬件回环/短路自检：仅当三路均未收到车端帧（台架 USB 供电）时允许执行
+static bool p4CanRunBenchSelfTest(String &errOut) {
+  if (!p4CanGpioValid) {
+    errOut = "CAN 引脚配置无效，无法自检";
+    return false;
+  }
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    if (__atomic_load_n(&p4CanRxCount[bus], __ATOMIC_RELAXED) > 0u) {
+      errOut = "检测到车端总线已有报文，请先断开车辆插头再执行上车前自检";
+      return false;
+    }
+  }
+  bool wasInstalled[P4_CAN_COUNT] = {};
+  bool wasPassive[P4_CAN_COUNT] = {};
+  bool uninstalled[P4_CAN_COUNT] = {};
+  bool uninstallOk = true;
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    wasInstalled[bus] = (p4CanHandles[bus] != nullptr);
+    wasPassive[bus] = p4CanPassive[bus];
+    if (wasInstalled[bus]) {
+      if (!p4CanUninstall(bus)) {
+        errOut = "暂停 CAN 驱动失败，请稍后重试";
+        uninstallOk = false;
+        break;
+      }
+      uninstalled[bus] = true;
+    }
+  }
+  if (uninstallOk) {
+    for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+      const int tx = p4CanTxPins[bus], rx = p4CanRxPins[bus];
+      uint8_t res = 3u;
+      if (tx >= 0 && rx >= 0) {
+        pinMode(rx, INPUT);
+        pinMode(tx, OUTPUT);
+        digitalWrite(tx, HIGH);
+        delayMicroseconds(100);
+        const int hiVal = digitalRead(rx);
+        if (hiVal == LOW) {
+          res = 2u; // 短路到地或总线被拉死
+        } else {
+          digitalWrite(tx, LOW);
+          delayMicroseconds(80);
+          const int loVal = digitalRead(rx);
+          digitalWrite(tx, HIGH);
+          res = (loVal == LOW) ? 1u : 3u; // 1=通过, 3=开路/CANH-CANL短路/收发器异常
+        }
+        delayMicroseconds(100);
+      }
+      p4CanSelfTest[bus] = res;
+    }
+  }
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    if (uninstalled[bus]) {
+      (void)p4CanInstall(bus, wasPassive[bus], 32);
+    } else if (!wasInstalled[bus]) {
+      pinMode(p4CanTxPins[bus], OUTPUT);
+      digitalWrite(p4CanTxPins[bus], HIGH);
+    }
+  }
+  return uninstallOk;
 }
 static void p4CanObserveRx(uint8_t bus) {
   __atomic_add_fetch(&p4CanRxCount[bus], 1U, __ATOMIC_RELAXED);
@@ -222,6 +365,9 @@ static esp_err_t p4CanReceiveRaw(uint8_t bus, twai_message_t *out, TickType_t wa
       p4CanMux1Origin[bus] = {};
       (void)p4_twai_rx_metadata_v2(p4CanHandles[bus], &p4CanMux1Origin[bus]);
     }
+    if (!out->extd && !out->rtr) {
+      p4CanObserveRoleFingerprint(bus, out->identifier);
+    }
     P4_CAN_DIAG_RX(bus);
     p4CanObserveRx(bus);
     P4_R79_TIMING_RX(bus, *out);
@@ -247,7 +393,7 @@ static esp_err_t p4CanSendFrame(const CanFrame *in, uint8_t source = 0u) {
   (void)source;
   if (!in || in->can_dlc > 8 || (in->can_id & 0x20000000UL)) return ESP_ERR_INVALID_ARG;
   const uint8_t bus = in->bus == 0xff ? p4CanBusA() : in->bus;
-  if (bus >= P4_CAN_COUNT || !p4CanHandles[bus] || !p4CanAllRunning()) {
+  if (bus >= P4_CAN_COUNT || !p4CanHandles[bus] || !p4CanAllRunning() || p4CanAnyRoleMismatch()) {
     if (in->can_id == 0x3FDu && in->can_dlc == 8u) {
       twai_message_t rejected = {};
       rejected.identifier = in->can_id;
@@ -290,9 +436,9 @@ static esp_err_t p4CanSendB(const twai_message_t *f, TickType_t wait = 0, uint8_
   // YL R79 depends on VEHICLE transport and PARTY state, not additional BODY.
   // Only the explicit guarded priority route gets this exception. Ordinary
   // features retain their existing all-controller admission requirements.
-  const bool ready = priority && activeProfileIsYl()
+  const bool ready = (priority && activeProfileIsYl()
       ? p4CanOnline[p4CanBusA()] && p4CanOnline[bus] && p4CanHandles[bus]
-      : p4CanAllRunning();
+      : p4CanAllRunning()) && !p4CanAnyRoleMismatch();
   if (!ready) {
     P4_R79_TIMING_GATE_REASON(bus, f, wait, ESP_ERR_INVALID_STATE, p4_r79_timing::ALL_CONTROLLERS_NOT_READY);
     P4_CAN_DIAG_TX(bus, f, ESP_ERR_INVALID_STATE, false, source);

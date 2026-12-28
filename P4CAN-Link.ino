@@ -88,7 +88,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.3.4-Link"
+#define FW_VERSION "v3.3.6-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -253,6 +253,8 @@ void setup() {
   // OTA can still be recovered from either the web page or the phone App.
   // CAN controllers, CAN tasks and the recovery supervisor are not initialized.
   if (vehicleProfileSetupMode || vehicleProfileNvsError) {
+    // 借鉴 ESP32-P4-3Can：未确认车型前将 CAN TX 拉高为隐性电平，避免浮空拉低车端总线
+    p4CanDriveTxRecessive();
     Serial.printf("[P4CAN] BOOT SAFE SETUP MODE profile=%u nvsError=%s migrationNotice=%s\n",
                   (unsigned)activeVehicleProfile, vehicleProfileNvsError ? "YES" : "NO",
                   vehicleProfileMigrationNotice ? "YES" : "NO");
@@ -281,6 +283,7 @@ void setup() {
   //    立刻初始化三路 CAN、启动 CAN 收发任务与 tlsscNrTask (prio 4)，把其余 20+ 项 NVS 配置
   //    后移至 CAN 上线之后，将冷上电到首帧 0x331 抢占总线的时间压缩到极限。
   if (!p4CanGpioValid) {
+    p4CanDriveTxRecessive();
     Serial.printf("[P4-CAN] %s; WiFi/dashboard recovery only\n", p4CanGpioLastError);
     (void)p4NetworkPrepare();
     wifiApBootStart();

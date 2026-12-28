@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.3.4-Link`, apps `3.3.4` (Shell 24), built-in UI `v30340`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.3.6-Link`, apps `3.3.6` (Shell 24), built-in UI `v30360`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,13 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.3.6 highlights
+
+- **0x331 no-restart engine: 4-way boot/wake burst policy (`tlssc_norestart.h`)**: NVS `bstMode` selects off (echo-only) / burst 1 frame on first CHASSIS frame / 50 Hz for 3 s after first frame / 50 Hz for 3 s immediately at boot; event-driven stock echo + `+200ms × 3` reinforce, 12-slot 25 ms software echo filter, D/R/N driving-gear lockout, optional P-gear 100 ms keep-alive, and P-gear keep-alive during OTA.
+- **CAN harness protection & bench self-test (`p4_can.h`, `pin_config.h`, `web_api.h`)**: CHASSIS default pins moved to GPIO 22/23, exclusive-ID bus mismatch detection with zero-TX fuse and App banner, 80 µs loopback/short self-test on bench power, TX driven recessive before CAN init/on driver stop, bitmask whitelist guard for body control frames, OTA pauses BODY/PARTY while CHASSIS answers `0x331`.
+- **Thermal & driving safeguards (`ultra_wifi_sleep.h`, `lighting/lighting_runtime.h`, `p4_ble_bridge.h`, `vehicle_telemetry.h`, `service_settings.h`)**: Wi-Fi auto-off after 3 s in D/R (restores 2 s after parked), left-stalk long-pull >=1000 ms toggles high-beam strobe (10 s cap), BLE OTA blocked while driving, chip temperature telemetry (`0x353` / `0x5E9` / `0x3FC` / `0x499`), `0x339` service mode Park-only.
+- **Apple HIG App UI refactor (`apps/app_ui.html`)**: light/dark system palette, header pills with BLE/bus status, Driving tab split into Daily / No-Restart / TLSSC & Summon / Advanced sections, model switcher, three-bus status + hardware self-test + GPIO editor.
 
 ## v3.3.4 highlights
 
@@ -125,20 +132,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.4.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.4.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.6.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.6.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.3.4` (versionCode 30340), iOS `3.3.4` (build 30340), Shell `24`, built-in UI `30340`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.3.6` (versionCode 30360), iOS `3.3.6` (build 30360), Shell `24`, built-in UI `30360`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30340 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30360 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

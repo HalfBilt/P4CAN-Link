@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.4",
-  "fwVersion": "v3.3.4-Link",
-  "notes": "3.3.4 正式版：自动泊车引擎对齐 Tesla-P4CAN-Ultra、召唤 10 Hz 常开直发、ChinaRestore 4 模式与诊断日志、TLSSC 双回显与休眠防误唤醒。",
+  "version": "v3.3.6",
+  "fwVersion": "v3.3.6-Link",
+  "notes": "3.3.6 正式版：0x331 防重启四选一抢发策略与行车挡锁止、CAN 线束错接熔断与 80 us 台架自检、行车自动关 Wi-Fi 降温、远光长拉爆闪、芯片温度遥测与 Apple HIG 界面重构。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.4.bin",
-      "size": 1735824,
-      "sha256": "ccd8f51c21dc89e5cfeae00461059448bb0efe378d8ad6e83a214bfc1ab2806c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.4.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.6.bin",
+      "size": 1746736,
+      "sha256": "7efb4374002e22bc07f687bb7f1082a073646681b5cfe467deb7ccd23829c188",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.6.bin"
     }
   ]
 }

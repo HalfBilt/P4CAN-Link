@@ -104,11 +104,13 @@ static struct {
   uint32_t chargeMs = 0;
   // 胎压 0x219: 0=FL 1=FR 2=RL 3=RR
   VtTire tires[4];
-  // 芯片温度 (0x353 车机 CPU byte7 int8+40, 0x3FC AP 电脑 byte0-128)
+  // 芯片温度 (0x353 车机 CPU byte7 / PCB byte6 int8+40; 智驾 SoC 0x5E9 m171 > 0x3FC > 0x499 回退链)
   int16_t mcuCpuCx10 = 0;
+  int16_t mcuPcbCx10 = 0;
   uint32_t mcuCpuMs = 0;
   int16_t apBoardCx10 = 0;
   uint32_t apBoardMs = 0;
+  uint16_t apTempSource = 0;
   // 0x33A 附加：额定能耗 Wh/km*10、理想续航 km*10、uSOE %
   uint16_t ratedWhKmX10 = 0;
   uint16_t idealRangeKmX10 = 0;
@@ -581,21 +583,55 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x353u: { // UI_status (BODY) 车机 CPU 温度 byte7 int8 + 40
-      if (bus != P4_BODY || dlc < 8) return;
-      const int16_t c10 = (int16_t)(((int16_t)(int8_t)d[7]) + 40) * 10;
-      if (c10 < -200 || c10 > 1200) return;
+    case 0x353u: { // UI_status (BODY/CHASSIS) 车机 CPU(byte7) & PCB(byte6) 温度 int8 + 40
+      if (bus == P4_PARTY || dlc < 8) return;
+      const int16_t cpu10 = (int16_t)(((int16_t)(int8_t)d[7]) + 40) * 10;
+      const int16_t pcb10 = (int16_t)(((int16_t)(int8_t)d[6]) + 40) * 10;
+      if (cpu10 < -300 || cpu10 > 1300) return;
       portENTER_CRITICAL(&vtMux);
-      vt.mcuCpuCx10 = c10; vt.mcuCpuMs = now;
+      vt.mcuCpuCx10 = cpu10;
+      if (pcb10 >= -300 && pcb10 <= 1300) vt.mcuPcbCx10 = pcb10;
+      vt.mcuCpuMs = now;
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x3FCu: { // APP_boardTemperatures (CHASSIS/BODY) byte0 - 128
+    case 0x5E9u: { // APP_alertLog (CHASSIS) mux 171: 智驾芯片核心温度（最高优先级）
+      if (bus != P4_CHASSIS || dlc < 6) return;
+      const uint16_t alertId = (uint16_t)(((uint16_t)d[0]) | (((uint16_t)(d[1] & 0x3Fu)) << 8));
+      if (alertId != 171u) return;
+      const int16_t tA = (int16_t)d[2] - 128;
+      const int16_t tB = (int16_t)d[3] - 128;
+      const int16_t tP = (int16_t)d[4] - 128;
+      const int16_t mx = (tA > tB ? (tA > tP ? tA : tP) : (tB > tP ? tB : tP));
+      if (mx <= -30 || mx >= 130) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.apBoardCx10 = (int16_t)(mx * 10);
+      vt.apBoardMs = now;
+      vt.apTempSource = 0x5E9u;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x3FCu: { // APP_boardTemperatures (CHASSIS/BODY) byte0 - 128（次优先级回退）
       if (bus == P4_PARTY || dlc < 1 || d[0] == 0u) return;
       const int16_t c10 = ((int16_t)d[0] - 128) * 10;
-      if (c10 < -200 || c10 > 1200) return;
+      if (c10 < -300 || c10 > 1300) return;
       portENTER_CRITICAL(&vtMux);
-      vt.apBoardCx10 = c10; vt.apBoardMs = now;
+      const bool highFresh = (vt.apTempSource == 0x5E9u && vt.apBoardMs != 0u && (uint32_t)(now - vt.apBoardMs) <= VT_TEMP_FRESH_MS);
+      if (!highFresh) {
+        vt.apBoardCx10 = c10; vt.apBoardMs = now; vt.apTempSource = 0x3FCu;
+      }
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x499u: { // APP_cameraTemperatures (CHASSIS) byte3 - 60（兜底回退）
+      if (bus != P4_CHASSIS || dlc < 5 || d[3] == 0xFFu) return;
+      const int16_t c10 = ((int16_t)d[3] - 60) * 10;
+      if (c10 < -300 || c10 > 1300) return;
+      portENTER_CRITICAL(&vtMux);
+      const bool betterFresh = ((vt.apTempSource == 0x5E9u || vt.apTempSource == 0x3FCu) && vt.apBoardMs != 0u && (uint32_t)(now - vt.apBoardMs) <= VT_TEMP_FRESH_MS);
+      if (!betterFresh) {
+        vt.apBoardCx10 = c10; vt.apBoardMs = now; vt.apTempSource = 0x499u;
+      }
       portEXIT_CRITICAL(&vtMux);
       break;
     }
@@ -700,8 +736,10 @@ static String vehicleTelemetryJson() {
   const bool doorSeen = (vt.doorLeftMs != 0u || vt.doorRightMs != 0u);
   const bool cpuOk = fresh(vt.mcuCpuMs, VT_TEMP_FRESH_MS);
   const int16_t cpuC = vt.mcuCpuCx10;
+  const int16_t pcbC = vt.mcuPcbCx10;
   const bool apOk = fresh(vt.apBoardMs, VT_TEMP_FRESH_MS);
   const int16_t apC = vt.apBoardCx10;
+  const uint16_t apSrc = apOk ? vt.apTempSource : 0u;
   const bool rngExOk = fresh(vt.rangeExtraMs, 15000UL);
   const uint16_t ratedX10 = vt.ratedWhKmX10, idealX10 = vt.idealRangeKmX10;
   const uint8_t usoe = vt.usoePct;
@@ -853,8 +891,11 @@ static String vehicleTelemetryJson() {
 
   jw.boolean("mcuTempSeen", cpuOk);
   jw.fixed("mcuTempC", cpuC, 1);
+  jw.boolean("mcuPcbSeen", cpuOk);
+  jw.fixed("mcuPcbTempC", pcbC, 1);
   jw.boolean("apTempSeen", apOk);
   jw.fixed("apTempC", apC, 1);
+  jw.u32("apTempSource", apSrc);
   jw.boolean("accelRunning", accelRun);
   jw.u32("accelElapsedMs", accelEl);
   jw.u32("accel060Ms", accel60);
