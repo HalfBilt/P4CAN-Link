@@ -84,11 +84,11 @@
 #include "text_format_arduino.h"
 #include "json_writer_arduino.h"
 
-// 2022 款 Model Y (Legacy) 精简防重启专版：禁用无硬件按摩、国家/地图覆写、欧标 ISA 与阻断 AP 的 FSD 可视化
+// 全车型通用版：保留国家/地图覆写、ISA、FSD 设置、完整座椅控制与首次车型选择流程
 #ifndef P4_MY22_LEAN
-#define P4_MY22_LEAN 1
+#define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.3.2-Link"
+#define FW_VERSION "v3.3.3-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -446,16 +446,21 @@ void loop() {
   p4UpLoop();
 
   // webTask / ESP-Hosted C6 SDIO 死锁自愈看门狗：
-  // 若热点已启动且非 OTA 刷机期间，Core 0 的 webBeat 连续 25 秒无任何推进，
-  // 说明 WebServer 或 C6 SDIO 传输层已彻底卡死，自动安全重启恢复（无需手动断电）。
+  // 放宽至 90 秒，且仅在 P 档静止（或桌面未接车）、非 OTA、非泊车辅助期间才允许整板自愈，绝不中断行车/泊车 CAN。
   static uint32_t lastSeenWebBeat = 0;
-  static uint8_t webBeatStallSec = 0;
-  if (p4NetworkApStarted && !otaInProgress) {
+  static uint16_t webBeatStallSec = 0;
+  portENTER_CRITICAL(&vtMux);
+  const bool wdgGearFresh = (vt.gearMs != 0u && (uint32_t)(now - vt.gearMs) <= 5000u);
+  const bool wdgSpeedFresh = (vt.speedMs != 0u && (uint32_t)(now - vt.speedMs) <= 5000u);
+  const bool wdgParkedSafe = (!wdgGearFresh || vt.gearCode == 1u) &&
+                             (!wdgSpeedFresh || vt.speedKmhX10 <= 5);
+  portEXIT_CRITICAL(&vtMux);
+  if (p4NetworkApStarted && !otaInProgress && wdgParkedSafe && !autoparkIsActive()) {
     const uint32_t curBeat = webBeat;
     if (curBeat == lastSeenWebBeat) {
-      if (++webBeatStallSec >= 25u) {
+      if (++webBeatStallSec >= 90u) {
         webBeatStallSec = 0;
-        P4CAN_SERIAL_PRINTLN("[WDG] webTask/SDIO stalled >25s; safe rebooting");
+        P4CAN_SERIAL_PRINTLN("[WDG] webTask/SDIO stalled >90s; safe rebooting");
         restartP4CanSafely();
       }
     } else {

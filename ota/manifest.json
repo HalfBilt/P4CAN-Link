@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.2",
-  "fwVersion": "v3.3.2-Link",
-  "notes": "3.3.2 正式版：修复自动泊车免安全带死锁（低速即按需覆写），抓包 CSV/BIN 导出改为 4 KB 节拍写入与 webBeat 喂狗防重启。",
+  "version": "v3.3.3",
+  "fwVersion": "v3.3.3-Link",
+  "notes": "3.3.3 正式版：TLSSC 防重启重构（按需唤醒/静默让行/最多 3 窗）、召唤 10 Hz 相位避让心跳、看门狗 90 s 且仅 P 档非泊车自愈、默认全车型通用版。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.2.bin",
-      "size": 1724032,
-      "sha256": "96076e56c7100ac1529c12a4870369804380b319de52235a22a986bea0d82812",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.2.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.3.bin",
+      "size": 1732112,
+      "sha256": "ef53ce3afa1318d52157c1c94857b1bce5679273b74f49b60064338e141e12af",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.3.bin"
     }
   ]
 }

@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## App v3.3.3（正式版 · TLSSC 防重启重构 + 召唤相位避让 + 安全看门狗） / 固件 v3.3.3-Link
+
+- **TLSSC 防重启引擎重构（`tlssc_norestart.h`）**：单次唤醒窗口改为 60 s（最多 600 帧，单次上电周期最多开 3 窗）；仅在车端 `0x331` 静默满 6 s 才补发（绝不与真帧交替）；窗口内 CHASSIS 总线安静 ≥1 s 立即停发（不拉醒休眠车）；按 CHASSIS 活跃度判定车辆清醒/休眠并记录开窗与结束原因（stock/timeout/max/disabled/bus-quiet）及 echo-already 计数。
+- **召唤 10 Hz 相位避让心跳（`summon_range_unlock.h`）**：在真实 `0x3DB` 后 5 s 新鲜窗口内以 100 ms 间隔持续覆写，同时在每个 500 ms 周期 `[455..535] ms` 区间主动静默让行，避开车端 500/1000 ms 原厂帧；TEC 退避阈值放宽至 96（Error-Passive）、失败退避 250 ms。
+- **看门狗与默认配置（`P4CAN-Link.ino` / `autopark_assist.h` / `service_settings.h`）**：Web/SDIO 看门狗由 25 s 放宽至 90 s，且仅在 P 挡静止（或台架无挡位/车速）且自动泊车未激活时才允许整板自愈；`P4_MY22_LEAN` 默认改为 0（全车型通用版，保留国家/地图覆写、ISA、FSD 设置与完整座椅控制）；中国恢复回显跳过已带 `0x1B` 的原厂帧。
+- **版本与构建**：`Compile-P4-Variants.ps1` 重编中英文固件；四份 HTML 与热更新包 `p4-ui-update.json` 对齐，App `3.3.3 / 30330 / Shell 24`（`minShell=21`），固件 `v3.3.3-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.3.2（正式版 · 泊车免安全带死锁修复 + 抓包节拍导出） / 固件 v3.3.2-Link
 
 - **自动泊车免安全带死锁修复（`autopark_assist.h`）**：实车抓包证实 `0x399` 的 `autoparkReady` 本身依赖主驾安全带已系；原逻辑等待 `dasParkingOrReady` 才覆写，导致泊车前永远无法触发免安全带。现改为低速（`<=15 km/h`）即按需覆写，车速超过 15 km/h 或关闭开关后自动执行 3 轮原厂帧恢复。

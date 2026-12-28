@@ -134,6 +134,17 @@ static inline bool apProfileSupported() {
   return !activeProfileIsYl() && activeCanBIsChassis();
 }
 
+static inline bool autoparkIsActive() {
+  portENTER_CRITICAL(&apMux);
+  const bool active = apWalkAwayArmed ||
+                      apWalkPhase == AP_PHASE_BEGIN ||
+                      apWalkPhase == AP_PHASE_PARKING ||
+                      apWasActive ||
+                      apRestorePassesLeft > 0u;
+  portEXIT_CRITICAL(&apMux);
+  return active;
+}
+
 static inline uint8_t apSumBytes(const uint8_t *d, uint8_t n) {
   uint16_t s = 0;
   for (uint8_t i = 0; i < n; ++i) s = (uint16_t)(s + d[i]);

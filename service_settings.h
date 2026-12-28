@@ -23,7 +23,9 @@ static esp_err_t serviceSettingsEnter(){
 }
 // ModelY_CH: DAS_autopilot bits0..2, DAS_autopilotBase bits3..5.
 static void chinaRestoreEcho(uint8_t bus,uint32_t id,uint8_t dlc,const uint8_t *data,uint32_t epoch,uint32_t ms){
-  if(bus!=P4_CHASSIS||id!=0x331u||dlc!=6u||!data||!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,0)!=pdTRUE)return;
+  if(bus!=P4_CHASSIS||id!=0x331u||dlc!=6u||!data)return;
+  if((data[0]&0x3Fu)==0x1Bu)return;
+  if(!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,0)!=pdTRUE)return;
   portENTER_CRITICAL(&serviceSettingsMux);const bool enabled=chinaRestoreEnabled;portEXIT_CRITICAL(&serviceSettingsMux);
   if(enabled&&!canTxAdministrativeHold&&!canUsbPassive()&&p4CanAllRunning()&&epoch!=0u&&epoch==canTxBarrierState.epoch&&(uint32_t)((uint32_t)millis()-ms)<=100u&&(bus!=p4CanBusB()||twaiNonSummonAdmissionOpen())){
     CanFrame out;out.bus=bus;out.can_id=id;out.can_dlc=dlc;memcpy(out.data,data,dlc);out.data[0]=(out.data[0]&0xC0u)|0x1Bu;
