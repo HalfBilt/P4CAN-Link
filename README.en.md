@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.3.0-Link`, apps `3.3.0` (Shell 23), built-in UI `v30300`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.3.1-Link`, apps `3.3.1` (Shell 24), built-in UI `v30310`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,12 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.3.1 highlights
+
+- **Smart capture dedup & faster binary export (`feifan_capture.h`, `web_api.h`)**: added `dedup=2` smart mode (App "changed frames only" defaults to it) that compares only `d[0..5]` for `DLC >= 7` frames, ignoring rolling counters/checksums in the last two bytes; `/api/capture/export.bin` now sends 16 KB chunks with `TCP_NODELAY` and yields every 4,096 frames.
+- **Autopark & summon hardening (`autopark_assist.h`, `summon_range_unlock.h`)**: expanded belt-free / walk-away park echo rewrite to PARTY/BODY `0x30A`, `0x40A`, `0x3A1` mux0, `0x3C2` mux0, `0x102`/`0x2E1` with learned checksum seeds and 45 ms mid-cycle reinforce; summon `0x3DB` is now phase-locked single reinforce (35-75 ms after real frame) with TWAI TEC backoff to prevent BUS_OFF.
+- **App capture export prefers the P4-CAN hotspot**: Android/iOS `downloadAndSave` probes `192.168.4.1` / `100.100.1.1` first for capture exports and falls back to the saved Wi-Fi host.
 
 ## v3.3.0 highlights
 
@@ -102,20 +108,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.0.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.0.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.1.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.1.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.3.0` (versionCode 30300), iOS `3.3.0` (build 30300), Shell `23`, built-in UI `30300`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.3.1` (versionCode 30310), iOS `3.3.1` (build 30310), Shell `24`, built-in UI `30310`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30300 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30310 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

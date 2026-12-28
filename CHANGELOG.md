@@ -1,5 +1,14 @@
 # 更新日志 / Changelog
 
+## App v3.3.1（正式版 · 智能去重 + 热点优先导出 + 泊车/召唤加固） / 固件 v3.3.1-Link
+
+- **抓包智能去重 `dedup=2`（`feifan_capture.h` / `web_api.h`）**：新增三级去重 `0=关闭 / 1=精确 8 字节 / 2=智能去重`；智能模式下对 `DLC >= 7` 的帧仅比对 `d[0..5]`，自动忽略末尾滚动计数器与校验和字节，App「仅变化帧」默认走 `dedup=2`，体积可再压缩 20–70 倍。
+- **二进制导出提速（`web_api.h`）**：`/api/capture/export.bin` 与 `export.csv` 启用 `TCP_NODELAY`，二进制直发块由 512 帧（8 KB）提升至 1,024 帧（16 KB），每 4,096 帧让出 1 tick。
+- **App 导出优先直连 P4-CAN 热点（Android / iOS 原生壳 Shell 24）**：抓包导出时先探测 `192.168.4.1` / `100.100.1.1`，不可达再回退已保存的 Wi-Fi 主机；双端仍优先走 `/api/capture/export.bin` 16 B/帧二进制直下并在本地流式转 CSV，旧固件自动回退单次流式 CSV。
+- **自动泊车免安全带 / 离车泊入加固（`autopark_assist.h`）**：扩展至 PARTY/BODY `0x30A`、BODY `0x40A`、`0x3A1` mux0、`0x3C2` mux0、`0x102`、`0x2E1`，按需紧跟原车帧回显覆写，习得并固化校验种子（0x30A=0x0D、0x40A=0x0E、0x3A1=0x14），`+45 ms` 安全空隙加固避开 50 ms mux1 与 100 ms 原车帧。
+- **召唤防 BUS_OFF（`summon_range_unlock.h`）**：取消会与原车 100/500 ms 周期撞帧的盲发心跳，改为收到真实 `0x3DB` 后 35–75 ms 相位锁定单次加固；仅当手机坐标与车辆坐标不一致时才回显，并加入 TWAI TEC ≥32 主动退避。
+- **版本与构建**：`python tools/build_dashboard.py --language zh-CN/en` 重建内嵌页，`Compile-P4-Variants.ps1` 重编中英文固件；四份 HTML 与热更新包 `p4-ui-update.json` 对齐，App `3.3.1 / 30310 / Shell 24`（`minShell=21`），固件 `v3.3.1-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.3.0（正式版 · 16 MB 高速大容量抓包 + 二进制流式导出） / 固件 v3.3.0-Link
 
 - **抓包引擎重构为最高 16 MB PSRAM 动态环形缓冲（`feifan_capture.h`）**：由 2 MB（131,072 帧）扩容至最高 **16 MB（1,048,576 帧）**，按剩余 PSRAM 自动分档 `16M → 12M → 8M → 4M → 2M → 1M → 512K → 256K → 内部 RAM 2048`；超过 2 MB 的档位预留至少 6 MB PSRAM 给系统与研究抓包；三路满载约 3.5 分钟、单路约 9 分钟。

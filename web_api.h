@@ -4268,8 +4268,13 @@ static void httpCapStart() {
       }
     }
   }
-  const bool dedup = server.hasArg("dedup") && (server.arg("dedup") == "1" || server.arg("dedup") == "true");
-  if (!ffCapStartEx(mask, ids, idCount, dedup)) {
+  uint8_t dedupMode = 0u;
+  if (server.hasArg("dedup")) {
+    const String dv = server.arg("dedup");
+    if (dv == "2" || dv == "smart") dedupMode = 2u;
+    else if (dv == "1" || dv == "true") dedupMode = 1u;
+  }
+  if (!ffCapStartEx(mask, ids, idCount, dedupMode)) {
     server.send(ffCapExporting ? 409 : 507, "application/json",
                 ffCapExporting ? "{\"ok\":false,\"error\":\"export-active\"}"
                                : "{\"ok\":false,\"error\":\"out-of-memory\"}");
@@ -4396,6 +4401,7 @@ static void httpCapCsv() {
   server.sendHeader("X-P4-CAN-CSV-Total", String((unsigned long)have));
   server.sendHeader("X-P4-CAN-CSV-Offset", String((unsigned long)offset));
   server.sendHeader("X-P4-CAN-CSV-HasMore", (end < have) ? "1" : "0");
+  server.client().setNoDelay(true);
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/csv", "");
   if (offset == 0u) {
@@ -4481,21 +4487,22 @@ static void httpCapBin() {
   server.sendHeader("Cache-Control", "no-store");
   server.sendHeader("X-P4-CAN-BIN-Rows", String((unsigned long)have));
   server.sendHeader("X-P4-CAN-BIN-FirstSeq", String((unsigned long)firstSeq));
+  server.client().setNoDelay(true);
   server.setContentLength((size_t)totalBytes);
   server.send(200, "application/octet-stream", "");
   server.sendContent((const char *)hdr, sizeof(hdr));
   if (have == 0u || !ffCapBuf) return;
 
-  // 最多两段连续内存（环绕前后各一段），每块 512 帧 = 8 KB 直发，每 1,024 帧让出 1 ms
+  // 最多两段连续内存（环绕前后各一段），每块 1,024 帧 = 16 KB 直发，每 4,096 帧让出 1 tick
   uint32_t sent = 0;
   while (sent < have && server.client().connected()) {
     const uint32_t idx = (startIdx + sent) % cap;
     uint32_t chunk = have - sent;
     if (idx + chunk > cap) chunk = cap - idx;
-    if (chunk > 512u) chunk = 512u;
+    if (chunk > 1024u) chunk = 1024u;
     server.sendContent((const char *)(ffCapBuf + idx), (size_t)chunk * sizeof(FfCapEntry));
     sent += chunk;
-    if ((sent & 0x3FFu) == 0u) vTaskDelay(1);
+    if ((sent & 0xFFFu) == 0u) vTaskDelay(1);
   }
 }
 

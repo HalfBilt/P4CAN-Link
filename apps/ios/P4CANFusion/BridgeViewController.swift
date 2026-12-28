@@ -883,9 +883,17 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         return res
     }
 
-    private func wifiHttp(_ method: String, _ path: String, body: String?, ct: String) -> (Int, Data, String) {
+    /// 抓包导出优先直连 P4-CAN 软 AP 热点（192.168.4.1 / 100.100.1.1），仅本次导出临时选择，不改写长期保存的 p4wifi.host。
+    private func captureHost() -> String {
+        for h in ["192.168.4.1", "100.100.1.1"] {
+            if wifiProbe(h) { return h }
+        }
+        return wifiHost()
+    }
+
+    private func wifiHttp(_ method: String, _ path: String, body: String?, ct: String, host: String? = nil) -> (Int, Data, String) {
         let mime = path.hasSuffix(".csv") ? "text/csv" : (path.hasSuffix(".bin") ? "application/octet-stream" : "application/json")
-        guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
+        guard path.hasPrefix("/"), let url = URL(string: "http://\(host ?? wifiHost())\(path)") else { return (0, Data(), mime) }
         let isExport = path.contains("/api/capture/export.")
         let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
         let reqTimeout: TimeInterval = isExport ? 180.0 : (isSlowPath ? 30.0 : 4.0)
@@ -1549,19 +1557,20 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                     var lastErr = ""
                     var ok = false
                     let isCapCsv = path.contains("/api/capture/export.csv")
+                    let capHost = isCapCsv ? self.captureHost() : self.wifiHost()
                     let csvHdr = Data("seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n".utf8)
                     if isCapCsv {
                         try self.exportHandle?.write(contentsOf: csvHdr)
                         bytes += csvHdr.count
                     }
-                    let (pc, pdata, _) = self.wifiHttp("GET", "/api/capture/status", body: nil, ct: "")
+                    let (pc, pdata, _) = self.wifiHttp("GET", "/api/capture/status", body: nil, ct: "", host: capHost)
                     let wifiOk = pc == 200
                     if !wifiOk { lastErr = "HTTP \(pc)" }
                     if wifiOk {
                         if isCapCsv {
-                            // Wi-Fi 优先走单次流式零膨胀二进制 /api/capture/export.bin（体积减 70%），本地直转标准 CSV；
+                            // Wi-Fi 优先直连 P4-CAN 热点并走单次流式零膨胀二进制 /api/capture/export.bin（体积减 70%），本地直转标准 CSV；
                             // 旧固件无此接口（404）时自动回退单次流式 /api/capture/export.csv?pause=1。
-                            let (bcode, bdata, _) = self.wifiHttp("GET", "/api/capture/export.bin?pause=1", body: nil, ct: "")
+                            let (bcode, bdata, _) = self.wifiHttp("GET", "/api/capture/export.bin?pause=1", body: nil, ct: "", host: capHost)
                             if bcode == 200 && bdata.count >= 16 && bdata[0] == 0x50 && bdata[1] == 0x34 && bdata[2] == 0x43 && bdata[3] == 0x42 {
                                 let firstSeq = bdata.withUnsafeBytes { $0.load(fromByteOffset: 8, as: UInt32.self).littleEndian }
                                 let rowCount = bdata.withUnsafeBytes { $0.load(fromByteOffset: 12, as: UInt32.self).littleEndian }
@@ -1602,7 +1611,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                                 ok = true
                                 transport = "wifi-bin"
                             } else {
-                                let (code, data, _) = self.wifiHttp("GET", "/api/capture/export.csv?pause=1", body: nil, ct: "")
+                                let (code, data, _) = self.wifiHttp("GET", "/api/capture/export.csv?pause=1", body: nil, ct: "", host: capHost)
                                 if code == 200 && data.count <= 64 * 1024 * 1024 {
                                     let body = self.stripCsvHeader(data)
                                     if !body.isEmpty {

@@ -52,7 +52,7 @@ static volatile uint8_t ffCapBusMask = 0x07; // bit0=A bit1=B bit2=C
 static volatile uint16_t ffCapId = 0;        // 兼容旧字段：单 ID 过滤时为该 ID，否则 0
 static uint16_t ffCapIds[FF_CAP_MAX_IDS] = {};
 static volatile uint8_t ffCapIdCount = 0;
-static volatile bool ffCapDedup = false;
+static volatile uint8_t ffCapDedup = 0;      // 0=关闭, 1=精确8字节去重, 2=智能去重(忽略DLC>=7末尾计数器/校验字节d[6..7])
 static volatile bool ffCapPsram = false;
 static volatile uint32_t ffCapStartMs = 0;
 static portMUX_TYPE ffCapMux = portMUX_INITIALIZER_UNLOCKED;
@@ -121,11 +121,12 @@ static inline void ffCapObserve(uint8_t bus, uint16_t id, uint8_t dlc, const uin
     portEXIT_CRITICAL(&ffCapMux);
     return;
   }
-  if (ffCapDedup && ffCapDedupBuf && id < 2048u) {
+  if (ffCapDedup != 0u && ffCapDedupBuf && id < 2048u) {
     FfCapDedupSlot &last = ffCapDedupBuf[(uint32_t)bus * 2048u + (uint32_t)id];
+    const uint8_t cmpLen = (ffCapDedup == 2u && dlc >= 7u) ? 6u : dlc;
     if (last.valid && last.dlc == dlc) {
       bool same = true;
-      for (uint8_t i = 0; i < dlc; ++i) {
+      for (uint8_t i = 0; i < cmpLen; ++i) {
         if (last.d[i] != d[i]) { same = false; break; }
       }
       if (same) {
@@ -152,11 +153,11 @@ static inline void ffCapObserve(uint8_t bus, uint16_t id, uint8_t dlc, const uin
   portEXIT_CRITICAL(&ffCapMux);
 }
 
-static bool ffCapStartEx(uint8_t busMask, const uint16_t *ids, uint8_t idCount, bool dedup) {
+static bool ffCapStartEx(uint8_t busMask, const uint16_t *ids, uint8_t idCount, uint8_t dedupMode) {
   if (ffCapExporting) return false;
   if (!ffCapAlloc()) return false;
-  bool useDedup = dedup;
-  if (useDedup && !ffCapEnsureDedupBuf()) useDedup = false;
+  uint8_t useDedup = (dedupMode > 2u) ? 2u : dedupMode;
+  if (useDedup != 0u && !ffCapEnsureDedupBuf()) useDedup = 0u;
   if (idCount > FF_CAP_MAX_IDS) idCount = FF_CAP_MAX_IDS;
 
   portENTER_CRITICAL(&ffCapMux);
@@ -182,8 +183,8 @@ static bool ffCapStartEx(uint8_t busMask, const uint16_t *ids, uint8_t idCount, 
 }
 
 static bool ffCapStart(uint8_t busMask, uint16_t idFilter) {
-  if (idFilter) return ffCapStartEx(busMask, &idFilter, 1u, false);
-  return ffCapStartEx(busMask, nullptr, 0u, false);
+  if (idFilter) return ffCapStartEx(busMask, &idFilter, 1u, 0u);
+  return ffCapStartEx(busMask, nullptr, 0u, 0u);
 }
 
 static void ffCapStop() {

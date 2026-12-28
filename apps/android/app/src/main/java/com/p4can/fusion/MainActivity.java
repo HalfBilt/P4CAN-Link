@@ -505,6 +505,14 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         }
     }
 
+    /** 抓包导出优先直连 P4-CAN 软 AP 热点（192.168.4.1 / 100.100.1.1），仅本次导出临时选择，不改写长期保存的 wifi_host。 */
+    private String preferCaptureHotspotHost() {
+        for (String h : new String[]{"192.168.4.1", "100.100.1.1"}) {
+            if (wifiProbe(h)) return h;
+        }
+        return wifiHost();
+    }
+
     /** 手机当前 Wi-Fi 的 /24 网段前缀，例如 "192.168.43"。 */
     private String localWifiPrefix() {
         try {
@@ -1396,6 +1404,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                 saved = exportPath;
                             }
                             final boolean isCapCsv = path.indexOf("/api/capture/export.csv") == 0;
+                            final String capWifiHost = isCapCsv ? preferCaptureHotspotHost() : wifiHost();
                             final byte[] csvHdr = "seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n".getBytes(StandardCharsets.US_ASCII);
                             long bytes = 0;
                             if (isCapCsv) {
@@ -1412,7 +1421,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                             long wifiCapRows = 0;
                             // 先用轻量接口探测 Wi-Fi 并获取抓包总行数，避免单次大流把 C6 SDIO 拖死
                             try {
-                                java.net.HttpURLConnection probe = wifiConnection("/api/capture/status", "GET", null, "", 1500, 2500);
+                                java.net.HttpURLConnection probe = wifiConnectionTo(capWifiHost, "/api/capture/status", "GET", null, "", 1500, 2500);
                                 if (probe != null) {
                                     int pc = probe.getResponseCode();
                                     if (pc == 200) {
@@ -1438,7 +1447,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                         // Wi-Fi 优先走单次流式零膨胀二进制 /api/capture/export.bin（体积减 70%），手机本地流式直转 CSV；
                                         // 旧固件无此接口（404）时自动回退单次流式 /api/capture/export.csv?pause=1。
                                         boolean binOk = false;
-                                        java.net.HttpURLConnection bc = wifiConnection("/api/capture/export.bin?pause=1", "GET", null, "", 3000, 180000);
+                                        java.net.HttpURLConnection bc = wifiConnectionTo(capWifiHost, "/api/capture/export.bin?pause=1", "GET", null, "", 3000, 180000);
                                         if (bc != null) {
                                             int bcode = bc.getResponseCode();
                                             if (bcode == 200) {
@@ -1498,7 +1507,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                             bc.disconnect();
                                         }
                                         if (!binOk) {
-                                            java.net.HttpURLConnection c = wifiConnection("/api/capture/export.csv?pause=1", "GET", null, "", 3000, 180000);
+                                            java.net.HttpURLConnection c = wifiConnectionTo(capWifiHost, "/api/capture/export.csv?pause=1", "GET", null, "", 3000, 180000);
                                             if (c != null) {
                                                 int code = c.getResponseCode();
                                                 if (code == 200) {

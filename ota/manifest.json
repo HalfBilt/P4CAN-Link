@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.0",
-  "fwVersion": "v3.3.0-Link",
-  "notes": "3.3.0 正式版：最高 16 MB PSRAM 抓包、多 ID 白名单与仅变化帧去重、P4CB 二进制高速流式导出，彻底解决大抓包导出卡死。",
+  "version": "v3.3.1",
+  "fwVersion": "v3.3.1-Link",
+  "notes": "3.3.1 正式版：抓包智能去重（dedup=2）、P4CB 16 KB 直发块与 TCP_NODELAY、App 导出优先直连 P4-CAN 热点；自动泊车免安全带/离车泊入与召唤防 BUS_OFF 加固。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.0.bin",
-      "size": 1722944,
-      "sha256": "d199296a0dc26bb8e07eb604328d37f7495a26ad0b5b15736b77bf81eb539158",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.1.bin",
+      "size": 1723856,
+      "sha256": "677f4b824e0f2b6c5559bc042a365fcad95755bbaf56477a9b95998d572b426c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.1.bin"
     }
   ]
 }
