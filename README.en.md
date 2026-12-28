@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.3.3-Link`, apps `3.3.3` (Shell 24), built-in UI `v30330`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.3.4-Link`, apps `3.3.4` (Shell 24), built-in UI `v30340`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,12 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.3.4 highlights
+
+- **Autopark engine aligned with Tesla-P4CAN-Ultra (`autopark_assist.h`)**: full rewrite of the belt-free / walk-away park echo engine — low-speed (<=15 km/h) immediate on-demand override of `0x30A` (DLC 4/8), `0x40A`, `0x3A1` (exact drive-frame filter, dual-mux +1/+1 alternation detection, auto-learned checksum seed) and `0x3C2` mux0 (+15 ms reinforce); walk-away park simulates driver present + buckled + door closed, writes `0x293` with rolling counter/checksum at 50/100 ms, and restores stock frames in 3 rounds on completion/abort/timeout.
+- **Summon aligned with upstream (`summon_range_unlock.h`, `can_runtime.h`)**: always-on (`sruEnabled = true`), CHASSIS-only filtering, immediate `0x3DB` override plus 10 Hz heartbeat within a 5 s fresh window, no dependency on `p4CanAllRunning()` so remote wake is not blocked by sleeping BODY/PARTY; `sruObserve` wired into the native RX paths.
+- **ChinaRestore modes & diagnostics (`service_settings.h`, `tlssc_norestart.h`)**: four byte0 patch modes (`0x1B`, `0x12`, `low3=3`, `low3=2`, NVS `crMode`), direct CHASSIS double-echo transmit, 64-entry diagnostic log with raw/tx frames and flags; TLSSC adds double-echo and a 2.5 s wake-confirm window after >=6 s `0x331` silence.
 
 ## v3.3.3 highlights
 
@@ -119,20 +125,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.3.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.3.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.4.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.4.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.3.3` (versionCode 30330), iOS `3.3.3` (build 30330), Shell `24`, built-in UI `30330`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.3.4` (versionCode 30340), iOS `3.3.4` (build 30340), Shell `24`, built-in UI `30340`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30330 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30340 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

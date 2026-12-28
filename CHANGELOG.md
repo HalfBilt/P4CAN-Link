@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## App v3.3.4（正式版 · 泊车/召唤对齐 Ultra + ChinaRestore 4 模式 + TLSSC 双回显） / 固件 v3.3.4-Link
+
+- **自动泊车引擎对齐 Tesla-P4CAN-Ultra（`autopark_assist.h`）**：免安全带在低速（`<=15 km/h`）或静止时立即生效；紧跟原车帧零延迟覆写 `0x30A`（DLC 4/8）、`0x40A`（DLC 8）、`0x3A1`（精确驱动帧过滤 + 双 mux +1/+1 交替检测 + 自动学习校验种子）、`0x3C2` mux0（+15 ms 加固）；离车泊入模拟主驾在座 + 系安全带 + 关门，覆写 `0x30A/0x40A/0x3A1/0x3C2/0x102/0x2E1`，`0x293` 高 4 位滚动计数器 + 加法校验和按 50/100 ms 重发，完成/中止/超时后 3 轮原厂帧恢复。
+- **召唤对齐上游（`summon_range_unlock.h` / `can_runtime.h`）**：`sruEnabled` 写死常开，严格仅 `P4_CHASSIS`；收到原厂 `0x3DB` 立即直发覆写并在 5 s 新鲜窗口内 10 Hz 心跳补发，不依赖 `p4CanAllRunning()`（远程唤醒不被 BODY/PARTY 休眠阻塞）；`sruObserve` 接入原生 RX 路径。
+- **ChinaRestore 4 模式与诊断日志（`service_settings.h` / `tlssc_norestart.h`）**：新增 `0x1B`（默认）/ `0x12` / `low3=3` / `low3=2` 四种 byte0 改写模式（NVS `crMode` 持久化），直发 CHASSIS 双回显 `twai_transmit_v2 ×2`，记录 64 条原始/发送帧与标志位诊断日志；TLSSC 增加双回显与 `0x331` 静默 ≥6 s 后 2.5 s 内见第 2 帧才确认真唤醒的防误唤醒保护。
+- **版本与构建**：`Compile-P4-Variants.ps1` 重编中英文固件；四份 HTML 与热更新包 `p4-ui-update.json` 对齐，App `3.3.4 / 30340 / Shell 24`（`minShell=21`），固件 `v3.3.4-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.3.3（正式版 · TLSSC 防重启重构 + 召唤相位避让 + 安全看门狗） / 固件 v3.3.3-Link
 
 - **TLSSC 防重启引擎重构（`tlssc_norestart.h`）**：单次唤醒窗口改为 60 s（最多 600 帧，单次上电周期最多开 3 窗）；仅在车端 `0x331` 静默满 6 s 才补发（绝不与真帧交替）；窗口内 CHASSIS 总线安静 ≥1 s 立即停发（不拉醒休眠车）；按 CHASSIS 活跃度判定车辆清醒/休眠并记录开窗与结束原因（stock/timeout/max/disabled/bus-quiet）及 echo-already 计数。

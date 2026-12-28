@@ -4,7 +4,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 固件 `v3.3.3-Link` / App `3.3.3`（原生壳 Shell `24` / 内置界面 `30330`），变更记录见 [CHANGELOG.md](CHANGELOG.md) |
+| 当前版本 | 固件 `v3.3.4-Link` / App `3.3.4`（原生壳 Shell `24` / 内置界面 `30340`），变更记录见 [CHANGELOG.md](CHANGELOG.md) |
 | 支持车型 | Model 3 Legacy、Model 3 Highland、Model Y Legacy（HW3 / HW4）、Model Y Juniper、Model Y L（详见下方兼容表） |
 | 硬件平台 | Waveshare ESP32-P4-WIFI6（ESP32-P4 + ESP32-C6，ESP-Hosted over SDIO，32 MB Flash，32 MB PSRAM，v3.2） |
 | 通信方式 | Wi-Fi 直连 / STA 上游中继优先，离线自动切 BLE GATT 隧道；抓包支持 16 MB PSRAM 与 `.p4cb` 二进制流式导出 |
@@ -200,7 +200,7 @@
 
 - **首次 USB 线刷 / 救砖**（使用含引导与分区表的 `FULLFLASH.merged.bin`）：
   ```bash
-  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.3.merged.bin
+  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.4.merged.bin
   ```
 - **OTA 在线升级**（保留全部 NVS 配置，**仅上传 `.OTA.bin`**）：
   - **App**：`设备 → 固件升级（OTA）` → 在线拉取或选择本地 `.OTA.bin`（Wi-Fi 直连优先，离线自动切 BLE OTA）。
@@ -238,7 +238,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 编辑 `apps/app_ui.html`，同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`。
 2. 生成热更新清单 `p4-ui-update.json`（`--version` 需大于手机当前内置版本号）：
    ```bash
-   python tools/make_ui_update.py --version 30330 --min-shell 21 --log "更新说明"
+   python tools/make_ui_update.py --version 30340 --min-shell 21 --log "更新说明"
    ```
 3. 推送到仓库后 App 启动自动检测拉取（Shell 24 支持 GitHub Raw → `fastly.jsdelivr.net` → Release 多源回退），也可在 App「设备 → App 与界面热更新 → 从本地文件导入」离线生效。
 

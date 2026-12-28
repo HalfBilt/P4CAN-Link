@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.3",
-  "fwVersion": "v3.3.3-Link",
-  "notes": "3.3.3 正式版：TLSSC 防重启重构（按需唤醒/静默让行/最多 3 窗）、召唤 10 Hz 相位避让心跳、看门狗 90 s 且仅 P 档非泊车自愈、默认全车型通用版。",
+  "version": "v3.3.4",
+  "fwVersion": "v3.3.4-Link",
+  "notes": "3.3.4 正式版：自动泊车引擎对齐 Tesla-P4CAN-Ultra、召唤 10 Hz 常开直发、ChinaRestore 4 模式与诊断日志、TLSSC 双回显与休眠防误唤醒。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.3.bin",
-      "size": 1732112,
-      "sha256": "ef53ce3afa1318d52157c1c94857b1bce5679273b74f49b60064338e141e12af",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.3.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.4.bin",
+      "size": 1735824,
+      "sha256": "ccd8f51c21dc89e5cfeae00461059448bb0efe378d8ad6e83a214bfc1ab2806c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.4.bin"
     }
   ]
 }

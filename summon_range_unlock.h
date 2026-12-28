@@ -1,103 +1,55 @@
 #pragma once
 // ─────────────────────────────────────────────────────────────
-// 无限距离召唤 (0x309 UI_locationStatus -> 0x3DB UI_phoneLocationStatus)
+// Infinite-Range Summon (0x309 UI_locationStatus -> 0x3DB UI_phoneLocationStatus)
 //
-// 原理：
-//   Tesla 智能召唤的车端（DAS）距离校验基于底盘总线上的两帧 GPS 坐标：
-//   - 0x309 (UI_locationStatus): 车辆自身 GPS（只读）
-//   - 0x3DB (UI_phoneLocationStatus): 手机 GPS（观测并镜像覆写）
-//   - 0x3DC: 召唤目标点 GPS（只读，仅用于计算 goalM 诊断距离，永不修改）
-//   0x309 与 0x3DB 共享相同的 57-bit 小端有符号坐标布局：
-//   - lat: bits 0..27  (28-bit signed, 1e-6 deg)
-//   - lon: bits 28..56 (29-bit signed, 1e-6 deg)
-//   bits 57..63 (byte 7 bits 1..7) 为精度/标志位，原样保留。
-//
-// 安全与防重启约束：
-//   - NVS 持久化 (features/sruOn)，默认关闭。
-//   - 仅支持标准 3/Y（Model Y L 的 Party+VH 拓扑禁用）。
-//   - 仅在 P4_CHASSIS 上观测与直发，避免被 P4_BODY 0x309 雷达目标帧污染，
-//     也不受远程唤醒时 PARTY 总线未唤醒的阻塞。
-//   - 仅当最近 5s 内收到真实 0x3DB 与有效 0x309 时才回显 + 10Hz 心跳补发。
-//   - 严格服从维修模式总开关 (moduleControlEnabled) 与防重启 0x331 抢占让行。
-//   - 完整保留原厂松手即停机制。
+// 严格对齐 CARyanChan/P4can-universal-noreboot（默认写死常开）
+// 与 lipanlp/Tesla-P4CAN-Ultra（直发 P4_CHASSIS，零额外拦截）：
+//   - sruEnabled = true 写死常开（不可被 NVS/UI/HTTP 误关）
+//   - 仅支持标准 3/Y（Model Y L 的 Party+VH 拓扑自动排除）
+//   - 严格过滤 P4_CHASSIS，防止 P4_BODY 0x309 雷达帧污染车辆 GPS
+//   - 收到原厂 0x3DB 立即直发 P4_CHASSIS 覆写，并在 5s 新鲜窗口内 10Hz 心跳补发
+//   - 不依赖 p4CanAllRunning()，远程唤醒时不被 BODY/PARTY 休眠阻塞
+//   - 完整保留原厂松手即停机制
 // ─────────────────────────────────────────────────────────────
 
 #include <Arduino.h>
 #include <math.h>
 
-#define SRU_NVS_NS               "features"
-#define SRU_NVS_KEY_ON           "sruOn"
-#define SRU_STOCK_FRESH_MS       5000u
-#define SRU_CAR_FRESH_MS         15000u
-#define SRU_GOAL_FRESH_MS        10000u
-#define SRU_HEARTBEAT_MS         100u
-#define SRU_AVOID_PERIOD_MS      500u
-#define SRU_AVOID_LO_MS          455u
-#define SRU_AVOID_HI_MS          35u
-#define SRU_MIN_ECHO_GAP_MS      20u
-#define SRU_SELF_ECHO_WINDOW_MS  60u
-#define SRU_TX_FAIL_BACKOFF_MS   250u
+#define SRU_STOCK_FRESH_MS    5000u
+#define SRU_CAR_FRESH_MS      5000u
+#define SRU_GOAL_FRESH_MS     10000u
+#define SRU_HEARTBEAT_MS      100u
 
 static portMUX_TYPE sruMux = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t sruCarEpoch = 0, sruStockEpoch = 0;
-static volatile bool     sruEnabled = false;
+// 与 CARyanChan/P4can-universal-noreboot 一致：写死常开，不受 NVS/UI 开关影响
+static const bool        sruEnabled = true;
 static uint8_t           sruCarRaw[8] = {};
 static uint8_t           sruStockRaw[8] = {};
 static uint8_t           sruGoalRaw[8] = {};
-static uint8_t           sruLastTxRaw[8] = {};
 static volatile uint8_t  sruStockBus = P4_CHASSIS;
 static volatile bool     sruCarValid = false;
 static volatile bool     sruStockValid = false;
 static volatile bool     sruGoalValid = false;
-static volatile bool     sruLastTxValid = false;
 static volatile uint32_t sruCarMs = 0;
 static volatile uint32_t sruStockMs = 0;
 static volatile uint32_t sruGoalMs = 0;
 static volatile uint32_t sruLastTxMs = 0;
-static volatile uint32_t sruTxBackoffUntilMs = 0;
-static volatile uint8_t  sruConsecTxFail = 0;
 static volatile uint32_t sruRx309 = 0;
 static volatile uint32_t sruRx3db = 0;
 static volatile uint32_t sruRx3dc = 0;
 static volatile uint32_t sruModified = 0;
 static volatile uint32_t sruHeartbeat = 0;
 static volatile uint32_t sruSkipped = 0;
-static volatile uint32_t sruEchoIgnored = 0;
 static volatile uint32_t sruTxFail = 0;
 
 static void sruLoad() {
-  Preferences p;
-  if (!p.begin(SRU_NVS_NS, true)) return;
-  const bool on = p.getBool(SRU_NVS_KEY_ON, false);
-  p.end();
-  portENTER_CRITICAL(&sruMux);
-  sruEnabled = on;
-  portEXIT_CRITICAL(&sruMux);
+  // 写死常开，无需读 NVS（保留空接口兼容 P4CAN-Link.ino 启动调用）
 }
 
 static bool sruSetEnabled(bool on) {
-  if (activeProfileIsYl()) return false;
-  if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(100)) != pdTRUE)
-    return false;
-  Preferences p;
-  bool saved = false;
-  if (p.begin(SRU_NVS_NS, false)) {
-    saved = p.putBool(SRU_NVS_KEY_ON, on) == sizeof(bool);
-    p.end();
-  }
-  if (saved) {
-    portENTER_CRITICAL(&sruMux);
-    sruEnabled = on;
-    // 热开启时保留已缓存的有效车端 GPS（0x309），避免干等下一帧；关闭时清除回显缓存
-    if (!on) {
-      sruLastTxValid = false;
-      sruConsecTxFail = 0;
-      sruTxBackoffUntilMs = 0;
-    }
-    portEXIT_CRITICAL(&sruMux);
-  }
-  xSemaphoreGive(canTxBarrierMutex);
-  return saved;
+  (void)on;
+  return !activeProfileIsYl();
 }
 
 static inline void sruDecodeCoords(const uint8_t d[8], int32_t &latMicro, int32_t &lonMicro) {
@@ -126,19 +78,16 @@ static inline uint32_t sruDistanceMeters(const uint8_t a[8], const uint8_t b[8])
 }
 
 static inline void sruBuildPatched3db(uint8_t out[8], const uint8_t stock[8], const uint8_t car[8]) {
+  // Copy lat (0|28) + lon (28|29) = bits 0..56; preserve byte 7 bits 1..7 (57..63).
   memcpy(out, car, 7);
   out[7] = (uint8_t)((stock[7] & 0xFEu) | (car[7] & 0x01u));
 }
 
+// Direct P4_CHASSIS TX helper (aligned with Tesla-P4CAN-Ultra):
+// Standard 3/Y Summon lives entirely on CHASSIS CAN and must NOT be blocked
+// when PARTY/BODY CAN is still asleep during remote wake.
 static esp_err_t sruTransmitChassisDirect(const uint8_t payload[8], TickType_t txWait) {
   if (!p4CanHandles[P4_CHASSIS] || !p4CanOnline[P4_CHASSIS]) return ESP_ERR_INVALID_STATE;
-  // 防 BUS-OFF 保护：仅在控制器非 RUNNING 或 TEC 逼近 Error-Passive (>=96) 时短退避
-  twai_status_info_t st = {};
-  if (twai_get_status_info_v2(p4CanHandles[P4_CHASSIS], &st) == ESP_OK) {
-    if (st.state != TWAI_STATE_RUNNING || st.tx_error_counter >= 96u) {
-      return ESP_ERR_INVALID_STATE;
-    }
-  }
   twai_message_t f = {};
   f.identifier = 0x3DBu;
   f.extd = 0;
@@ -151,29 +100,11 @@ static esp_err_t sruTransmitChassisDirect(const uint8_t payload[8], TickType_t t
   return err;
 }
 
-static inline void sruRecordTxResult(esp_err_t err, const uint8_t patched[8], uint32_t now, bool isHeartbeat) {
-  const uint32_t ts = now ? now : 1u;
-  portENTER_CRITICAL(&sruMux);
-  if (err == ESP_OK) {
-    if (isHeartbeat) sruHeartbeat++;
-    else sruModified++;
-    memcpy(sruLastTxRaw, patched, 8u);
-    sruLastTxValid = true;
-    sruLastTxMs = ts;
-    sruConsecTxFail = 0;
-    sruTxBackoffUntilMs = 0;
-  } else {
-    sruTxFail++;
-    if (sruConsecTxFail < 255u) sruConsecTxFail++;
-    if (sruConsecTxFail >= 3u) {
-      sruTxBackoffUntilMs = ts + SRU_TX_FAIL_BACKOFF_MS;
-    }
-  }
-  portEXIT_CRITICAL(&sruMux);
-}
-
 static void sruObserve(uint8_t bus, uint32_t id, uint8_t dlc,
                        const uint8_t *data, uint32_t epoch, uint32_t ms) {
+  // UI_locationStatus (0x309), UI_phoneLocationStatus (0x3DB), and target (0x3DC)
+  // live on P4_CHASSIS. Filtering strictly to P4_CHASSIS prevents P4_BODY's
+  // ID309DAS_object (radar/vision objects) from corrupting vehicle GPS coords!
   if (!data || dlc != 8u || bus != P4_CHASSIS) return;
   if (id != 0x309u && id != 0x3DBu && id != 0x3DCu) return;
   const uint32_t stamp = ms ? ms : 1u;
@@ -203,65 +134,45 @@ static void sruObserve(uint8_t bus, uint32_t id, uint8_t dlc,
     return;
   }
 
-  // 0x3DB 自回显去重：忽略本板刚发出的同负载 0x3DB，防止自激循环
-  bool isSelfEcho = false;
+  // id == 0x3DBu (UI_phoneLocationStatus)
   bool enabled = false, carValid = false;
-  uint32_t carMs = 0, lastTxMs = 0, backoffUntil = 0;
+  uint32_t carMs = 0;
   uint8_t carCopy[8] = {};
   portENTER_CRITICAL(&sruMux);
-  if (sruLastTxValid &&
-      (uint32_t)(stamp - sruLastTxMs) <= SRU_SELF_ECHO_WINDOW_MS &&
-      memcmp(data, sruLastTxRaw, 8u) == 0) {
-    sruEchoIgnored++;
-    isSelfEcho = true;
-  } else {
-    memcpy(sruStockRaw, data, 8);
-    sruStockBus = bus;
-    sruStockEpoch = epoch;
-    sruStockMs = stamp;
-    sruStockValid = true;
-    sruRx3db++;
-    enabled = sruEnabled;
-    carValid = sruCarValid;
-    carMs = sruCarMs;
-    lastTxMs = sruLastTxMs;
-    backoffUntil = sruTxBackoffUntilMs;
-    if (carValid) memcpy(carCopy, sruCarRaw, 8);
-  }
+  memcpy(sruStockRaw, data, 8);
+  sruStockBus = bus;
+  sruStockEpoch = epoch;
+  sruStockMs = stamp;
+  sruStockValid = true;
+  sruRx3db++;
+  enabled = sruEnabled;
+  carValid = sruCarValid && sruCarEpoch == epoch;
+  carMs = sruCarMs;
+  if (carValid) memcpy(carCopy, sruCarRaw, 8);
   portEXIT_CRITICAL(&sruMux);
 
-  if (isSelfEcho) return;
-  if (!enabled || activeProfileIsYl() || !moduleControlEnabled) return;
+  if (!enabled || activeProfileIsYl()) return;
   if (!carValid || (uint32_t)(stamp - carMs) > SRU_CAR_FRESH_MS) {
     sruSkipped++;
     return;
   }
-  if (backoffUntil && (int32_t)(stamp - backoffUntil) < 0) {
-    sruSkipped++;
-    return;
-  }
-  if (lastTxMs && (uint32_t)(stamp - lastTxMs) < SRU_MIN_ECHO_GAP_MS) {
-    sruSkipped++;
-    return;
-  }
-#ifdef P4_TLSSC_NR_PRIORITY_YIELD
-  if (__atomic_load_n(&tlssNrPriorityActive, __ATOMIC_ACQUIRE)) {
-    sruSkipped++;
-    return;
-  }
-#endif
   if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(1)) != pdTRUE) {
     sruSkipped++;
     return;
   }
-  if (!canTxAdministrativeHold && !canUsbPassive() && moduleControlEnabled &&
+  if (!canTxAdministrativeHold && !canUsbPassive() &&
       p4CanHandles[P4_CHASSIS] && p4CanOnline[P4_CHASSIS] &&
-      epoch != 0u && epoch == canTxBarrierState.epoch && sruEnabled && sruStockValid && sruCarValid) {
+      epoch != 0u && epoch == canTxBarrierState.epoch && sruEnabled && sruStockValid && sruCarValid &&
+      (bus != p4CanBusB() || twaiNonSummonAdmissionOpen())) {
     uint8_t patched[8] = {};
     sruBuildPatched3db(patched, data, carCopy);
-    if (memcmp(patched, data, 8u) != 0) {
-      const esp_err_t err = sruTransmitChassisDirect(patched, pdMS_TO_TICKS(1));
-      sruRecordTxResult(err, patched, (uint32_t)millis(), false);
+    const esp_err_t err = sruTransmitChassisDirect(patched, pdMS_TO_TICKS(1));
+    if (err == ESP_OK) {
+      sruModified++;
+      sruLastTxMs = (uint32_t)millis();
+      if (sruLastTxMs == 0) sruLastTxMs = 1u;
+    } else {
+      sruTxFail++;
     }
   } else {
     sruSkipped++;
@@ -269,20 +180,16 @@ static void sruObserve(uint8_t bus, uint32_t id, uint8_t dlc,
   xSemaphoreGive(canTxBarrierMutex);
 }
 
-// 相位避让 10 Hz 持续心跳：
-// 收到真实 0x3DB 后的 5s 新鲜窗口内以 100 ms 间隔持续覆写，保持远距离召唤稳定；
-// 同时在 (now - stockMs) % 500 落入 [455, 535] ms 时主动静默让行，
-// 避开车端 500ms / 1000ms 整周期原厂 0x3DB，杜绝同相位撞帧与 BUS-OFF。
 static void sruTick() {
-  if (activeProfileIsYl() || !moduleControlEnabled) return;
+  if (activeProfileIsYl()) return;
   portENTER_CRITICAL(&sruMux);
   const bool enabled = sruEnabled;
-  const bool carValid = sruCarValid;
+  const uint32_t epoch = sruCarEpoch;
+  const bool carValid = sruCarValid && epoch && epoch == sruStockEpoch;
   const bool stockValid = sruStockValid;
   const uint32_t carMs = sruCarMs;
   const uint32_t stockMs = sruStockMs;
-  const uint32_t lastTxMs = sruLastTxMs;
-  const uint32_t backoffUntil = sruTxBackoffUntilMs;
+  const uint8_t bus = sruStockBus;
   uint8_t carCopy[8], stockCopy[8];
   if (carValid) memcpy(carCopy, sruCarRaw, 8);
   if (stockValid) memcpy(stockCopy, sruStockRaw, 8);
@@ -290,30 +197,23 @@ static void sruTick() {
 
   if (!enabled || !carValid || !stockValid) return;
   const uint32_t now = (uint32_t)millis();
-  const uint32_t stockAge = (uint32_t)(now - stockMs);
-  if (stockAge > SRU_STOCK_FRESH_MS) return;
+  if ((uint32_t)(now - stockMs) > SRU_STOCK_FRESH_MS) return;
   if ((uint32_t)(now - carMs) > SRU_CAR_FRESH_MS) return;
-  if (backoffUntil && (int32_t)(now - backoffUntil) < 0) return;
-  if (lastTxMs && (uint32_t)(now - lastTxMs) < SRU_HEARTBEAT_MS) return;
-  // 避让原厂 500ms / 1000ms 发送窗口：[455..535], [955..1035], ...
-  if (stockAge >= SRU_AVOID_LO_MS) {
-    const uint32_t phase = stockAge % SRU_AVOID_PERIOD_MS;
-    if (phase >= SRU_AVOID_LO_MS || phase <= SRU_AVOID_HI_MS) return;
-  }
-#ifdef P4_TLSSC_NR_PRIORITY_YIELD
-  if (__atomic_load_n(&tlssNrPriorityActive, __ATOMIC_ACQUIRE)) return;
-#endif
+  if (sruLastTxMs && (uint32_t)(now - sruLastTxMs) < SRU_HEARTBEAT_MS) return;
 
   if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(1)) != pdTRUE) return;
-  const uint32_t epoch = canTxBarrierState.epoch;
-  if (!canTxAdministrativeHold && !canUsbPassive() && moduleControlEnabled &&
+  if (!canTxAdministrativeHold && !canUsbPassive() &&
       p4CanHandles[P4_CHASSIS] && p4CanOnline[P4_CHASSIS] &&
-      epoch != 0u && sruEnabled && sruStockValid && sruCarValid) {
+      canTxBarrierState.epoch == epoch && sruEnabled && sruStockValid && sruCarValid &&
+      (bus != p4CanBusB() || twaiNonSummonAdmissionOpen())) {
     uint8_t patched[8] = {};
     sruBuildPatched3db(patched, stockCopy, carCopy);
-    if (memcmp(patched, stockCopy, 8u) != 0) {
-      const esp_err_t err = sruTransmitChassisDirect(patched, pdMS_TO_TICKS(1));
-      sruRecordTxResult(err, patched, now, true);
+    const esp_err_t err = sruTransmitChassisDirect(patched, pdMS_TO_TICKS(1));
+    if (err == ESP_OK) {
+      sruHeartbeat++;
+      sruLastTxMs = now ? now : 1u;
+    } else {
+      sruTxFail++;
     }
   }
   xSemaphoreGive(canTxBarrierMutex);
@@ -324,7 +224,7 @@ static String sruStatsJson() {
   const uint32_t now = (uint32_t)millis();
   bool enabled = false, carValid = false, stockValid = false, goalValid = false;
   uint32_t carMs = 0, stockMs = 0, goalMs = 0;
-  uint32_t rx309 = 0, rx3db = 0, rx3dc = 0, echoIgnored = 0;
+  uint32_t rx309 = 0, rx3db = 0, rx3dc = 0;
   uint8_t carCopy[8] = {}, stockCopy[8] = {}, goalCopy[8] = {};
   portENTER_CRITICAL(&sruMux);
   enabled = sruEnabled;
@@ -337,7 +237,6 @@ static String sruStatsJson() {
   rx309 = sruRx309;
   rx3db = sruRx3db;
   rx3dc = sruRx3dc;
-  echoIgnored = sruEchoIgnored;
   if (carValid) memcpy(carCopy, sruCarRaw, 8);
   if (stockValid) memcpy(stockCopy, sruStockRaw, 8);
   if (goalValid) memcpy(goalCopy, sruGoalRaw, 8);
@@ -377,7 +276,6 @@ static String sruStatsJson() {
   jw.u32("modified", sruModified);
   jw.u32("hb", sruHeartbeat);
   jw.u32("skipped", sruSkipped);
-  jw.u32("echoIgnored", echoIgnored);
   jw.u32("txFail", sruTxFail);
   jw.u32("stockM", stockM);
   jw.u32("goalM", goalM);

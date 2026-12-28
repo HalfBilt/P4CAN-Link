@@ -128,6 +128,7 @@ static volatile uint8_t  tlssNrArmReason = TLSS_NR_ARM_NONE;
 static volatile uint8_t  tlssNrEndReason = TLSS_NR_END_NONE;
 static volatile uint8_t  tlssNrWindows = 0;
 static volatile bool     tlssNrStockHold = false;
+static volatile bool     tlssNrWakeConfirmPending = false; // Ultra X170 休眠防误唤醒：静默 >=6s 后需 2.5s 内见第 2 帧原厂 0x331 才确认清醒
 static volatile uint32_t tlssNrLastBusMs = 0;
 
 // 统计
@@ -312,7 +313,7 @@ static bool tlssNrPersistFlag(const char *key, bool value) {
 }
 
 // ── 发送：直发 P4_CHASSIS，不依赖 p4CanAllRunning()（远程唤醒不被 BODY/PARTY 阻塞）──
-static TlssNrTxResult tlssNrTransmit(const twai_message_t &msg, bool priorityWait = false) {
+static TlssNrTxResult tlssNrTransmit(const twai_message_t &msg, bool priorityWait = false, bool doubleEcho = false) {
   if (canTxAdministrativeHold) return TLSS_NR_TX_GATED;
   if (!canTxBarrierMutex) return TLSS_NR_TX_BUSY;
   if (priorityWait) __atomic_store_n(&tlssNrPriorityActive, true, __ATOMIC_RELEASE);
@@ -328,9 +329,19 @@ static TlssNrTxResult tlssNrTransmit(const twai_message_t &msg, bool priorityWai
       p4CanHandles[P4_CHASSIS] && p4CanOnline[P4_CHASSIS] && epoch != 0u &&
       canTxBarrierAllowsMaskedPure(canTxBarrierState, epoch, CAN_TX_FRESH_VH)) {
     twai_message_t tx = msg;
-    err = twai_transmit_v2(p4CanHandles[P4_CHASSIS], &tx, 0);
+    const TickType_t txWait = doubleEcho ? pdMS_TO_TICKS(1) : 0;
+    err = twai_transmit_v2(p4CanHandles[P4_CHASSIS], &tx, txWait);
     if (err == ESP_OK) __atomic_add_fetch(&p4CanTxAccepted[P4_CHASSIS], 1U, __ATOMIC_RELAXED);
     else __atomic_add_fetch(&p4CanTxRejected[P4_CHASSIS], 1U, __ATOMIC_RELAXED);
+    if (doubleEcho) {
+      const esp_err_t err2 = twai_transmit_v2(p4CanHandles[P4_CHASSIS], &tx, txWait);
+      if (err2 == ESP_OK) {
+        __atomic_add_fetch(&p4CanTxAccepted[P4_CHASSIS], 1U, __ATOMIC_RELAXED);
+        if (err != ESP_OK) err = ESP_OK;
+      } else {
+        __atomic_add_fetch(&p4CanTxRejected[P4_CHASSIS], 1U, __ATOMIC_RELAXED);
+      }
+    }
   }
 
   xSemaphoreGive(canTxBarrierMutex);
@@ -356,19 +367,35 @@ static void tlsscNrObserve331(const twai_message_t &f) {
   if (!tlssNrProfileSupported()) return;
   if (f.extd || f.rtr || f.data_length_code < 1u) return;
   const uint32_t now = (uint32_t)millis();
+  const uint32_t stamp = now ? now : 1u;
   tlssNrStockRx++;
-  tlssNrStockMs = now ? now : 1u;
+  // Ultra X170 休眠保护：0x331 静默 >=6s 后，需在 2.5s 内收到第 2 帧原厂 0x331 才确认真唤醒
+  if (tlssNrStockMs) {
+    const uint32_t gap = (uint32_t)(stamp - tlssNrStockMs);
+    if (gap >= TLSS_NR_REARM_GAP_MS) {
+      tlssNrWakeConfirmPending = true;
+    } else if (tlssNrWakeConfirmPending && gap <= 2500u) {
+      tlssNrWakeConfirmPending = false;
+    }
+  } else {
+    tlssNrWakeConfirmPending = false;
+  }
+  tlssNrStockMs = stamp;
   // 车端正在发 0x331：补发主动让位（不销毁窗口，静默满 6s 后再接管）
   tlssNrStockHold = true;
+
+  portENTER_CRITICAL(&serviceSettingsMux);
+  const uint8_t crMode = chinaRestoreMode;
+  portEXIT_CRITICAL(&serviceSettingsMux);
 
   uint8_t patched[8] = {};
   const uint8_t n = f.data_length_code > 8u ? 8u : f.data_length_code;
   memcpy(patched, f.data, n);
-  patched[0] = (uint8_t)((patched[0] & 0xC0U) | TLSS_NR_SELF_DRIVING_BITS);
+  patched[0] = chinaRestorePatchByte0(f.data[0], crMode);
   const bool stockUnpatched = (patched[0] != f.data[0]);
   tlssNrStockUnpatched = stockUnpatched;
 
-  // 1) 零延迟逐帧回显：车端已是目标值时直接跳过，避免重复发包
+  // 1) 对齐 Ultra：零延迟双回显（twai_transmit_v2 x2），提高单帧覆写成功率
   const bool restoreActive = tlssNrRestoreActive();
   if (restoreActive && !canUsbPassive()) {
     if (!stockUnpatched) {
@@ -379,7 +406,7 @@ static void tlsscNrObserve331(const twai_message_t &f) {
       out.flags = 0;
       memcpy(out.data, patched, n);
       out.data_length_code = n;
-      const TlssNrTxResult r = tlssNrTransmit(out, true);
+      const TlssNrTxResult r = tlssNrTransmit(out, true, true);
       if (r == TLSS_NR_TX_OK) {
         tlssNrEchoOk++;
         tlssNrLastEchoOk = true;
@@ -468,6 +495,7 @@ static void tlsscNrTick() {
     tlssNrPersistFrame();
   }
 
+  if (tlssNrWakeConfirmPending) return;
   if (!tlssNrWindowActive) {
     tlssNrMaybeRearm(now);
     return;
