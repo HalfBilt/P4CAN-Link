@@ -9,14 +9,15 @@
 //
 // 设计：
 //   · 环缓冲，满了覆盖最旧的一行（连续抓不会因为不按停止就丢新帧）；
-//   · 优先放 PSRAM（16k 行 ≈ 256 KB），没有 PSRAM 就退到内部 RAM 的 2k 行；
+//   · 优先放 PSRAM（默认 131,072 行 = 2 MB，约 3 路满载 27 秒 / 单路约 60 秒）；
+//     若堆碎片导致 2 MB 申请失败则逐级回退 64k -> 32k -> 16k，无 PSRAM 退到内部 RAM 2k 行；
 //   · 每一行 16 字节：ms / id / bus / dlc / data[8]，导出时按 CAN 习惯排；
 //   · 只读、绝不发送任何帧；开关关闭时观察函数只做一次 bool 判断。
 // ═══════════════════════════════════════════════════════════════════════════
 
 #include <esp_heap_caps.h>
 
-#define FF_CAP_LIMIT_PSRAM 16384u
+#define FF_CAP_LIMIT_PSRAM 131072u
 #define FF_CAP_LIMIT_RAM 2048u
 #define FF_CAP_RING_SLOTS ((FF_CAP_LIMIT_PSRAM))
 
@@ -42,15 +43,18 @@ static portMUX_TYPE ffCapMux = portMUX_INITIALIZER_UNLOCKED;
 
 static bool ffCapAlloc() {
   if (ffCapBuf) return true;
-  const size_t bytes = sizeof(FfCapEntry) * FF_CAP_LIMIT_PSRAM;
-  void *p = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (p) {
-    ffCapBuf = (FfCapEntry *)p;
-    ffCapCap = FF_CAP_LIMIT_PSRAM;
-    ffCapPsram = true;
-    return true;
+  static const uint32_t kPsramTiers[] = { FF_CAP_LIMIT_PSRAM, 65536u, 32768u, 16384u };
+  for (uint8_t i = 0; i < (uint8_t)(sizeof(kPsramTiers) / sizeof(kPsramTiers[0])); ++i) {
+    const uint32_t slots = kPsramTiers[i];
+    void *p = heap_caps_malloc(sizeof(FfCapEntry) * slots, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (p) {
+      ffCapBuf = (FfCapEntry *)p;
+      ffCapCap = slots;
+      ffCapPsram = true;
+      return true;
+    }
   }
-  p = heap_caps_malloc(sizeof(FfCapEntry) * FF_CAP_LIMIT_RAM, MALLOC_CAP_8BIT);
+  void *p = heap_caps_malloc(sizeof(FfCapEntry) * FF_CAP_LIMIT_RAM, MALLOC_CAP_8BIT);
   if (!p) return false;
   ffCapBuf = (FfCapEntry *)p;
   ffCapCap = FF_CAP_LIMIT_RAM;

@@ -66,6 +66,14 @@ static struct {
   bool bolFrom392 = false, bolFrom292 = false;
   bool energyMux = false;
   uint32_t energyMs = 0;
+  // 生涯累计充放电电量 (0x3D2 BMS_kwhCounters: 0|32 充电 Wh, 32|32 放电 Wh)，单位 0.1 kWh
+  uint32_t totalChgKwhX10 = 0;
+  uint32_t totalDisKwhX10 = 0;
+  uint32_t kwhCounterMs = 0;
+  // 12V/16V 低压小电瓶与 DCDC 状态 (0x2B4 PCS_dcdcStatus: 0|11 *0.01V, 32|12 *0.1A)
+  uint16_t lvBusVx100 = 0;
+  uint16_t lvDcdcAx10 = 0;
+  uint32_t lvMs = 0;
   // 电池温度 (0x332 mux0 byte2/3/4 max/min/avg *0.5-40)
   int16_t packMaxCx10 = 0, packMinCx10 = 0, packAvgCx10 = 0;
   bool packAvgSeen = false;
@@ -365,6 +373,31 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
+    case 0x3D2u: { // BMS_kwhCounters (BODY/PARTY): 0|32 累计充电 Wh, 32|32 累计放电 Wh
+      if (bus == P4_CHASSIS || dlc != 8u) return;
+      const uint32_t chgWh = (uint32_t)(raw & 0xFFFFFFFFULL);
+      const uint32_t disWh = (uint32_t)((raw >> 32) & 0xFFFFFFFFULL);
+      if ((chgWh == 0u && disWh == 0u) || chgWh > 2000000000u || disWh > 2000000000u) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.totalChgKwhX10 = (chgWh + 50u) / 100u;
+      vt.totalDisKwhX10 = (disWh + 50u) / 100u;
+      vt.kwhCounterMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
+    case 0x2B4u: { // PCS_dcdcStatus (BODY/PARTY): 0|11 LV母线*0.01V, 32|12 DCDC电流*0.1A
+      if (bus == P4_CHASSIS || dlc < 6u) return;
+      const uint16_t lvV = (uint16_t)vtGetBitsLe(d, 0, 11);
+      const uint16_t lvA = (uint16_t)vtGetBitsLe(d, 32, 12);
+      // 兼容 12V 铅酸 (9.0~15.5V) 与 16V 锂电 (12.0~17.5V)，范围 8.00~18.00V
+      if (lvV < 800u || lvV > 1800u || lvA > 2500u) return;
+      portENTER_CRITICAL(&vtMux);
+      vt.lvBusVx100 = lvV;
+      vt.lvDcdcAx10 = lvA;
+      vt.lvMs = now;
+      portEXIT_CRITICAL(&vtMux);
+      break;
+    }
     case 0x332u: { // BMS 温度(mux0)与电芯电压(mux1) (BODY/PARTY)
       if (bus == P4_CHASSIS || dlc < 6) return;
       const uint8_t mux = d[0] & 0x03u;
@@ -635,6 +668,10 @@ static String vehicleTelemetryJson() {
   const uint16_t fullX10 = vt.fullKwhX10, remX10 = vt.remKwhX10;
   const uint16_t bol = (vtManualRefKwhX10 != 0u) ? vtManualRefKwhX10 : vt.bolKwhX10;
   const bool bolCal = (vtManualRefKwhX10 != 0u);
+  const bool kwhOk = fresh(vt.kwhCounterMs, 60000UL);
+  const uint32_t totChgX10 = vt.totalChgKwhX10, totDisX10 = vt.totalDisKwhX10;
+  const bool lvOk = fresh(vt.lvMs, 10000UL);
+  const uint16_t lvVx100 = vt.lvBusVx100, lvAx10 = vt.lvDcdcAx10;
   const bool tpOk = fresh(vt.packTempMs, VT_TEMP_FRESH_MS);
   const int16_t tMax = vt.packMaxCx10, tMin = vt.packMinCx10;
   const int16_t tAvg = vt.packAvgSeen ? vt.packAvgCx10 : (int16_t)(((int32_t)tMax + tMin) / 2);
@@ -741,6 +778,16 @@ static String vehicleTelemetryJson() {
   jw.boolean("bolManual", bolCal);
   jw.boolean("energyToChargeSeen", enOk && fullX10 >= remX10);
   jw.fixed("energyToChargeKwh", (int32_t)fullX10 - (int32_t)remX10, 1);
+  jw.boolean("kwhCounterSeen", kwhOk);
+  jw.fixed("totalChargeKwh", (int32_t)totChgX10, 1);
+  jw.fixed("totalDischargeKwh", (int32_t)totDisX10, 1);
+  jw.boolean("lvSeen", lvOk);
+  jw.fixed("lvVoltage", (int32_t)lvVx100, 2);
+  jw.fixed("lvCurrentA", (int32_t)lvAx10, 1);
+  // 低压 DCDC 输出功率 W: lvVx100 (0.01V) * lvAx10 (0.1A) / 1000
+  const uint32_t lvPwrW = ((uint32_t)lvVx100 * (uint32_t)lvAx10 + 500u) / 1000u;
+  jw.u32("lvPowerW", lvPwrW);
+  jw.boolean("lvIs16V", lvOk && lvVx100 >= 1480u);
 
   jw.boolean("packTempSeen", tpOk);
   jw.fixed("packTempAvgC", tAvg, 1);

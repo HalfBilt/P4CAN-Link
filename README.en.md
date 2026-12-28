@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.2.2-Link`, apps `3.2.2` (Shell 23), built-in UI `v30220`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.2.3-Link`, apps `3.2.3` (Shell 23), built-in UI `v30230`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -14,9 +14,13 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
 
-## v3.2.2 highlights
+## v3.2.3 highlights
 
-- **P-gear body quick controls expanded (`body_quick_ctrl.h`, `/api/body/quick`)**: added real-car capture-verified `BODY` controls alongside mirror fold/unfold — frunk open (`0x273 d[0] bit5`, `frunk_open`), glovebox open (`0x3B3 d[0] bit0`, `glovebox_open`), and rear trunk open/close (`0x3B3 d[0] bit1`, `trunk_toggle`). Strictly gated to P-gear + stationary (`≤0.5 km/h`), copying stock idle templates (`0x273` / `0x3B3`), 4-frame 80 ms pulse + release frame, 1.5 s cooldown, and `0x331` priority yield.
+- **Battery health & 12V/16V LV / DCDC telemetry (`vehicle_telemetry.h`, `apps/app_ui.html`, Web UI)**: added `0x3D2` (`BMS_kwhCounters`, lifetime charge/discharge kWh, DC/AC breakdown, round-trip efficiency) and `0x2B4` (`PCS_dcdcStatus`, 12V/16V LV bus voltage, DCDC output current/power, low/high voltage warnings) across both the mobile App and embedded Web console.
+- **2 MB PSRAM CAN capture expansion (`feifan_capture.h`)**: expanded the ring buffer from 16,384 frames (256 KB) to **131,072 frames (2 MB PSRAM)** with automatic tiered fallback (`131072 → 65536 → 32768 → 16384 → RAM 2048`), holding ~27 s of 3-bus traffic or >60 s of single-bus capture.
+- **OTA stability & firmware hygiene (`web_api.h`, `P4CAN-Link.ino`)**: pauses BLE advertising during Wi-Fi OTA to eliminate C6 single-radio contention, adds a 65 s OTA stall watchdog, fixes the `now` scope bug when `P4CAN_SERIAL_DIAGNOSTICS=0`, and disables embedded WOFF2 web fonts by default (`P4CAN_EMBED_WEB_FONTS=0`) to shrink Flash/OTA size and eliminate extra SDIO font fetches.
+- **P-gear body quick controls expanded (`body_quick_ctrl.h`, `/api/body/quick`)**: added real-car capture-verified `BODY` controls alongside mirror fold/unfold — frunk open (`0x273 d[0] bit5`, `frunk_open`), glovebox open (`0x3B3 d[0] bit0`, `glovebox_open`), and rear trunk open/close (`0x3B3 d[0] bit1`, `trunk_toggle`), wired into both the App and Web console. Strictly gated to P-gear + stationary (`≤0.5 km/h`), copying stock idle templates (`0x273` / `0x3B3`), 4-frame 80 ms pulse + release frame, 1.5 s cooldown, and `0x331` priority yield.
+- **Unified Apple HIG UI & Web polling cleanup (`apps/app_ui.html`, `tools/fusion-theme.css`, `dashboard_source*.html`)**: aligned the Web console to the App's iOS light/dark system palette (`#f2f2f7/#007aff` and `#000000/#0a84ff`), added a top-bar light/dark toggle, restored pinch-to-zoom, raised `--muted2` contrast to WCAG AA (≥4.5:1) and small button touch targets to 44 px, removed blur from content cards, and eliminated duplicate `/api/vehicle/status` Web polling plus paused background timers when `document.hidden`.
 - **Vehicle compatibility matrix & stator telemetry fix (`vehicle_telemetry.h`)**: added a 5-profile vehicle compatibility matrix; removed the `0x347`-based HW4 assumption (2022 Shanghai LFP Model Y RWD also sends `0x347` alongside valid `0x315` rear-stator temperature) and added `0x00`/`0xFF` SNA filtering.
 
 ## v3.1.9 highlights
@@ -92,20 +96,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.2.2.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.2.2.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.2.3.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.2.3.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.2.2` (versionCode 30220), iOS `3.2.2` (build 30220), Shell `23`, built-in UI `30220`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.2.3` (versionCode 30230), iOS `3.2.3` (build 30230), Shell `23`, built-in UI `30230`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30220 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30230 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

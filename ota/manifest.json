@@ -1,13 +1,13 @@
 {
-  "version": "v3.2.2",
-  "fwVersion": "v3.2.2-Link",
-  "notes": "3.2.2 正式版：P 挡车身快捷控制扩展（0x273 前备箱 + 0x3B3 手套箱/后备箱，实车抓包双次闭环验证）；修正 0x347 误判 HW4 并过滤 0x00/0xFF SNA 无效定子温度。",
+  "version": "v3.2.3",
+  "fwVersion": "v3.2.3-Link",
+  "notes": "3.2.3 正式版：电池健康与 12V/16V 低压 DCDC 遥测（0x3D2 / 0x2B4）、2 MB PSRAM 抓包、Wi-Fi OTA 暂停 BLE 广播与 65 s 停滞看门狗、默认关闭内嵌字体瘦身、Apple HIG 视觉统一与 Web 轮询瘦身。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.2.2.bin",
-      "size": 1749456,
-      "sha256": "6f308dd527021b1d53d5d260bf40d5b8c658f113a0b2e6393cbd26fe87475fb5",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.2.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.2.3.bin",
+      "size": 1717856,
+      "sha256": "ceb850932627db41b98df466929ccff88588aaa67affa746a3f70e2d00cfc9dd",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.3.bin"
     }
   ]
 }

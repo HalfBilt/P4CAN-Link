@@ -3,12 +3,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" name="viewport"/>
-<meta content="#e3e3e0" name="theme-color"/>
+<meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
+<meta content="#f2f2f7" name="theme-color"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
 <meta name="apple-mobile-web-app-title" content="P4CAN Link"/>
 <title>P4CAN Link</title>
-<script>if('scrollRestoration' in history)history.scrollRestoration='manual';(()=>{const stop=e=>e.preventDefault();for(const name of['gesturestart','gesturechange','gestureend'])window.addEventListener(name,stop,{passive:false});document.addEventListener('touchmove',e=>{if(e.touches?.length>1)e.preventDefault()},{passive:false})})();</script>
+<script>if('scrollRestoration' in history)history.scrollRestoration='manual';</script>
 <script>(()=>{
   const key='p4canDashboardTheme',media=window.matchMedia?.('(prefers-color-scheme: dark)');
   let mode='system';
@@ -143,8 +143,6 @@ body.p4-2027 :is(.panel,.settingsContent) .r.rNote>span:last-child{flex-basis:10
 
 
 <style id="P4-CAN_2027_FULL_BLEED">
-@font-face{font-family:"Geist";src:url('/fonts/geist-lab.woff2') format('woff2');font-style:normal;font-weight:300 700;font-display:swap}
-@font-face{font-family:"Geist Mono";src:url('/fonts/geist-mono-lab.woff2') format('woff2');font-style:normal;font-weight:400 600;font-display:swap}
 :root{color-scheme:light;--bg:#f3f3f6;--surf:#fff;--ink:#111114;--muted:#5f5f6a;--muted2:#777780;--field:#e3e3e0;--field-ink:#2b2b2e;--accent:#2b2b2e;--accent-rgb:43,43,46;--card:rgba(var(--accent-rgb),.08);--line:rgba(var(--accent-rgb),.16);--ok:#16a34a;--ok-halo:rgba(22,163,74,.20);--busy:#3b82f6;--red:#c62828;--blue:#2256d6;--amber:#9b6811;--shadow:none;--nav:var(--field-ink);--global-header-h:48px;--global-nav-h:116px}
 body.p4-2027[data-ap="NOA"]{--field:#e4f3e9;--field-ink:#0f1a14;--accent:#0a8541;--accent-rgb:10,133,65}
 body.p4-2027[data-ap="AUTOSTEER"]{--field:#e6ecfb;--field-ink:#0f1422;--accent:#2256d6;--accent-rgb:34,86,214}
@@ -728,40 +726,51 @@ body.p4-2027 #preheatRaw .listkey{overflow-wrap:anywhere}
    ========================================================================== */
 :root{
   color-scheme:light;
-  --bg:#eef4fc;--surf:#ffffff;--ink:#0f172a;--muted:#64748b;--muted2:#94a3b8;
-  --accent:#2f6bff;--accent-rgb:47,107,255;
-  --field:#eaf2ff;--field-ink:#0f172a;
-  --card:#ffffff;--line:rgba(15,23,42,.07);
-  --ok:#10b981;--ok-halo:rgba(16,185,129,.18);--busy:#2f6bff;--red:#ef4444;--blue:#2f6bff;--amber:#f59e0b;
-  --shadow:0 10px 30px rgba(51,81,130,.08);
-  --global-header-h:52px;
+  --bg:#f2f2f7;--surf:#ffffff;--ink:#1c1c1e;--muted:#5c5c61;--muted2:#6e6e73;
+  --accent:#007aff;--accent-rgb:0,122,255;
+  --field:#e9eef7;--field-ink:#1c1c1e;
+  --card:#ffffff;--line:rgba(60,60,67,.12);
+  --ok:#34c759;--ok-halo:rgba(52,199,89,.20);--busy:#007aff;--red:#ff3b30;--blue:#007aff;--amber:#ff9500;
+  --shadow:0 4px 18px rgba(0,0,0,.05);
+  --global-header-h:54px;
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --bg:#0b1220;--surf:#141c2b;--ink:#e8eef8;--muted:#8fa0b8;--muted2:#64748b;
-  --accent:#5b8cff;--accent-rgb:91,140,255;
-  --ok:#34d399;--ok-halo:rgba(52,211,153,.20);--red:#f87171;--blue:#5b8cff;--amber:#fbbf24;--shadow:none;
+  --bg:#000000;--surf:#1c1c1e;--ink:#f5f5f7;--muted:#a1a1a6;--muted2:#8e8e93;
+  --accent:#0a84ff;--accent-rgb:10,132,255;
+  --ok:#30d158;--ok-halo:rgba(48,209,88,.22);--red:#ff6961;--blue:#409cff;--amber:#ff9f0a;--shadow:none;
 }
-:root[data-theme="dark"] body.p4-2027{--card:#141c2b;--line:rgba(148,163,184,.14);--field:rgba(91,140,255,.14);--field-ink:#e8eef8}
-body.p4-2027[data-ap="STANDBY"]{--field:#eaf2ff;--field-ink:#0f172a;--accent:#2f6bff;--accent-rgb:47,107,255}
-:root[data-theme="dark"] body.p4-2027[data-ap="STANDBY"]{--field:rgba(91,140,255,.14);--field-ink:#e8eef8;--accent:#5b8cff;--accent-rgb:91,140,255}
-:root[data-theme="dark"] body.p4-2027{--field:rgba(91,140,255,.14);--field-ink:#e8eef8}
+:root[data-theme="dark"] body.p4-2027{--card:#1c1c1e;--line:rgba(255,255,255,.12);--field:rgba(10,132,255,.18);--field-ink:#f5f5f7}
+body.p4-2027[data-ap="STANDBY"]{--field:#e9eef7;--field-ink:#1c1c1e;--accent:#007aff;--accent-rgb:0,122,255}
+:root[data-theme="dark"] body.p4-2027[data-ap="STANDBY"]{--field:rgba(10,132,255,.18);--field-ink:#f5f5f7;--accent:#0a84ff;--accent-rgb:10,132,255}
+:root[data-theme="dark"] body.p4-2027{--field:rgba(10,132,255,.18);--field-ink:#f5f5f7}
 
-html{background:#eef4fc}
-html,body{margin:0;background-color:#eef4fc}
-body.p4-2027{background:linear-gradient(180deg,#e6f0fd 0%,#f3f7fd 42%,#eef4fc 100%) fixed!important;min-height:100vh;color:var(--ink)!important}
-:root[data-theme="dark"] html,:root[data-theme="dark"] html body{background-color:#0b1220}
-:root[data-theme="dark"] body.p4-2027{background:linear-gradient(180deg,#101b30 0%,#0d1626 45%,#0b1220 100%) fixed!important;color:var(--ink)!important}
+html{background:var(--bg)}
+html,body{margin:0;background-color:var(--bg);touch-action:manipulation}
+body.p4-2027{background:var(--bg)!important;min-height:100vh;color:var(--ink)!important}
+:root[data-theme="dark"] html,:root[data-theme="dark"] html body{background-color:#000000}
+:root[data-theme="dark"] body.p4-2027{background:#000000!important;color:var(--ink)!important}
 body.p4-2027 .app,body.p4-2027 .page,body.p4-2027 .page[data-page="lab"]{background:transparent!important;color:var(--ink)!important}
 
 /* ---------- header ---------- */
 body.p4-2027 .globaltop{background:transparent!important;color:var(--ink)!important;height:calc(var(--global-header-h) + env(safe-area-inset-top))}
-body.p4-2027 .globaltop .logo{font-family:Geist,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:22px;font-weight:800;font-style:italic;letter-spacing:-.045em;color:var(--ink)}
-body.p4-2027 .globaltop .logo:after{content:"FUSION";font-style:normal;font-size:9px;font-weight:800;letter-spacing:.16em;color:var(--accent);margin-left:5px;vertical-align:3px}
-body.p4-2027 .globaltop .topMeta{color:var(--muted);font-size:11px;opacity:1}
-body.p4-2027 .globaltop .live{background:var(--surf);border:1px solid var(--line);color:var(--ink);box-shadow:0 4px 14px rgba(51,81,130,.07);font-weight:600}
+body.p4-2027 .globaltop .logo{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Helvetica Neue",Arial,sans-serif;font-size:22px;font-weight:800;font-style:italic;letter-spacing:-.045em;color:var(--ink)}
+body.p4-2027 .globaltop .logo:after{content:"LINK";font-style:normal;font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--accent);margin-left:5px;vertical-align:3px}
+body.p4-2027 .globaltop .topMeta{color:var(--muted);font-size:12px;opacity:1}
+body.p4-2027 .globaltop .live{background:var(--surf);border:1px solid var(--line);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.05);font-weight:600}
 body.p4-2027 .globaltop .live.ok{color:var(--ink)}
 body.p4-2027 .globaltop .live.ok:before{background:var(--ok);box-shadow:0 0 0 3px var(--ok-halo)}
+body.p4-2027 .webThemeBtn{min-width:44px;min-height:44px;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--surf);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.06);transition:transform .16s ease,background .2s ease}
+body.p4-2027 .webThemeBtn:active{transform:scale(.92)}
+body.p4-2027 .fvBodyCard{margin-top:12px;padding:14px 16px 15px}
+body.p4-2027 .fvBodyHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+body.p4-2027 .fvBodyTitle{font-size:14px;font-weight:700;color:var(--ink)}
+body.p4-2027 .fvBodySub{font-size:11px;color:var(--muted)}
+body.p4-2027 .fvBodyGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body.p4-2027 .fvBodyBtn{min-height:46px;border-radius:15px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-size:13px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:5px;transition:transform .14s ease,background .18s ease}
+body.p4-2027 .fvBodyBtn:active{transform:scale(.96)}
+body.p4-2027 .fvBodyBtn:disabled{opacity:.55}
+body.p4-2027 .fvBodyMsg{margin-top:8px;font-size:11px;color:var(--muted);min-height:15px}
 
 /* ---------- home hero ---------- */
 body.p4-2027 .hero{padding:6px 2px 16px}
@@ -812,14 +821,19 @@ body.p4-2027 .setupPrimary{background:var(--accent)!important;color:#fff!importa
 body.p4-2027 .setupSecondary{background:var(--surf)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:16px!important}
 
 /* ---------- floating bottom nav ---------- */
-body.p4-2027 .bottomnav{width:min(440px,calc(100% - 28px))!important;height:58px!important;padding:6px!important;gap:4px!important;border-radius:29px!important;background:rgba(255,255,255,.92)!important;border:1px solid var(--line)!important;box-shadow:0 14px 34px rgba(51,81,130,.18)!important;backdrop-filter:saturate(180%) blur(18px)!important;-webkit-backdrop-filter:saturate(180%) blur(18px)!important}
+body.p4-2027 .bottomnav{width:min(440px,calc(100% - 28px))!important;height:58px!important;padding:6px!important;gap:4px!important;border-radius:29px!important;background:rgba(255,255,255,.86)!important;border:1px solid var(--line)!important;box-shadow:0 12px 32px rgba(0,0,0,.12)!important;backdrop-filter:saturate(180%) blur(20px)!important;-webkit-backdrop-filter:saturate(180%) blur(20px)!important}
 body.p4-2027 .bottomnav .navbtn{height:46px!important;border-radius:23px!important;color:var(--muted)!important;font-size:13px!important;font-weight:700!important;letter-spacing:0!important}
 body.p4-2027 .bottomnav .navbtn.active{background:var(--accent)!important;color:#fff!important;box-shadow:0 6px 16px rgba(var(--accent-rgb),.30)}
-:root[data-theme="dark"] body.p4-2027 .bottomnav{background:rgba(20,28,43,.92)!important;box-shadow:0 14px 34px rgba(0,0,0,.5)!important}
+:root[data-theme="dark"] body.p4-2027 .bottomnav{background:rgba(28,28,30,.84)!important;border-color:rgba(255,255,255,.16)!important;box-shadow:0 14px 36px rgba(0,0,0,.55)!important}
 
-/* ---------- inputs ---------- */
+/* ---------- inputs & dark contrast fixes ---------- */
 body.p4-2027 input[type="text"],body.p4-2027 input[type="password"],body.p4-2027 input[type="number"],body.p4-2027 select,body.p4-2027 textarea{background:var(--surf)!important;border:1px solid var(--line)!important;border-radius:14px!important;color:var(--ink)!important}
 body.p4-2027 input:focus,body.p4-2027 select:focus,body.p4-2027 textarea:focus{outline:2px solid rgba(var(--accent-rgb),.35);outline-offset:1px}
+:root[data-theme="dark"] body.p4-2027 .selectArrow{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1h8L5 6z' fill='%23f5f5f7'/%3E%3C/svg%3E")!important}
+:root[data-theme="dark"] body.p4-2027 select option{background:#1c1c1e;color:#f5f5f7}
+:root[data-theme="dark"] body.p4-2027 .fvCell,:root[data-theme="dark"] body.p4-2027 .fvChip,:root[data-theme="dark"] body.p4-2027 .fv22JogBtn{background:#2c2c2e!important;border-color:rgba(255,255,255,.14)!important;color:var(--ink)!important}
+:root[data-theme="dark"] body.p4-2027 .fvBodyBtn{background:rgba(10,132,255,.18);border-color:rgba(255,255,255,.14);color:#f5f5f7}
+:root[data-theme="dark"] body.p4-2027 .webThemeBtn{background:#2c2c2e;border-color:rgba(255,255,255,.16);color:#f5f5f7}
 
 /* ---------- sheets ---------- */
 body.p4-2027 .sheet{background:var(--surf)!important;border-radius:26px 26px 0 0!important;box-shadow:0 -10px 40px rgba(15,23,42,.16)!important}
@@ -3115,7 +3129,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',()=>{
 window.addEventListener('blur',rememberViewportScroll);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){invalidateDiagSelection();rememberViewportScroll()}else{forcePoll()}});
 function renderHeartbeatSnapshot(){const s=lastSys;if(!s)return;if(!$('sysHeartbeatCause'))return;$('sysHeartbeatCause').textContent=s.canTaskHeartbeatLastCauseName||'NONE';$('sysHeartbeatAge').textContent=Number(s.canTaskHeartbeatLastCause)>0?(fmtMs(s.canTaskHeartbeatLastAgeAms)+' / '+fmtMs(s.canTaskHeartbeatLastAgeBms)):'—';$('sysHeartbeatCounts').textContent=(s.canTaskHeartbeatTimeoutCountA||0)+' / '+(s.canTaskHeartbeatTimeoutCountB||0)+' / '+(s.canTaskHeartbeatTimeoutCountBoth||0)}
-setInterval(()=>{if(universalBootReady){pollTick(false);renderHeartbeatSnapshot()}},250);
+setInterval(()=>{if(universalBootReady&&!document.hidden){pollTick(false);renderHeartbeatSnapshot()}},250);
 </script>
 
 <script>(() => {
@@ -4040,7 +4054,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
   upPoll();
   fltPoll();
   capPoll();
-  setInterval(function(){ upPoll(); fltPoll(); }, 3000);
+  setInterval(function(){ if (document.hidden) return; upPoll(); fltPoll(); }, 3000);
 })();
 </script>
 
@@ -4343,7 +4357,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
     vehBusy = true;
     fetch('/api/vehicle/status', {cache:'no-store'})
       .then(function(r){ return r.json(); })
-      .then(function(d){ renderVeh(d); })
+      .then(function(d){ window.__p4LastVeh = d; renderVeh(d); if (typeof window.__p4OnVehStatus === 'function') window.__p4OnVehStatus(d); })
       .catch(function(){})
       .then(function(){ vehBusy = false; });
   }
@@ -4442,11 +4456,64 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
   function jget(path){ return fetch(path, {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
   function jpost(path){ return fetch(path, {method:'POST', cache:'no-store'}).then(function(r){ return r.json().then(function(d){ if(!r.ok || (d && d.ok === false)) throw Object.assign(new Error((d && (d.error || d.result)) || ('HTTP ' + r.status)), {data:d}); return d; }); }); }
 
-  // ── 车辆卡片扩展：能耗 / 热管理 / 加速计时 ──
+  // ── 顶部栏快捷浅/深色主题切换按钮（与 App 端对齐）──
+  var topRight = document.querySelector('.globaltop .topRightGroup');
+  if (topRight && !$('webThemeToggle')) {
+    var tbtn = document.createElement('button');
+    tbtn.id = 'webThemeToggle'; tbtn.type = 'button'; tbtn.className = 'webThemeBtn';
+    tbtn.title = ZH ? '切换浅色 / 深色主题' : 'Toggle light / dark theme';
+    var syncThemeIcon = function(){ var dk = document.documentElement.dataset.theme === 'dark'; tbtn.textContent = dk ? '☀' : '☾'; };
+    syncThemeIcon();
+    tbtn.onclick = function(){
+      var dk = document.documentElement.dataset.theme === 'dark';
+      if (window.p4Theme) window.p4Theme.setMode(dk ? 'light' : 'dark');
+      syncThemeIcon();
+    };
+    topRight.insertBefore(tbtn, topRight.querySelector('.live') || null);
+  }
+
+  // ── 首页 P 挡车身快捷控制卡片（手套箱 / 前备箱 / 后备箱）──
+  var homeQuick = $('homeQuickStrip');
+  if (homeQuick && !$('fvBodyCard')) {
+    var bc = document.createElement('section'); bc.className = 'card fvBodyCard'; bc.id = 'fvBodyCard';
+    bc.innerHTML = '<div class="fvBodyHead"><div class="fvBodyTitle">' + (ZH ? 'P 挡车身快捷控制' : 'P-Gear Body Quick Controls') + '</div><div class="fvBodySub" id="fvBodyGear">' + (ZH ? '仅 P 挡允许触发' : 'Park gear only') + '</div></div>'
+      + '<div class="fvBodyGrid">'
+      + '<button type="button" class="fvBodyBtn" data-body="glovebox_open">' + (ZH ? '手套箱' : 'Glovebox') + '</button>'
+      + '<button type="button" class="fvBodyBtn" data-body="frunk_open">' + (ZH ? '前备箱' : 'Frunk') + '</button>'
+      + '<button type="button" class="fvBodyBtn" data-body="trunk_toggle">' + (ZH ? '后备箱' : 'Trunk') + '</button>'
+      + '</div><div class="fvBodyMsg" id="fvBodyMsg"></div>';
+    homeQuick.parentNode.insertBefore(bc, homeQuick.nextSibling);
+    bc.querySelectorAll('.fvBodyBtn').forEach(function(btn){
+      btn.onclick = function(){
+        var action = btn.getAttribute('data-body');
+        var label = btn.textContent;
+        btn.disabled = true;
+        if ($('fvBodyMsg')) $('fvBodyMsg').textContent = (ZH ? '正在触发 ' : 'Triggering ') + label + '…';
+        jpost('/api/body/quick?action=' + encodeURIComponent(action)).then(function(d){
+          if ($('fvBodyMsg')) $('fvBodyMsg').textContent = (d && d.ok) ? (label + (ZH ? ' 指令已发送（仅 P 挡静止有效）' : ' command sent')) : ((d && d.error === 'not-parked') ? (ZH ? '请先挂入 P 挡再操作' : 'Shift to Park first') : (ZH ? '无法执行：' + (d && d.error ? d.error : '未知错误') : 'Failed'));
+        }).catch(function(e){
+          var em = (e && e.message) ? e.message : '';
+          var tip = /not-parked/i.test(em) ? (ZH ? '请先挂入 P 挡再操作' : 'Shift to Park first')
+            : /vehicle-moving/i.test(em) ? (ZH ? '车辆需处于静止状态' : 'Vehicle must be stopped')
+            : /cooldown/i.test(em) ? (ZH ? '操作太快，请稍候' : 'Cooldown active')
+            : /maintenance/i.test(em) ? (ZH ? '维护模式已暂停发送' : 'Maintenance mode active')
+            : (ZH ? '请求失败：' + (em || '网络错误') : 'Request failed');
+          if ($('fvBodyMsg')) $('fvBodyMsg').textContent = tip;
+        }).then(function(){ setTimeout(function(){ btn.disabled = false; }, 600); });
+      };
+    });
+  }
+
+  // ── 车辆卡片扩展：生涯充放电 / 低压 12V-16V & DCDC / 能耗 / 热管理 / 加速计时 ──
   var vehCard = $('fvVehCard');
   if (vehCard && !$('fv22Extra')) {
     var extra = document.createElement('div'); extra.id = 'fv22Extra';
-    extra.innerHTML = '<div class="fvSubHead">' + T.extraHead + '</div><div class="fvRows">'
+    extra.innerHTML = '<div class="fvSubHead">' + (ZH ? '电池生涯与 12V/16V 低压监控' : 'Lifetime kWh & 12V/16V LV Monitor') + '</div><div class="fvRows">'
+      + '<div class="fvRow"><b>' + (ZH ? '生涯累计充 / 放 (0x3D2)' : 'Lifetime Chg / Dis') + '</b><span id="fv22KwhLife">--</span></div>'
+      + '<div class="fvRow"><b>' + (ZH ? '估算满放循环 / 充放比' : 'Est. Cycles / Ratio') + '</b><span id="fv22Cycles">--</span></div>'
+      + '<div class="fvRow"><b>' + (ZH ? '低压母线电压 (0x2B4)' : 'LV Bus Voltage') + '</b><span id="fv22LvVolt">--</span></div>'
+      + '<div class="fvRow"><b>' + (ZH ? '低压 DCDC 输出' : 'LV DCDC Output') + '</b><span id="fv22LvDcdc">--</span></div>'
+      + '</div><div class="fvSubHead">' + T.extraHead + '</div><div class="fvRows">'
       + '<div class="fvRow"><b>' + T.rated + '</b><span id="fv22Rated">--</span></div>'
       + '<div class="fvRow"><b>' + T.usoe + '</b><span id="fv22Usoc">--</span></div>'
       + '<div class="fvRow"><b>' + T.thermal + '</b><span id="fv22Thermal">--</span></div>'
@@ -4463,6 +4530,28 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
   }
   function renderVehicleExtra(v){
     if (!v || !$('fv22Extra')) return;
+    if ($('fvBodyGear')) $('fvBodyGear').textContent = v.gearSeen ? ((ZH ? '当前 ' : 'Gear ') + v.gear + (v.gear === 'P' ? (ZH ? ' 挡 · 可触发' : ' · Ready') : (ZH ? ' 挡 · 非 P 挡锁定' : ' · Locked'))) : (ZH ? '仅 P 挡允许触发' : 'Park gear only');
+    if ($('fv22KwhLife')) $('fv22KwhLife').textContent = v.kwhCounterSeen ? (n1(v.totalChargeKwh, 1) + ' / ' + n1(v.totalDischargeKwh, 1) + ' kWh') : '--';
+    if ($('fv22Cycles')) {
+      if (v.kwhCounterSeen) {
+        var refK = (v.energySeen && Number(v.fullKwh) > 20) ? Number(v.fullKwh) : (v.bolRefX10 ? Number(v.bolRefX10) / 10 : 60);
+        var disK = Number(v.totalDischargeKwh) || 0, chgK = Number(v.totalChargeKwh) || 0;
+        var cycN = refK > 0 ? Math.round(disK / refK) : 0;
+        var rat = disK > 0 ? ((chgK / disK) * 100).toFixed(1) + '%' : '--';
+        $('fv22Cycles').textContent = (ZH ? ('约 ' + cycN + ' 次 · 充/放比 ') : ('~' + cycN + ' cycles · ')) + rat;
+      } else $('fv22Cycles').textContent = '--';
+    }
+    if ($('fv22LvVolt')) {
+      if (v.lvSeen) {
+        var lvV = Number(v.lvVoltage) || 0, lvA = Number(v.lvCurrentA) || 0, lvW = Number(v.lvPowerW) || Math.round(lvV * lvA);
+        var is16 = !!v.lvIs16V || lvV >= 14.8, lowW = is16 ? (lvV < 13.8) : (lvV < 12.2);
+        $('fv22LvVolt').textContent = lvV.toFixed(2) + ' V（' + (is16 ? (ZH ? '16V 锂电' : '16V Li-ion') : (ZH ? '12V 铅酸' : '12V Lead')) + ' · ' + (lowW ? (ZH ? '电压偏低' : 'Low') : (ZH ? '正常' : 'OK')) + '）';
+        if ($('fv22LvDcdc')) $('fv22LvDcdc').textContent = lvA.toFixed(1) + ' A / ' + lvW + ' W';
+      } else {
+        $('fv22LvVolt').textContent = '--';
+        if ($('fv22LvDcdc')) $('fv22LvDcdc').textContent = '--';
+      }
+    }
     $('fv22Rated').textContent = v.ratedWhKmSeen ? (n1(v.ratedWhKm, 1) + ' Wh/km · ' + n1(v.idealRangeKm, 1) + ' km') : '--';
     $('fv22Usoc').textContent = v.usoeSeen ? (n0(v.usoePct) + ' %' + (v.energyToChargeSeen ? (' · 距充满 ' + n1(v.energyToChargeKwh, 1) + ' kWh') : '')) : '--';
     $('fv22Thermal').textContent = v.thermalSeen ? (n1(v.thermalDissipationKw, 2) + ' kW / ' + n1(v.coolantFlowLpm, 1) + ' L/min' + (v.coolantNoFlow ? ' · 无流量请求' : '')) : '--';
@@ -4624,12 +4713,13 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
   window.fetchSeatMemory = seatFetch;
   buildSeatPanel();
 
-  // ── 轮询 ──
-  function pollVehicleExtra(){ if (document.hidden || !$('fv22Extra')) return; jget('/api/vehicle/status').then(renderVehicleExtra).catch(function(){}); }
+  // ── 轮询（复用 fusionV21 的 /api/vehicle/status 推送，消除重复请求）──
+  window.__p4OnVehStatus = function(d){ if ($('fv22Extra')) renderVehicleExtra(d); };
+  if (window.__p4LastVeh && $('fv22Extra')) renderVehicleExtra(window.__p4LastVeh);
   function pollDoor(){ if (document.hidden || !$('fv22DoorCard')) return; jget('/api/door-hazard/stats').then(renderDoor).catch(function(){}); }
   function pollModule(){ if (document.hidden || !$('fv22ModuleCard')) return; jget('/api/system/module-switch').then(renderModule).catch(function(){}); }
-  pollVehicleExtra(); pollDoor(); pollModule();
-  setInterval(function(){ pollVehicleExtra(); pollDoor(); pollModule(); }, 2500);
+  pollDoor(); pollModule();
+  setInterval(function(){ if (document.hidden) return; pollDoor(); pollModule(); }, 3000);
 })();
 </script>
 

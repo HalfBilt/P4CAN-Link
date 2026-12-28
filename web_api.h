@@ -3140,6 +3140,7 @@ static void httpOtaUpload() {
         ++otaAttempt;
         otaUploadEnded = false;
         otaInProgress = true;
+        otaTouchActivity();
         otaSuccess    = false;
         otaError      = false;
         otaBytes      = 0;
@@ -3195,6 +3196,7 @@ static void httpOtaUpload() {
             }
         }
         otaBytes += up.currentSize;
+        otaTouchActivity();
         if (otaHttpUsePsram) {
             if ((otaBytes - otaLastYieldBytes) >= 32768u) {
                 otaLastYieldBytes = otaBytes;
@@ -3206,6 +3208,7 @@ static void httpOtaUpload() {
         }
     } else if (up.status == UPLOAD_FILE_END) {
         otaUploadEnded = true;
+        otaTouchActivity();
         if (!otaError && otaHttpUsePsram) {
             otaStage = "flash";
             const char *errStage = "flash";
@@ -3220,11 +3223,13 @@ static void httpOtaUpload() {
                 otaTotal   = otaBytes;
                 otaSaveLastResultToNvs(true, otaTotal);
                 P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash Success: %u bytes\n", (unsigned)otaTotal);
+                // 成功分支保持 otaInProgress=true 直到 httpOtaFinish() 发完 200 并重启，
+                // 避免 BLE/中继任务抢回 SDIO 挤丢最终响应包。
             } else {
                 otaRecordFailure(errStage, errBuf[0] ? errBuf : "PSRAM flash commit failed", errCode);
                 P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash failed (%s): %s\n", errStage, otaErrMsg);
+                otaInProgress = false;
             }
-            otaInProgress = false;
         } else if (!otaError) {
             if (Update.end(true)) {
                 otaSuccess = true;
@@ -3236,8 +3241,8 @@ static void httpOtaUpload() {
                 otaRecordFailure("end", Update.errorString(), Update.getError());
                 Update.abort();
                 P4CAN_SERIAL_PRINTF("[OTA] end() failed: %s\n", otaErrMsg);
+                otaInProgress = false;
             }
-            otaInProgress = false;
         } else {
             otaHttpFreePsram();
             otaInProgress = false;
@@ -5097,12 +5102,14 @@ static void httpRoot() {
 static void httpAppleTouchIcon() {
   p4SendPacedProgmem("image/png", APPLE_TOUCH_ICON, APPLE_TOUCH_ICON_LEN, false, "icon");
 }
+#if P4CAN_EMBED_WEB_FONTS
 static void httpLabGeistFont() {
   p4SendPacedProgmem("font/woff2", LAB_GEIST_FONT, LAB_GEIST_FONT_LEN, false, "geist");
 }
 static void httpLabGeistMonoFont() {
   p4SendPacedProgmem("font/woff2", LAB_GEIST_MONO_FONT, LAB_GEIST_MONO_FONT_LEN, false, "gmono");
 }
+#endif
 static void httpNagConfig() { server.send(200, "application/json", nagCfgToJson()); }
 static void httpNagStats()  { server.send(200, "application/json", nagStatsToJson()); }
 
@@ -7678,18 +7685,31 @@ static String p4BleUiJson() {
 
 static String autoStatusJson() {
   const uint32_t now = (uint32_t)millis();
-  bool apAct = false, apValid = false;
-  uint8_t apDs = 0;
+  bool apAct = false, apValid = false, alcValid = false;
+  uint8_t apDs = 0, alcState = 0xFF;
   portENTER_CRITICAL(&stateMux);
   apAct = gateAPActive;
   apValid = dasAutopilotStateValid;
   apDs = dasAutopilotState4;
+  alcValid = dasAutoLaneChangeStateValid;
+  alcState = dasAutoLaneChangeState;
   portEXIT_CRITICAL(&stateMux);
+  bool rdValid = false, rdHighway = false, rdNav = false, rdRamp = false;
+  portENTER_CRITICAL(&roadContextMux);
+  const uint32_t rdRxMs = roadContextLastRxMs;
+  if (roadContextValid && rdRxMs != 0u && (uint32_t)(now - rdRxMs) <= ROAD_CONTEXT_FRESH_MS) {
+    rdValid = true;
+    rdHighway = roadContextControlledAccess;
+    rdNav = roadContextNavRouteActive;
+    rdRamp = roadContextLeftOffRamp || roadContextRightOffRamp;
+  }
+  portEXIT_CRITICAL(&roadContextMux);
   NagContext nagHomeCtx;
   portENTER_CRITICAL(&nagCtxMux); nagHomeCtx = nagCtx; portEXIT_CRITICAL(&nagCtxMux);
   portENTER_CRITICAL(&nagCfgMux);
   const bool nagOn = nagCfg.enabled;
   portEXIT_CRITICAL(&nagCfgMux);
+  const bool tqValid = nagHomeCtx.lastTorqueMs != 0u && (uint32_t)(now - nagHomeCtx.lastTorqueMs) <= 2000u;
   const int32_t tqCenti = (int32_t)nagRealTorqueCenti;
   uint8_t alcOn = 0;
   portENTER_CRITICAL(&lab3f8Mux);
@@ -7702,18 +7722,26 @@ static String autoStatusJson() {
   portEXIT_CRITICAL(&r79LabMux);
   const R79RuntimeStatus r79rt = r79RuntimeStatusSnapshot(now);
   const char *r79StateName = r79RuntimeStateName(r79rt.state);
-  char buf[320];
+  char buf[448];
   snprintf(buf, sizeof(buf),
-    "{\"ap\":%s,\"apv\":%s,\"apd\":%u,\"tq\":%ld,\"ho\":%u,\"nagOn\":%s,\"alc\":%s,\"sru\":%s,"
+    "{\"ap\":%s,\"apv\":%s,\"apd\":%u,\"tq\":%ld,\"tqv\":%s,\"ho\":%u,\"nagOn\":%s,\"alc\":%s,\"sru\":%s,"
+    "\"alcv\":%s,\"alcs\":%u,\"rdv\":%s,\"rdh\":%s,\"rdn\":%s,\"rdr\":%s,"
     "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu}",
     (apAct && apValid) ? "true" : "false",
     apValid ? "true" : "false",
     (unsigned)apDs,
     (long)tqCenti,
+    tqValid ? "true" : "false",
     (unsigned)nagHomeCtx.handsOnState,
     nagOn ? "true" : "false",
     alcOn ? "true" : "false",
     sruEnabled ? "true" : "false",
+    alcValid ? "true" : "false",
+    (unsigned)alcState,
+    rdValid ? "true" : "false",
+    rdHighway ? "true" : "false",
+    rdNav ? "true" : "false",
+    rdRamp ? "true" : "false",
     r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age);
   return String(buf);
 }
@@ -8091,8 +8119,10 @@ static void webTask(void *arg) {
 
   server.on("/", HTTP_GET, httpRoot);
   server.on("/apple-touch-icon.png", HTTP_GET, httpAppleTouchIcon);
+#if P4CAN_EMBED_WEB_FONTS
   server.on("/fonts/geist-lab.woff2", HTTP_GET, httpLabGeistFont);
   server.on("/fonts/geist-mono-lab.woff2", HTTP_GET, httpLabGeistMonoFont);
+#endif
   server.on("/api/state", HTTP_GET, httpFastState);
   server.on("/api/cmd", HTTP_POST, httpFastCmd);
   server.on("/api/profile/status", HTTP_GET, httpProfileStatus);

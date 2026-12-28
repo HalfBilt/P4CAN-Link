@@ -597,6 +597,7 @@ static void p4BleOtaDrainQueue(bool notifyProgress) {
     p4BleOtaCrc = p4BleCrc32Update(p4BleOtaCrc, msg.data, msg.len);
     p4BleOtaWritten += (uint32_t)msg.len;
     p4BleOtaLastWriteMs = (uint32_t)millis();
+    otaTouchActivity();
     if (notifyProgress && (p4BleOtaWritten - p4BleOtaLastNotify >= 2048u || p4BleOtaWritten == p4BleOtaSize)) {
       p4BleOtaLastNotify = p4BleOtaWritten;
       p4BleNotifyFmt("p ota %lu %lu\n", (unsigned long)p4BleOtaWritten, (unsigned long)p4BleOtaSize);
@@ -647,6 +648,7 @@ static void p4BleOtaBegin(const String &args) {
   }
   p4BleOtaFreePsram();
   otaInProgress = true;
+  otaTouchActivity();
   otaSuccess = false;
   otaError = false;
   otaStage = "begin";
@@ -1164,13 +1166,27 @@ static void p4BleBridgeTask(void *) {
   uint32_t fastAdvStartMs = 0;
   bool fastAdvActive = false;
   uint8_t ghostTicks = 0;
+  bool blePausedForWifiOta = false;
   String lastReportedApIp;
   String lastReportedStaIp;
   for (;;) {
-    // Wi-Fi HTTP OTA 期间主动让出 Core 0 与 ESP-Hosted C6 SDIO 通道，避免射频/SDIO 争抢。
+    // Wi-Fi HTTP OTA 期间暂停 BLE 广播并主动让出 Core 0 与 ESP-Hosted C6 SDIO 通道，
+    // 彻底消除单射频共存下的 Wi-Fi/BLE 争抢卡死。
     if (otaInProgress && !p4BleOtaActive) {
+      if (!blePausedForWifiOta) {
+        blePausedForWifiOta = true;
+        if (p4BleBridgeStarted && !p4BleConnected && BLEDevice::getInitialized()) {
+          BLEDevice::stopAdvertising();
+        }
+      }
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
+    }
+    if (blePausedForWifiOta) {
+      blePausedForWifiOta = false;
+      if (p4BleBridgeStarted && !p4BleConnected && BLEDevice::getInitialized()) {
+        BLEDevice::startAdvertising();
+      }
     }
     // Wi-Fi 网页大包下发期间短暂停顿 BLE 后台巡检，让出 ESP-Hosted C6 SDIO 通道
     if (p4WifiLargeTxActive && !p4BleOtaActive) {

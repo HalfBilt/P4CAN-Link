@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" id="metaThemeColor" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>P4CAN Link</title>
@@ -32,18 +32,18 @@
 </script>
 <style>
 :root{
-  --bg:#f2f2f7;--card:#ffffff;--surface:rgba(118,118,128,.12);--ink:#1c1c1e;--muted:#6e6e73;--muted2:#aeaeb2;
+  --bg:#f2f2f7;--card:#ffffff;--card-2:#f2f2f7;--surface:rgba(118,118,128,.12);--ink:#1c1c1e;--muted:#5c5c61;--muted2:#6e6e73;
   --line:rgba(60,60,67,.12);--line2:rgba(60,60,67,.09);
   --blue:#007aff;--blue-hi:#0a84ff;--blue-soft:rgba(0,122,255,.10);
   --green:#34c759;--green-deep:#248a3d;--amber:#ff9500;--red:#ff3b30;--purple:#af52de;
   --field:#f2f2f7;--radius:18px;--shadow:0 1px 4px rgba(0,0,0,.04);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
+html,body{margin:0;padding:0;touch-action:manipulation}
 body{
   min-height:100vh;color:var(--ink);background:var(--bg);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",sans-serif;
-  font-size:14px;line-height:1.45;padding-bottom:calc(86px + env(safe-area-inset-bottom));
+  font-size:14.5px;line-height:1.45;padding-bottom:calc(86px + env(safe-area-inset-bottom));
   -webkit-font-smoothing:antialiased;
 }
 body.sheet-open{overflow:hidden}
@@ -58,7 +58,7 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .conn-bar{position:sticky;top:0;z-index:60;margin:0;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:rgba(242,242,247,.84);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);border-bottom:.5px solid rgba(60,60,67,.12);display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--ink)}
 .conn-bar .conn-dot{width:8px;height:8px;border-radius:50%;background:var(--muted2);flex:0 0 auto}
 .conn-bar .conn-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conn-bar button{background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:650;flex:0 0 auto;transition:.15s}
+.conn-bar button{background:var(--blue-soft);color:var(--blue);border-radius:999px;min-height:36px;padding:7px 14px;font-size:13px;font-weight:650;flex:0 0 auto;transition:.15s}
 .conn-bar button:active{transform:scale(.95)}
 .conn-bar.mode-both .conn-dot{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.20)}
 .conn-bar.mode-wifi .conn-dot{background:var(--blue);box-shadow:0 0 0 3px rgba(0,122,255,.18)}
@@ -73,27 +73,27 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .my-showcase:before{content:"";position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:88%;height:170px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,122,255,.09) 0%,rgba(255,255,255,0) 72%);pointer-events:none}
 .my-head{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .model-wrap{min-width:0}
-.model-name{font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111827}
-.model-sub{font-size:12.5px;color:var(--muted);font-weight:550;margin-top:3px}
-.ble-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(118,118,128,.10);border:.5px solid rgba(60,60,67,.08);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650;color:var(--ink);flex:0 0 auto;margin-top:2px;transition:.15s}
+.model-name{font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.model-sub{font-size:13px;color:var(--muted);font-weight:550;margin-top:3px}
+.ble-pill{display:inline-flex;align-items:center;gap:6px;min-height:36px;background:rgba(118,118,128,.10);border:.5px solid rgba(60,60,67,.08);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:650;color:var(--ink);flex:0 0 auto;margin-top:2px;transition:.15s}
 .ble-pill:active{transform:scale(.95);background:rgba(118,118,128,.18)}
-.ble-dot{width:8px;height:8px;border-radius:50%;background:#aeaeb2;flex:0 0 auto}
+.ble-dot{width:8px;height:8px;border-radius:50%;background:var(--muted2);flex:0 0 auto}
 .ble-dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(52,199,89,.24)}
 .ble-dot.warn{background:var(--amber);box-shadow:0 0 0 3px rgba(255,149,0,.24)}
 .my-stage{position:relative;margin:10px -6px 6px;padding:4px 6px 8px;display:flex;align-items:center;justify-content:center}
 .my-floor-shadow{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);width:78%;height:16px;border-radius:50%;background:radial-gradient(ellipse,rgba(15,23,42,.20) 0%,rgba(15,23,42,.06) 52%,rgba(15,23,42,0) 76%);pointer-events:none}
 .my-car-img{position:relative;display:block;width:100%;max-width:340px;height:auto;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(15,23,42,.12))}
-.my-energy{position:relative;margin-top:4px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.78);border:.5px solid rgba(60,60,67,.08);backdrop-filter:blur(8px)}
+.my-energy{position:relative;margin-top:4px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.92);border:.5px solid rgba(60,60,67,.08)}
 .my-energy-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;font-variant-numeric:tabular-nums}
 .my-soc{font-size:24px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1}
 .my-range{font-size:13.5px;font-weight:650;color:var(--blue)}
 .my-energy-track{height:7px;border-radius:999px;background:rgba(118,118,128,.14);overflow:hidden}
 .my-energy-track i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#34c759 0%,#30d158 62%,#00c7be 100%);transition:width .35s cubic-bezier(.22,1,.36,1)}
 .my-dock{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.my-dock-cell{background:rgba(255,255,255,.78);border:.5px solid rgba(60,60,67,.08);border-radius:14px;padding:10px 6px;text-align:center}
+.my-dock-cell{background:rgba(255,255,255,.92);border:.5px solid rgba(60,60,67,.08);border-radius:14px;padding:10px 6px;text-align:center}
 .my-dock-cell .v{font-size:18px;font-weight:750;letter-spacing:-.025em;line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
-.my-dock-cell .v small{font-size:11px;font-weight:600;color:var(--muted);margin-left:1px}
-.my-dock-cell .k{font-size:11px;color:var(--muted);margin-top:3px;font-weight:550}
+.my-dock-cell .v small{font-size:12px;font-weight:600;color:var(--muted);margin-left:1px}
+.my-dock-cell .k{font-size:12px;color:var(--muted);margin-top:3px;font-weight:550}
 
 .page-title{font-size:30px;font-weight:800;letter-spacing:-.035em;padding:8px 2px 12px;color:var(--ink)}
 /* iOS 18 Inset Grouped Section Header */
@@ -130,7 +130,7 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .row-val{font-size:14px;color:var(--muted);font-weight:500;text-align:right;flex:0 0 auto;max-width:46%;font-variant-numeric:tabular-nums}
 .row-val.blue{color:var(--muted);font-weight:500}
 .row.clickable{cursor:pointer;transition:background .12s}
-.row.clickable:active{background:#f2f2f7}
+.row.clickable:active{background:var(--card-2)}
 
 /* Unified 30x30 iOS Settings Icon Badges (Kaiser-DMr RowIcon) */
 .icon-tile{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;background:rgba(0,122,255,.11);color:var(--blue)}
@@ -140,8 +140,8 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .icon-tile.red{background:rgba(255,59,48,.12);color:var(--red)}
 .icon-tile.purple{background:rgba(175,82,222,.12);color:var(--purple)}
 
-.banner{display:flex;align-items:center;gap:12px;margin-top:12px;padding:13px 16px;border-radius:18px;color:var(--ink);background:#fff;border:.5px solid rgba(60,60,67,.07);box-shadow:var(--shadow);width:100%;text-align:left;transition:background .12s}
-.banner:active{background:#f2f2f7}
+.banner{display:flex;align-items:center;gap:12px;margin-top:12px;padding:13px 16px;border-radius:18px;color:var(--ink);background:var(--card);border:.5px solid var(--line2);box-shadow:var(--shadow);width:100%;text-align:left;transition:background .12s}
+.banner:active{background:var(--card-2)}
 .banner-icon{width:34px;height:34px;border-radius:9px;background:rgba(0,122,255,.11);display:grid;place-items:center;flex:0 0 auto;color:var(--blue)}
 .banner-icon svg{width:18px;height:18px}
 .banner-main{flex:1;min-width:0}
@@ -151,7 +151,7 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 
 /* quick actions (iOS 18 HomeKit 2-column full-fill tiles) */
 .quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.qa-item{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:16px;text-align:left;min-width:0;background:#fff;border:.5px solid rgba(60,60,67,.07);box-shadow:var(--shadow);transition:background .16s,border-color .16s,transform .12s}
+.qa-item{display:flex;align-items:center;gap:11px;min-height:60px;padding:12px 13px;border-radius:16px;text-align:left;min-width:0;background:var(--card);border:.5px solid var(--line2);box-shadow:var(--shadow);transition:background .16s,border-color .16s,transform .12s}
 .qa-item:last-child:nth-child(odd){grid-column:1 / -1}
 .qa-item:active{transform:scale(.97)}
 .qa-item.on{background:rgba(0,122,255,.085);border-color:rgba(0,122,255,.24)}
@@ -166,10 +166,10 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .qa-item.disabled{opacity:.38;pointer-events:none}
 .qa-meta{display:flex;flex-direction:column;min-width:0;flex:1}
 .qa-label{font-size:14px;font-weight:650;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-.qa-sub{font-size:11.5px;color:var(--muted);line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.qa-sub{font-size:12px;color:var(--muted);line-height:1.3;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .qa-item.on .qa-sub{color:var(--blue);font-weight:600}
 
-.device-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;margin-top:0;border-radius:18px;background:#fff;border:.5px solid rgba(60,60,67,.07);box-shadow:var(--shadow)}
+.device-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;margin-top:0;border-radius:18px;background:var(--card);border:.5px solid var(--line2);box-shadow:var(--shadow)}
 .device-strip .left{display:flex;align-items:center;gap:12px;min-width:0}
 .device-strip .title{font-size:15px;font-weight:600}
 .device-strip .sub{font-size:12.5px;color:var(--muted);margin-top:1px}
@@ -190,8 +190,8 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 
 /* authentic iOS 18 Segmented Control */
 .seg{display:flex;gap:2px;padding:2.5px;border-radius:10px;background:var(--surface);width:100%}
-.seg button{flex:1;padding:7px 6px;border-radius:8px;font-size:13px;font-weight:550;color:var(--ink);white-space:nowrap;transition:background .16s,color .16s,box-shadow .16s}
-.seg button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 2px 6px rgba(0,0,0,.10),0 .5px 1px rgba(0,0,0,.06)}
+.seg button{flex:1;min-height:36px;padding:8px 6px;border-radius:8px;font-size:13px;font-weight:550;color:var(--ink);white-space:nowrap;transition:background .16s,color .16s,box-shadow .16s}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:650;box-shadow:0 2px 6px rgba(0,0,0,.10),0 .5px 1px rgba(0,0,0,.06)}
 .seg button:disabled{opacity:.38}
 
 /* authentic iOS 18 Buttons & Inputs */
@@ -201,14 +201,14 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
 .btn.tinted{background:var(--blue-soft);color:var(--blue);font-weight:650}
 .btn.ghost{background:rgba(0,122,255,.09);color:var(--blue);font-weight:600}
 .btn.danger{background:rgba(255,59,48,.10);color:var(--red);font-weight:650}
-.btn.sm{min-height:34px;padding:6px 12px;font-size:13px;border-radius:10px}
+.btn.sm{min-height:44px;padding:8px 14px;font-size:13.5px;border-radius:11px}
 .btn.lg{min-height:48px;padding:12px 16px;font-size:15.5px;border-radius:14px}
 .btn.block{width:100%}
 .btn:disabled{opacity:.38}
 .btn-row{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px 16px}
 .btn-row .btn{flex:1;min-width:104px}
 .input{width:100%;min-height:44px;border:.5px solid rgba(60,60,67,.16);background:var(--field);border-radius:11px;padding:10px 13px;outline:0;font-size:15px;color:var(--ink);transition:border-color .15s,background .15s,box-shadow .15s}
-.input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(0,122,255,.15)}
+.input:focus{border-color:var(--blue);background:var(--card);box-shadow:0 0 0 3px rgba(0,122,255,.15)}
 .field{padding:10px 16px 14px}
 .field label{display:block;font-size:12.5px;color:var(--muted);font-weight:550;margin-bottom:6px}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 14px}
@@ -871,7 +871,7 @@ body{
 :root{color-scheme:light}
 html[data-theme="dark"]{
   color-scheme:dark;
-  --bg:#000000;--card:#1c1c1e;--surface:rgba(118,118,128,.24);
+  --bg:#000000;--card:#1c1c1e;--card-2:#2c2c2e;--surface:rgba(118,118,128,.24);
   --ink:#f5f5f7;--muted:#98989f;--muted2:#98989f;
   --line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.09);
   --blue:#409cff;--blue-hi:#0a84ff;--blue-soft:rgba(64,156,255,.16);
@@ -1367,6 +1367,14 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
       </div>
     </div>
 
+    <div class="card" style="margin-top:12px">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">12V / 16V 低压小电瓶与 DCDC</div><div class="card-sub" id="carOvLvSub">0x2B4 PCS 只读 · 自动识别 12V 铅酸 / 16V 锂电</div></div>
+      <div class="telem-grid" style="padding-bottom:14px">
+        <div class="telem-tile"><div class="telem-k">低压母线电压</div><div class="telem-v" id="carOvLvVolt">--</div></div>
+        <div class="telem-tile"><div class="telem-k">DCDC 输出（电流 / 功率）</div><div class="telem-v" id="carOvLvDcdc">--</div></div>
+      </div>
+    </div>
+
     <div class="card power-card" id="carPowerCard" style="margin-top:12px">
       <div class="power-top">
         <div><div class="power-big" id="carOvPower">--<small>kW</small></div><div class="power-k">高压实时功率 · 电池健康与域控温控</div></div>
@@ -1386,10 +1394,13 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
   <div class="car-panel" data-car-panel="detail" hidden>
     <div class="card">
-      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池健康与电芯</div></div>
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">电池健康与生涯充放电</div><div class="card-sub">0x352 能量健康 · 0x332 电芯压差 · 0x3D2 生涯累计 kWh</div></div>
       <div class="telem-grid">
         <div class="telem-tile"><div class="telem-k">电池健康 SoH</div><div class="telem-v" id="carSoh">--</div></div>
         <div class="telem-tile"><div class="telem-k">满充 / 剩余能量</div><div class="telem-v" id="carEnergy">--</div></div>
+        <div class="telem-tile"><div class="telem-k">生涯累计充电</div><div class="telem-v" id="carTotalChg">--</div></div>
+        <div class="telem-tile"><div class="telem-k">生涯累计放电</div><div class="telem-v" id="carTotalDis">--</div></div>
+        <div class="telem-tile wide"><div class="telem-k">估算等效循环 / 充放比</div><div class="telem-v" id="carCycles">--</div></div>
         <div class="telem-tile"><div class="telem-k">高压电压 / 电流</div><div class="telem-v" id="carHv">--</div></div>
         <div class="telem-tile"><div class="telem-k">电池功率</div><div class="telem-v" id="carPower">--</div></div>
         <div class="telem-tile wide"><div class="telem-k">电芯压差</div><div class="telem-v" id="carCell">--</div></div>
@@ -1404,6 +1415,16 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
           <div class="status-line" id="carBolMsg" style="min-height:16px"></div>
         </div>
       </details>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="card-pad" style="padding-bottom:4px"><div class="card-title">12V / 16V 低压小电瓶与 DCDC 监控</div><div class="card-sub" id="carLvSub">0x2B4 PCS_dcdcStatus 只读</div></div>
+      <div class="telem-grid" style="padding-bottom:14px">
+        <div class="telem-tile"><div class="telem-k">低压母线电压</div><div class="telem-v" id="carLvVolt">--</div></div>
+        <div class="telem-tile"><div class="telem-k">系统类型与状态</div><div class="telem-v" id="carLvState">--</div></div>
+        <div class="telem-tile"><div class="telem-k">DCDC 输出电流</div><div class="telem-v" id="carLvCurr">--</div></div>
+        <div class="telem-tile"><div class="telem-k">DCDC 输出功率</div><div class="telem-v" id="carLvPwr">--</div></div>
+      </div>
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -1790,7 +1811,7 @@ const DEMO = {
   uplink: { enabled: true, haveCfg: true, ssid: 'Home-5G', connected: true, staLink: true, connecting: false, napt: true, subnetConflict: false, apIp: '192.168.4.1', channel: 6, gatewayOk: true, internetOk: true, gatewayRttMs: 12, netRttMs: 38, gatewayFails: 0, autoHeals: 2, nextRetryInSec: 0, lastDropReason: 'ap-disconnected', dnsOk: true, apDns: '223.5.5.5', ip: '192.168.1.88', gw: '192.168.1.1', dns: '192.168.1.1', rssi: -52, attempts: 4, upSec: 1842, stations: 1, error: '' },
   wifi: { ok: true, fwVersion: 'v2.6.0-Link', ssid: 'P4-CAN', passwordIsDefault: false, ip: '192.168.4.1', networkState: 'AP_READY', hostedWifiStarted: true, bleStartupAllowed: true, hostedVariant: 'C6', supports5g: false, supportsWifi6: true, bandMode: 'auto', apChannel: 0, effectiveChannel: 6, actualChannel: 6, wifi6: true, apIpMode: 0, apIpTarget: '192.168.4.1', activeBand: '2.4G', bandModeActive: 'auto' },
   filter: { ok: true, mode: 0, modeName: 'off', probeSpoof: true, active: true, uplinkConnected: true, ruleCount: 0, blockedCount: 0, probeCount: 12, blacklist: '', whitelist: '' },
-  capture: { ok: true, on: false, cap: 20000, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
+  capture: { ok: true, on: false, cap: 131072, total: 0, seq: 0, busMask: 7, idFilter: 0, psram: true, startMs: 0, uptimeMs: 1000 },
   summon: { tlssc: false, tlsscHighwayGateEnabled: false, tlsscBlockInNoa: false, tlsscInjectedActive: false },
   sru: { ok: true, supported: true, enabled: false, state: 'off', carFresh: true, stockFresh: false, rx309: 120, rx3db: 0, rx3dc: 0, modified: 0, hb: 0, skipped: 0, txFail: 0, stockM: 0, goalM: 0 },
   contAp: { enabled: false, supported: true, method: 1, methodName: 'StalkDouble', state: 'IDLE', txOk: 0, txFail: 0 },
@@ -1801,7 +1822,7 @@ const DEMO = {
   moduleSwitch: { ok: true, enabled: true },
   comfort: { ok: true, bodyTxSupported: true, beltEnabled: false, beltMask: 2, acDryEnabled: false, acDryMinutes: 5, acDryBlower: 4, acDryActive: false, acDryRemainingSec: 0, acDryReason: 'idle', parked: true, hvacTemplateReady: true, tpl3C2: true, tpl3C3: true, tpl31A: true, tpl3A1: true, beltTxOk: 0, beltTxFail: 0 },
   autopark: { ok: true, supported: true, beltFreeEnabled: false, walkAwayArmed: false, phaseCode: 0, phase: 'idle', armedLeftSec: 0, dasFresh: true, autoparkReady: true, autoParked: false, waitForBrake: false, tplReady: true, tpl293Ready: true, txOk: 0, txFail: 0, noteCode: 0 },
-  vehicle: { ok: true, gearSeen: true, gear: 'P', gearCode: 1, speedSeen: true, speedKmh: 0.0, socSeen: true, socPct: 82.4, rangeSeen: true, rangeKm: 426.0, ratedWhKmSeen: true, ratedWhKm: 148.5, idealRangeSeen: true, idealRangeKm: 445.0, usoeSeen: true, usoePct: 82, hvSeen: true, packVoltage: 352.6, packCurrentA: -1.2, packPowerKw: -0.42, energySeen: true, fullKwh: 57.8, remKwh: 47.6, energyToChargeSeen: true, energyToChargeKwh: 10.2, sohSeen: true, sohPct: 93.1, bolRefX10: 621, bolManual: false, packTempSeen: true, packTempAvgC: 28.4, packTempMinC: 27.5, packTempMaxC: 29.3, cellSeen: true, cellMaxMv: 3652, cellMinMv: 3618, cellDeltaMv: 34, ambientSeen: true, ambientC: 18.4, preheatSeen: true, heatingActive: false, thermalSeen: true, thermalDissipationKw: 0.35, coolantFlowLpm: 3.2, inletCoolTargetC: 25.0, inletHeatTargetC: 35.0, inletPassiveTargetC: 28.0, coolantNoFlow: false, closureSeen: true, doorFlOpen: false, doorFrOpen: false, doorRlOpen: false, doorRrOpen: false, frunkOpen: false, trunkOpen: false, hornOn: false, lightsSeen: true, lowBeam: false, highBeam: false, fogLight: false, turnLeft: false, turnRight: false, hazard: false, brakeLight: true, chargeSeen: true, charging: false, chargeFault: false, chargeExtraSeen: true, chargeAcPowerKw: 0.0, chargeMaxAcPowerKw: 7.0, chargeLimitSeen: true, chargeLimitA: 32, chargeLimitPct: 80.0, tireflSeen: true, tireflBar: 2.90, tireflTempC: 31, tirefrSeen: true, tirefrBar: 2.90, tirefrTempC: 32, tirerlSeen: true, tirerlBar: 3.00, tirerlTempC: 30, tirerrSeen: true, tirerrBar: 2.95, tirerrTempC: 30, mcuTempSeen: true, mcuTempC: 41.2, apTempSeen: true, apTempC: 45.0, accelRunning: false, accelElapsedMs: 0, accel060Ms: 0, accel0100Ms: 0, accelBestMs: 0, packTempHistC: [26.8, 27.0, 27.2, 27.5, 27.9, 28.1, 28.0, 28.3, 28.6, 28.4, 28.7, 28.9, 28.6, 28.4, 28.4, 28.5, 28.7, 28.8, 28.6, 28.4, 28.3, 28.5, 28.6, 28.8, 29.0, 28.9, 28.7, 28.6, 28.4, 28.4] },
+  vehicle: { ok: true, gearSeen: true, gear: 'P', gearCode: 1, speedSeen: true, speedKmh: 0.0, socSeen: true, socPct: 82.4, rangeSeen: true, rangeKm: 426.0, ratedWhKmSeen: true, ratedWhKm: 148.5, idealRangeSeen: true, idealRangeKm: 445.0, usoeSeen: true, usoePct: 82, hvSeen: true, packVoltage: 352.6, packCurrentA: -1.2, packPowerKw: -0.42, energySeen: true, fullKwh: 57.8, remKwh: 47.6, energyToChargeSeen: true, energyToChargeKwh: 10.2, kwhCounterSeen: true, totalChargeKwh: 18570.2, totalDischargeKwh: 19215.5, lvSeen: true, lvVoltage: 15.87, lvCurrentA: 20.9, lvPowerW: 332, lvIs16V: true, sohSeen: true, sohPct: 93.1, bolRefX10: 621, bolManual: false, packTempSeen: true, packTempAvgC: 28.4, packTempMinC: 27.5, packTempMaxC: 29.3, cellSeen: true, cellMaxMv: 3652, cellMinMv: 3618, cellDeltaMv: 34, ambientSeen: true, ambientC: 18.4, preheatSeen: true, heatingActive: false, thermalSeen: true, thermalDissipationKw: 0.35, coolantFlowLpm: 3.2, inletCoolTargetC: 25.0, inletHeatTargetC: 35.0, inletPassiveTargetC: 28.0, coolantNoFlow: false, closureSeen: true, doorFlOpen: false, doorFrOpen: false, doorRlOpen: false, doorRrOpen: false, frunkOpen: false, trunkOpen: false, hornOn: false, lightsSeen: true, lowBeam: false, highBeam: false, fogLight: false, turnLeft: false, turnRight: false, hazard: false, brakeLight: true, chargeSeen: true, charging: false, chargeFault: false, chargeExtraSeen: true, chargeAcPowerKw: 0.0, chargeMaxAcPowerKw: 7.0, chargeLimitSeen: true, chargeLimitA: 32, chargeLimitPct: 80.0, tireflSeen: true, tireflBar: 2.90, tireflTempC: 31, tirefrSeen: true, tirefrBar: 2.90, tirefrTempC: 32, tirerlSeen: true, tirerlBar: 3.00, tirerlTempC: 30, tirerrSeen: true, tirerrBar: 2.95, tirerrTempC: 30, mcuTempSeen: true, mcuTempC: 41.2, apTempSeen: true, apTempC: 45.0, accelRunning: false, accelElapsedMs: 0, accel060Ms: 0, accel0100Ms: 0, accelBestMs: 0, packTempHistC: [26.8, 27.0, 27.2, 27.5, 27.9, 28.1, 28.0, 28.3, 28.6, 28.4, 28.7, 28.9, 28.6, 28.4, 28.4, 28.5, 28.7, 28.8, 28.6, 28.4, 28.3, 28.5, 28.6, 28.8, 29.0, 28.9, 28.7, 28.6, 28.4, 28.4] },
   board: { ok: true, chipTempSeen: true, chipTempC: 52.3, chipPeakC: 61.8, chipTempWarn: false, chipTempHot: false, resetReason: 1, resetReasonText: '上电启动', freeHeapKb: 142, minFreeHeapKb: 118, bootSeq: 7, uptimeSec: 1842, buses: [ { name: 'BODY', ready: true, rxCount: 183245, ageMs: 36, online: true }, { name: 'CHASSIS', ready: true, rxCount: 96412, ageMs: 128, online: true }, { name: 'PARTY', ready: true, rxCount: 44120, ageMs: 420, online: true } ], bootLog: [ { bootSeq: 7, resetReason: 1, reason: '上电启动', prevValid: true, prevUptimeSec: 2530, prevTempC: 47.2, prevHeapKb: 139, curHeapKb: 142, bootMs: 910 }, { bootSeq: 6, resetReason: 3, reason: '软件重启', prevValid: true, prevUptimeSec: 58, prevTempC: 46.8, prevHeapKb: 140, curHeapKb: 141, bootMs: 880 }, { bootSeq: 5, resetReason: 1, reason: '上电启动', prevValid: false, prevUptimeSec: 0, prevTempC: null, prevHeapKb: 0, curHeapKb: 141, bootMs: 905 } ] }
 };
 DEMO.vehicle.accel0100Ms = 4900; DEMO.vehicle.accel060Ms = 2600; DEMO.vehicle.accelBestMs = 4900;
@@ -2546,23 +2567,24 @@ function renderHomeStatus() {
     else hint = '等待车辆 0x399 智驾心跳';
     $('apLiveHint').textContent = hint;
   }
+  const isPark = !!(S.vehicle && S.vehicle.gearSeen && S.vehicle.gear === 'P');
   if (a.rdv) {
     const rTxt = a.rdh ? (a.rdr ? '高速 · 临近匝道' : (a.rdn ? '高速 · 导航中' : '高速 / 快速路')) : (a.rdn ? '城市 · 导航中' : '城市普通道路');
     setV('apLiveRoad', rTxt, a.rdh ? 'blue' : 'ok');
   } else {
-    setV('apLiveRoad', '等待 0x238', 'off');
+    setV('apLiveRoad', isPark ? '驻车未定位' : '待获取', 'off');
   }
   if (alcv) {
-    let alcTxt = '车道保持', alcCls = '';
+    let alcTxt = apAct ? '车道保持' : 'AP 待命', alcCls = '';
     if (alcs === 9) { alcTxt = '向左变道'; alcCls = 'blue'; }
     else if (alcs === 10) { alcTxt = '向右变道'; alcCls = 'blue'; }
     else if (alcs === 3 || alcs === 4) { alcTxt = '变道就绪'; alcCls = 'ok'; }
     else if (alcs === 5 || alcs === 6) { alcTxt = '等待空档'; alcCls = 'warn'; }
     setV('apLiveAlc', alcTxt, alcCls);
   } else {
-    setV('apLiveAlc', '等待 0x399', 'off');
+    setV('apLiveAlc', apv ? (apAct ? '车道保持' : 'AP 待命') : (isPark ? '驻车待命' : '待获取'), 'off');
   }
-  setV('apLiveTq', tqv ? ((tq / 100).toFixed(2) + ' Nm' + (ho > 1 ? ' · 握盘' : '')) : '等待 0x370', !tqv ? 'off' : (Math.abs(tq) > 15 ? 'warn' : 'ok'));
+  setV('apLiveTq', tqv ? ((tq / 100).toFixed(2) + ' Nm' + (ho > 1 ? ' · 握盘' : '')) : (isPark ? '驻车休眠' : (apAct ? '待获取' : '待命')), !tqv ? 'off' : (Math.abs(tq) > 15 ? 'warn' : 'ok'));
   setV('hsBlink', (S.blinkA && S.blinkA.enabled) ? '开启' : '关闭', (S.blinkA && S.blinkA.enabled) ? 'ok' : 'off');
   setV('hsTlssc', (S.tlssc && S.tlssc.enabled) ? '开启' : '关闭', (S.tlssc && S.tlssc.enabled) ? 'ok' : 'off');
   setV('hsAlc', a.alc ? '开启' : '关闭', a.alc ? 'ok' : 'off');
@@ -3169,14 +3191,52 @@ function renderCar() {
   if ($('carRearMotorTemp')) $('carRearMotorTemp').textContent = v.rearMotorTempSeen ? (n1(v.rearMotorTempC, 0) + ' °C') : '--';
   if ($('carFrontStatorKw')) $('carFrontStatorKw').textContent = v.frontStatorKwSeen ? (n1(v.frontStatorKw, 2) + ' kW') : '--';
   if ($('carRearStatorKw')) $('carRearStatorKw').textContent = v.rearStatorKwSeen ? (n1(v.rearStatorKw, 2) + ' kW') : '--';
-  // battery detail
+  // battery detail & lifetime kWh
   $('carSoh').textContent = v.sohSeen ? (n1(v.sohPct, 1) + ' %') : '--';
   $('carEnergy').textContent = v.energySeen ? (n1(v.fullKwh, 1) + ' / ' + n1(v.remKwh, 1) + ' kWh') : '--';
+  if ($('carTotalChg')) $('carTotalChg').textContent = v.kwhCounterSeen ? (n1(v.totalChargeKwh, 1) + ' kWh') : '--';
+  if ($('carTotalDis')) $('carTotalDis').textContent = v.kwhCounterSeen ? (n1(v.totalDischargeKwh, 1) + ' kWh') : '--';
+  if ($('carCycles')) {
+    if (v.kwhCounterSeen) {
+      const refKwh = (v.energySeen && Number(v.fullKwh) > 20) ? Number(v.fullKwh) : (v.bolRefX10 ? Number(v.bolRefX10) / 10 : 60);
+      const dis = Number(v.totalDischargeKwh) || 0;
+      const chg = Number(v.totalChargeKwh) || 0;
+      const cyc = refKwh > 0 ? Math.round(dis / refKwh) : 0;
+      const ratio = dis > 0 ? ((chg / dis) * 100).toFixed(1) + '%' : '--';
+      $('carCycles').textContent = '约 ' + cyc + ' 次满放循环 · 充/放比 ' + ratio;
+    } else $('carCycles').textContent = '--';
+  }
   $('carHv').textContent = v.hvSeen ? (n1(v.packVoltage, 1) + ' V / ' + n1(v.packCurrentA, 1) + ' A') : '--';
   if (v.hvSeen) { const pwr = Number(v.packPowerKw) || 0; $('carPower').textContent = (pwr >= 0 ? '+' : '') + pwr.toFixed(2) + ' kW ' + (pwr > 0.05 ? '（充电/回收）' : (pwr < -0.05 ? '（驱动放电）' : '')); } else $('carPower').textContent = '--';
   $('carCell').textContent = v.cellSeen ? (n0(v.cellDeltaMv) + ' mV（' + v.cellMinMv + '~' + v.cellMaxMv + ' mV）') : '--';
   $('carHeat').textContent = v.preheatSeen ? (v.heatingActive ? '加热中' : '未加热') : '--';
   $('carBolMode').textContent = v.bolManual ? ('手动标定 ' + n1(Number(v.bolRefX10) / 10, 1) + ' kWh') : ('自动（BMS）' + (v.bolRefX10 ? (' ' + n1(Number(v.bolRefX10) / 10, 1) + ' kWh') : ''));
+  // 12V / 16V LV & DCDC
+  if ($('carLvVolt')) {
+    if (v.lvSeen) {
+      const lvV = Number(v.lvVoltage) || 0;
+      const lvA = Number(v.lvCurrentA) || 0;
+      const lvW = Number(v.lvPowerW) || Math.round(lvV * lvA);
+      const is16 = !!v.lvIs16V || lvV >= 14.8;
+      const lowWarn = is16 ? (lvV < 13.8) : (lvV < 12.2);
+      const stTxt = (is16 ? '16V 锂电' : '12V 铅酸') + ' · ' + (lowWarn ? '电压偏低' : '供电正常');
+      $('carLvVolt').textContent = lvV.toFixed(2) + ' V';
+      $('carLvState').textContent = stTxt;
+      $('carLvCurr').textContent = lvA.toFixed(1) + ' A';
+      $('carLvPwr').textContent = lvW + ' W';
+      if ($('carLvSub')) $('carLvSub').textContent = '0x2B4 PCS_dcdcStatus · ' + stTxt;
+      if ($('carOvLvVolt')) $('carOvLvVolt').textContent = lvV.toFixed(2) + ' V';
+      if ($('carOvLvDcdc')) $('carOvLvDcdc').textContent = lvA.toFixed(1) + ' A / ' + lvW + ' W';
+      if ($('carOvLvSub')) $('carOvLvSub').textContent = '0x2B4 PCS 只读 · ' + stTxt;
+    } else {
+      $('carLvVolt').textContent = '--'; $('carLvState').textContent = '--';
+      $('carLvCurr').textContent = '--'; $('carLvPwr').textContent = '--';
+      if ($('carLvSub')) $('carLvSub').textContent = '0x2B4 PCS_dcdcStatus · 等待总线帧';
+      if ($('carOvLvVolt')) $('carOvLvVolt').textContent = '--';
+      if ($('carOvLvDcdc')) $('carOvLvDcdc').textContent = '--';
+      if ($('carOvLvSub')) $('carOvLvSub').textContent = '0x2B4 PCS 只读 · 等待总线帧';
+    }
+  }
   // charge
   $('carChgPower').textContent = v.chargeExtraSeen ? (n1(v.chargeAcPowerKw, 1) + ' / ' + n1(v.chargeMaxAcPowerKw, 1) + ' kW') : '--';
   $('carChgLimit').textContent = v.chargeLimitSeen ? (v.chargeLimitA + ' A / ' + n1(v.chargeLimitPct, 1) + ' %') : '--';
@@ -3212,7 +3272,9 @@ const CAP_ID_NAMES = {
 const CAP_PREV_HEX = {};
 function renderCapture() {
   const c = S.capture; if (!c) return;
-  $('capStatus').textContent = (c.on ? '抓包中' : '未开始') + ' · 已记录 ' + (c.total || 0) + ' / ' + (c.cap || 0) + (c.psram ? ' · PSRAM' : '');
+  const tot = c.total || 0, cap = c.cap || 0;
+  const wrapped = (cap > 0 && tot > cap) ? '（环缓冲已滚覆盖最旧帧）' : '';
+  $('capStatus').textContent = (c.on ? '抓包中' : '未开始') + ' · 已记录 ' + tot + ' / ' + cap + (c.psram ? ' · PSRAM' : ' · RAM') + wrapped;
   $('capStart').disabled = !!c.on; $('capStop').disabled = !c.on;
   const box = $('capFrames');
   if (c.on && S.capFrames.length) {
@@ -3831,10 +3893,11 @@ function renderOtaEvent(d) {
     window.__p4OtaRunning = true;
     if (d.phase !== otaLastPhase || !otaStartAt) { otaLastPhase = d.phase || ''; otaStartAt = Date.now(); }
     const pct = d.percent != null ? d.percent : (d.total ? Math.round(d.written * 100 / d.total) : 0);
-    const ph = d.phase === 'download' ? '下载固件' : (d.phase === 'wifi' ? 'Wi-Fi 写入' : '蓝牙写入');
+    const ph = d.phase === 'download' ? '下载固件' : (d.phase === 'wifi' ? 'Wi-Fi 传输' : '蓝牙写入');
     const sec = Math.max(0.5, (Date.now() - otaStartAt) / 1000);
     const spd = d.written > 4096 ? (' · ' + (d.written / 1024 / sec).toFixed(1) + ' KB/s') : '';
-    if ($('otaStatus')) { $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = pct + '%'; $('otaStatus').textContent = ph + ' ' + pct + '%' + spd + (d.total ? ('（' + Math.round(d.written / 1024) + ' / ' + Math.round(d.total / 1024) + ' KB）') : ''); }
+    const flashingHint = (d.phase === 'wifi' && pct >= 100) ? 'Wi-Fi 已传完 100% · 板子正在写入 Flash（约 15~25 秒，请勿断电）…' : (ph + ' ' + pct + '%' + spd + (d.total ? ('（' + Math.round(d.written / 1024) + ' / ' + Math.round(d.total / 1024) + ' KB）') : ''));
+    if ($('otaStatus')) { $('otaProgress').style.display = 'block'; $('otaProgressBar').style.width = pct + '%'; $('otaStatus').textContent = flashingHint; }
   } else if (d.type === 'otaDone') {
     S.ota.running = false;
     window.__p4OtaRunning = false;
@@ -5037,7 +5100,7 @@ function applyState(d, full) {
   if (d.nag) S.nag = Object.assign({}, S.nag || {}, d.nag);
   if (d.nagCfg) S.nagCfg = Object.assign({}, S.nagCfg || {}, d.nagCfg);
   if (d.moduleSwitch) S.moduleSwitch = Object.assign({}, S.moduleSwitch || {}, d.moduleSwitch);
-  if (d.autoStatus) S.autoStatus = d.autoStatus;
+  if (d.autoStatus) S.autoStatus = Object.assign({}, S.autoStatus || {}, d.autoStatus);
   if (d.features) S.features = d.features;
   if (d.comfort) S.comfort = Object.assign({}, S.comfort || {}, d.comfort);
   if (d.autopark) S.autopark = Object.assign({}, S.autopark || {}, d.autopark);

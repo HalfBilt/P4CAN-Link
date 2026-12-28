@@ -5715,11 +5715,17 @@ static volatile bool     otaSuccess    = false;
 static volatile bool     otaError      = false;
 static volatile uint32_t otaBytes      = 0;
 static volatile uint32_t otaTotal      = 0;
+static volatile uint32_t otaLastActivityMs = 0;
 static char              otaErrMsg[64] = "";
 static const char       *otaStage = "idle";
 static uint8_t           otaUpdateError = 0;
 static uint32_t          otaAttempt = 0;
 static bool              otaUploadEnded = false;
+
+static inline void otaTouchActivity() {
+  const uint32_t ms = (uint32_t)millis();
+  otaLastActivityMs = ms ? ms : 1u;
+}
 
 // 记住最近一次 OTA 结果：板子刷完自动重启后 RAM 清零，网页/App 查询 /api/ota/status
 // 仍然需要看到 ok=true，否则会把「刷写成功已重启」误报成「刷写失败」。
@@ -5793,6 +5799,7 @@ static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
   uint8_t *workBuf = sramBuf ? sramBuf : stackFallback;
   const size_t workCap = sramBuf ? kChunk : sizeof(stackFallback);
 
+  otaTouchActivity();
   if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
     errStageOut = "begin";
     errCodeOut = Update.getError();
@@ -5805,6 +5812,7 @@ static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
   }
 
   size_t off = 0;
+  uint32_t sectorsWritten = 0;
   while (off < totalSize) {
     size_t n = totalSize - off;
     if (n > workCap) n = workCap;
@@ -5821,11 +5829,14 @@ static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
       return false;
     }
     off += n;
-    // 每写完一个 4KB 扇区短让出 2ms，喂狗并让系统看门狗正常调度
-    vTaskDelay(pdMS_TO_TICKS(2));
+    ++sectorsWritten;
+    otaTouchActivity();
+    // 每写完 4KB 让出 2ms，每 16KB 额外给 ESP-Hosted C6 SDIO 留出 6ms 心跳喘息窗口
+    vTaskDelay(pdMS_TO_TICKS((sectorsWritten & 3u) == 0u ? 6 : 2));
   }
 
   if (sramBuf) heap_caps_free(sramBuf);
+  otaTouchActivity();
   if (!Update.end(true)) {
     errStageOut = "end";
     errCodeOut = Update.getError();

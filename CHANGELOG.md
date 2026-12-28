@@ -1,11 +1,21 @@
 # 更新日志 / Changelog
 
+## App v3.2.3（正式版 · 电池健康/低压 DCDC + 2 MB 抓包 + 全栈性能与 Apple HIG 精修） / 固件 v3.2.3-Link
+
+- **电池健康与 12V/16V 低压 DCDC 遥测（`vehicle_telemetry.h` / `apps/app_ui.html` / Web 后台）**：新增 `0x3D2`（`BMS_kwhCounters` 生涯累计充电/放电 kWh 与充放电效率）及 `0x2B4`（`PCS_dcdcStatus` 12V/16V 低压母线电压、DCDC 输出电流与功率、欠压/过压提示），App 车况页与 Web 网页后台同步展示。
+- **CAN 抓包环形缓冲扩容至 2 MB PSRAM（`feifan_capture.h`）**：抓取容量由 16,384 帧（256 KB）扩容至 **131,072 帧（2 MB PSRAM）**，支持多级降级回退（`131072 → 65536 → 32768 → 16384 → RAM 2048`），三路全速约可缓存 27 秒、单路超过 60 秒。
+- **OTA 稳定性与固件瘦身（`P4CAN-Link.ino` / `web_api.h`）**：Wi-Fi OTA 期间暂停 BLE 广播避免 C6 单射频争抢，新增 65 s OTA 停滞安全重启看门狗；修复 `P4CAN_SERIAL_DIAGNOSTICS=0` 时 `loop()` 中 `now` 变量未声明的编译隐患并去除 `[BEAT]` 重复日志；默认关闭内嵌 WOFF2 字体（`P4CAN_EMBED_WEB_FONTS=0`），缩减固件与 OTA 传输体积。
+- **P 挡一键车身快捷控制扩展（`body_quick_ctrl.h` / `apps/app_ui.html` / Web 后台）**：基于 2022 款 Model Y 实车抓包双次闭环验证，`/api/body/quick` 新增前备箱开启（`BODY 0x273 d[0] bit5`，`frunk_open`）、手套箱开启（`BODY 0x3B3 d[0] bit0`，`glovebox_open`）与后备箱开/关（`BODY 0x3B3 d[0] bit1`，`trunk_toggle`）；严格 P 挡静止门控（≤0.5 km/h）、4 帧 80 ms 短脉冲 + 释放帧、1.5 s 冷却，App 车控页与 Web 后台同步接入。
+- **Web 轮询瘦身与 Apple HIG 视觉统一（`apps/app_ui.html` / `tools/fusion-theme.css` / `dashboard_source*.html`）**：消除 Web 端重复 `/api/vehicle/status` 轮询并在标签页隐藏（`document.hidden`）时自动暂停后台定时器；Web 端统一对齐 App 的 iOS 浅/深色系统色板并新增顶栏一键切换；开放双指缩放、将 `--muted2` 对比度提升至 WCAG AA ≥ 4.5:1、高频小按钮触控热区提至 44 px、移除内容卡片 `backdrop-filter` 仅在悬浮层保留 Liquid Glass。
+- **电机定子温度 SNA 过滤修正（`vehicle_telemetry.h`）**：移除以 `0x347` 判定 HW4 的误判逻辑（2022 款上海 LFP Model Y 后驱同样存在 `0x347` 且 `0x315` 后电机定子温度有效），统一过滤 `0x00 / 0xFF` SNA 无效字节；单电机后驱仅显示后电机数据。
+- **文档与版本同步**：重写中文 `README.md`、同步 `README.en.md` 与 `CHANGELOG.md`；四份 App HTML（`apps/app_ui.html`、Android/iOS 内置、在线演示）与 `index_html.h`、`docs/demo/` 全部重新构建对齐；App `3.2.3 / 30230 / Shell 23`，固件 `v3.2.3-Link`。
+
 ## App v3.2.2（正式版 · P 挡车身快捷控制扩展 + 定子温度修正） / 固件 v3.2.2-Link
 
 - **P 挡一键车身快捷控制扩展（`body_quick_ctrl.h` / `apps/app_ui.html`）**：基于 2022 款 Model Y 实车抓包双次闭环验证，`/api/body/quick` 新增前备箱开启（`BODY 0x273 d[0] bit5`，`frunk_open`）、手套箱开启（`BODY 0x3B3 d[0] bit0`，`glovebox_open`）与后备箱开/关（`BODY 0x3B3 d[0] bit1`，`trunk_toggle`）；同步观测 `0x273` 与 `0x3B3` 原车稳态模板（自动跳过瞬态请求帧），严格 P 挡静止门控（≤0.5 km/h）、4 帧 80 ms 短脉冲 + 释放帧、1.5 s 冷却，App 车控页同步新增三键快捷入口。
-- **电机定子温度 SNA 过滤修正（`vehicle_telemetry.h`）**：移除以 `0x347` 判定 HW4 的误判逻辑（2022 款上海 LFP Model Y 后驱同样存在 `0x347` 且 `0x315` 后电机定子温度有效），统一过滤 `0x00 / 0xFF` SNA 无效字节；移除 `hw4Detected` / `statorTemp315Supported` 字段与 HW4 屏蔽提示，单电机后驱仅显示后电机数据。
+- **电机定子温度 SNA 过滤修正（`vehicle_telemetry.h`）**：移除以 `0x347` 判定 HW4 的误判逻辑（2022 款上海 LFP Model Y 后驱同样存在 `0x347` 且 `0x315` 后电机定子温度有效），统一过滤 `0x00 / 0xFF` SNA 无效字节。
 - **车型与硬件兼容性矩阵（`README.md` / `README.en.md`）**：重构中文 README 并补充五车型 Profile 兼容表与 2024 款 HW4 装车验证建议。
-- **界面与版本**：四份 App HTML（`apps/app_ui.html`、Android/iOS 内置、在线演示）保持同步，哈希一致（`31d6a1de…680f`）；内置与在线热更新界面 `v30220`（`minShell=21`）；App `3.2.2 / 30220 / Shell 23`，固件 `v3.2.2-Link`。
+- **界面与版本**：四份 App HTML 保持同步；App `3.2.2 / 30220 / Shell 23`，固件 `v3.2.2-Link`。
 
 ## App v3.2.1（正式版 · HW4 自动识别保护） / 固件 v3.2.1-Link
 

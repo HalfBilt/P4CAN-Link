@@ -36,7 +36,12 @@
 #error "USB CAN logger requires Hardware CDC and JTAG with CDC on boot"
 #endif
 #include "index_html.h"
+#ifndef P4CAN_EMBED_WEB_FONTS
+#define P4CAN_EMBED_WEB_FONTS 0
+#endif
+#if P4CAN_EMBED_WEB_FONTS
 #include "lab_fonts.h"
+#endif
 #include "dashboard_icon.h"
 #include "p4_twai_diag.h"
 #include "p4_twai_error_decode_pure.h"
@@ -83,7 +88,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.2.2-Link"
+#define FW_VERSION "v3.2.3-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -407,23 +412,22 @@ void setup() {
 }
 
 void loop() {
+  const unsigned long now = millis();
 #if P4CAN_SERIAL_DIAGNOSTICS
   static unsigned long lastBeatLog = 0;
   static uint32_t loopBeat = 0;
   loopBeat++;
-  const unsigned long now = millis();
 
   if (now - lastBeatLog >= 5000) {
     lastBeatLog = now;
     const unsigned long canAgeMs = (lastCanFrameMs == 0) ? 999999 : (now - lastCanFrameMs);
     Serial.printf(
-      "[BEAT] uptime=%lu loop=%lu canBeat=%lu canRxTotal=%lu webBeat=%lu canFrames=%lu canAgeMs=%lu nativeATxOk=%lu nativeATxFail=%lu sumTxOk=%lu sumTxFail=%lu heap=%u\n",
+      "[BEAT] uptime=%lu loop=%lu canBeat=%lu canRxTotal=%lu webBeat=%lu canAgeMs=%lu nativeATxOk=%lu nativeATxFail=%lu sumTxOk=%lu sumTxFail=%lu heap=%u\n",
       now / 1000,
       (unsigned long)loopBeat,
       (unsigned long)canBeat,
       (unsigned long)canRxTotal(),
       (unsigned long)webBeat,
-      (unsigned long)canRxTotal(),
       canAgeMs,
       (unsigned long)nativeATxOk,
       (unsigned long)nativeATxFail,
@@ -461,6 +465,13 @@ void loop() {
   } else {
     lastSeenWebBeat = webBeat;
     webBeatStallSec = 0;
+    // OTA 死锁兜底：即使 otaInProgress=true，若连续 65 秒没有任何收包/写扇区推进，
+    // 说明 Wi-Fi/BLE OTA 链路已卡死且未触发 abort，强制安全重启恢复。
+    if (otaInProgress && otaLastActivityMs != 0u &&
+        (uint32_t)(now - otaLastActivityMs) >= 65000u) {
+      P4CAN_SERIAL_PRINTLN("[WDG] OTA stalled >65s with no progress; safe rebooting");
+      restartP4CanSafely();
+    }
   }
 
   vTaskDelay(pdMS_TO_TICKS(1000));
