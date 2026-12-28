@@ -6,7 +6,7 @@
 - **CAN 抓包环形缓冲扩容至 2 MB PSRAM（`feifan_capture.h`）**：抓取容量由 16,384 帧（256 KB）扩容至 **131,072 帧（2 MB PSRAM）**，支持多级降级回退（`131072 → 65536 → 32768 → 16384 → RAM 2048`），三路全速约可缓存 27 秒、单路超过 60 秒。
 - **OTA 稳定性与固件瘦身（`P4CAN-Link.ino` / `web_api.h`）**：Wi-Fi OTA 期间暂停 BLE 广播避免 C6 单射频争抢，新增 65 s OTA 停滞安全重启看门狗；修复 `P4CAN_SERIAL_DIAGNOSTICS=0` 时 `loop()` 中 `now` 变量未声明的编译隐患并去除 `[BEAT]` 重复日志；默认关闭内嵌 WOFF2 字体（`P4CAN_EMBED_WEB_FONTS=0`），缩减固件与 OTA 传输体积。
 - **P 挡一键车身快捷控制扩展（`body_quick_ctrl.h` / `apps/app_ui.html` / Web 后台）**：基于 2022 款 Model Y 实车抓包双次闭环验证，`/api/body/quick` 新增前备箱开启（`BODY 0x273 d[0] bit5`，`frunk_open`）、手套箱开启（`BODY 0x3B3 d[0] bit0`，`glovebox_open`）与后备箱开/关（`BODY 0x3B3 d[0] bit1`，`trunk_toggle`）；严格 P 挡静止门控（≤0.5 km/h）、4 帧 80 ms 短脉冲 + 释放帧、1.5 s 冷却，App 车控页与 Web 后台同步接入。
-- **Web 轮询瘦身与 Apple HIG 视觉统一（`apps/app_ui.html` / `tools/fusion-theme.css` / `dashboard_source*.html`）**：消除 Web 端重复 `/api/vehicle/status` 轮询并在标签页隐藏（`document.hidden`）时自动暂停后台定时器；Web 端统一对齐 App 的 iOS 浅/深色系统色板并新增顶栏一键切换；开放双指缩放、将 `--muted2` 对比度提升至 WCAG AA ≥ 4.5:1、高频小按钮触控热区提至 44 px、移除内容卡片 `backdrop-filter` 仅在悬浮层保留 Liquid Glass。
+- **Web 轮询瘦身与 Apple HIG 视觉统一（`apps/app_ui.html` / `tools/fusion-theme.css` / `dashboard_source*.html`）**：消除 Web 端重复 `/api/vehicle/status` 轮询并在标签页隐藏（`document.hidden`）时自动暂停后台定时器；Web 端统一对齐 App 的 iOS 浅/深色系统色板并新增顶栏一键切换；将 `--muted2` 对比度提升至 WCAG AA ≥ 4.5:1、移除内容卡片 `backdrop-filter` 仅在悬浮层保留 Liquid Glass。
 - **电机定子温度 SNA 过滤修正（`vehicle_telemetry.h`）**：移除以 `0x347` 判定 HW4 的误判逻辑（2022 款上海 LFP Model Y 后驱同样存在 `0x347` 且 `0x315` 后电机定子温度有效），统一过滤 `0x00 / 0xFF` SNA 无效字节；单电机后驱仅显示后电机数据。
 - **文档与版本同步**：重写中文 `README.md`、同步 `README.en.md` 与 `CHANGELOG.md`；四份 App HTML（`apps/app_ui.html`、Android/iOS 内置、在线演示）与 `index_html.h`、`docs/demo/` 全部重新构建对齐；App `3.2.3 / 30230 / Shell 23`，固件 `v3.2.3-Link`。
 
