@@ -1,12 +1,15 @@
 # 更新日志 / Changelog
 
-## App v3.3.6（正式版 · 0x331 四选一防重启 + CAN 线束保护/自检 + Apple HIG 界面重构） / 固件 v3.3.6-Link
+## App v3.3.6（0x331 四选一防重启 + 接线防呆自检 + 界面与命名整理） / 固件 v3.3.6-Link
 
-- **0x331 防重启引擎重构（`tlssc_norestart.h` / `web_api.h`）**：新增 4 选 1 互斥抢发策略（NVS `bstMode`：`0` 关闭仅跟发 / `1` 收到首帧抢发 1 次 / `2` 收到首帧 50 Hz 持续 3 s / `3` 开机立即 50 Hz 抢发 3 s）；跟随原厂 `0x331` 即时回显 + `+200ms × 3` 事件补强；12 槽 25 ms 软件自发回声过滤；D/R/N 行车挡锁止；可选 P 挡 100 ms 保活（默认关）；OTA 期间 P 挡由 `tlsscNrTask` 轻量应答 `0x331`。
-- **CAN 线束保护与台架自检（`p4_can.h` / `pin_config.h` / `web_api.h`）**：CHASSIS 默认引脚改为 GPIO 22/23；三路独占 ID 错接检测与零发包熔断（App 顶部告警）；未接车时 80 µs 回环/短路自检（`/api/can/selftest`）；CAN 初始化前与停驱动后将 TX 拉高隐性电平；车身控制帧位掩码白名单校验；OTA 期间暂停 BODY/PARTY，仅保留 CHASSIS 应答 `0x331`。
-- **热管理与行车安全（`ultra_wifi_sleep.h` / `lighting/lighting_runtime.h` / `p4_ble_bridge.h` / `vehicle_telemetry.h` / `service_settings.h`）**：挂 D/R 挡满 3 s 自动关闭 Wi-Fi 射频降温、回 P 挡静止 2 s 自动恢复；左拨杆长拉 ≥1000 ms 直接启停远光爆闪（10 s 安全上限）；行车挡禁止 BLE OTA；新增芯片温度遥测（`0x353` 车机 CPU/PCB、`0x5E9` 智驾 SoC、`0x3FC`/`0x499` 回退）；`0x339` 服务模式严格仅 P 挡。
-- **App Apple HIG 界面重构（`apps/app_ui.html`）**：系统浅/深色色板、顶栏 BLE/三路总线状态胶囊、智驾页拆分为日常智驾 / 0x331 防重启 / 红绿灯与召唤 / 进阶域控四分区、首页车型一键切换、设备页三路总线实时状态 + 80 µs 硬件自检 + GPIO 引脚编辑；四份 HTML 与热更新包同步。
-- **版本与构建**：`Compile-P4-Variants.ps1` 重编中英文固件；App `3.3.6 / 30360 / Shell 24`（`minShell=21`），固件 `v3.3.6-Link`；README / README.en / apps README 同步更新。
+- **0x331 防重启（`tlssc_norestart.h` / `web_api.h`）**：新增 4 选 1 互斥抢发策略（`bstMode`：`0` 关闭仅跟发 / `1` 首帧抢发 1 次 / `2` 首帧 50 Hz 持续 3 s / `3` 开机立即 50 Hz 持续 3 s）；原车 `0x331` 即时回显 + `+200ms × 3` 补强；12 槽 25 ms 自发回声过滤；D/R/N 行车挡锁止；可选 P 挡 100 ms 保活（默认关）；OTA 期间 P 挡轻量应答 `0x331`。
+- **接线防呆与硬件诊断（`p4_can.h` / `pin_config.h` / `web_api.h`）**：CHASSIS 默认引脚改为 GPIO 22/23；按三路独占 ID 自动检测线束接反并锁止全部发包；上车前 80 µs 显性回读自检（`/api/can/selftest`，收到实车报文后自动隐藏按钮）；未选车型与停驱动时将 CAN TX 拉高为隐性电平；顶栏增加 4 色总线状态灯；OTA 期间暂停 BODY/PARTY。
+- **温控与行车安全（`ultra_wifi_sleep.h` / `lighting/lighting_runtime.h` / `p4_ble_bridge.h` / `vehicle_telemetry.h` / `service_settings.h`）**：挂 D/R 挡 3 s 自动关 Wi-Fi 降温，回 P 挡 2 s 自动恢复；左拨杆长拉 ≥1000 ms 直接启停远光爆闪（10 s 上限）；行车挡禁止 BLE OTA；新增车机/智驾芯片温度遥测；`0x339` 服务模式限定仅 P 挡。
+- **App 界面整理与代码排查（`apps/app_ui.html`）**：
+  - 全端功能名称 1:1 统一；快捷控制新增「车身快捷（P 挡）」5 项（手套箱、后备箱、前备箱、折叠/展开后视镜），默认 8 格改为高频实用组合。
+  - 智驾页签顺序调整为 `日常智驾 / 红绿灯与召唤 / 防重启 / 进阶域控`（`防重启` 放第 3 位）；总览最底部新增版本号行。
+  - 清理 7 个详情弹窗中与主列表重复的开关和输入框，弹窗只保留实时遥测与进阶参数；修复 `hsTorque` 死 ID（改为 `hsHandsOn`）及 `uiVersion || 20` 过期兜底值（改为 `30360`）；清理残余「2022 款专版」文案。
+- **版本与文档**：App `3.3.6 / 30360 / Shell 24`（`minShell=21`），固件 `v3.3.6-Link`；同步更新 `README.md`、`apps/README.md` 与 `app-update.json`。
 
 ## App v3.3.4（正式版 · 泊车/召唤对齐 Ultra + ChinaRestore 4 模式 + TLSSC 双回显） / 固件 v3.3.4-Link
 
