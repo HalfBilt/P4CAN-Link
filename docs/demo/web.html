@@ -5300,7 +5300,7 @@ function p4cbDecodeCsv(ab){
 }
 function initTools(){
   $('p4cCapStart').onclick = function(){
-    var id = $('p4cCapId').value.trim(), bus = '', dedup = ($('p4cCapDedup') && $('p4cCapDedup').checked) ? '&dedup=1' : '';
+    var id = $('p4cCapId').value.trim(), bus = '', dedup = ($('p4cCapDedup') && $('p4cCapDedup').checked) ? '&dedup=2' : '';
     if ($('p4cCapA').checked) bus += 'A'; if ($('p4cCapB').checked) bus += 'B'; if ($('p4cCapC').checked) bus += 'C'; bus = bus || 'ABC';
     jpost('/api/capture/start?bus=' + bus + (id ? '&id=' + encodeURIComponent(id) : '') + dedup).then(function(d){ renderCap(d); $('p4cCapFrames').textContent = ''; toast(ZH ? '开始抓包' : 'Capture started'); startCapPolling(); }).catch(function(e){ toast(T.failed + ': ' + errText(e), true); });
   };
