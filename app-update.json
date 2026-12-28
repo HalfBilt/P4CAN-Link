@@ -3,18 +3,18 @@
   "build": 30220,
   "notes": "3.2.2 正式版：P 挡新增手套箱/前备箱/后备箱快捷控制（0x273 / 0x3B3 实车抓包验证），修正 0x347 误判 HW4 并过滤 SNA 无效温度；内置界面 v30220、Shell 23，固件 v3.2.2-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.2.1.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/955215245",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.2.1/P4CAN-Link.Android.v3.2.1.apk",
-    "sha256": "60552ecd262616097a5c1c28bcc4ff0c4670c8a28495e9b1e46c73dfda82630e",
-    "size": 590806
+    "name": "P4CAN-Link.Android.v3.2.2.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/955579928",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.2.2/P4CAN-Link.Android.v3.2.2.apk",
+    "sha256": "3f47e9a12d2abbd9fcc501bdcc901a8e8af5ee8916f0b0d0c0c2e71b4a591eab",
+    "size": 590982
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.2.1-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/955216626",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.2.1",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.2.1/P4CAN-Link.iOS.v3.2.1-unsigned.ipa",
-    "sha256": "dd45fa2561c7f55a3a6740425c8572c749533da0e16dbe7bf107490247bd73ba",
-    "size": 1752763
+    "name": "P4CAN-Link.iOS.v3.2.2-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/955581365",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.2.2",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.2.2/P4CAN-Link.iOS.v3.2.2-unsigned.ipa",
+    "sha256": "36861bef8f2453a9cba4da447dbf8f920e82eeda3042e88c45a0c9e05346f087",
+    "size": 1752928
   }
 }
