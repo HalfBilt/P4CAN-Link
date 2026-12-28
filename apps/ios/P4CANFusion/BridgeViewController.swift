@@ -884,10 +884,11 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
     }
 
     private func wifiHttp(_ method: String, _ path: String, body: String?, ct: String) -> (Int, Data, String) {
-        let mime = path.hasSuffix(".csv") ? "text/csv" : "application/json"
+        let mime = path.hasSuffix(".csv") ? "text/csv" : (path.hasSuffix(".bin") ? "application/octet-stream" : "application/json")
         guard path.hasPrefix("/"), let url = URL(string: "http://\(wifiHost())\(path)") else { return (0, Data(), mime) }
+        let isExport = path.contains("/api/capture/export.")
         let isSlowPath = path.contains("full=1") || path.contains("/api/wifi/uplink/scan") || path.contains(".csv") || path.contains("/api/system/stats") || path.contains("can-errors")
-        let reqTimeout: TimeInterval = isSlowPath ? 30.0 : 4.0
+        let reqTimeout: TimeInterval = isExport ? 180.0 : (isSlowPath ? 30.0 : 4.0)
         var req = URLRequest(url: url)
         req.timeoutInterval = reqTimeout
         req.httpMethod = method
@@ -1558,37 +1559,63 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                     if !wifiOk { lastErr = "HTTP \(pc)" }
                     if wifiOk {
                         if isCapCsv {
-                            var wifiRows = 0
-                            if let sj = try? JSONSerialization.jsonObject(with: pdata) as? [String: Any] {
-                                wifiRows = min(Int(sj["total"] as? Int ?? 0), Int(sj["cap"] as? Int ?? 0))
-                            }
-                            let WLIM = 600
-                            var off = 0
-                            var fails = 0
-                            while off < wifiRows {
-                                let q = "/api/capture/export.csv?offset=\(off)&limit=\(WLIM)" + (off == 0 ? "&pause=1" : "")
-                                let (code, data, _) = self.wifiHttp("GET", q, body: nil, ct: "")
-                                if code == 200 {
-                                    fails = 0
-                                    let body = off == 0 ? self.stripCsvHeader(data) : data
+                            // Wi-Fi 优先走单次流式零膨胀二进制 /api/capture/export.bin（体积减 70%），本地直转标准 CSV；
+                            // 旧固件无此接口（404）时自动回退单次流式 /api/capture/export.csv?pause=1。
+                            let (bcode, bdata, _) = self.wifiHttp("GET", "/api/capture/export.bin?pause=1", body: nil, ct: "")
+                            if bcode == 200 && bdata.count >= 16 && bdata[0] == 0x50 && bdata[1] == 0x34 && bdata[2] == 0x43 && bdata[3] == 0x42 {
+                                let firstSeq = bdata.withUnsafeBytes { $0.load(fromByteOffset: 8, as: UInt32.self).littleEndian }
+                                let rowCount = bdata.withUnsafeBytes { $0.load(fromByteOffset: 12, as: UInt32.self).littleEndian }
+                                let avail = min(Int(rowCount), (bdata.count - 16) / 16)
+                                let hexChars: [UInt8] = Array("0123456789ABCDEF".utf8)
+                                var out = Data(); out.reserveCapacity(32768)
+                                bdata.withUnsafeBytes { raw in
+                                    let base = raw.baseAddress!
+                                    for i in 0..<avail {
+                                        let o = 16 + i * 16
+                                        let ms = raw.load(fromByteOffset: o, as: UInt32.self).littleEndian
+                                        let cid = raw.load(fromByteOffset: o + 4, as: UInt16.self).littleEndian
+                                        let bus = raw.load(fromByteOffset: o + 6, as: UInt8.self)
+                                        let dlc = min(raw.load(fromByteOffset: o + 7, as: UInt8.self), 8)
+                                        let busCh = bus == 0 ? "A" : (bus == 1 ? "B" : (bus == 2 ? "C" : "?"))
+                                        var line = "\(firstSeq &+ UInt32(i)),\(ms),\(busCh),0x" + String(format: "%04X,%u,%u", cid, cid, dlc)
+                                        for k in 0..<8 {
+                                            line.append(",")
+                                            if k < Int(dlc) {
+                                                let v = base.load(fromByteOffset: o + 8 + k, as: UInt8.self)
+                                                line.append(Character(UnicodeScalar(hexChars[Int(v >> 4)])))
+                                                line.append(Character(UnicodeScalar(hexChars[Int(v & 0x0F)])))
+                                            }
+                                        }
+                                        line.append("\r\n")
+                                        out.append(contentsOf: line.utf8)
+                                        if out.count >= 32768 {
+                                            try? self.exportHandle?.write(contentsOf: out)
+                                            bytes += out.count
+                                            out.removeAll(keepingCapacity: true)
+                                        }
+                                    }
+                                }
+                                if !out.isEmpty {
+                                    try self.exportHandle?.write(contentsOf: out)
+                                    bytes += out.count
+                                }
+                                ok = true
+                                transport = "wifi-bin"
+                            } else {
+                                let (code, data, _) = self.wifiHttp("GET", "/api/capture/export.csv?pause=1", body: nil, ct: "")
+                                if code == 200 && data.count <= 64 * 1024 * 1024 {
+                                    let body = self.stripCsvHeader(data)
                                     if !body.isEmpty {
                                         try self.exportHandle?.write(contentsOf: body)
                                         bytes += body.count
-                                    } else {
-                                        break
                                     }
-                                    off += WLIM
-                                } else {
-                                    lastErr = "HTTP \(code)"
-                                    fails += 1
-                                    if fails >= 3 { break }
-                                }
+                                    ok = true
+                                    transport = "wifi"
+                                } else { lastErr = "HTTP \(code)" }
                             }
-                            ok = fails < 3
-                            if ok { transport = "wifi" }
                         } else {
                             let (code, data, _) = self.wifiHttp("GET", path, body: nil, ct: "")
-                            if code == 200 && data.count <= 8 * 1024 * 1024 {
+                            if code == 200 && data.count <= 64 * 1024 * 1024 {
                                 if !data.isEmpty {
                                     try self.exportHandle?.write(contentsOf: data)
                                     bytes += data.count

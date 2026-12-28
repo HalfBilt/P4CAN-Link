@@ -1,13 +1,13 @@
 {
-  "version": "v3.2.3",
-  "fwVersion": "v3.2.3-Link",
-  "notes": "3.2.3 正式版：电池健康与 12V/16V 低压 DCDC 遥测（0x3D2 / 0x2B4）、2 MB PSRAM 抓包、Wi-Fi OTA 暂停 BLE 广播与 65 s 停滞看门狗、默认关闭内嵌字体瘦身、Apple HIG 视觉统一与 Web 轮询瘦身。",
+  "version": "v3.3.0",
+  "fwVersion": "v3.3.0-Link",
+  "notes": "3.3.0 正式版：最高 16 MB PSRAM 抓包、多 ID 白名单与仅变化帧去重、P4CB 二进制高速流式导出，彻底解决大抓包导出卡死。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.2.3.bin",
-      "size": 1717856,
-      "sha256": "ceb850932627db41b98df466929ccff88588aaa67affa746a3f70e2d00cfc9dd",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.3.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.0.bin",
+      "size": 1722944,
+      "sha256": "d199296a0dc26bb8e07eb604328d37f7495a26ad0b5b15736b77bf81eb539158",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.0.bin"
     }
   ]
 }

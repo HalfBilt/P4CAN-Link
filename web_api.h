@@ -4197,11 +4197,24 @@ static const char *ffCapBusName(uint8_t bus) {
 static String ffCapStatsJson() {
   String j = "{\"ok\":true,\"on\":";
   j += ffCapOn ? "true" : "false";
+  j += ",\"exporting\":"; j += ffCapExporting ? "true" : "false";
   j += ",\"cap\":"; j += (unsigned long)ffCapCap;
+  j += ",\"memKB\":"; j += (unsigned long)((ffCapCap * sizeof(FfCapEntry)) / 1024u);
   j += ",\"total\":"; j += (unsigned long)ffCapTotal;
   j += ",\"seq\":"; j += (unsigned long)ffCapSeq;
   j += ",\"busMask\":"; j += (unsigned int)ffCapBusMask;
   j += ",\"idFilter\":"; j += (unsigned int)ffCapId;
+  j += ",\"ids\":\"";
+  const uint8_t cnt = ffCapIdCount;
+  for (uint8_t i = 0; i < cnt && i < FF_CAP_MAX_IDS; ++i) {
+    if (i) j += ',';
+    char hb[8];
+    snprintf(hb, sizeof(hb), "%03X", (unsigned)ffCapIds[i]);
+    j += hb;
+  }
+  j += "\""
+       ",\"dedup\":"; j += ffCapDedup ? "true" : "false";
+  j += ",\"skipped\":"; j += (unsigned long)ffCapDedupSkipped;
   j += ",\"psram\":"; j += ffCapPsram ? "true" : "false";
   j += ",\"startMs\":"; j += (unsigned long)ffCapStartMs;
   j += ",\"uptimeMs\":"; j += (unsigned long)millis();
@@ -4212,6 +4225,10 @@ static String ffCapStatsJson() {
 static void httpCapStatus() { server.send(200, "application/json", ffCapStatsJson()); }
 
 static void httpCapStart() {
+  if (ffCapExporting) {
+    server.send(409, "application/json", "{\"ok\":false,\"error\":\"export-active\"}");
+    return;
+  }
   uint8_t mask = 0x07;
   if (server.hasArg("bus")) {
     String b = server.arg("bus");
@@ -4221,26 +4238,41 @@ static void httpCapStart() {
     if (b.indexOf('B') >= 0) mask |= 0x02;
     if (b.indexOf('C') >= 0) mask |= 0x04;
   }
-  uint16_t idFilter = 0;
+  uint16_t ids[FF_CAP_MAX_IDS];
+  uint8_t idCount = 0;
   if (server.hasArg("id")) {
     String raw = server.arg("id");
-    raw.trim();
-    if (raw.startsWith("0x") || raw.startsWith("0X")) raw = raw.substring(2);
-    if (raw.length() > 0 && raw.length() <= 4) {
-      bool hexOk = true;
-      for (size_t i = 0; i < raw.length(); i++) {
-        const char c = raw[i];
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
-          hexOk = false;
-          break;
+    int pos = 0;
+    const int len = raw.length();
+    while (pos < len && idCount < FF_CAP_MAX_IDS) {
+      while (pos < len && (raw[pos] == ',' || raw[pos] == ' ' || raw[pos] == ';' || raw[pos] == '\t')) pos++;
+      if (pos >= len) break;
+      int end = pos;
+      while (end < len && raw[end] != ',' && raw[end] != ' ' && raw[end] != ';' && raw[end] != '\t') end++;
+      String tok = raw.substring(pos, end);
+      pos = end;
+      if (tok.startsWith("0x") || tok.startsWith("0X")) tok = tok.substring(2);
+      if (tok.length() > 0 && tok.length() <= 4) {
+        bool hexOk = true;
+        for (size_t i = 0; i < tok.length(); i++) {
+          const char c = tok[i];
+          if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+            hexOk = false;
+            break;
+          }
+        }
+        if (hexOk) {
+          const unsigned long v = strtoul(tok.c_str(), nullptr, 16);
+          if (v > 0 && v <= 0x7FFu) ids[idCount++] = (uint16_t)v;
         }
       }
-      if (hexOk) idFilter = (uint16_t)strtoul(raw.c_str(), nullptr, 16);
     }
   }
-  if (!ffCapStart(mask, idFilter)) {
-    server.send(507, "application/json",
-                "{\"ok\":false,\"error\":\"out-of-memory\"}");
+  const bool dedup = server.hasArg("dedup") && (server.arg("dedup") == "1" || server.arg("dedup") == "true");
+  if (!ffCapStartEx(mask, ids, idCount, dedup)) {
+    server.send(ffCapExporting ? 409 : 507, "application/json",
+                ffCapExporting ? "{\"ok\":false,\"error\":\"export-active\"}"
+                               : "{\"ok\":false,\"error\":\"out-of-memory\"}");
     return;
   }
   server.send(200, "application/json", ffCapStatsJson());
@@ -4252,7 +4284,11 @@ static void httpCapStop() {
 }
 
 static void httpCapClear() {
-  ffCapClear();
+  const bool releaseBuf = server.hasArg("free") && server.arg("free") == "1";
+  if (!ffCapClear(releaseBuf)) {
+    server.send(409, "application/json", "{\"ok\":false,\"error\":\"export-active\"}");
+    return;
+  }
   server.send(200, "application/json", ffCapStatsJson());
 }
 
@@ -4263,27 +4299,28 @@ static void httpCapFrames() {
   if (limit > 60u) limit = 60u;
   static FfCapEntry snap[60];
   uint32_t n = 0;
-  if (!ffCapBuf || ffCapCap == 0u) {
+  uint32_t baseSeq = 0;
+  portENTER_CRITICAL(&ffCapMux);
+  if (ffCapBuf && ffCapCap > 0u) {
+    const uint32_t total = ffCapTotal;
+    const uint32_t cap = ffCapCap;
+    const uint32_t head = ffCapHead;
+    uint32_t have = total < cap ? total : cap;
+    if (have > limit) have = limit;
+    for (uint32_t i = 0; i < have; i++) {
+      const uint32_t back = have - i;
+      const uint32_t idx = (head + cap - back) % cap;
+      snap[i] = ffCapBuf[idx];
+    }
+    n = have;
+    baseSeq = (total >= n) ? (total - n) : 0u;
+  }
+  portEXIT_CRITICAL(&ffCapMux);
+  if (n == 0u) {
     server.send(200, "application/json", "{\"ok\":true,\"first\":0,\"rows\":[]}");
     return;
   }
-  portENTER_CRITICAL(&ffCapMux);
-  const uint32_t total = ffCapTotal;
-  const uint32_t cap = ffCapCap;
-  uint32_t have = total < cap ? total : cap;
-  if (have > limit) have = limit;
-  // 从「最新」往回取 have 行，再倒序写出
-  for (uint32_t i = 0; i < have; i++) {
-    const uint32_t back = have - 1u - i;
-    const uint32_t idx = (total - 1u - back) % cap;
-    snap[i] = ffCapBuf[idx];
-  }
-  n = have;
-  portEXIT_CRITICAL(&ffCapMux);
 
-  const uint32_t firstSeq = ffCapFirstSeq();
-  const uint32_t baseSeq = (ffCapTotal >= n) ? (ffCapTotal - n) : 0u;
-  (void)firstSeq;
   String j;
   j.reserve(256u + n * 96u);
   j += "{\"ok\":true,\"first\":";
@@ -4313,18 +4350,32 @@ static void httpCapFrames() {
   server.send(200, "application/json", j);
 }
 
-// 整段或分片导出 CSV。逐行 sendContent，不把几十万行拼进一个 String。
-// ?offset=N&limit=M 供 BLE（单响应上限 96 KB）等窄通道逐片拉取后合并保存。
-static void httpCapCsv() {
-  // 在临界区内原子快照，避免边抓包边导出导致环形缓冲索引错位
-  portENTER_CRITICAL(&ffCapMux);
-  if (server.hasArg("pause") && server.arg("pause") == "1") ffCapOn = false;
-  const uint32_t total = ffCapTotal;
-  const uint32_t cap = ffCapCap;
-  const bool hasBuf = (ffCapBuf != nullptr && cap > 0u);
-  portEXIT_CRITICAL(&ffCapMux);
+struct FfCapExportLease {
+  bool locked = false;
+  ~FfCapExportLease() {
+    if (locked) {
+      p4WifiLargeTxActive = false;
+      ffCapEndExport();
+    }
+  }
+};
 
-  uint32_t have = hasBuf ? (total < cap ? total : cap) : 0u;
+// 高速流式导出 CSV（默认自动暂停录制 + 冻结锁 + p4WifiLargeTxActive 保护）：
+// · 导出期间循环零自旋锁，不与 3 路 CAN RX 抢锁；
+// · 8 KB 固定输出缓冲直写，每 1,024 帧让出 1 ms（比旧版 32 帧/3 ms 快近百倍）；
+// · 保留 ?offset=N&limit=M 供 BLE 窄通道分片拉取。
+static void httpCapCsv() {
+  const bool autoPause = !(server.hasArg("pause") && server.arg("pause") == "0");
+  uint32_t total = 0, cap = 0, head = 0;
+  if (!ffCapBeginExport(autoPause, total, cap, head)) {
+    server.send(409, "application/json", "{\"ok\":false,\"error\":\"export-active\"}");
+    return;
+  }
+  FfCapExportLease lease;
+  lease.locked = true;
+  p4WifiLargeTxActive = true;
+
+  const uint32_t have = (cap > 0u) ? (total < cap ? total : cap) : 0u;
   uint32_t offset = 0u, limit = 0u;
   if (server.hasArg("offset")) {
     const long v = server.arg("offset").toInt();
@@ -4338,6 +4389,7 @@ static void httpCapCsv() {
   uint32_t end = have;
   if (limit > 0u && (uint64_t)offset + limit < (uint64_t)end) end = offset + limit;
   const uint32_t rows = end - offset;
+
   server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_capture.csv");
   server.sendHeader("Cache-Control", "no-store");
   server.sendHeader("X-P4-CAN-CSV-Rows", String((unsigned long)rows));
@@ -4349,72 +4401,102 @@ static void httpCapCsv() {
   if (offset == 0u) {
     server.sendContent("seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n");
   }
-  if (rows == 0u) {
+  if (rows == 0u || !ffCapBuf) {
     server.sendContent("", 0);
     return;
   }
 
-  static const char *kHexDigit = "0123456789ABCDEF";
-  static FfCapEntry batch[32];
+  static const char kHex[] = "0123456789ABCDEF";
+  static char outBuf[8192];
+  size_t outPos = 0;
   const uint32_t firstSeq = (total > have) ? (total - have) : 0u;
-  String chunk;
-  chunk.reserve(2560);
-  uint32_t done = offset;
-  while (done < end) {
-    // 客户端断开立即退出，避免继续向死 socket 刷包拖死 ESP32-C6 SDIO 队列
-    if (!server.client().connected()) break;
-    uint32_t n = 0;
-    portENTER_CRITICAL(&ffCapMux);
-    if (ffCapBuf && ffCapCap == cap) {
-      while (n < 32u && done + n < end) {
-        batch[n] = ffCapBuf[(firstSeq + done + n) % cap];
-        n++;
-      }
-    }
-    portEXIT_CRITICAL(&ffCapMux);
-    if (n == 0u) break;
+  const uint32_t startIdx = (total > cap) ? head : 0u;
 
-    for (uint32_t i = 0; i < n; i++) {
-      const FfCapEntry &e = batch[i];
-      chunk += (unsigned long)(firstSeq + done + i);
-      chunk += ',';
-      chunk += (unsigned long)e.ms;
-      chunk += ',';
-      chunk += ffCapBusName(e.bus);
-      chunk += ",0x";
-      char idb[5];
-      idb[0] = kHexDigit[(e.id >> 12) & 0x0F];
-      idb[1] = kHexDigit[(e.id >> 8) & 0x0F];
-      idb[2] = kHexDigit[(e.id >> 4) & 0x0F];
-      idb[3] = kHexDigit[e.id & 0x0F];
-      idb[4] = 0;
-      chunk += idb;
-      chunk += ',';
-      chunk += (unsigned int)e.id;
-      chunk += ',';
-      chunk += (unsigned int)e.dlc;
-      for (uint8_t k = 0; k < 8; k++) {
-        chunk += ',';
-        if (k < e.dlc) {
-          char hb[3];
-          hb[0] = kHexDigit[(e.d[k] >> 4) & 0x0F];
-          hb[1] = kHexDigit[e.d[k] & 0x0F];
-          hb[2] = 0;
-          chunk += hb;
-        }
+  for (uint32_t i = 0; i < rows; ++i) {
+    const uint32_t idx = (startIdx + offset + i) % cap;
+    const FfCapEntry &e = ffCapBuf[idx];
+    char *p = outBuf + outPos;
+    int n = snprintf(p, sizeof(outBuf) - outPos, "%lu,%lu,%c,0x%04X,%u,%u",
+                     (unsigned long)(firstSeq + offset + i),
+                     (unsigned long)e.ms,
+                     (e.bus == 0 ? 'A' : (e.bus == 1 ? 'B' : (e.bus == 2 ? 'C' : '?'))),
+                     (unsigned)e.id,
+                     (unsigned)e.id,
+                     (unsigned)e.dlc);
+    if (n > 0) outPos += (size_t)n;
+    for (uint8_t k = 0; k < 8u; ++k) {
+      outBuf[outPos++] = ',';
+      if (k < e.dlc) {
+        outBuf[outPos++] = kHex[(e.d[k] >> 4) & 0x0F];
+        outBuf[outPos++] = kHex[e.d[k] & 0x0F];
       }
-      chunk += "\r\n";
     }
-    done += n;
-    if (chunk.length() >= 1024) {
-      server.sendContent(chunk);
-      chunk.clear();
+    outBuf[outPos++] = '\r';
+    outBuf[outPos++] = '\n';
+    if (outPos >= sizeof(outBuf) - 96u) {
+      if (!server.client().connected()) break;
+      server.sendContent(outBuf, outPos);
+      outPos = 0;
     }
-    // 每批 32 行主动让出 3ms，给 ESP-Hosted C6 SDIO / Wi-Fi / BLE / CAN 任务充分调度时间，杜绝导出卡死
-    vTaskDelay(pdMS_TO_TICKS(3));
+    if ((i & 0x3FFu) == 0x3FFu) {
+      if (!server.client().connected()) break;
+      vTaskDelay(1);
+    }
   }
-  if (chunk.length() && server.client().connected()) server.sendContent(chunk);
+  if (outPos > 0u && server.client().connected()) {
+    server.sendContent(outBuf, outPos);
+  }
   server.sendContent("", 0);
+}
+
+// 零膨胀二进制导出（16 B/帧，传输体积比 CSV 缩小 70%，ESP32-P4 零格式化开销直出）：
+// Header (16 B): "P4CB" + ver(1) + flags(bit0=dedup,bit1=wrapped) + busMask + rsv(0) + firstSeq(u32LE) + rowCount(u32LE)
+// Body: rowCount * sizeof(FfCapEntry) (16 B/row, little-endian)
+static void httpCapBin() {
+  const bool autoPause = !(server.hasArg("pause") && server.arg("pause") == "0");
+  uint32_t total = 0, cap = 0, head = 0;
+  if (!ffCapBeginExport(autoPause, total, cap, head)) {
+    server.send(409, "application/json", "{\"ok\":false,\"error\":\"export-active\"}");
+    return;
+  }
+  FfCapExportLease lease;
+  lease.locked = true;
+  p4WifiLargeTxActive = true;
+
+  const uint32_t have = (cap > 0u) ? (total < cap ? total : cap) : 0u;
+  const uint32_t firstSeq = (total > have) ? (total - have) : 0u;
+  const uint32_t startIdx = (total > cap) ? head : 0u;
+  const uint64_t totalBytes = 16ull + (uint64_t)have * (uint64_t)sizeof(FfCapEntry);
+
+  uint8_t hdr[16];
+  hdr[0] = 'P'; hdr[1] = '4'; hdr[2] = 'C'; hdr[3] = 'B';
+  hdr[4] = 1u;
+  hdr[5] = (uint8_t)((ffCapDedup ? 0x01u : 0x00u) | ((total > cap) ? 0x02u : 0x00u));
+  hdr[6] = ffCapBusMask;
+  hdr[7] = 0u;
+  memcpy(hdr + 8, &firstSeq, 4);
+  memcpy(hdr + 12, &have, 4);
+
+  server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_capture.p4cb");
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("X-P4-CAN-BIN-Rows", String((unsigned long)have));
+  server.sendHeader("X-P4-CAN-BIN-FirstSeq", String((unsigned long)firstSeq));
+  server.setContentLength((size_t)totalBytes);
+  server.send(200, "application/octet-stream", "");
+  server.sendContent((const char *)hdr, sizeof(hdr));
+  if (have == 0u || !ffCapBuf) return;
+
+  // 最多两段连续内存（环绕前后各一段），每块 512 帧 = 8 KB 直发，每 1,024 帧让出 1 ms
+  uint32_t sent = 0;
+  while (sent < have && server.client().connected()) {
+    const uint32_t idx = (startIdx + sent) % cap;
+    uint32_t chunk = have - sent;
+    if (idx + chunk > cap) chunk = cap - idx;
+    if (chunk > 512u) chunk = 512u;
+    server.sendContent((const char *)(ffCapBuf + idx), (size_t)chunk * sizeof(FfCapEntry));
+    sent += chunk;
+    if ((sent & 0x3FFu) == 0u) vTaskDelay(1);
+  }
 }
 
 // ── TLSSC 免重启（/api/tlssc-nr/*）────────────────────────────────────────
@@ -8230,6 +8312,7 @@ static void webTask(void *arg) {
     server.on("/api/capture/clear", HTTP_POST, httpCapClear);
     server.on("/api/capture/frames", HTTP_GET, httpCapFrames);
     server.on("/api/capture/export.csv", HTTP_GET, httpCapCsv);
+    server.on("/api/capture/export.bin", HTTP_GET, httpCapBin);
     server.on("/api/das/stats", HTTP_GET, httpDasTelemetryStats);
     server.on("/api/r79/stats", HTTP_GET, httpR79Stats);
     server.on("/api/r79/timing/status", HTTP_GET, httpP4R79TimingStatus);

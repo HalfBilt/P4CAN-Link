@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## App v3.3.0（正式版 · 16 MB 高速大容量抓包 + 二进制流式导出） / 固件 v3.3.0-Link
+
+- **抓包引擎重构为最高 16 MB PSRAM 动态环形缓冲（`feifan_capture.h`）**：由 2 MB（131,072 帧）扩容至最高 **16 MB（1,048,576 帧）**，按剩余 PSRAM 自动分档 `16M → 12M → 8M → 4M → 2M → 1M → 512K → 256K → 内部 RAM 2048`；超过 2 MB 的档位预留至少 6 MB PSRAM 给系统与研究抓包；三路满载约 3.5 分钟、单路约 9 分钟。
+- **多 ID 白名单与仅变化帧去重**：`/api/capture/start` 支持逗号分隔最多 16 个 11-bit 十六进制 ID（如 `102,399,331`）与 `dedup=1` 去重模式；约 60 KB PSRAM 状态表按「总线 + ID + 载荷」比对，未变化帧直接跳过，有效录制时长提升 10–30 倍；状态与帧统计新增 `memKB`、`dedup`、`skipped`、`exporting`、`ids` 字段。
+- **零膨胀二进制高速导出与导出冻结锁（`web_api.h` / `feifan_capture.h`）**：新增 `/api/capture/export.bin?pause=1`，16 B/帧 `P4CB` 二进制流（较 CSV 体积缩小约 70%、ESP32-P4 零格式化开销）；导出时 `ffCapExporting` 自动暂停录制并冻结缓冲，导出循环零自旋锁，彻底消除与三路 CAN RX 任务的锁竞争；`/api/capture/export.csv?pause=1` 保留单次流式兜底。
+- **Android / iOS 原生壳与全四份界面同步**：双端 `downloadAndSave` 优先单次流式拉取 `export.bin` 并在手机本地转换为标准 CSV（旧固件 404 自动回退单次流式 CSV），上传/下载上限提高至 64 MB、导出超时 180 s；App 与 Web 内嵌页新增「仅变化帧」开关、多 ID 输入提示与内存占用/去重计数显示；抓包导出彻底告别卡死与重启。
+- **版本与构建**：重新执行 `python tools/build_dashboard.py --language zh-CN` 生成 `index_html.h`；四份 App HTML（`apps/app_ui.html`、Android/iOS 内置、`docs/demo/app.html`）与热更新包 `p4-ui-update.json` 对齐，App `3.3.0 / 30300 / Shell 23`（`minShell=21`），固件 `v3.3.0-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.2.3（正式版 · 电池健康/低压 DCDC + 2 MB 抓包 + 全栈性能与 Apple HIG 精修） / 固件 v3.2.3-Link
 
 - **电池健康与 12V/16V 低压 DCDC 遥测（`vehicle_telemetry.h` / `apps/app_ui.html` / Web 后台）**：新增 `0x3D2`（`BMS_kwhCounters` 生涯累计充电/放电 kWh 与充放电效率）及 `0x2B4`（`PCS_dcdcStatus` 12V/16V 低压母线电压、DCDC 输出电流与功率、欠压/过压提示），App 车况页与 Web 网页后台同步展示。

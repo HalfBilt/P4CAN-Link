@@ -4049,7 +4049,7 @@ q('s3xyFeatureToggle').checked=s3xyEnabled;q('s3xyFeatureDesc').textContent="开
       .then(function(d){ capRender(d); q('p4CapList').textContent = T.empty; })
       .catch(function(){});
   };
-  q('p4CapExport').onclick = function(){ window.open('/api/capture/export.csv', '_blank'); };
+  q('p4CapExport').onclick = function(){ window.open('/api/capture/export.csv?pause=1', '_blank'); };
 
   upPoll();
   fltPoll();
@@ -5062,8 +5062,8 @@ var panelsHtml = ''
   + '<div class="p4-paneltop"><button class="p4-back" data-p4-close="1">‹</button><div class="p4-paneltitle">' + T.rowTools + '</div></div>'
   + '<div class="p4-panelhero">' + T.toolsTitle + '</div><div class="p4-panelsub">' + T.toolsSub + '</div>'
   + '<section class="card"><div class="p4-card-pad" style="padding-bottom:4px"><div class="p4-row-title">' + T.capHead + '</div><div class="p4-row-sub">' + T.capDesc + '</div></div>'
-  + '<div class="p4-field"><label>' + T.capBus + '</label><div class="p4-check-row" style="padding:0"><label><input type="checkbox" id="p4cCapA" checked>CAN A</label><label><input type="checkbox" id="p4cCapB" checked>CAN B</label><label><input type="checkbox" id="p4cCapC" checked>CAN C</label></div></div>'
-  + '<div class="p4-field"><label>' + T.capId + '</label><input class="p4-input" id="p4cCapId" placeholder="331 / 118" autocomplete="off"></div>'
+  + '<div class="p4-field"><label>' + T.capBus + '</label><div class="p4-check-row" style="padding:0"><label><input type="checkbox" id="p4cCapA" checked>CAN A</label><label><input type="checkbox" id="p4cCapB" checked>CAN B</label><label><input type="checkbox" id="p4cCapC" checked>CAN C</label><label><input type="checkbox" id="p4cCapDedup">' + (ZH ? '仅变化帧' : 'Dedup') + '</label></div></div>'
+  + '<div class="p4-field"><label>' + T.capId + '</label><input class="p4-input" id="p4cCapId" placeholder="102,399,331" autocomplete="off"></div>'
   + '<div class="p4-btn-row" style="padding-top:0"><button class="p4-btn primary" id="p4cCapStart">' + T.capStart + '</button><button class="p4-btn" id="p4cCapStop">' + T.capStop + '</button><button class="p4-btn" id="p4cCapClear">' + T.capClear + '</button><button class="p4-btn" id="p4cCapExport">' + T.capExport + '</button></div>'
   + '<div class="p4-status" id="p4cCapStatus">' + T.capOff + '</div><div class="p4-mono" id="p4cCapFrames"></div></section>'
   + '<section class="card">'
@@ -5227,15 +5227,43 @@ function waitOtaReboot(){
 
 /* ══════════════ 5. Capture & tools ══════════════ */
 var capTimer = null;
+function p4cbDecodeCsv(ab){
+  var dv = new DataView(ab);
+  if (ab.byteLength < 16 || dv.getUint8(0) !== 80 || dv.getUint8(1) !== 52 || dv.getUint8(2) !== 67 || dv.getUint8(3) !== 66) return null;
+  var fseq = dv.getUint32(8, true), cnt = Math.min(dv.getUint32(12, true), Math.floor((ab.byteLength - 16) / 16));
+  var BUS = ['A','B','C'], HEX = '0123456789ABCDEF', out = ['seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n'];
+  for (var i = 0; i < cnt; i++){
+    var o = 16 + i * 16, ms = dv.getUint32(o, true), id = dv.getUint16(o + 4, true), b = dv.getUint8(o + 6), dlc = Math.min(dv.getUint8(o + 7), 8);
+    var r = (fseq + i) + ',' + ms + ',' + (BUS[b] || '?') + ',0x' + HEX[(id>>12)&15] + HEX[(id>>8)&15] + HEX[(id>>4)&15] + HEX[id&15] + ',' + id + ',' + dlc;
+    for (var k = 0; k < 8; k++){ r += ','; if (k < dlc){ var v = dv.getUint8(o + 8 + k); r += HEX[(v>>4)&15] + HEX[v&15]; } }
+    out.push(r + '\r\n');
+  }
+  return out.join('');
+}
 function initTools(){
   $('p4cCapStart').onclick = function(){
-    var id = $('p4cCapId').value.trim(), bus = '';
+    var id = $('p4cCapId').value.trim(), bus = '', dedup = ($('p4cCapDedup') && $('p4cCapDedup').checked) ? '&dedup=1' : '';
     if ($('p4cCapA').checked) bus += 'A'; if ($('p4cCapB').checked) bus += 'B'; if ($('p4cCapC').checked) bus += 'C'; bus = bus || 'ABC';
-    jpost('/api/capture/start?bus=' + bus + (id ? '&id=' + encodeURIComponent(id) : '')).then(function(d){ renderCap(d); $('p4cCapFrames').textContent = ''; toast(ZH ? '开始抓包' : 'Capture started'); startCapPolling(); }).catch(function(e){ toast(T.failed + ': ' + errText(e), true); });
+    jpost('/api/capture/start?bus=' + bus + (id ? '&id=' + encodeURIComponent(id) : '') + dedup).then(function(d){ renderCap(d); $('p4cCapFrames').textContent = ''; toast(ZH ? '开始抓包' : 'Capture started'); startCapPolling(); }).catch(function(e){ toast(T.failed + ': ' + errText(e), true); });
   };
   $('p4cCapStop').onclick = function(){ jpost('/api/capture/stop').then(function(d){ renderCap(d); stopCapPolling(); toast(ZH ? '已停止抓包' : 'Capture stopped'); }).catch(function(e){ toast(T.failed + ': ' + errText(e), true); }); };
   $('p4cCapClear').onclick = function(){ jpost('/api/capture/clear').then(function(d){ renderCap(d); $('p4cCapFrames').textContent = ''; toast(ZH ? '已清空' : 'Cleared'); }).catch(function(e){ toast(T.failed + ': ' + errText(e), true); }); };
-  $('p4cCapExport').onclick = function(){ window.open('/api/capture/export.csv', '_blank'); };
+  $('p4cCapExport').onclick = function(){
+    var btn = $('p4cCapExport'), old = btn.textContent; btn.disabled = true; btn.textContent = ZH ? '导出中…' : 'Exporting…';
+    fetch('/api/capture/export.bin?pause=1', {cache:'no-store'}).then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.arrayBuffer();
+    }).then(function(ab){
+      var csv = p4cbDecodeCsv(ab);
+      if (csv === null) throw new Error('bad-bin');
+      var blob = new Blob([csv], {type:'text/csv;charset=utf-8'}), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'P4-CAN_capture.csv'; document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      loadCapture(); toast(ZH ? '已高速导出 CSV' : 'CSV exported');
+    }).catch(function(){
+      window.open('/api/capture/export.csv?pause=1', '_blank');
+    }).finally(function(){ btn.disabled = false; btn.textContent = old; });
+  };
   $('p4OpenGpio').onclick = function(){ closePanel(); if (typeof window.openPanel === 'function') { try { window.openPanel('panelCanGpio'); return; } catch (e) {} } toast(T.failed, true); };
   $('p4OpenDiag').onclick = function(){ closePanel(); if (typeof window.openPanel === 'function') { try { window.openPanel('panelDiag'); return; } catch (e) {} } toast(T.failed, true); };
   $('p4OpenProfile').onclick = function(){ closePanel(); var b = $('changeProfileBtn'); if (b) { b.click(); return; } if (typeof window.openPanel === 'function') { try { window.openPanel('panelVehicleProfile'); return; } catch (e) {} } toast(T.failed, true); };
@@ -5249,7 +5277,10 @@ function initTools(){
 function loadCapture(){ jget('/api/capture/status').then(function(d){ renderCap(d); if (d && d.on) startCapPolling(); else stopCapPolling(); }).catch(function(){}); }
 function renderCap(s){
   if (!s || !$('p4cCapStatus')) return;
-  $('p4cCapStatus').textContent = (s.on ? T.capOn : T.capOff) + ' · ' + T.capRows + ' ' + (s.total || 0) + ' / ' + (s.cap || 0) + (s.psram ? ' · PSRAM' : '');
+  var kb = s.memKB || Math.round((s.cap || 0) * 16 / 1024);
+  var mem = kb >= 1024 ? ((kb / 1024).toFixed(kb % 1024 ? 1 : 0) + ' MB') : (kb + ' KB');
+  var dd = s.dedup ? (ZH ? (' · 去重跳过 ' + (s.skipped || 0)) : (' · Dedup skip ' + (s.skipped || 0))) : '';
+  $('p4cCapStatus').textContent = (s.on ? T.capOn : T.capOff) + ' · ' + T.capRows + ' ' + (s.total || 0) + ' / ' + (s.cap || 0) + ' (' + mem + (s.psram ? ' PSRAM' : ' RAM') + ')' + dd;
   $('p4cCapStart').disabled = !!s.on; $('p4cCapStop').disabled = !s.on;
   if (!s.on) $('p4cCapFrames').style.display = 'none';
 }

@@ -4,10 +4,10 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 固件 `v3.2.3-Link` / App `3.2.3`（原生壳 Shell `23` / 内置界面 `30230`），更新记录见 [CHANGELOG.md](CHANGELOG.md) |
+| 当前版本 | 固件 `v3.3.0-Link` / App `3.3.0`（原生壳 Shell `23` / 内置界面 `30300`），更新记录见 [CHANGELOG.md](CHANGELOG.md) |
 | 默认车型 | `Model Y Legacy`（Profile 3，三路 CAN：`BODY` / `CHASSIS` / `PARTY`，实体拨杆） |
 | 硬件平台 | Waveshare ESP32-P4-WIFI6（ESP32-P4 + ESP32-C6，ESP-Hosted over SDIO，32 MB Flash，PSRAM，v3.2） |
-| 通信方式 | Wi-Fi 直连优先，离线自动切 BLE 蓝牙隧道；抓包与日志导出走原生后台分段直下 |
+| 通信方式 | Wi-Fi 直连优先，离线自动切 BLE 蓝牙隧道；抓包与日志导出走原生后台二进制高速流式直下 |
 | 在线演示 | https://halfbilt.github.io/P4CAN-Link/demo/ （内置模拟数据，无需连接硬件） |
 | 开源协议 | GPL-3.0-or-later，详见 [LICENSE](LICENSE) 与 [THIRD_PARTY.md](THIRD_PARTY.md) |
 
@@ -98,8 +98,9 @@
 
 - **双通道连接与网络**：蓝牙雷达扫描与自动重连、Wi-Fi 自动探测、上游中继（AP + STA NAPT、DNS 过滤）、热点网段切换（`192.168.4.1` / `100.100.1.1`）、冷启动热点延迟启动（默认 15 s 给 `0x331` 让出窗口）、Wi-Fi 空闲自动休眠与 BLE 按需唤醒热点。
 - **独立 CAN 抓包**（`feifan_capture.h`）：
-  - 只读监听三路 CAN，支持总线勾选、十六进制 ID 过滤、实时字节变化高亮、导出自动暂停与分段拉取。
-  - **2 MB PSRAM 环形缓冲（`131,072` 帧）**，带多级内存申请回退（`131072 → 65536 → 32768 → 16384 → 内部 RAM 2048`）：三路全开可连续留存约 **27 秒**，单路总线或单 ID 过滤可留存 **1 分钟以上**。
+  - 只读监听三路 CAN，支持总线勾选、逗号分隔最多 16 个十六进制 ID 白名单、「仅变化帧」去重（dedup）、实时字节变化高亮与导出冻结锁。
+  - **最高 16 MB PSRAM 环形缓冲（`1,048,576` 帧）**，按剩余 PSRAM 自动分档并预留 6 MB 给系统与研究抓包（`16M → 12M → 8M → 4M → 2M → 1M → 512K → 256K → 内部 RAM 2048`）：三路满载约可留存 **3.5 分钟**，单路或 ID 过滤更久；开启去重可再延长 10–30 倍有效录制时长。
+  - **零膨胀二进制导出**（`/api/capture/export.bin`，16 B/帧，体积较 CSV 缩小约 70%）：导出时自动暂停录制并冻结缓冲、零自旋锁，App 与 Web 端本地流式转标准 CSV；旧固件自动回退单次流式 `/api/capture/export.csv?pause=1`。
 - **OTA 稳定性保护**：
   - Wi-Fi HTTP OTA 期间自动暂停 BLE 广播，避免 ESP32-C6 单射频同时收发 Wi-Fi 大包与 BLE 广播导致链路卡死；传输中止或完成后自动恢复。
   - PSRAM 写入 Flash 阶段每 16 KB 留出 6 ms SDIO 呼吸窗口，叠加 65 s 无活动看门狗自恢复机制，防止异常断链后板子永久锁死在 OTA 状态。
@@ -150,7 +151,7 @@
 
 - **首次 USB 线刷 / 救砖**（使用 `FULLFLASH.merged.bin`，含引导分区与分区表）：
   ```bash
-  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.2.3.merged.bin
+  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.0.merged.bin
   ```
 - **OTA 在线升级**（保留全部 NVS 配置，**仅使用 `.OTA.bin`**）：
   - **App**：`设备 → 固件升级（OTA）` → 在线检查或选择本地 `.OTA.bin`（Wi-Fi 直连几秒传完，离线自动回退蓝牙 OTA）。
@@ -186,7 +187,7 @@ python tools/build_release.py --cli <path-to-arduino-cli.exe> --hosted C6 --lang
 1. 编辑 `apps/app_ui.html`，并同步复制到 `apps/android/app/src/main/assets/index.html`、`apps/ios/P4CANFusion/Resources/index.html` 与 `docs/demo/app.html`。
 2. 生成热更新清单 `p4-ui-update.json`（`--version` 需大于当前手机内置版本号，`--min-shell 21`）：
    ```bash
-   python tools/make_ui_update.py --version 30230 --min-shell 21 --log "更新说明"
+   python tools/make_ui_update.py --version 30300 --min-shell 21 --log "更新说明"
    ```
 3. 推送到仓库后 App 启动会自动拉取（Shell 23 支持 GitHub Raw → `fastly.jsdelivr.net` → Release 多源自动回退），也可在 App「设备 → App 与界面热更新 → 从本地文件导入」直接生效。
 
@@ -201,7 +202,7 @@ App 与网页后台共用同一套 HTTP REST 接口（完整路由见 `web_api.h
 | 灯光 / 座椅 / 舒适 / 泊车 | `/api/lighting/*`、`/api/seat/*`、`/api/comfort/*`、`/api/autopark/*`、`/api/door-hazard/*` |
 | 智驾与辅助 | `/api/tlssc-nr/*`、`/api/smartshift/*`、`/api/nag/*`、`/api/continuous-ap/*`、`/api/blinkA/*`、`/api/preheat/*`、`/api/pedalmap/*`、`/api/summon*`、`/api/driver-monitoring/*`、`/api/r79/*` |
 | 车况遥测 | `GET /api/vehicle/status`（含 `0x3D2` 生涯 kWh 与 `0x2B4` 低压/DCDC）、`POST /api/vehicle/reference?kwh=`、`POST /api/vehicle/accel/reset` |
-| 设备 / 抓包 / 网络 / OTA | `/api/board/status`、`/api/system/*`、`/api/ble-bridge/stats`、`/api/capture/*`（含 `/api/capture/csv`）、`/api/wifi/*`、`POST /update`、`GET /api/ota/status` |
+| 设备 / 抓包 / 网络 / OTA | `/api/board/status`、`/api/system/*`、`/api/ble-bridge/stats`、`/api/capture/*`（含 `/api/capture/export.bin` 与 `/api/capture/export.csv`）、`/api/wifi/*`、`POST /update`、`GET /api/ota/status` |
 
 ```text
 P4CAN-Fusion/
@@ -227,7 +228,7 @@ P4CAN-Fusion/
 1. **装了新版 App 但界面还是旧的**：之前手动导入过高版本号测试包时会覆盖内置界面，在 `设备 → App 与界面热更新` 点「恢复内置界面」即可。
 2. **开关全部点不动，首页提示维修模式**：在 `设备 → 安全、诊断与维护` 中打开「车控总开关（维修模式）」（需挂 P 挡）。
 3. **连上板子热点后手机没网**：去 `设备 → Wi-Fi 上游中继` 配置手机或车载热点开启 NAPT；如与上级网段冲突，在热点设置里一键切到 `100.100.1.1`。
-4. **抓包导出耗时久或只想抓特定动作**：当前 PSRAM 环形缓冲已扩容至 `131,072` 帧（2 MB，三路全开约 27 秒）。导出十万级数据帧请优先连接 Wi-Fi 热点（蓝牙隧道较慢）；若只需定位特定开关/传感器，建议只勾选对应总线或填入十六进制 ID 过滤（例如 `273`、`3B3`、`102`、`2B4`）。
+4. **抓包导出耗时久或只想抓特定动作**：当前 PSRAM 环形缓冲最高 `1,048,576` 帧（16 MB，按剩余 PSRAM 自动降档），导出走 `/api/capture/export.bin` 二进制高速流式直下并在手机本地转 CSV。导出十万级数据帧请优先连接 Wi-Fi 热点（蓝牙隧道较慢）；若只需定位特定开关/传感器，建议只勾选对应总线、填入逗号分隔十六进制 ID 白名单（例如 `102,399,331`）并勾选「仅变化帧」去重。
 5. **OTA 传到 100% 停住或偶发失败**：确认上传的是 `.OTA.bin` 而非 `.FULLFLASH.merged.bin`；传完 100% 后需等待 15–25 秒让板子完成 PSRAM→Flash 写入并自动重启，期间勿断电。Wi-Fi 异常时可先切回蓝牙或在设备页点「唤醒热点」。
 6. **改了网页源码但刷进板子还是旧界面**：烧录前需先运行 `python tools/build_dashboard.py --language zh-CN` 重新生成 `index_html.h`，再编译固件。
 7. **编译报 TWAI 错误**：检查 Arduino-ESP32 核心版本是否为 **`3.3.12`**，不要使用 `3.3.13`。

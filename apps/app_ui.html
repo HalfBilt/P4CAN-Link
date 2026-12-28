@@ -1585,12 +1585,12 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
     <details class="dev-fold" id="devCapFold">
       <summary class="row">
         <div class="icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg></div>
-        <div class="row-main"><div class="row-title">独立抓包（只读 CAN 监听）</div><div class="row-sub">环形缓冲抓包 · 导出 CSV 自动暂停并分段拉取，避免卡死</div></div>
+        <div class="row-main"><div class="row-title">独立抓包（只读 CAN 监听）</div><div class="row-sub">最高 16 MB PSRAM · 支持多 ID / 仅变化帧去重 · 二进制高速流式导出</div></div>
         <span class="row-val blue dev-fold-arrow">展开 ⌄</span>
       </summary>
       <div class="dev-fold-body">
-        <div class="field" style="padding-top:10px"><label>总线与实时解析</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="capA" checked>CAN A</label><label><input type="checkbox" id="capB" checked>CAN B</label><label><input type="checkbox" id="capC" checked>CAN C</label><label><input type="checkbox" id="capPreview" checked>实时解码</label></div></div>
-        <div class="field" style="padding-bottom:4px"><label>ID 过滤（十六进制，可点下方快捷预设）</label><input class="input" id="capId" placeholder="例如 331、399 或留空抓全部" inputmode="text" autocomplete="off"></div>
+        <div class="field" style="padding-top:10px"><label>总线与模式</label><div class="check-row" style="padding:0"><label><input type="checkbox" id="capA" checked>CAN A</label><label><input type="checkbox" id="capB" checked>CAN B</label><label><input type="checkbox" id="capC" checked>CAN C</label><label><input type="checkbox" id="capDedup">仅变化帧</label><label><input type="checkbox" id="capPreview" checked>实时解码</label></div></div>
+        <div class="field" style="padding-bottom:4px"><label>ID 过滤（十六进制，逗号分隔最多 16 个，可点预设）</label><input class="input" id="capId" placeholder="例如 102,399,331 或留空抓全部" inputmode="text" autocomplete="off"></div>
         <div class="cap-chips" id="capQuickChips">
           <button type="button" class="cap-chip on" data-id="">全部</button>
           <button type="button" class="cap-chip" data-id="331">331 防重启</button>
@@ -1672,7 +1672,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.1.9 稳定版（2022 款 Model Y 专版）
+   P4CAN Link App UI v3.3.0 稳定版（2022 款 Model Y 专版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -2207,8 +2207,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 20;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.1.9') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
-  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.1.9') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.3.0') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  if ($('aboutVer')) $('aboutVer').textContent = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.3.0') + ' · UI v' + uiVer;
   renderCarLiveBadge();
   // connect hero
   const showHero = !connected && !S.demo;
@@ -3273,8 +3273,11 @@ const CAP_PREV_HEX = {};
 function renderCapture() {
   const c = S.capture; if (!c) return;
   const tot = c.total || 0, cap = c.cap || 0;
-  const wrapped = (cap > 0 && tot > cap) ? '（环缓冲已滚覆盖最旧帧）' : '';
-  $('capStatus').textContent = (c.on ? '抓包中' : '未开始') + ' · 已记录 ' + tot + ' / ' + cap + (c.psram ? ' · PSRAM' : ' · RAM') + wrapped;
+  const memKB = c.memKB || Math.round(cap * 16 / 1024);
+  const memTxt = memKB >= 1024 ? ((memKB / 1024).toFixed(memKB % 1024 ? 1 : 0) + ' MB') : (memKB + ' KB');
+  const dedupTxt = c.dedup ? (' · 去重跳过 ' + (c.skipped || 0)) : '';
+  const wrapped = (cap > 0 && tot > cap) ? '（已循环覆盖）' : '';
+  $('capStatus').textContent = (c.on ? '抓包中' : '未开始') + ' · ' + tot + ' / ' + cap + ' 帧 (' + memTxt + (c.psram ? ' PSRAM' : ' RAM') + ')' + dedupTxt + wrapped;
   $('capStart').disabled = !!c.on; $('capStop').disabled = !c.on;
   const box = $('capFrames');
   if (c.on && S.capFrames.length) {
@@ -3380,6 +3383,43 @@ async function fetchTextChecked(path) {
   }
   return r;
 }
+function p4cbToCsv(ab) {
+  const dv = new DataView(ab);
+  if (ab.byteLength < 16 || dv.getUint8(0) !== 0x50 || dv.getUint8(1) !== 0x34 || dv.getUint8(2) !== 0x43 || dv.getUint8(3) !== 0x42) return null;
+  const firstSeq = dv.getUint32(8, true);
+  const rowCount = Math.min(dv.getUint32(12, true), Math.floor((ab.byteLength - 16) / 16));
+  const BUS = ['A', 'B', 'C'];
+  const HEX = '0123456789ABCDEF';
+  const out = ['seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n'];
+  for (let i = 0; i < rowCount; i++) {
+    const o = 16 + i * 16;
+    const ms = dv.getUint32(o, true);
+    const id = dv.getUint16(o + 4, true);
+    const bus = dv.getUint8(o + 6);
+    const dlc = Math.min(dv.getUint8(o + 7), 8);
+    let row = (firstSeq + i) + ',' + ms + ',' + (BUS[bus] || '?') + ',0x' + HEX[(id >> 12) & 15] + HEX[(id >> 8) & 15] + HEX[(id >> 4) & 15] + HEX[id & 15] + ',' + id + ',' + dlc;
+    for (let k = 0; k < 8; k++) {
+      row += ',';
+      if (k < dlc) { const v = dv.getUint8(o + 8 + k); row += HEX[(v >> 4) & 15] + HEX[v & 15]; }
+    }
+    out.push(row + '\r\n');
+  }
+  return out.join('');
+}
+async function fetchCaptureAsCsv(btn) {
+  try {
+    if (btn) btn.textContent = '二进制直下…';
+    const rb = await fetch('/api/capture/export.bin?pause=1', { method: 'GET', cache: 'no-store' });
+    if (rb.ok) {
+      const ab = await rb.arrayBuffer();
+      const csv = p4cbToCsv(ab);
+      if (csv !== null) return csv;
+    }
+  } catch (e) {}
+  if (btn) btn.textContent = 'CSV 直下…';
+  const r = await fetchTextChecked('/api/capture/export.csv?pause=1');
+  return await r.text();
+}
 async function downloadFromBoard(path, filename, label, btn) {
   if (S.demo) { toast('预览模式：导出文件需连接真实板子'); return; }
   if (S.exportBusy) { toast('正在导出，请稍候…'); return; }
@@ -3396,7 +3436,7 @@ async function downloadFromBoard(path, filename, label, btn) {
       try {
         r = await Promise.race([
           Native.invoke('downloadAndSave', { path: path, name: name, mime: /\.csv(\?|$)/i.test(path) ? 'text/csv' : 'text/plain' }),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('export-timeout')), 150000))
+          new Promise((_, rej) => setTimeout(() => rej(new Error('export-timeout')), 300000))
         ]);
       } catch (e) {
         if (/unknown-method/i.test(errText(e))) r = null;
@@ -3409,31 +3449,13 @@ async function downloadFromBoard(path, filename, label, btn) {
         return;
       }
     }
-    // 抓包 CSV 导出前先暂停录制，避免边写边导卡死
     const isCapCsv = String(path || '').indexOf('/api/capture/export.csv') === 0;
     if (isCapCsv && S.capture && S.capture.on) {
       try { S.capture = await apiPost('/api/capture/stop'); renderCapture(); } catch (e0) {}
     }
-    // 旧原生壳 / 浏览器回退：抓包 CSV 按 600 行分页拉取，避免 ESP32-C6 SDIO 队列打满卡死
     if (isCapCsv) {
-      let total = 0;
-      try { const st = await apiJson('/api/capture/status'); total = Math.min(Number(st.total) || 0, Number(st.cap) || 0); } catch (e1) {}
-      const parts = [];
-      const PAGE = 600;
-      if (total > 0) {
-        for (let off = 0; off < total; off += PAGE) {
-          if (btn) btn.textContent = '导出 ' + Math.min(100, Math.round((off / total) * 100)) + '%';
-          const r = await fetchTextChecked('/api/capture/export.csv?offset=' + off + '&limit=' + PAGE + '&pause=1');
-          let txt = await r.text();
-          if (off > 0) { const nl = txt.indexOf(String.fromCharCode(10)); txt = nl >= 0 ? txt.slice(nl + 1) : ''; }
-          if (txt) parts.push(txt);
-          await new Promise(rs => setTimeout(rs, 25));
-        }
-      } else {
-        const r = await fetchTextChecked('/api/capture/export.csv?pause=1');
-        parts.push(await r.text());
-      }
-      const buf = new TextEncoder().encode(parts.join(''));
+      let csvText = await fetchCaptureAsCsv(btn);
+      const buf = new TextEncoder().encode(csvText);
       await saveBytesToDevice(buf, name, 'text/csv; charset=utf-8', label);
     } else {
       const res = await fetchTextChecked(path);
@@ -3926,8 +3948,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.1.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 22);
-    const uiCur = '界面 v' + (st.uiVersion || 30170) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.3.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 23);
+    const uiCur = '界面 v' + (st.uiVersion || 30300) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -4878,7 +4900,7 @@ function bindStatic() {
       $('capId').value = b.dataset.id || '';
     };
   });
-  $('capStart').onclick = async () => { const id = $('capId').value.trim(); try { S.capture = await apiPost('/api/capture/start?bus=' + capBus() + (id ? '&id=' + encodeURIComponent(id) : '')); S.capFrames = []; renderCapture(); toast('开始抓包'); logEvent('开始 CAN 抓包 · 总线 ' + capBus() + (id ? (' · ID ' + id) : '')); } catch (e) { toast('开始失败：' + errText(e), true); logEvent('开始抓包失败：' + errText(e), 'err'); handleApiError(e); } };
+  $('capStart').onclick = async () => { const id = $('capId').value.trim(); const dedup = ($('capDedup') && $('capDedup').checked) ? '&dedup=1' : ''; try { S.capture = await apiPost('/api/capture/start?bus=' + capBus() + (id ? '&id=' + encodeURIComponent(id) : '') + dedup); S.capFrames = []; renderCapture(); toast('开始抓包'); logEvent('开始 CAN 抓包 · 总线 ' + capBus() + (id ? (' · ID ' + id) : '') + (dedup ? ' · 去重' : '')); } catch (e) { toast('开始失败：' + errText(e), true); logEvent('开始抓包失败：' + errText(e), 'err'); handleApiError(e); } };
   $('capStop').onclick = async () => { try { S.capture = await apiPost('/api/capture/stop'); renderCapture(); toast('已停止抓包'); logEvent('停止 CAN 抓包'); } catch (e) { toast('停止失败：' + errText(e), true); logEvent('停止抓包失败：' + errText(e), 'err'); } };
   $('capClear').onclick = async () => { try { S.capture = await apiPost('/api/capture/clear'); S.capFrames = []; Object.keys(CAP_PREV_HEX).forEach(k => delete CAP_PREV_HEX[k]); renderCapture(); toast('已清空'); logEvent('清空抓包缓冲'); } catch (e) { toast('清空失败：' + errText(e), true); } };
   $('capExport').onclick = (ev) => { downloadFromBoard('/api/capture/export.csv', 'p4can-capture-' + stamp() + '.csv', '抓包 CSV', ev.currentTarget); };
@@ -4889,24 +4911,7 @@ function bindStatic() {
       if (S.capture && S.capture.on) {
         try { S.capture = await apiPost('/api/capture/stop'); renderCapture(); } catch (e0) {}
       }
-      let total = 0;
-      try { const st = await apiJson('/api/capture/status'); total = Math.min(Number(st.total) || 0, Number(st.cap) || 0); } catch (e1) {}
-      const parts = [];
-      const PAGE = 600;
-      if (total > 0) {
-        for (let off = 0; off < total; off += PAGE) {
-          btn.textContent = '拉取 ' + Math.min(100, Math.round((off / total) * 100)) + '%';
-          const r = await fetchTextChecked('/api/capture/export.csv?offset=' + off + '&limit=' + PAGE + '&pause=1');
-          let chunk = await r.text();
-          if (off > 0) { const nl = chunk.indexOf(String.fromCharCode(10)); chunk = nl >= 0 ? chunk.slice(nl + 1) : ''; }
-          if (chunk) parts.push(chunk);
-          await new Promise(rs => setTimeout(rs, 25));
-        }
-      } else {
-        const r = await fetchTextChecked('/api/capture/export.csv?pause=1');
-        parts.push(await r.text());
-      }
-      const txt = parts.join('');
+      const txt = await fetchCaptureAsCsv(btn);
       const lines = txt.trim() ? txt.trim().split('\n').length : 0;
       if (lines <= 1) { toast('当前没有可复制的抓包帧'); return; }
       if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
@@ -5122,7 +5127,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.1.9') + ' · UI v' + (S.native.uiVersion || 30170) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.3.0') + ' · UI v' + (S.native.uiVersion || 30300) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

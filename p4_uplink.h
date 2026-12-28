@@ -29,8 +29,9 @@
 #define P4_UP_SSID "up_ssid"
 #define P4_UP_PASS "up_pass"
 #define P4_UP_ON "up_on"
-#define P4_UP_RETRY_MS 20000u
+#define P4_UP_RETRY_MS 25000u
 #define P4_UP_RELINK_DELAY_MS P4_UP_RETRY_MS
+#define P4_UP_BLE_QUIET_MS 12000u
 #define P4_UP_SCAN_MAX 24u
 #define P4_UP_SCAN_TIMEOUT_MS 12000u
 #define P4_UP_SCAN_CACHE_TTL_MS 8000u
@@ -47,6 +48,8 @@ static uint32_t p4UpConnectStartMs = 0;
 static uint32_t p4UpAttempts = 0;
 static uint32_t p4UpConnectedMs = 0;
 static char p4UpLastErr[48] = "";
+static volatile uint8_t p4UpLastDiscReason = 0;
+static bool p4UpEventHooked = false;
 
 // 状态与诊断字段
 static bool p4UpConnecting = false;
@@ -130,9 +133,13 @@ static void p4UpDisable() {
   p4UpNapt = false;
   p4UpSubnetConflictFlag = false;
   p4UpConnectedMs = 0;
+  p4UpLastDiscReason = 0;
   p4UpLastErr[0] = '\0';
   p4UpSave();
   WiFi.disconnect(false, false);
+#ifndef P4CAN_HOSTED_C5
+  (void)esp_wifi_set_max_tx_power(60);
+#endif
 }
 
 // 手动重连：仅把连接排进队列，由 p4UpLoop() 执行。
@@ -235,10 +242,55 @@ static void p4UpScanPoll() {
   p4UpBgScanning = false;
 }
 
+// 仅记录 STA 断开原因码（纯原子写入，不发任何跨芯片 RPC），用于精准诊断密码错/无2.4G/握手超时。
+static void p4UpEnsureEventHook() {
+  if (p4UpEventHooked) return;
+  p4UpEventHooked = true;
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+      p4UpLastDiscReason = info.wifi_sta_disconnected.reason;
+    } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+      p4UpLastDiscReason = 0;
+    }
+  });
+}
+
+static void p4UpFormatDiscReason(uint8_t reason, char *buf, size_t len) {
+  switch (reason) {
+    case 201: snprintf(buf, len, "ssid-not-found-2.4g(201)"); break;
+    case 2:   snprintf(buf, len, "auth-expire(2)"); break;
+    case 202: snprintf(buf, len, "auth-failed(202)"); break;
+    case 15:  snprintf(buf, len, "4way-timeout(15)"); break;
+    case 204: snprintf(buf, len, "handshake-timeout(204)"); break;
+    case 200: snprintf(buf, len, "beacon-timeout(200)"); break;
+    case 4:   snprintf(buf, len, "assoc-expire(4)"); break;
+    case 203: snprintf(buf, len, "assoc-failed(203)"); break;
+    case 205: snprintf(buf, len, "connect-failed(205)"); break;
+    default:  snprintf(buf, len, "disc-reason(%u)", (unsigned)reason); break;
+  }
+}
+
+static int32_t p4UpCached2gChannel(const String &ssid) {
+  for (size_t i = 0; i < p4UpScanCount; ++i) {
+    if (p4UpScanCache[i].ssid == ssid && p4UpScanCache[i].channel >= 1 && p4UpScanCache[i].channel <= 13) {
+      return p4UpScanCache[i].channel;
+    }
+  }
+  return 0;
+}
+
+// STA 握手前 12 秒内通知 BLE 暂停空闲广播（不断开已连上的 App），减少 C6 单射频争抢。
+static inline bool p4UpQuietBleActive() {
+  if (!p4UpConnecting || p4UpConnected || p4UpConnectStartMs == 0u) return false;
+  return (uint32_t)((uint32_t)millis() - p4UpConnectStartMs) < P4_UP_BLE_QUIET_MS;
+}
+
 static void p4UpBeginAttempt(uint32_t now) {
+  p4UpEnsureEventHook();
   p4UpAttempts++;
   p4UpLastTryMs = now;
   p4UpConnectStartMs = now;
+  p4UpLastDiscReason = 0;
   p4UpConnecting = true;
   if (WiFi.getMode() != WIFI_AP_STA) {
     if (!WiFi.mode(WIFI_AP_STA)) {
@@ -247,14 +299,23 @@ static void p4UpBeginAttempt(uint32_t now) {
       return;
     }
   }
-  // 先干净断开旧 STA 状态（不关 Wi-Fi、不擦 NVS），再以兼容加密级别发起连接。
+  // 先干净断开旧 STA 状态（不关 Wi-Fi、不擦 NVS），给 C6 Hosted SDIO 留足 150ms 状态回收窗口。
   WiFi.disconnect(false, false);
-  delay(20);
+  delay(150);
+#ifndef P4CAN_HOSTED_C5
+  // C6 单射频 Wi-Fi/BLE 共存：开启中继时放宽至 17.5 dBm，并改用共存友好的 MIN_MODEM，
+  // 避免强行 WIFI_PS_NONE 与 NimBLE 抢射频导致四次握手丢包超时。
+  (void)esp_wifi_set_max_tx_power(70);
+  (void)esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+#endif
   const bool hasPass = (p4UpPass.length() > 0);
   WiFi.setMinSecurity(hasPass ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN);
-  WiFi.begin(p4UpSsid.c_str(), hasPass ? p4UpPass.c_str() : nullptr);
-  WiFi.setSleep(false);
-  (void)esp_wifi_set_ps(WIFI_PS_NONE);
+  const int32_t cachedCh = p4UpCached2gChannel(p4UpSsid);
+  if (cachedCh >= 1 && cachedCh <= 13) {
+    WiFi.begin(p4UpSsid.c_str(), hasPass ? p4UpPass.c_str() : nullptr, cachedCh);
+  } else {
+    WiFi.begin(p4UpSsid.c_str(), hasPass ? p4UpPass.c_str() : nullptr);
+  }
 }
 
 // 每秒调一次（loop()）。
@@ -262,6 +323,8 @@ static void p4UpLoop() {
   // OTA / 维护停车 / 网页大包下发期间冻结 STA 轮询与跨芯片 SDIO RPC，
   // 避免 Core 1 与 Core 0 WebServer/BLE 同时争抢 ESP-Hosted C6 SDIO 通道。
   if (otaInProgress || canMaintenanceActive() || p4WifiLargeTxActive) return;
+  // 等待延迟热点真正启动且未休眠后再发起 STA 中继，避免冷启动抢跑被 StartAp 切回 ch1 打断。
+  if (!p4NetworkApStarted || uWifiBootDeferred || uWifiAsleep) return;
   const uint32_t now = (uint32_t)millis();
   if (p4UpScanBusy) {
     p4UpScanPoll();
@@ -322,7 +385,12 @@ static void p4UpLoop() {
   p4UpSubnetConflictFlag = false;
 
   const uint32_t elapsed = (uint32_t)(now - p4UpLastTryMs);
-  if (st == WL_NO_SSID_AVAIL && elapsed >= 4000u) {
+  const uint8_t discReason = p4UpLastDiscReason;
+  if (discReason != 0u && elapsed >= 4000u) {
+    p4UpFormatDiscReason(discReason, p4UpLastErr, sizeof(p4UpLastErr));
+    p4UpLastDropReason = String(p4UpLastErr);
+    p4UpConnecting = false;
+  } else if (st == WL_NO_SSID_AVAIL && elapsed >= 4000u) {
     snprintf(p4UpLastErr, sizeof(p4UpLastErr), "ssid-not-found-2.4g");
     p4UpLastDropReason = "ssid-not-found-2.4g";
     p4UpConnecting = false;

@@ -1170,19 +1170,21 @@ static void p4BleBridgeTask(void *) {
   String lastReportedApIp;
   String lastReportedStaIp;
   for (;;) {
-    // Wi-Fi HTTP OTA 期间暂停 BLE 广播并主动让出 Core 0 与 ESP-Hosted C6 SDIO 通道，
-    // 彻底消除单射频共存下的 Wi-Fi/BLE 争抢卡死。
-    if (otaInProgress && !p4BleOtaActive) {
+    // Wi-Fi HTTP OTA 或中继 STA 关联握手前 12 秒期间，若当前无蓝牙客户端已连上，
+    // 暂停 BLE 广播并让出 ESP-Hosted C6 单射频，避免四次握手或 OTA 争抢超时。
+    const bool pauseBleForWifi = (otaInProgress && !p4BleOtaActive) || p4UpQuietBleActive();
+    if (pauseBleForWifi) {
       if (!blePausedForWifiOta) {
         blePausedForWifiOta = true;
         if (p4BleBridgeStarted && !p4BleConnected && BLEDevice::getInitialized()) {
           BLEDevice::stopAdvertising();
         }
       }
-      vTaskDelay(pdMS_TO_TICKS(50));
-      continue;
-    }
-    if (blePausedForWifiOta) {
+      if (otaInProgress && !p4BleOtaActive) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        continue;
+      }
+    } else if (blePausedForWifiOta) {
       blePausedForWifiOta = false;
       if (p4BleBridgeStarted && !p4BleConnected && BLEDevice::getInitialized()) {
         BLEDevice::startAdvertising();

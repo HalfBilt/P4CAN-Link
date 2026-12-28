@@ -1435,62 +1435,111 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                             if (wifiOk) {
                                 try {
                                     if (isCapCsv) {
-                                        // Wi-Fi 同样按 600 行/片分页拉取（约 35 KB/片），彻底杜绝 ESP32-C6 SDIO 拥塞卡死
-                                        final int WLIM = 600;
-                                        long off = 0;
-                                        int fails = 0;
-                                        while (off < wifiCapRows) {
-                                            String q = "/api/capture/export.csv?offset=" + off + "&limit=" + WLIM + (off == 0 ? "&pause=1" : "");
-                                            java.net.HttpURLConnection c = wifiConnection(q, "GET", null, "", 2000, 12000);
-                                            if (c == null) { fails++; if (fails >= 3) break; continue; }
-                                            int code = c.getResponseCode();
-                                            if (code != 200) {
-                                                lastErr = new Exception("HTTP " + code);
-                                                c.disconnect();
-                                                fails++;
-                                                if (fails >= 3) break;
-                                                continue;
-                                            }
-                                            java.io.InputStream is = c.getInputStream();
-                                            byte[] buf = new byte[8192];
-                                            int n;
-                                            boolean firstChunk = (off == 0);
-                                            long chunkBytes = 0;
-                                            while ((n = is.read(buf)) > 0) {
-                                                int sOff = 0, sLen = n;
-                                                if (firstChunk) {
-                                                    firstChunk = false;
-                                                    int nl = -1;
-                                                    for (int i = 0; i < n && i < 128; i++) if (buf[i] == '\n') { nl = i; break; }
-                                                    if (nl >= 0 && n >= 4 && buf[0] == 's' && buf[1] == 'e' && buf[2] == 'q' && buf[3] == ',') {
-                                                        sOff = nl + 1;
-                                                        sLen = n - sOff;
+                                        // Wi-Fi 优先走单次流式零膨胀二进制 /api/capture/export.bin（体积减 70%），手机本地流式直转 CSV；
+                                        // 旧固件无此接口（404）时自动回退单次流式 /api/capture/export.csv?pause=1。
+                                        boolean binOk = false;
+                                        java.net.HttpURLConnection bc = wifiConnection("/api/capture/export.bin?pause=1", "GET", null, "", 3000, 180000);
+                                        if (bc != null) {
+                                            int bcode = bc.getResponseCode();
+                                            if (bcode == 200) {
+                                                java.io.DataInputStream dis = new java.io.DataInputStream(new java.io.BufferedInputStream(bc.getInputStream(), 16384));
+                                                byte[] hdr = new byte[16];
+                                                dis.readFully(hdr);
+                                                if (hdr[0] == 'P' && hdr[1] == '4' && hdr[2] == 'C' && hdr[3] == 'B') {
+                                                    long firstSeq = ((hdr[8] & 0xFFL)) | ((hdr[9] & 0xFFL) << 8) | ((hdr[10] & 0xFFL) << 16) | ((hdr[11] & 0xFFL) << 24);
+                                                    long rowCount = ((hdr[12] & 0xFFL)) | ((hdr[13] & 0xFFL) << 8) | ((hdr[14] & 0xFFL) << 16) | ((hdr[15] & 0xFFL) << 24);
+                                                    final char[] HEX = "0123456789ABCDEF".toCharArray();
+                                                    byte[] rec = new byte[16];
+                                                    StringBuilder sb = new StringBuilder(32768);
+                                                    for (long i = 0; i < rowCount; i++) {
+                                                        try { dis.readFully(rec); } catch (java.io.EOFException eof) { break; }
+                                                        long ms = ((rec[0] & 0xFFL)) | ((rec[1] & 0xFFL) << 8) | ((rec[2] & 0xFFL) << 16) | ((rec[3] & 0xFFL) << 24);
+                                                        int cid = (rec[4] & 0xFF) | ((rec[5] & 0xFF) << 8);
+                                                        int bus = rec[6] & 0xFF;
+                                                        int dlc = Math.min(rec[7] & 0xFF, 8);
+                                                        sb.append(firstSeq + i).append(',').append(ms).append(',')
+                                                          .append(bus == 0 ? 'A' : (bus == 1 ? 'B' : (bus == 2 ? 'C' : '?')))
+                                                          .append(",0x")
+                                                          .append(HEX[(cid >> 12) & 0xF]).append(HEX[(cid >> 8) & 0xF])
+                                                          .append(HEX[(cid >> 4) & 0xF]).append(HEX[cid & 0xF])
+                                                          .append(',').append(cid).append(',').append(dlc);
+                                                        for (int k = 0; k < 8; k++) {
+                                                            sb.append(',');
+                                                            if (k < dlc) {
+                                                                int v = rec[8 + k] & 0xFF;
+                                                                sb.append(HEX[(v >> 4) & 0xF]).append(HEX[v & 0xF]);
+                                                            }
+                                                        }
+                                                        sb.append("\r\n");
+                                                        if (sb.length() >= 32768) {
+                                                            byte[] out = sb.toString().getBytes(StandardCharsets.US_ASCII);
+                                                            synchronized (exportLock) {
+                                                                if (exportStream == null) throw new Exception("stream-closed");
+                                                                exportStream.write(out);
+                                                            }
+                                                            bytes += out.length;
+                                                            sb.setLength(0);
+                                                        }
                                                     }
-                                                }
-                                                if (sLen > 0) {
-                                                    synchronized (exportLock) {
-                                                        if (exportStream == null) throw new Exception("stream-closed");
-                                                        exportStream.write(buf, sOff, sLen);
+                                                    if (sb.length() > 0) {
+                                                        byte[] out = sb.toString().getBytes(StandardCharsets.US_ASCII);
+                                                        synchronized (exportLock) {
+                                                            if (exportStream == null) throw new Exception("stream-closed");
+                                                            exportStream.write(out);
+                                                        }
+                                                        bytes += out.length;
                                                     }
-                                                    bytes += sLen;
-                                                    chunkBytes += sLen;
+                                                    binOk = true;
+                                                    ok = true;
+                                                    transport = "wifi-bin";
                                                 }
+                                                dis.close();
                                             }
-                                            is.close();
-                                            c.disconnect();
-                                            fails = 0;
-                                            off += WLIM;
-                                            if (chunkBytes == 0) break;
+                                            bc.disconnect();
                                         }
-                                        ok = (fails < 3);
-                                        if (ok) transport = "wifi";
+                                        if (!binOk) {
+                                            java.net.HttpURLConnection c = wifiConnection("/api/capture/export.csv?pause=1", "GET", null, "", 3000, 180000);
+                                            if (c != null) {
+                                                int code = c.getResponseCode();
+                                                if (code == 200) {
+                                                    java.io.InputStream is = c.getInputStream();
+                                                    byte[] buf = new byte[16384];
+                                                    int n;
+                                                    boolean firstChunk = true;
+                                                    while ((n = is.read(buf)) > 0) {
+                                                        int sOff = 0, sLen = n;
+                                                        if (firstChunk) {
+                                                            firstChunk = false;
+                                                            int nl = -1;
+                                                            for (int i = 0; i < n && i < 128; i++) if (buf[i] == '\n') { nl = i; break; }
+                                                            if (nl >= 0 && n >= 4 && buf[0] == 's' && buf[1] == 'e' && buf[2] == 'q' && buf[3] == ',') {
+                                                                sOff = nl + 1;
+                                                                sLen = n - sOff;
+                                                            }
+                                                        }
+                                                        if (sLen > 0) {
+                                                            synchronized (exportLock) {
+                                                                if (exportStream == null) throw new Exception("stream-closed");
+                                                                exportStream.write(buf, sOff, sLen);
+                                                            }
+                                                            bytes += sLen;
+                                                            if (bytes > 64L * 1024 * 1024) throw new Exception("too-large");
+                                                        }
+                                                    }
+                                                    is.close();
+                                                    ok = true;
+                                                    transport = "wifi";
+                                                } else lastErr = new Exception("HTTP " + code);
+                                                c.disconnect();
+                                            }
+                                        }
                                     } else {
-                                        java.net.HttpURLConnection c = wifiConnection(path, "GET", null, "", 2000, 20000);
+                                        java.net.HttpURLConnection c = wifiConnection(path, "GET", null, "", 2000, 60000);
                                         if (c != null) {
                                             int code = c.getResponseCode();
                                             if (code == 200) {
                                                 java.io.InputStream is = c.getInputStream();
-                                                byte[] buf = new byte[8192];
+                                                byte[] buf = new byte[16384];
                                                 int n;
                                                 while ((n = is.read(buf)) > 0) {
                                                     synchronized (exportLock) {
@@ -1498,7 +1547,7 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                                         exportStream.write(buf, 0, n);
                                                     }
                                                     bytes += n;
-                                                    if (bytes > 8L * 1024 * 1024) throw new Exception("too-large");
+                                                    if (bytes > 64L * 1024 * 1024) throw new Exception("too-large");
                                                 }
                                                 is.close();
                                                 ok = true;

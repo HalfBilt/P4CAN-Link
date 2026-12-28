@@ -88,7 +88,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 1
 #endif
-#define FW_VERSION "v3.2.3-Link"
+#define FW_VERSION "v3.3.0-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -129,9 +129,9 @@
 #include "autopark_assist.h"
 #include "module_switch.h"
 #include "summon_range_unlock.h"
+#include "ultra_wifi_sleep.h"
 // Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
 #include "p4_uplink.h"
-#include "ultra_wifi_sleep.h"
 #include "board_diag.h"
 #include "feifan_capture.h"
 #include "p4_ble_bridge.h"

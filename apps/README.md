@@ -1,6 +1,6 @@
-# P4CAN Link 手机 App（v3.2.3 正式版 · Shell 23）
+# P4CAN Link 手机 App（v3.3.0 正式版 · Shell 23）
 
-Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30230`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。配套固件为 `v3.2.3-Link`。
+Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`，内置界面版本 `v30300`），支持 **蓝牙 BLE + Wi-Fi 智能双通道** 连接 P4CAN Link 板卡，针对 **2022 款 Model Y Legacy（HW3）** 深度适配。配套固件为 `v3.3.0-Link`。
 
 ## 1. 5-Tab 功能结构
 
@@ -22,7 +22,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
 
 1. 打开 App 授予蓝牙与本地网络权限，扫描并连接 `P4CAN-Link`；若手机与板子在同一 Wi-Fi 或已连上板子热点 `P4-CAN`，App 会自动探测并切换至高速 Wi-Fi 直连。
 2. 板子通过蓝牙每秒监测 AP/STA IP 变化并推送给 App，IP 变动时自动跟随；Wi-Fi 不可达时毫秒级回退蓝牙 GATT 隧道。
-3. 抓包 CSV / 运行日志导出由原生后台线程直接下载并写文件（Wi-Fi 优先流式写入；BLE 下抓包按 120 行/片拉取），不经过 WebView JS 分片与 Base64 跨桥往返，避免界面冻结。
+3. 抓包 CSV / 运行日志导出由原生后台线程直接下载并写文件（Wi-Fi 优先 `/api/capture/export.bin` 二进制流式直下并在本地转换 CSV，旧固件回退单次流式 CSV；BLE 下抓包按 120 行/片拉取），不经过 WebView JS 分片与 Base64 跨桥往返，避免界面冻结。
 4. 固件 OTA（在线或本地 `.bin`）优先走 Wi-Fi 直连 `POST /update`（PSRAM 两阶段写入），不可达时自动回退蓝牙 16 KB 滑动窗口 OTA。
 
 ## 3. 原生桥（`Native.invoke`）
@@ -38,7 +38,7 @@ Android / iOS 原生 WebView 壳 + 专用 5-Tab App 界面（`apps/app_ui.html`�
   - `apps/ios/P4CANFusion/Resources/index.html`
   - `apps/android/app/src/main/assets/index.html`
   - `docs/demo/app.html`
-- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30230`、`shellVersion = 23`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30230`、`SHELL_VERSION = 23`）、根目录 `version.json`（`3.2.3 / 30230 / Shell 23`），并运行 `python tools/make_ui_update.py --version 30230 --min-shell 21`。
+- **版本号同步**：同步更新 `apps/ios/P4CANFusion/UiUpdater.swift`（`builtinUiVersion = 30300`、`shellVersion = 23`）、`apps/android/app/src/main/java/com/p4can/fusion/UiUpdater.java`（`BUILTIN_UI_VERSION = 30300`、`SHELL_VERSION = 23`）、根目录 `version.json`（`3.3.0 / 30300 / Shell 23`），并运行 `python tools/make_ui_update.py --version 30300 --min-shell 21`。
 - **Android 编译**：`cd apps/android && .\gradlew.bat clean assembleRelease`（或 `assembleDebug`）。
 - **iOS 编译**：Xcode 打开 `apps/ios/P4CANFusion.xcodeproj`，`Shift + Cmd + K` 清理后 `Run` 到真机；CI 命令行打包见 `.github/workflows/build-apps.yml`。
 - **无板卡预览**：浏览器直接打开 `apps/app_ui.html?demo=1`。
