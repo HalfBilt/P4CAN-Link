@@ -1,20 +1,20 @@
 {
   "version": "3.3.2",
   "build": 30320,
-  "notes": "3.3.1 正式版：抓包智能去重（dedup=2）、P4CB 16 KB 直发块与 TCP_NODELAY、App 导出优先直连 P4-CAN 热点；自动泊车免安全带/离车泊入与召唤防 BUS_OFF 加固；内置界面 v30310、Shell 24，固件 v3.3.1-Link。",
+  "notes": "3.3.2 正式版：修复自动泊车免安全带死锁（低速即按需覆写），抓包 CSV/BIN 导出改为 4 KB 节拍写入与 webBeat 喂狗防重启；内置界面 v30320、Shell 24，固件 v3.3.2-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.3.1.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/956809661",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.1/P4CAN-Link.Android.v3.3.1.apk",
-    "sha256": "847d8b1a5667919f4d44b924d5eefd6d1980f35a33d8b54cfc079d41918baded",
-    "size": 593458
+    "name": "P4CAN-Link.Android.v3.3.2.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/957037866",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.2/P4CAN-Link.Android.v3.3.2.apk",
+    "sha256": "ea5707b4bd7efcba431064920819f8296fad8565d2da7f29289d775394524c0f",
+    "size": 593462
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.3.1-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/956809950",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.3.1",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.1/P4CAN-Link.iOS.v3.3.1-unsigned.ipa",
-    "sha256": "bcac6cc796aea4361f297bd2ef03ac575b2df627b3000b3dea7a708546f425e6",
-    "size": 1757987
+    "name": "P4CAN-Link.iOS.v3.3.2-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/957038187",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.3.2",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.2/P4CAN-Link.iOS.v3.3.2-unsigned.ipa",
+    "sha256": "6fc3b3de9835bdebb4b80de946ae4b7001fca68b90136827a48e90c325feec4f",
+    "size": 1757990
   }
 }
