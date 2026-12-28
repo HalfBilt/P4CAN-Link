@@ -1,13 +1,13 @@
 {
-  "version": "v3.2.1",
-  "fwVersion": "v3.2.1-Link",
-  "notes": "3.2.1 正式版：HW4（0x347）自动识别保护，屏蔽 0x315 后电机定子温度解码并输出 hw4Detected / statorTemp315Supported；沿用极速冷启动、P 挡折叠后视镜与 Wi-Fi 延迟启动。",
+  "version": "v3.2.2",
+  "fwVersion": "v3.2.2-Link",
+  "notes": "3.2.2 正式版：P 挡车身快捷控制扩展（0x273 前备箱 + 0x3B3 手套箱/后备箱，实车抓包双次闭环验证）；修正 0x347 误判 HW4 并过滤 0x00/0xFF SNA 无效定子温度。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.2.1.bin",
-      "size": 1748928,
-      "sha256": "0f5bd015717a40680ad1ff4ea4d28a819a3fba0c709ef1239ab39fca45a09c97",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.1.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.2.2.bin",
+      "size": 1749456,
+      "sha256": "6f308dd527021b1d53d5d260bf40d5b8c658f113a0b2e6393cbd26fe87475fb5",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.2.2.bin"
     }
   ]
 }

@@ -566,8 +566,8 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x376u: { // DIF (前电机定子温度, 复用 preheat_pure.h 已实车验证口径)
-      if (dlc < 8 || (d[0] & 0x07u) != 0u || d[3] == 0u) return;
+    case 0x376u: { // DIF (前电机定子温度, 复用 preheat_pure.h 已实车验证口径; 单电机后驱无此帧)
+      if (dlc < 8 || (d[0] & 0x07u) != 0u || d[3] == 0u || d[3] == 0xFFu) return;
       const int16_t c = (int16_t)d[3] - 40;
       if (c < -40 || c > 180) return;
       portENTER_CRITICAL(&vtMux);
@@ -576,9 +576,8 @@ static void vehicleTelemetryObservePhysical(uint8_t bus, uint32_t id, uint8_t dl
       portEXIT_CRITICAL(&vtMux);
       break;
     }
-    case 0x315u: { // DIR (后电机定子温度, 复用 preheat_pure.h 已实车验证口径；HW4 车 0x315 为其他帧定义，自动屏蔽)
-      if (preheatTripId == PREHEAT_TRIP_347) return;
-      if (dlc < 8 || (d[0] & 0x07u) != 0u || d[3] == 0u) return;
+    case 0x315u: { // DIR (后电机定子温度, 复用 preheat_pure.h 已实车验证口径; 2022 款 LFP 车同样发 0x347 与 0x315，不可按 0x347 误判屏蔽)
+      if (dlc < 8 || (d[0] & 0x07u) != 0u || d[3] == 0u || d[3] == 0xFFu) return;
       const int16_t c = (int16_t)d[3] - 40;
       if (c < -40 || c > 180) return;
       portENTER_CRITICAL(&vtMux);
@@ -673,10 +672,9 @@ static String vehicleTelemetryJson() {
   const uint16_t thermDiss = vt.thermDissipKwX100, thermFlow = vt.thermFlowLpmX10;
   const int16_t inletCool = vt.inletCoolTargetCx10, inletHeat = vt.inletHeatTargetCx10, inletPass = vt.inletPassiveTargetCx10;
   const bool thermNoFlow = vt.thermNoFlow;
-  const bool hw4Car = (preheatTripId == PREHEAT_TRIP_347);
   const bool fmOk = fresh(vt.frontMotorTempMs, VT_TEMP_FRESH_MS);
   const int16_t fmC10 = vt.frontMotorTempCx10;
-  const bool rmOk = !hw4Car && fresh(vt.rearMotorTempMs, VT_TEMP_FRESH_MS);
+  const bool rmOk = fresh(vt.rearMotorTempMs, VT_TEMP_FRESH_MS);
   const int16_t rmC10 = vt.rearMotorTempCx10;
   const bool fsOk = fresh(vt.frontStatorKwMs, 10000UL);
   const uint16_t fsKw100 = vt.frontStatorKwX100;
@@ -763,8 +761,6 @@ static String vehicleTelemetryJson() {
   jw.fixed("inletHeatTargetC", inletHeat, 1);
   jw.fixed("inletPassiveTargetC", inletPass, 1);
   jw.boolean("coolantNoFlow", thermOk && thermNoFlow);
-  jw.boolean("hw4Detected", hw4Car);
-  jw.boolean("statorTemp315Supported", !hw4Car);
   jw.boolean("frontMotorTempSeen", fmOk);
   jw.fixed("frontMotorTempC", fmC10, 1);
   jw.boolean("rearMotorTempSeen", rmOk);

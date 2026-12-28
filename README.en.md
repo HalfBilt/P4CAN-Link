@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.2.1-Link`, apps `3.2.1` (Shell 23), built-in UI `v30210`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.2.2-Link`, apps `3.2.2` (Shell 23), built-in UI `v30220`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -14,17 +14,18 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
 
-## v3.2.1 highlights
+## v3.2.2 highlights
 
-- **HW4 (AI4) auto-guard & compatibility matrix (`vehicle_telemetry.h`)**: detects HW4 via `preheatTripId == PREHEAT_TRIP_347`, exposes `hw4Detected` / `statorTemp315Supported` in `/api/vehicle/status`, and suppresses `0x315` rear-stator temperature decoding on HW4 (different frame definition) with a clear Car-tab notice; added a 5-profile vehicle & hardware compatibility matrix with HW4 real-car verification steps.
+- **P-gear body quick controls expanded (`body_quick_ctrl.h`, `/api/body/quick`)**: added real-car capture-verified `BODY` controls alongside mirror fold/unfold — frunk open (`0x273 d[0] bit5`, `frunk_open`), glovebox open (`0x3B3 d[0] bit0`, `glovebox_open`), and rear trunk open/close (`0x3B3 d[0] bit1`, `trunk_toggle`). Strictly gated to P-gear + stationary (`≤0.5 km/h`), copying stock idle templates (`0x273` / `0x3B3`), 4-frame 80 ms pulse + release frame, 1.5 s cooldown, and `0x331` priority yield.
+- **Vehicle compatibility matrix & stator telemetry fix (`vehicle_telemetry.h`)**: added a 5-profile vehicle compatibility matrix; removed the `0x347`-based HW4 assumption (2022 Shanghai LFP Model Y RWD also sends `0x347` alongside valid `0x315` rear-stator temperature) and added `0x00`/`0xFF` SNA filtering.
 
 ## v3.1.9 highlights
 
 - **Ultra-fast cold boot**: only `serviceSettingsLoad` + `tlssNrLoad` are loaded before CAN init and `tlsscNrTask` (prio 4) start; 20+ other NVS configs load after CAN is live to minimize time to first `0x331` bus takeover.
-- **P-gear mirror fold/unfold (`body_quick_ctrl.h`, `/api/body/quick`)**: P-gear-only 3-frame 80 ms pulse + release on `0x273 UI_mirrorFoldRequest` (DBC-verified bit field), 1.5 s cooldown, `0x331` priority yield; glovebox / trunk / charge-port bits are intentionally omitted until real-car capture confirms them.
+- **P-gear mirror fold/unfold (`body_quick_ctrl.h`, `/api/body/quick`)**: initial P-gear-only mirror fold/unfold on `0x273 UI_mirrorFoldRequest` (extended in v3.2.1 with frunk, glovebox, and trunk).
 - **Wi-Fi deferred AP boot + BLE on-demand wake**: `bootDelaySec` (default 15 s, 0–60 s) defers SoftAP start to let `0x331` win the bus; BLE supports `wifi wake` / `wifi sleep` commands and `/api/wifi/sleep?wake=1`; 30 s fast advertising (40–60 ms) on cold boot then automatic downshift to 160–200 ms.
 - **Cold-boot NVS write protection (`board_diag.h`)**: normal `POWERON`/`DEEPSLEEP` boot logs stay in RAM only; only abnormal resets archive to NVS, preventing Flash wear and write corruption on glovebox power cycling.
-- **Motor stator telemetry with HW4 auto-guard**: read-only `0x376 / 0x315` front/rear motor stator temperature and `0x2E5 / 0x266` stator heating power in `/api/vehicle/status` and the Car tab; automatically detects HW4 (`0x347`), exposes `hw4Detected` / `statorTemp315Supported`, and suppresses `0x315` rear-stator decoding with a clear App notice to avoid invalid readings.
+- **Motor stator telemetry**: read-only `0x376 / 0x315` front/rear motor stator temperature and `0x2E5 / 0x266` stator heating power in `/api/vehicle/status` and the Car tab (RWD single-motor cars show rear motor only; `0x00 / 0xFF` SNA values filtered).
 - **Apple HIG + Liquid Glass UI & automatic Light/Dark mode**: unified iOS-style layout across App and web console with Liquid Glass restricted to floating navigation/modal chrome, automatic system appearance switching (`prefers-color-scheme: dark`, WCAG AA ≥ 4.5:1 contrast), and full accessibility support (`prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast`). Added `tools/update_readme_screenshots.py` to refresh README screenshots in one command.
 
 ## v3.1.8 firmware highlights
@@ -63,7 +64,7 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 | Vehicle / Year | Built-in Profile | Bus Topology | Status | Notes |
 | :--- | :--- | :--- | :---: | :--- |
 | **Model Y Legacy (2021–early 2024, HW3)** | `Model Y Legacy` (default) | `BODY + CHASSIS + PARTY` | **Full** | Primary target; auto-selected on first boot with uninitialized NVS. |
-| **Model Y Legacy (Feb 2024+, HW4 / AI4)** | `Model Y Legacy` (default) | `BODY + CHASSIS + PARTY` | **Mostly supported (verify TX)** | Battery preheat auto-detects `0x347` + `0x3A1`; `vehicle_telemetry.h` auto-detects HW4 and suppresses `0x315` rear-stator temp. **Do not enable R79 HW3**; if TSL9 `Body 0x39B` has no effect, switch to `Chassis 0x399` or torque mode; test `0x331` anti-reboot, `0x273` mirror fold, and autopark assist in P first. |
+| **Model Y Legacy (Feb 2024+, HW4 / AI4)** | `Model Y Legacy` (default) | `BODY + CHASSIS + PARTY` | **Mostly supported (verify TX)** | Battery preheat supports `0x347` + `0x3A1`. **Do not enable R79 HW3**; if TSL9 `Body 0x39B` has no effect, switch to `Chassis 0x399` or torque mode; test `0x331` anti-reboot, `0x273` mirror fold, and autopark assist in P first; some HW4 cars use a different `0x315` layout. |
 | **Model 3 Legacy (2019–2023, stalks)** | `Model 3 Legacy` | `BODY + CHASSIS + PARTY` | **High** | Switch profile from `Model Y Legacy` to `Model 3 Legacy` on first boot; passenger lumbar is disabled in this lean build. |
 | **Model 3 Highland / Model Y Juniper** | `Model 3 Highland` / `Model Y Juniper` | `BODY + CHASSIS + PARTY` | **Basic** | Requires matching refresh harness; switch vehicle profile **before** enabling TX features (locks `0x399` and disables `0x39B` / R79 HW3). |
 | **Model Y L** | `Model Y L` | `VEHICLE + BODY + PARTY` | **Limited** | `0x331` TLSSC, autopark assist, and body quick controls are disabled by firmware. |
@@ -91,20 +92,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.2.1.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.2.1.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.2.2.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.2.2.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.2.1` (versionCode 30210), iOS `3.2.1` (build 30210), Shell `23`, built-in UI `30210`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.2.2` (versionCode 30220), iOS `3.2.2` (build 30220), Shell `23`, built-in UI `30220`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30210 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30220 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

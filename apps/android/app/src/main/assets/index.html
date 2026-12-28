@@ -1074,13 +1074,18 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
   <!-- 灯光与车门 -->
   <div class="cat-panel" data-cat-panel="light">
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">P 挡快捷车身控制</div><span class="sec-note" id="bodyQuickHint">仅 P 挡静止 · 0x273</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">P 挡快捷车身控制</div><span class="sec-note" id="bodyQuickHint">仅 P 挡静止 · 0x273 / 0x3B3</span></div>
     <div class="card">
-      <div class="quick-pair">
+      <div class="quick-pair" style="padding-bottom:10px">
         <button type="button" class="btn tinted" id="bqMirrorFold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4"/><rect x="12" y="6" width="8" height="12" rx="2"/></svg>折叠后视镜</button>
         <button type="button" class="btn tinted" id="bqMirrorUnfold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M16 8l4 4-4 4"/><rect x="4" y="6" width="8" height="12" rx="2"/></svg>展开后视镜</button>
       </div>
-      <div class="status-line" id="bodyQuickStatus" style="padding-top:0;padding-bottom:12px">基于实车验证 0x273 后视镜位定义；手套箱/前后备箱/充电口盖待抓包核实后再接入。</div>
+      <div class="quick-pair" style="grid-template-columns:repeat(3,1fr);padding-top:0">
+        <button type="button" class="btn tinted" id="bqGlovebox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 11h6"/></svg>手套箱</button>
+        <button type="button" class="btn tinted" id="bqFrunk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l4-5h10l4 5"/><path d="M5 15v3h14v-3"/><path d="M12 5v4M9.5 7.5L12 5l2.5 2.5"/></svg>前备箱</button>
+        <button type="button" class="btn tinted" id="bqTrunk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h18v3H3z"/><path d="M5 16l3-7h8l3 7"/><path d="M12 4v4M9.5 6.5L12 4l2.5 2.5"/></svg>后备箱</button>
+      </div>
+      <div class="status-line" id="bodyQuickStatus" style="padding-top:0;padding-bottom:12px">实车抓包验证：后视镜/前备箱（0x273）与手套箱/后备箱（0x3B3），严格仅 P 挡静止生效。</div>
     </div>
 
     <div class="sec-head"><div class="sec-title">远光控制</div><span class="sec-note" id="ctlLightStatus">读取中…</span></div>
@@ -3159,10 +3164,9 @@ function renderCar() {
   $('carToCharge').textContent = v.energyToChargeSeen ? (n1(v.energyToChargeKwh, 1) + ' kWh') : '--';
   $('carThermal').textContent = v.thermalSeen ? (n1(v.thermalDissipationKw, 2) + ' kW / ' + n1(v.coolantFlowLpm, 1) + ' L/min' + (v.coolantNoFlow ? ' · 无流量请求' : '')) : '--';
   $('carInlet').textContent = v.thermalSeen ? (n1(v.inletCoolTargetC, 1) + ' / ' + n1(v.inletHeatTargetC, 1) + ' / ' + n1(v.inletPassiveTargetC, 1) + ' °C') : '--';
-  const isHw4 = !!(v.hw4Detected || v.statorTemp315Supported === false);
-  if ($('carStatorSub')) $('carStatorSub').textContent = isHw4 ? '已识别 HW4（0x347）· 后电机 0x315 帧定义不同已自动屏蔽' : '0x376 / 0x315 定子温度 · 0x2E5 / 0x266 加热功率';
-  if ($('carFrontMotorTemp')) $('carFrontMotorTemp').textContent = v.frontMotorTempSeen ? (n1(v.frontMotorTempC, 0) + ' °C') : (isHw4 ? '未配备/无数据' : '--');
-  if ($('carRearMotorTemp')) $('carRearMotorTemp').textContent = isHw4 ? 'HW4 不支持' : (v.rearMotorTempSeen ? (n1(v.rearMotorTempC, 0) + ' °C') : '--');
+  if ($('carStatorSub')) $('carStatorSub').textContent = '0x376 / 0x315 定子温度 · 0x2E5 / 0x266 加热功率（单电机后驱仅显示后电机）';
+  if ($('carFrontMotorTemp')) $('carFrontMotorTemp').textContent = v.frontMotorTempSeen ? (n1(v.frontMotorTempC, 0) + ' °C') : '--';
+  if ($('carRearMotorTemp')) $('carRearMotorTemp').textContent = v.rearMotorTempSeen ? (n1(v.rearMotorTempC, 0) + ' °C') : '--';
   if ($('carFrontStatorKw')) $('carFrontStatorKw').textContent = v.frontStatorKwSeen ? (n1(v.frontStatorKw, 2) + ' kW') : '--';
   if ($('carRearStatorKw')) $('carRearStatorKw').textContent = v.rearStatorKwSeen ? (n1(v.rearStatorKw, 2) + ' kW') : '--';
   // battery detail
@@ -4742,7 +4746,7 @@ function bindStatic() {
   lightToggle('ctlLightAp', 'apForcedHighBeam'); lightToggle('ctlLightStrobeGesture', 'strobeGesture');
   lightToggle('ctlLightStrobeActiveRow', 'strobeActive');
   lightToggle('ctlLightHorn', 'hornFlash'); lightToggle('ctlLightRevFog', 'reverseRearFog');
-  // P 挡快捷车身控制（0x273 UI_mirrorFoldRequest）
+  // P 挡快捷车身控制（0x273 后视镜/前备箱 + 0x3B3 手套箱/后备箱）
   const runBodyQuick = async (action, label) => {
     const st = $('bodyQuickStatus');
     try {
@@ -4752,7 +4756,7 @@ function bindStatic() {
       return r;
     } catch (e) {
       const msg = errText(e);
-      const map = { 'not-parked': '需先挂入 P 挡', 'vehicle-moving': '车辆需处于静止状态', 'no-0x273-template': '等待原车 0x273 帧', 'cooldown': '操作太快，请稍候', 'maintenance-active': '维护模式已暂停发送' };
+      const map = { 'not-parked': '需先挂入 P 挡', 'vehicle-moving': '车辆需处于静止状态', 'no-0x273-template': '等待原车 0x273 帧', 'no-0x3b3-template': '等待原车 0x3B3 帧', 'cooldown': '操作太快，请稍候', 'maintenance-active': '维护模式已暂停发送', 'profile-unsupported': '当前车型配置暂不支持' };
       const tip = map[msg] || msg;
       if (st) { st.textContent = '无法执行：' + tip; st.className = 'status-line warn'; }
       toast('无法执行：' + tip, true);
@@ -4760,6 +4764,9 @@ function bindStatic() {
   };
   if ($('bqMirrorFold')) $('bqMirrorFold').onclick = () => runBodyQuick('mirror_fold', '折叠后视镜');
   if ($('bqMirrorUnfold')) $('bqMirrorUnfold').onclick = () => runBodyQuick('mirror_unfold', '展开后视镜');
+  if ($('bqGlovebox')) $('bqGlovebox').onclick = () => runBodyQuick('glovebox_open', '打开手套箱');
+  if ($('bqFrunk')) $('bqFrunk').onclick = () => runBodyQuick('frunk_open', '打开前备箱');
+  if ($('bqTrunk')) $('bqTrunk').onclick = () => runBodyQuick('trunk_toggle', '后备箱开/关');
   qsa('#ctlLightStrobeHalfSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/lighting/update?strobeHalfMs=' + b.dataset.ms, d => { S.lighting = d; renderLighting(); }); });
   $('ctlLightStrobeHalfSave').onclick = async () => {
     const v = Math.round(Number($('ctlLightStrobeHalfInput').value) || 0);
