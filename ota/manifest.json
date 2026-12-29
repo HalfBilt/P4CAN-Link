@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.8",
-  "fwVersion": "v3.3.8-Link",
-  "notes": "3.3.8：0x331 三段阶梯压制与冷启动立即抢发、召唤改为默认关闭可开关、移除 Wi-Fi 低功率选项。",
+  "version": "v3.3.9",
+  "fwVersion": "v3.3.9-Link",
+  "notes": "3.3.9：左右阅读灯 2/3/4 连击自定义快捷键、Web 后台与 App 界面统一单源并压缩内嵌。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.8.bin",
-      "size": 1752368,
-      "sha256": "02a8765bff94a453c6fc026556ef927bd4ec824c3db70ec4bd30369846dd90b7",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.8.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.9.bin",
+      "size": 1675152,
+      "sha256": "c8e60407e578a6b6f0941bfea434bb734d267eba2654c892e69104afa1976ddb",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.9.bin"
     }
   ]
 }

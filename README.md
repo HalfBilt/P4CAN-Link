@@ -4,7 +4,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 固件 `v3.3.8-Link` / App `3.3.8`（Shell `24` / 内置界面 `30380`），详见 [CHANGELOG.md](CHANGELOG.md) |
+| 当前版本 | 固件 `v3.3.9-Link` / App `3.3.9`（Shell `24` / 内置界面 `30390`），详见 [CHANGELOG.md](CHANGELOG.md) |
 | 支持车型 | Model 3 Legacy、Model 3 Highland、Model Y Legacy（HW3 / HW4）、Model Y Juniper、Model Y L |
 | 硬件平台 | Waveshare ESP32-P4-WIFI6（ESP32-P4 双核 RISC-V + ESP32-C6 无线协处理器，ESP-Hosted SDIO，32 MB Flash / 32 MB PSRAM，v3.2） |
 | 通信链路 | Wi-Fi AP/STA 中继优先，断线自动切 BLE GATT 隧道；三路 CAN 抓包支持 16 MB PSRAM 环形缓冲与 `.p4cb` 二进制直出 |
@@ -40,13 +40,19 @@
 
 ## 界面预览
 
-本地可直接用浏览器打开 `apps/app_ui.html?demo=1`（App 端）或 `docs/demo/web.html`（网页后台）预览，执行 `python tools/build_demo.py` 可同步重建演示页。App 与网页端均支持浅色 / 深色 / 跟随系统切换。
+**网页后台与 App 端现已统一为同一套设计语言与功能源码**（单源 `apps/app_ui.html`，通过 `tools/build_dashboard.py` 自动安全精简并经 `gzip -9` 压缩写入板载 `index_html.h`，在保留完整功能与浏览器本地 `.bin` OTA 能力的前提下显著缩小 Flash 占用）。本地可直接用浏览器打开 `apps/app_ui.html?demo=1` 或 `docs/demo/web.html` 预览，App 与网页端均支持浅色 / 深色 / 跟随系统切换。
 
-| 总览 | 车控 | 座椅 | 车况 |
+| 总览 | 车控 · 灯光与车门 | 车控 · 阅读灯快捷键 | 车控 · 座椅 |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/img/app-home.jpg" width="210"> | <img src="docs/img/app-control.jpg" width="210"> | <img src="docs/img/app-seat.jpg" width="210"> | <img src="docs/img/app-car.jpg" width="210"> |
-| **智驾** | **设备** | **网页 · 系统设置** | **网页 · 在线刷机** |
-| <img src="docs/img/app-auto.jpg" width="210"> | <img src="docs/img/app-device.jpg" width="210"> | <img src="docs/img/web-settings.jpg" width="210"> | <img src="docs/img/web-ota.jpg" width="210"> |
+| <img src="docs/img/app-home.jpg" width="210"> | <img src="docs/img/app-control.jpg" width="210"> | <img src="docs/img/app-macro.jpg" width="210"> | <img src="docs/img/app-seat.jpg" width="210"> |
+| **实时车况** | **智驾 · 日常智驾** | **智驾 · 0x331 防重启** | **设备 · 网页/App 统一端** |
+| <img src="docs/img/app-car.jpg" width="210"> | <img src="docs/img/app-auto.jpg" width="210"> | <img src="docs/img/app-noreboot.jpg" width="210"> | <img src="docs/img/app-device.jpg" width="210"> |
+
+> 重新生成板载精简网页与最新 8 张预览截图（支持 `--dark` 同步生成深色版）：
+> ```powershell
+> python tools/build_dashboard.py
+> python tools/update_readme_screenshots.py --dark
+> ```
 
 ---
 
@@ -279,6 +285,7 @@ stateDiagram-v2
   - AP 自动雨刮抑制（`ap_wiper_suppress.h`）：支持仅 AP 激活抑制或全程抑制，复用 `0x3E9` 唯一合成器，手动按雨刮键自动退让 20 s。
   - 车门联动（`door_hazard.h`）：四门独立勾选开门自动双闪，全车无人关门 ≥1.2 s 自动熄灭；主驾门键取消 NOA 变道。
   - P 挡车身快捷控制（`body_quick_ctrl.h`）：后视镜折/展、前备箱、手套箱、后备箱开/关，强制 P 挡 + ≤0.5 km/h 互锁。
+  - 左右阅读灯自定义快捷键（`reading_light_macro.h`）：监听 BODY 总线 `0x03E2` 物理按键上升沿（左 `d[1] bit 6`、右 `d[1] bit 7`），支持 2 / 3 / 4 次连击自定义绑定电池预热、免接管、连续 AP、NOA 自动打灯、远光爆闪、后雾灯 20 闪、开门双闪及 P 挡车身/座椅控制，Core 1 异步安全执行并由 NVS 持久化。
   - 座椅（`seat_control.h`）：主/副驾占位与四轴坐标实时读取（`0x4E2`/`0x4E3`）、四轴微调、四向腰托、双档记忆、副驾便利进出。
   - 舒适（`comfort/`）：五座独立安全带提醒抑制、空调自动干燥（1–15 min / 1–7 档风量，低电量保护）。
 - **智驾辅助（日常智驾 / 红绿灯识别 / 防重启 / 进阶域控）**：
@@ -346,7 +353,7 @@ stateDiagram-v2
 ### 1. 固件烧录
 - **首次 USB 线刷 / 救砖**（含引导与分区表的 `FULLFLASH.merged.bin`）：
   ```bash
-  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.8.merged.bin
+  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.9.merged.bin
   ```
 - **OTA 在线升级**（保留全部 NVS 配置，**仅上传 `.OTA.bin`**）：
   - **App**：`设备 → 固件升级（OTA）`（Wi-Fi 优先，离线自动切 BLE OTA）。
@@ -407,7 +414,7 @@ P4CAN-Fusion/
 ├── p4_ble_bridge.h                # BLE GATT 隧道、OTA 广播协调、幽灵连接自愈与 BLE OTA
 ├── p4_uplink.h / p4_network.h     # Wi-Fi AP/STA 中继与 NAPT
 ├── vehicle_logic.h / ap_wiper_suppress.h / summon_range_unlock.h
-├── autopark_assist.h / body_quick_ctrl.h / door_hazard.h / feifan_capture.h
+├── autopark_assist.h / body_quick_ctrl.h / reading_light_macro.h / door_hazard.h / feifan_capture.h
 ├── lighting/ / comfort/ / automatic_shift/ / seat_control.h
 ├── vehicle_telemetry.h / board_diag.h / module_switch.h
 ├── dashboard_source.html / zh-CN/ / index_html.h

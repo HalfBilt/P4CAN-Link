@@ -32,9 +32,13 @@ def main():
     work = Path(tempfile.mkdtemp(prefix=args.language+'-', dir=args.destination.resolve()))
     sketch = work / sketches[0].stem
     shutil.copytree(project, sketch, ignore=ignore)
-    if args.language=='zh-CN':
+    unified_ui = project / 'apps' / 'app_ui.html'
+    if unified_ui.is_file():
+        (sketch / 'apps').mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(unified_ui, sketch / 'apps' / 'app_ui.html')
+    elif args.language == 'zh-CN':
         shutil.copyfile(chinese, sketch / 'dashboard_source.html')
-    subprocess.run([sys.executable, str(sketch / 'tools/build_dashboard.py'),'--language',args.language],
+    subprocess.run([sys.executable, str(sketch / 'tools/build_dashboard.py'), '--language', args.language],
                    check=True, stdout=subprocess.DEVNULL)
     print(sketch)
 

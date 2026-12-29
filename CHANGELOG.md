@@ -1,5 +1,11 @@
 # 更新日志 / Changelog
 
+## App v3.3.9（阅读灯自定义快捷键 + Web/App 界面统一单源） / 固件 v3.3.9-Link
+
+- 新增左右阅读灯 2/3/4 连击自定义快捷键（`reading_light_macro.h`）：监听 BODY `0x03E2` 物理按键上升沿（左 `d[1] bit 6`、右 `d[1] bit 7`），可绑定电池预热、免接管、连续 AP、NOA 自动打灯、远光爆闪、后雾灯 20 闪、开门双闪及 P 挡车身/座椅控制；NVS 持久化、Core 1 异步执行，新增 `GET /api/reading-macro/status` 与 `POST /api/reading-macro/config`，App 车控页新增「快捷键」分类。
+- 网页后台与 App 统一为单源 `apps/app_ui.html`：`tools/build_dashboard.py` 支持安全压缩（HTML/CSS/JS 精简 + gzip -9），`index_html.h` 压缩后 149,779 B（原约 232 KB）；`build_demo.py` 使用统一源，`update_readme_screenshots.py` 改为 8 张统一界面截图（新增快捷键、防重启页）。
+- App `3.3.9 / 30390 / Shell 24`（`minShell=21`），固件 `v3.3.9-Link`；四份 HTML、热更新包与 README 同步。
+
 ## App v3.3.8（0x331 三段阶梯压制 + 冷启动立即抢发 + 召唤改为可开关） / 固件 v3.3.8-Link
 
 - 0x331 防重启改为三段阶梯压制：0–2.5 s 50 Hz、2.5–12 s 20 Hz、可选 12–60 s 10 Hz 长尾（`longTail`）；新增 `silWake`（0x331 静默 ≥15 s 再现即重开压制窗）；默认开机立即抢发，CHASSIS 驱动就绪后立即双帧抢发；原厂 0x331 背靠背双帧 + `+60ms ×2` 补强；总线安静判定放宽到 3 s。

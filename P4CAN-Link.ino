@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.3.8-Link"
+#define FW_VERSION "v3.3.9-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -113,6 +113,8 @@
 #include "vehicle_telemetry.h"
 // P 挡一键车身快捷控制（0x273 UI_mirrorFoldRequest，严格仅 P 挡静止可用）
 #include "body_quick_ctrl.h"
+// 左右阅读灯自定义快捷键（0x03E2 物理按键上升沿多击联动）
+#include "reading_light_macro.h"
 // 舒适功能（分座位安全带提醒抑制 + 空调自动干燥）：回显改写 BODY 帧。
 #define P4_COMFORT_BODY_TX_SUPPORTED() (!activeProfileIsYl())
 #define P4_COMFORT_DOOR_SNAPSHOT(openBitsOut, msOut) \
@@ -347,6 +349,7 @@ void setup() {
   lightingSettingsLoad();
   seatLoad();
   doorHazardConfigLoad();
+  readingLightMacroLoad();
   comfortConfigLoad();
   apWiperLoad();
   autoparkConfigLoad();

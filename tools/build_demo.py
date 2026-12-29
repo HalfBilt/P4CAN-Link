@@ -137,14 +137,14 @@ def main() -> None:
         web = src.replace('<head>', '<head>' + mock, 1)
     else:
         web = mock + src
-    banner = ('<div style="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;'
-              'background:rgba(15,23,42,.78);color:#fff;font-size:11px;padding:6px 12px;border-radius:999px;'
-              'pointer-events:none">在线演示 · 模拟数据（非真实车辆）</div></body>')
-    web = web.replace('</body>', banner, 1)
-    (OUT / 'web.html').write_text(web, encoding='utf-8', newline='\n')
-
-    # app demo: current App UI (append ?demo=1 to open in preview mode)
+    # web demo: unified App/Web UI with demo mode auto-enabled
     app = (ROOT / 'apps' / 'app_ui.html').read_text(encoding='utf-8')
+    web = app.replace(
+        "S.demo = params.has('demo') || (location.protocol === 'file:' && !Native.available);",
+        "S.demo = true;",
+        1,
+    )
+    (OUT / 'web.html').write_text(web, encoding='utf-8', newline='\n')
     (OUT / 'app.html').write_text(app, encoding='utf-8', newline='\n')
 
     (OUT / 'index.html').write_text(HUB, encoding='utf-8', newline='\n')

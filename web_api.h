@@ -8363,6 +8363,54 @@ static void httpFastCmd() {
   server.send(200, "application/json", "{\"ok\":true,\"reply\":\"ok\"}");
 }
 
+static void httpReadingMacroStatus() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", readingLightMacroJson());
+}
+
+static void httpReadingMacroConfig() {
+  rlmacro::Config next;
+  portENTER_CRITICAL(&rlMacroMux);
+  next = rlMacroCfg;
+  portEXIT_CRITICAL(&rlMacroMux);
+
+  if (server.hasArg("enabled") && !httpBoolArg("enabled", next.enabled)) {
+    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-enabled\"}");
+    return;
+  }
+  if (server.hasArg("maxGapMs")) {
+    next.maxGapMs = rlmacro::clampGapMs(server.arg("maxGapMs").toInt());
+  }
+  const char *slotArgs[rlmacro::SIDE_COUNT][rlmacro::SLOT_COUNT] = {
+      {"l2", "l3", "l4"},
+      {"r2", "r3", "r4"}
+  };
+  for (uint8_t s = 0; s < rlmacro::SIDE_COUNT; ++s) {
+    for (uint8_t i = 0; i < rlmacro::SLOT_COUNT; ++i) {
+      if (server.hasArg(slotArgs[s][i])) {
+        const long v = server.arg(slotArgs[s][i]).toInt();
+        if (v < 0 || v > (long)rlmacro::ACT_MAX) {
+          server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-action\"}");
+          return;
+        }
+        next.map[s][i] = (uint8_t)v;
+      }
+    }
+  }
+  if (server.hasArg("reset")) {
+    bool doReset = false;
+    if (httpBoolArg("reset", doReset) && doReset) {
+      next = rlmacro::Config{};
+    }
+  }
+  if (!readingLightMacroSave(next)) {
+    server.send(503, "application/json", "{\"ok\":false,\"error\":\"nvs-write\"}");
+    return;
+  }
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", readingLightMacroJson());
+}
+
 // 后台服务从 webTask 剥离到 Core 1，保证 Core 0 的 WebServer 与 BLE 隧道
 // 主循环与上游一致：只有 server.handleClient() + vTaskDelay(1)。
 static TaskHandle_t p4WebSvcTaskHandle = nullptr;
@@ -8371,12 +8419,13 @@ static void p4WebServicesTask(void *) {
     p4R79TimingDriverPoll();
     researchCaptureService();
     preheatSettingsService();
+    readingLightMacroService();
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
 static void p4WebServicesStart() {
   if (p4WebSvcTaskHandle) return;
-  if (xTaskCreatePinnedToCore(p4WebServicesTask, "webSvc", 4096, nullptr, 1,
+  if (xTaskCreatePinnedToCore(p4WebServicesTask, "webSvc", 6144, nullptr, 1,
                               &p4WebSvcTaskHandle, 1) != pdPASS)
     p4WebSvcTaskHandle = nullptr;
 }
@@ -8442,6 +8491,8 @@ static void webTask(void *arg) {
     server.on("/api/lighting/update",HTTP_POST,httpLightingUpdate);
     server.on("/api/body/quick",HTTP_GET,httpBodyQuick);
     server.on("/api/body/quick",HTTP_POST,httpBodyQuick);
+    server.on("/api/reading-macro/status",HTTP_GET,httpReadingMacroStatus);
+    server.on("/api/reading-macro/config",HTTP_POST,httpReadingMacroConfig);
     server.on("/api/comfort/stats",HTTP_GET,httpComfortStats);
     server.on("/api/comfort/update",HTTP_POST,httpComfortUpdate);
     server.on("/api/autopark/status",HTTP_GET,httpAutoparkStatus);

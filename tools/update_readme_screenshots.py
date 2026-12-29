@@ -271,27 +271,15 @@ def main() -> None:
         for dark in modes:
             suffix = "-dark" if dark else ""
             print(f"-> 截取 {'深色' if dark else '浅色'}模式 README 预览图…")
-            # 6 App views (iPhone 15 Pro logical viewport 393x852 @2x)
+            # 8 unified App/Web views (iPhone 15 Pro logical viewport 393x852 @2x)
             capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=home"), OUT_DIR / f"app-home{suffix}.jpg", 393, 852, 2, dark)
             capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=control"), OUT_DIR / f"app-control{suffix}.jpg", 393, 852, 2, dark)
-            capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=control&detail=seat"), OUT_DIR / f"app-seat{suffix}.jpg", 393, 852, 2, dark)
+            capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=control&cat=macro"), OUT_DIR / f"app-macro{suffix}.jpg", 393, 852, 2, dark)
+            capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=control&cat=seat"), OUT_DIR / f"app-seat{suffix}.jpg", 393, 852, 2, dark)
             capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=car"), OUT_DIR / f"app-car{suffix}.jpg", 393, 852, 2, dark)
             capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=auto"), OUT_DIR / f"app-auto{suffix}.jpg", 393, 852, 2, dark)
+            capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=auto&autoTab=noreboot"), OUT_DIR / f"app-noreboot{suffix}.jpg", 393, 852, 2, dark)
             capture(cdp, build_local_url(http_port, "/apps/app_ui.html", "demo=1&shot=1&tab=device"), OUT_DIR / f"app-device{suffix}.jpg", 393, 852, 2, dark)
-
-            # 2 Web dashboard views
-            click_settings = (
-                "(() => { const b = document.querySelector('[data-page-tab=\"settings\"], [data-target=\"settings\"]') "
-                "|| [...document.querySelectorAll('button,a')].find(el => /系统设置|设置/.test(el.textContent || '')); "
-                "if (b) b.click(); })()"
-            )
-            click_ota = (
-                "(() => { const b = document.querySelector('[data-page-tab=\"ota\"], [data-target=\"ota\"]') "
-                "|| [...document.querySelectorAll('button,a')].find(el => /固件|在线刷机|OTA/.test(el.textContent || '')); "
-                "if (b) b.click(); })()"
-            )
-            capture(cdp, web_url, OUT_DIR / f"web-settings{suffix}.jpg", 430, 860, 2, dark, js_after=click_settings, wait_s=1.1)
-            capture(cdp, web_url, OUT_DIR / f"web-ota{suffix}.jpg", 430, 860, 2, dark, js_after=click_ota, wait_s=1.1)
 
         cdp.close()
         print("完成！所有 README 预览图已更新到 docs/img/。")

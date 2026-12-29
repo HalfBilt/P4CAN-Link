@@ -1,6 +1,6 @@
-# P4CAN Link 手机 App（v3.3.8 · Shell 24）
+# P4CAN Link 手机 App（v3.3.9 · Shell 24）
 
-Android / iOS 原生 WebView 壳 + 5-Tab 界面（`apps/app_ui.html`，内置界面 `v30380`），通过 BLE + Wi-Fi 双通道连接 P4CAN Link 板卡，支持 Model 3 / Model Y 多车型切换。配套固件为 `v3.3.8-Link`。
+Android / iOS 原生 WebView 壳 + 5-Tab 界面（`apps/app_ui.html`，内置界面 `v30390`），通过 BLE + Wi-Fi 双通道连接 P4CAN Link 板卡，支持 Model 3 / Model Y 多车型切换。配套固件为 `v3.3.9-Link`。
 
 ## 1. 页面结构
 
@@ -37,7 +37,7 @@ Android / iOS 原生 WebView 壳 + 5-Tab 界面（`apps/app_ui.html`，内置界
 ## 4. 构建与同步
 
 - **四份 HTML 同步**：`apps/app_ui.html` 是唯一源码，改完后运行 `python tools/sync_version.py`（或手动复制到 `apps/ios/P4CANFusion/Resources/index.html`、`apps/android/app/src/main/assets/index.html`、`docs/demo/app.html`）。
-- **版本号同步**：同步 `version.json`、iOS `UiUpdater.swift`（`builtinUiVersion = 30380`、`shellVersion = 24`）与 Android `UiUpdater.java`（`BUILTIN_UI_VERSION = 30380`、`SHELL_VERSION = 24`），再跑 `python tools/make_ui_update.py --version 30380 --min-shell 21`。
+- **版本号同步**：同步 `version.json`、iOS `UiUpdater.swift`（`builtinUiVersion = 30390`、`shellVersion = 24`）与 Android `UiUpdater.java`（`BUILTIN_UI_VERSION = 30390`、`SHELL_VERSION = 24`），再跑 `python tools/make_ui_update.py --version 30390 --min-shell 21`。
 - **Android 编译**：`cd apps/android && .\gradlew.bat clean assembleRelease`（或 `assembleDebug`）。
 - **iOS 编译**：Xcode 打开 `apps/ios/P4CANFusion.xcodeproj`，`Shift + Cmd + K` 清理后 `Run`；CI 见 `.github/workflows/build-apps.yml`。
 - **本地预览**：浏览器直接打开 `apps/app_ui.html?demo=1`。
