@@ -118,6 +118,8 @@ static inline bool tlsscHighwayUpdatePure(TlsscHighwayHysteresisPure &state,
 static unsigned long bootTime = 0;
 static unsigned long canInitTime = 0;
 static volatile bool twaiReady = false;
+static volatile bool nagBrakeApplied = false;
+static volatile uint32_t nagBrakeMs = 0;
 static volatile bool nativeAReady = false;
 static volatile unsigned long lastCanFrameMs = 0;
 static volatile uint32_t canBeat = 0;

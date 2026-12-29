@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## App v3.3.7（正式版 · AP 自动雨刮抑制 + Wi-Fi 低功率降温 + 启动/恢复/存储加固） / 固件 v3.3.7-Link
+
+- **AP 自动雨刮抑制（`ap_wiper_suppress.h` / `lighting/lighting_runtime.h` / `web_api.h`）**：复用 `lighting_runtime.h` 统一 `0x3E9` 合成通路，在 AP 激活或全程模式下将 `DAS_wiperSpeed`（byte0 bits 7..4）清零抑制自动干刮；监听 `0x249` 手动雨刮键（1/2）立即退让 20 s；新增 `GET/POST /api/wiper`，App 舒适区新增开关与「仅 AP 时抑制 / 全程抑制」分段。
+- **Wi-Fi 低发射功率降温（`p4_network.h` / `ultra_wifi_sleep.h` / `web_api.h`）**：可切换 11 dBm AP 发射功率以降低 C6/C5 发热；修改配置后行车自动关热点享 10 s 宽限；App 设备页新增开关。
+- **免接管命名与扭矩脉冲（`web_api.h` / `apps/app_ui.html`）**：原「AP 防打盹」统一更名为「免接管」，方向盘扭矩采用 `0x370` 平滑梯形脉冲，手力 >1.25 Nm 自动让行；保留 TSL9 Hands-On 方式。
+- **启动 / 恢复 / 存储加固（`ultra_fast_boot.h` / `ultra_recovery.h` / `ultra_storage_guard.h` / `can_core.h` / `service_settings.h` / `tlssc_norestart.h`）**：新增打包 CRC32 + FNV-1a(FW_VERSION) 的 NVS 冷启动快照（`p4meta/fastboot`）；CAN 恢复/维护/模式切换时集中重置各模块瞬态状态（雨刮、召唤 GPS 缓存、0x331 唤醒/重试计时等）；`UltraStorageGuard` 互斥串行化 Web/BLE/后台任务的 NVS 写入；`can_core.h` 与 TLSSC 引擎进一步收敛。
+- **版本与构建**：`Compile-P4-Variants.ps1` 重编中英文固件；四份 HTML 与热更新包 `p4-ui-update.json` 对齐，App `3.3.7 / 30370 / Shell 24`（`minShell=21`），固件 `v3.3.7-Link`；README / README.en / apps README 同步更新。
+
 ## App v3.3.6（0x331 四选一防重启 + 接线防呆自检 + 界面与命名整理） / 固件 v3.3.6-Link
 
 - **0x331 防重启（`tlssc_norestart.h` / `web_api.h`）**：新增 4 选 1 互斥抢发策略（`bstMode`：`0` 关闭仅跟发 / `1` 首帧抢发 1 次 / `2` 首帧 50 Hz 持续 3 s / `3` 开机立即 50 Hz 持续 3 s）；原车 `0x331` 即时回显 + `+200ms × 3` 补强；12 槽 25 ms 自发回声过滤；D/R/N 行车挡锁止；可选 P 挡 100 ms 保活（默认关）；OTA 期间 P 挡轻量应答 `0x331`。

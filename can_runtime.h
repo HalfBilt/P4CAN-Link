@@ -213,6 +213,7 @@ static void invalidateCanTxStateForFullRecovery() {
   invalidateCanTxStateInternal(SUMMON_BUS_BOTH);
   nagExactEchoReset();
   nagHumanRuntimeReset(true);
+  ultraResetForCanRecovery();
 }
 
 static void recordTwaiBusOffSnapshot(const twai_status_info_t &st, uint32_t now) {
@@ -384,6 +385,7 @@ static void p4CanDrainExtra() {
     doorHazardObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     seatObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     comfortObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
+    apWiperObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     autoparkObserve(frame.bus, (uint16_t)(frame.can_id & 0x7ffUL), frame.data, frame.can_dlc, fsdMs);
     fsdSettingsObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     fsdSettingsExtra(frame,fsdEpoch,fsdMs);
@@ -530,6 +532,7 @@ static void canTaskNativeA(void* arg) {
         doorHazardObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
         seatObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
         comfortObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
+        apWiperObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
         autoparkObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
       }
       if((rxf.can_id&0xc0000000UL)==0){
@@ -768,6 +771,7 @@ static void canTaskTwai(void* arg) {
         doorHazardObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         seatObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         comfortObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
+        apWiperObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         autoparkObserve(p4CanBusB(), (uint16_t)f.identifier, f.data, f.data_length_code, stockRxMs);
         sruObserve(p4CanBusB(), f.identifier, f.data_length_code, f.data, countryRxEpoch, stockRxMs);
       }
@@ -1282,6 +1286,39 @@ static bool recoveryStartCanTasks() {
     return false;
   }
   return true;
+}
+
+static bool canRunBenchSelfTestSafe(String &errOut) {
+  for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
+    if (__atomic_load_n(&p4CanRxCount[bus], __ATOMIC_RELAXED) > 0u) {
+      errOut = "检测到车端总线已有报文，请先断开车辆插头再执行上车前自检";
+      return false;
+    }
+  }
+  const bool tasksRunning = (canTaskNativeAHandle != nullptr || canTaskTwaiHandle != nullptr);
+  if (!tasksRunning) {
+    return p4CanRunBenchSelfTest(errOut);
+  }
+  if (canSubsystemBusy || canMaintenanceActive()) {
+    errOut = "CAN 子系统正忙，请稍后重试";
+    return false;
+  }
+  canSubsystemBusy = true;
+  __atomic_store_n(&canTxAdministrativeHold, true, __ATOMIC_RELEASE);
+  if (canTxBarrierMutex && xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(300)) == pdTRUE) {
+    __atomic_store_n(&canTxAdministrativeHold, true, __ATOMIC_RELEASE);
+    xSemaphoreGive(canTxBarrierMutex);
+  }
+  bool ok = false;
+  if (!recoveryStopCanTasks()) {
+    errOut = "暂停 CAN 任务超时，请稍后重试";
+  } else {
+    ok = p4CanRunBenchSelfTest(errOut);
+    (void)recoveryStartCanTasks();
+  }
+  __atomic_store_n(&canTxAdministrativeHold, false, __ATOMIC_RELEASE);
+  canSubsystemBusy = false;
+  return ok;
 }
 
 static bool recoveryHardReinitialize(uint8_t reason, uint8_t diagReason) {

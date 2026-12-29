@@ -270,6 +270,9 @@ static void bodyQuickTick(uint32_t now) {
     }
   }
 
+  uint8_t stockTpl[8] = {};
+  memcpy(stockTpl, data, dlc);
+
   // 仅修改目标控制位，其余字节原样保留原车模板
   switch (activeAct) {
     case bodyquick::REQ_FOLD:
@@ -303,6 +306,7 @@ static void bodyQuickTick(uint32_t now) {
                                               : bodyquick::ID_UI_VEHICLE_CONTROL;
   out.can_dlc = dlc;
   memcpy(out.data, data, dlc);
+  (void)p4CanMaskAllowedBodyCtrl(out.can_id, stockTpl, out.data, out.can_dlc);
 
   if (canTxBarrierMutex != nullptr) {
     if (xSemaphoreTake(canTxBarrierMutex, 0) != pdTRUE) return;

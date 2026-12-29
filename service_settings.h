@@ -67,23 +67,36 @@ static void serviceSettingsLoad(){
   }
 }
 static bool serviceSettingsSetRestore(bool enabled){
-  if(!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,pdMS_TO_TICKS(100))!=pdTRUE)return false;
-  Preferences p;bool saved=false;
-  if(p.begin("features",false)){saved=p.putBool("chinaRestore",enabled)==sizeof(bool);p.end();}
-  if(saved){portENTER_CRITICAL(&serviceSettingsMux);chinaRestoreEnabled=enabled;portEXIT_CRITICAL(&serviceSettingsMux);}
-  xSemaphoreGive(canTxBarrierMutex);return saved;
+  bool saved=false;
+  {
+    UltraStorageGuard guard;
+    if(!guard)return false;
+    if(!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,pdMS_TO_TICKS(100))!=pdTRUE)return false;
+    Preferences p;
+    if(p.begin("features",false)){saved=p.putBool("chinaRestore",enabled)==sizeof(bool);p.end();}
+    if(saved){portENTER_CRITICAL(&serviceSettingsMux);chinaRestoreEnabled=enabled;portEXIT_CRITICAL(&serviceSettingsMux);}
+    xSemaphoreGive(canTxBarrierMutex);
+  }
+  if(saved)ultraFastBootInvalidate();
+  return saved;
 }
 static bool serviceSettingsSetMode(uint8_t requestedMode){
   const uint8_t mode=chinaRestoreSanitizeMode(requestedMode);
-  if(!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,pdMS_TO_TICKS(100))!=pdTRUE)return false;
-  Preferences p;bool saved=false;
-  if(p.begin("features",false)){saved=p.putUChar("crMode",mode)==sizeof(uint8_t);p.end();}
-  if(saved){
-    portENTER_CRITICAL(&serviceSettingsMux);
-    chinaRestoreMode=mode;
-    portEXIT_CRITICAL(&serviceSettingsMux);
+  bool saved=false;
+  {
+    UltraStorageGuard guard;
+    if(!guard)return false;
+    if(!canTxBarrierMutex||xSemaphoreTake(canTxBarrierMutex,pdMS_TO_TICKS(100))!=pdTRUE)return false;
+    Preferences p;
+    if(p.begin("features",false)){saved=p.putUChar("crMode",mode)==sizeof(uint8_t);p.end();}
+    if(saved){
+      portENTER_CRITICAL(&serviceSettingsMux);
+      chinaRestoreMode=mode;
+      portEXIT_CRITICAL(&serviceSettingsMux);
+    }
+    xSemaphoreGive(canTxBarrierMutex);
   }
-  xSemaphoreGive(canTxBarrierMutex);
+  if(saved)ultraFastBootInvalidate();
   return saved;
 }
 // Park-only safety gate for 0x339 Service Mode entry.

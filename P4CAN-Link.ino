@@ -8,6 +8,7 @@
 #include <esp_system.h>
 #include <esp_heap_caps.h>
 #include <freertos/semphr.h>
+#include "ultra_storage_guard.h"
 #include <Update.h>
 #include <BLEDevice.h>
 #include <BLEUtils.h>
@@ -88,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.3.6-Link"
+#define FW_VERSION "v3.3.7-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -126,10 +127,13 @@
     return _ok && _s < COMFORT_DRY_MIN_SOC_X10; \
   }(nowMs))
 #include "comfort/comfort_runtime.h"
+#include "ap_wiper_suppress.h"
 #include "autopark_assist.h"
 #include "module_switch.h"
 #include "summon_range_unlock.h"
 #include "ultra_wifi_sleep.h"
+#include "ultra_fast_boot.h"
+#include "ultra_recovery.h"
 // Wi-Fi 中继：对齐 baicyber/P4can-No-Reboot 极简稳定基线（无 DNS 代理任务）
 #include "p4_uplink.h"
 #include "board_diag.h"
@@ -293,8 +297,14 @@ void setup() {
     return;
   }
 
-  serviceSettingsLoad();
-  tlssNrLoad();
+  UltraFastBootBlob fastBootBlob{};
+  if (ultraFastBootTryLoad(fastBootBlob) && ultraFastBootMatches(fastBootBlob)) {
+    ultraFastBootApplyHint(fastBootBlob);
+    Serial.println("[P4CAN] FastBoot NVS snapshot hit (single CRC32 read)");
+  } else {
+    serviceSettingsLoad();
+    tlssNrLoad();
+  }
   P4CAN_SERIAL_PRINTLN("Driver-wake power detected. Starting CAN + 0x331 immediately...");
 
   // Match the reference's physical controller order, regardless of profile.
@@ -320,7 +330,9 @@ void setup() {
   // 免重启补发独立最高优先级任务（prio 4）：最先上线抢占 0x331。
   if(xTaskCreatePinnedToCore(tlsscNrTask,"tlsscNr",4096,nullptr,4,nullptr,0)!=pdPASS)restartP4CanSafely();
   tlssNrBootCanReadyMs = (uint32_t)(millis() - bootTime);
-  Serial.printf("[P4CAN] CAN-First + 0x331 ready in %lu ms\n", (unsigned long)tlssNrBootCanReadyMs);
+  uBootCanReadyUs = (uint32_t)esp_timer_get_time();
+  Serial.printf("[P4CAN] CAN-First + 0x331 ready in %lu ms (fastBoot=%s)\n",
+                (unsigned long)tlssNrBootCanReadyMs, uFastBootHit ? "HIT" : "MISS");
 
   // CAN 与 0x331 防重启已上线，再顺序加载其余功能模块 NVS 配置并启动业务任务。
   nvsSchemaRead();
@@ -332,6 +344,7 @@ void setup() {
   seatLoad();
   doorHazardConfigLoad();
   comfortConfigLoad();
+  apWiperLoad();
   autoparkConfigLoad();
   moduleSwitchLoad();
   continuousApControlLoad();
@@ -412,6 +425,8 @@ void setup() {
   Serial.println("[P4CAN] BLE bridge task started");
   canUsbStartTask();
   __atomic_fetch_add(&canUsbControllerEpoch, 1U, __ATOMIC_RELAXED);
+  (void)ultraFastBootSave();
+  uBootFullSetupUs = (uint32_t)esp_timer_get_time();
 }
 
 void loop() {

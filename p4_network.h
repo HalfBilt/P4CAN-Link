@@ -120,11 +120,33 @@ static void p4WifiRadioLoad() {
   }
 }
 
+static volatile bool p4NetworkLowTxPower = false;
+
+static void p4NetworkApplyTxPower() {
+#ifdef ARDUINO
+  if (!p4NetworkWifiStarted) return;
+#ifdef P4CAN_HOSTED_C5
+  WiFi.setTxPower(p4NetworkLowTxPower ? WIFI_POWER_11dBm : WIFI_POWER_19_5dBm);
+#else
+  // C6 单射频（2.4GHz Wi-Fi 与 BLE 共用天线/PA）：
+  // 开启低发射功率时锁定 11 dBm (44×0.25dBm) 控温；否则纯车内热点限 15 dBm (60)，开启上游中继放宽至 17.5 dBm (70)。
+  if (p4NetworkLowTxPower) {
+    (void)esp_wifi_set_max_tx_power(44);
+    WiFi.setTxPower(WIFI_POWER_11dBm);
+  } else {
+    (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
+  }
+#endif
+#endif
+}
+
 static bool p4WifiRadioSave(uint8_t bandMode, uint16_t apChan, bool wifi6,
                             uint8_t apIpMode = p4WifiApIpModeCfg) {
   if (!p4WifiSupports5g) bandMode = P4_WIFI_BAND_2G;
   if (bandMode > P4_WIFI_BAND_5G || !p4WifiChannelValidForBand(apChan, bandMode) ||
       apIpMode > P4_WIFI_AP_IP_PUBLIC) return false;
+  UltraStorageGuard guard;
+  if (!guard) return false;
   Preferences p;
   if (!p.begin("wifiap", false)) return false;
   const bool ok = p.putUChar("band_mode", bandMode) == 1 &&
@@ -168,10 +190,8 @@ static void p4WifiApplyRadioSettings() {
   const bool useHt20 = (bm == WIFI_BAND_MODE_2G_ONLY) || (p4WifiEffectiveChannel() <= 14);
 #else
   const bool useHt20 = true;
-  // C6 单射频（2.4GHz Wi-Fi 与 BLE 共用天线/PA）：纯车内近距离热点限 15 dBm (60) 控温；
-  // 开启上游中继时放宽至 17.5 dBm (70)，避免连家里/车库路由器或手机热点时上行握手偏弱超时。
-  (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
 #endif
+  p4NetworkApplyTxPower();
   (void)esp_wifi_set_bandwidth(WIFI_IF_AP, useHt20 ? WIFI_BW_HT20 : WIFI_BW_HT40);
   const wifi_mode_t m = WiFi.getMode();
   if (m == WIFI_MODE_STA || m == WIFI_MODE_APSTA) {

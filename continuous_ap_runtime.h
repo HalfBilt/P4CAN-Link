@@ -61,6 +61,8 @@ static inline void continuousApObserveStock(uint8_t bus,uint16_t id,const uint8_
     case ContApSignal::Ap:continuousApAp=sample;break;
     case ContApSignal::Turn:continuousApTurn=sample;break;
     case ContApSignal::Brake:
+      nagBrakeApplied = (d.valid && d.value == 2u);
+      nagBrakeMs = now;
       if(id==0x39d)continuousApBrake=sample;
       else if(f.route==ContApRoute::ChassisB)continuousApBrakeEspB=sample;
       else continuousApBrakeEspA=sample;

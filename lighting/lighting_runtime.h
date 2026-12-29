@@ -12,7 +12,7 @@
 
 // Lighting & Rear Fog Pilot features on BODY (and CHASSIS brake/status RX).
 struct LightingTemplate {
-  bool valid=false, sent=false;
+  bool valid=false, sent=false, wipeApplied=false;
   uint32_t ms=0, sentMs=0;
   uint8_t data[8]={}, last[8]={}, counter=0, dlc=8;
 };
@@ -56,6 +56,8 @@ static uint16_t lightingStrobeHalfMs=(uint16_t)LIGHTING_HS2_HOLD_MS;
 static uint8_t lightingStrobePulls=LIGHTING_HS_PULLS_REQUIRED;
 static uint16_t lightingStrobeMaxSec=0u; // 0=不限时 (VictorHall6055默认), 5..120 秒自动停止
 static uint32_t lightingTxOk=0,lightingTxFail=0;
+static bool apWiperRequested(uint32_t now);
+static void apWiperSent();
 
 static bool lightingApSnapshot(uint32_t now) {
   portENTER_CRITICAL(&stateMux);
@@ -246,7 +248,7 @@ static void lightingObserve(uint8_t bus,uint32_t id,uint8_t dlc,const uint8_t *d
         (stalk?(data[1]==t.last[1]&&memcmp(data+2,t.last+2,2)==0):memcmp(data,t.last,6)==0);
       const bool checksum=stalk?data[0]==leftStalkChecksumPure(data,data[1]&15u):data[7]==teslaAdditiveChecksumPure(0x3e9u,data);
       if(!echo&&checksum){
-        t.valid=true;t.ms=ms;memcpy(t.data,data,dlc);
+        t.valid=true;t.ms=ms;if(!stalk)t.wipeApplied=false;memcpy(t.data,data,dlc);
         if(!stalk||(s.train.left==0&&!s.hs2.armed&&!s.strobeReleaseNeeded))t.counter=stalk?(data[1]&15u):(data[6]>>4);
         if(stalk){
           const uint8_t dir=(data[1]>>4)&3u;
@@ -309,12 +311,15 @@ static void lightingService(){
   portENTER_CRITICAL(&blinkAMux);
   const bool blinkerBusy=activeTurn!=STALK_IDLE||blinkerTxRequestState.pendingDir!=0u;
   portEXIT_CRITICAL(&blinkAMux);
+  const bool wipeReq=apWiperRequested(now);
   CanFrame stalkOut={};stalkOut.bus=P4_BODY;bool sendStalk=false;
   enum StalkTxTarget:uint8_t{STALK_NONE=0,STALK_AP1,STALK_AP1_REL,STALK_STROBE,STALK_STROBE_REL,STALK_HORN,STALK_HORN_REL} stalkTarget=STALK_NONE;
   CanFrame bodyOut={};bodyOut.bus=P4_BODY;bool sendBody=false;
   CanFrame fogOut={};fogOut.bus=P4_BODY;bool sendFog=false;
   uint8_t stalkCounter=0,bodyCounter=0;
+  uint32_t bodyTemplateMs=0;
   bool requested=false,wantRearFogOn=false,isBurstEdge=false,horn3e9Next=false,fogHoldOffStep=false;
+  bool appliedWipe=false,wipeOnlyBody=false;
   portENTER_CRITICAL(&lightingSettingsMux);
   auto &s=lightingState;
   if(s.epoch!=epoch){s=LightingRuntime{};s.epoch=epoch;}
@@ -408,10 +413,19 @@ static void lightingService(){
       stalkOut.data[0]=leftStalkChecksumPure(stalkOut.data,stalkCounter);s.lastStalkAttempt=now;
     }
 
-    // B) 0x3E9 车身通路（独立周期发送，不被 0x249 / 0x273 饿死）
+    // B) 0x3E9 车身通路（独立周期发送，不被 0x249 / 0x273 饿死；统一合成动态刹车/AP远光/AP雨刮抑制）
+    const bool freshWipe=wipeReq&&s.body.valid&&lightingAgeOkPure(now,s.body.ms,150u)&&((s.body.data[0]&0xf0u)!=0u);
+    const bool pendingWipe=freshWipe&&(!s.body.sent||(int32_t)(s.body.ms-s.body.sentMs)>0);
+    const bool otherBodyReq=(beam||requested||s.dynSent||(!isStalkCar&&(hornActiveNow||s.horn3e9Sent)));
     if(s.body.valid&&lightingAgeOkPure(now,s.body.ms,3000u)&&uint32_t(now-s.lastBodyAttempt)>=20u&&
-       (beam||requested||s.dynSent||(!isStalkCar&&(hornActiveNow||s.horn3e9Sent)))){
+       (otherBodyReq||pendingWipe)){
       sendBody=true;bodyOut.can_id=0x3e9u;bodyOut.can_dlc=8;memcpy(bodyOut.data,s.body.data,8);
+      bodyTemplateMs=s.body.ms;
+      if(wipeReq&&(freshWipe||s.body.wipeApplied)){
+        bodyOut.data[0]&=0x0fu;
+        appliedWipe=true;
+        wipeOnlyBody=!otherBodyReq;
+      }
       if(requested)lightingApplyDynamicBrakePure(bodyOut.data,true);
       if(!isStalkCar&&hornActiveNow){
         lightingApplyApForcedHighBeamPure(bodyOut.data,hornPullLevel,true);
@@ -506,14 +520,18 @@ static void lightingService(){
   }
   portEXIT_CRITICAL(&lightingSettingsMux);
   if(sendBody){
-    const esp_err_t result=p4CanSendFrame(&bodyOut);
-    portENTER_CRITICAL(&lightingSettingsMux);
-    if(result==ESP_OK){
-      lightingTxOk++;
-      s.body.counter=bodyCounter;s.body.sent=true;s.body.sentMs=now;memcpy(s.body.last,bodyOut.data,8);
-      s.dynSent=requested;s.horn3e9Sent=horn3e9Next;
-    }else lightingTxFail++;
-    portEXIT_CRITICAL(&lightingSettingsMux);
+    if(!(wipeOnlyBody&&!apWiperRequested(millis()))){
+      const esp_err_t result=p4CanSendFrame(&bodyOut);
+      if(result==ESP_OK&&appliedWipe)apWiperSent();
+      portENTER_CRITICAL(&lightingSettingsMux);
+      if(result==ESP_OK){
+        lightingTxOk++;
+        s.body.counter=bodyCounter;s.body.sent=true;s.body.sentMs=now;memcpy(s.body.last,bodyOut.data,8);
+        s.dynSent=requested;s.horn3e9Sent=horn3e9Next;
+        if(s.body.ms==bodyTemplateMs)s.body.wipeApplied=appliedWipe;
+      }else lightingTxFail++;
+      portEXIT_CRITICAL(&lightingSettingsMux);
+    }
   }
   if(sendStalk){
     const esp_err_t result=p4CanSendFrame(&stalkOut);

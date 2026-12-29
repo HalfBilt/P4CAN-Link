@@ -25,7 +25,7 @@ enum Tsl9InputModePure : uint8_t {
 };
 
 static constexpr uint8_t TSL9_INPUT_MODE_DEFAULT_PURE =
-    TSL9_INPUT_MODE_LEFT_VOLUME_PURE;
+    TSL9_INPUT_MODE_RIGHT_SPEED_PURE;
 static constexpr uint16_t TSL9_INPUT_STEP_MS_PURE = 100u;
 static constexpr uint16_t TSL9_INPUT_RETRY_MS_PURE = 250u;
 static constexpr uint16_t TSL9_INPUT_MANUAL_QUIET_MS_PURE = 300u;

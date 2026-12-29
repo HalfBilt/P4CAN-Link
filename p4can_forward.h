@@ -150,6 +150,7 @@ static void driverWindowLabServiceTick();
 static void preheatRuntimeResetUnderTxBarrier();
 static void preheatRuntimeTick();
 static bool r79FreshGearRawLocked(uint32_t now, uint8_t &rawOut);
+static bool canRunBenchSelfTestSafe(String &errOut);
 static void tsl9InputObserveCanA(const struct CanFrame &incoming);
 static void tsl9InputObserveCanB(const twai_message_t &incoming);
 static void tsl9InputServiceCanA();

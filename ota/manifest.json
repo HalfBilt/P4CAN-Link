@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.6",
-  "fwVersion": "v3.3.6-Link",
-  "notes": "3.3.6 正式版：0x331 防重启四选一抢发策略与行车挡锁止、CAN 线束错接熔断与 80 us 台架自检、行车自动关 Wi-Fi 降温、远光长拉爆闪、芯片温度遥测与 Apple HIG 界面重构。",
+  "version": "v3.3.7",
+  "fwVersion": "v3.3.7-Link",
+  "notes": "3.3.7 正式版：AP 自动雨刮抑制、Wi-Fi 11 dBm 低功率降温、免接管命名与扭矩平滑脉冲、冷启动快照与存储写守卫、CAN 恢复状态重置。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.6.bin",
-      "size": 1746736,
-      "sha256": "7efb4374002e22bc07f687bb7f1082a073646681b5cfe467deb7ccd23829c188",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.6.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.7.bin",
+      "size": 1751136,
+      "sha256": "78622e221b1f5b4b6bf14b4a05805f6de8561b5bfacca940fce24af9a75b02bb",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.7.bin"
     }
   ]
 }

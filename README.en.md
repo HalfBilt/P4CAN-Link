@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.3.6-Link`, apps `3.3.6` (Shell 24), built-in UI `v30360`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.3.7-Link`, apps `3.3.7` (Shell 24), built-in UI `v30370`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,13 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.3.7 highlights
+
+- **AP auto-wiper suppression (`ap_wiper_suppress.h`, `lighting/lighting_runtime.h`, `web_api.h`)**: clears `0x3E9` `DAS_wiperSpeed` (byte0 bits 7..4) while AP is active or always (selectable), yields for 20 s when a manual wiper press is detected on `0x249`; new `GET/POST /api/wiper`, exposed in the App comfort section.
+- **Wi-Fi 11 dBm low-TX thermal mode (`p4_network.h`, `ultra_wifi_sleep.h`, `web_api.h`)**: optional 11 dBm AP TX power to cut C6/C5 heat, 10 s grace after config change before drive auto-off.
+- **No-hands-on (免接管) rename & torque pulse (`web_api.h`, `apps/app_ui.html`)**: renamed from AP NAG, 0x370 smooth trapezoid torque pulse with >1.25 Nm manual override.
+- **Boot/recovery/storage hardening (`ultra_fast_boot.h`, `ultra_recovery.h`, `ultra_storage_guard.h`, `can_core.h`, `service_settings.h`, `tlssc_norestart.h`)**: packed CRC32 + FNV-1a(FW_VERSION) NVS fast-boot snapshot (`p4meta/fastboot`), centralized CAN recovery transient-state reset, mutex-serialized NVS writes across Web/BLE/tasks, and CAN core/TLSSC refinements.
 
 ## v3.3.6 highlights
 
@@ -132,20 +139,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.6.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.6.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.3.7.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.3.7.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.3.6` (versionCode 30360), iOS `3.3.6` (build 30360), Shell `24`, built-in UI `30360`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.3.7` (versionCode 30370), iOS `3.3.7` (build 30370), Shell `24`, built-in UI `30370`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30360 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30370 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

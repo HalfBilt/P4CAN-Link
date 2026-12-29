@@ -1869,257 +1869,211 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
 
   if (id != targetId) return;
 
-  bool en, ignoreApState;
-  uint8_t modeNow;
-  portENTER_CRITICAL(&nagCfgMux);
-  // Revalidate the configurable target after taking the lock. A dashboard
-  // config update can race the lock-free selector cache by at most this frame.
-  if (id != nagCfg.targetId) {
-    portEXIT_CRITICAL(&nagCfgMux);
-    return;
-  }
-  en = nagCfg.enabled;
-  ignoreApState = nagCfg.ignoreApState;
-  modeNow = nagCfg.mode;
-  portEXIT_CRITICAL(&nagCfgMux);
+  // ── yaj806 v1.2.2 ModNagKiller: pure 0x370 smooth trapezoid torque pulse ──
+  {
+    struct NagTrapezoidState {
+      bool pulsing;
+      bool positiveDir;
+      uint8_t handsOnLevel;
+      uint16_t rampInMs;
+      uint16_t holdMs;
+      uint16_t rampOutMs;
+      float peakNm;
+      uint32_t pulseStartMs;
+      uint32_t lastEndMs;
+      uint32_t nextWaitMs;
+      uint32_t pulseCount;
+      uint32_t lastTxMs;
+      uint8_t lastTxRaw[8];
+      bool lastTxValid;
+    };
+    static NagTrapezoidState yajNag = {
+        false, true, 1u, 320u, 850u, 400u, 1.70f, 0u, 0u, 2800u, 0u, 0u, {0}, false
+    };
 
-  nagRxFrames++;
-  if (dlc < 5) return;
-  uint8_t ho = (rxf.data[4] >> 6) & 0x03;
-  uint16_t tRaw = ((rxf.data[2] & 0x0F) << 8) | rxf.data[3];
-  nagRealHo = ho;
-  nagRealTorqueCenti = (int16_t)tRaw - 2050;
-  portENTER_CRITICAL(&nagCtxMux);
-  nagCtx.lastTorqueMs = millis();
-  portEXIT_CRITICAL(&nagCtxMux);
-  const bool exactEchoMode = modeNow == MODE_H;
-
-  // Invalidate exact-echo state on every mode transition. Entering Mode H
-  // starts a fresh human-interaction event session; leaving H clears it.
-  if (modeNow != nagExactEchoPrevMode) {
-    const uint8_t previousMode = nagExactEchoPrevMode;
-    nagExactEchoReset();
-    if (modeNow == MODE_H) nagHumanRuntimeReset(true);
-    else if (previousMode == MODE_H) nagHumanRuntimeReset(false);
-    nagExactEchoPrevMode = modeNow;
-  }
-
-  bool isOurs = false;
-  if (exactEchoMode) {
-    bool lastValid;
-    uint32_t lastMs;
-    uint8_t lastRaw[8];
-    portENTER_CRITICAL(&nagExactEchoMux);
-    lastValid = nagExactEchoLastTxValid;
-    lastMs = nagExactEchoLastTxMs;
-    memcpy(lastRaw, nagExactEchoLastTxRaw, 8);
-    portEXIT_CRITICAL(&nagExactEchoMux);
-    const uint32_t ageMs = lastMs ? (uint32_t)((uint32_t)millis() - lastMs) : 0xFFFFFFFFu;
-    isOurs = nagExactRecentTxEchoPure(exactEchoMode, lastValid, ageMs, rxf.data, lastRaw, dlc);
-  }
-
-  // Preserve the v3.2 hotfix A/B/C self-frame heuristic unchanged.
-  if (!isOurs && !exactEchoMode && ho == 1) {
-    portENTER_CRITICAL(&nagCfgMux);
-    if (modeNow != MODE_C) {
-      for (uint8_t i = 0; i < nagCfg.torqueCount; i++) {
-        uint16_t cfgRaw = ((nagCfg.torqueB2[i] & 0x0F) << 8) | nagCfg.torqueB3[i];
-        if (tRaw == cfgRaw) { isOurs = true; break; }
-      }
-    }
-    portEXIT_CRITICAL(&nagCfgMux);
-    if (modeNow == MODE_C) {
-      uint16_t modeCRaw;
-      portENTER_CRITICAL(&nagCtxMux);
-      modeCRaw = nagCtx.modeCRaw;
-      portEXIT_CRITICAL(&nagCtxMux);
-      isOurs = (tRaw == modeCRaw);
-    }
-  }
-
-  const uint32_t nowMs = (uint32_t)millis();
-  bool bootDelayPassed = (nowMs - canInitTime) >= NAG_INJECTION_DELAY_MS;
-  bool canSeen = p4CanRxCount[P4_PARTY] > 1000;  // Warm up on actual Party traffic.
-  bool apValid, apActiveForNag;
-  nagApGateSnapshot(apValid, apActiveForNag);
-  const NagSkipReasonPure eligibility = nagEligibilityReasonPure(
-      en, bootDelayPassed, canSeen, isOurs, ho, apValid, apActiveForNag, ignoreApState);
-  if (eligibility != NAG_SKIP_NONE) {
-    // A real gate closure cancels a Mode H event. A local self-echo is merely
-    // ignored and must not tear down the live event session.
-    if (modeNow == MODE_H && eligibility != NAG_SKIP_SELF_FRAME)
-      nagHumanRuntimeReset(false);
-    nagDiagRecordSkip(eligibility, nowMs);
-    return;
-  }
-
-  // Suspend steering-torque injection during active automatic lane changes
-  // (ALC 9/10) plus a 1500 ms lane-centering settle window so injected torque
-  // never fights EPAS steering and triggers an Autopilot driver-override abort.
-  if (!ignoreApState) {
-    bool alcValidNow = false;
-    uint8_t alcStateNow = 0xFF;
-    uint32_t alcLastActiveNow = 0;
-    portENTER_CRITICAL(&stateMux);
-    alcValidNow = dasAutoLaneChangeStateValid;
-    alcStateNow = dasAutoLaneChangeState;
-    alcLastActiveNow = dasAlcLastActiveMs;
-    portEXIT_CRITICAL(&stateMux);
-    if (nagLaneChangeBlocksPure(alcValidNow, alcStateNow, alcLastActiveNow, nowMs)) {
-      if (modeNow == MODE_H) nagHumanRuntimeReset(false);
-      nagDiagRecordSkip(NAG_SKIP_LANE_CHANGE, nowMs);
+    const uint32_t nowMs = (uint32_t)millis();
+    // Self-echo filter (ignore our own recent 0x370 frame within 25 ms)
+    if (yajNag.lastTxValid && (uint32_t)(nowMs - yajNag.lastTxMs) <= 25u &&
+        memcmp(rxf.data, yajNag.lastTxRaw, 8) == 0) {
       return;
     }
-  }
 
-  bool pauseAtZero = false;
-  uint8_t modeHStopBehavior = nagModeHDefaultStopBehaviorPure();
-  portENTER_CRITICAL(&nagCfgMux);
-  pauseAtZero = nagCfg.pauseAtZeroSpeed;
-  modeHStopBehavior = nagModeHStopBehaviorValidPure(nagCfg.modeHStopBehavior)
-      ? nagCfg.modeHStopBehavior : nagModeHDefaultStopBehaviorPure();
-  portEXIT_CRITICAL(&nagCfgMux);
-  uint16_t speedRaw = 0;
-  bool speedValid = false;
-  uint32_t speedLastMs = 0;
-  uint32_t visualWarningEpoch = 0;
-  uint32_t visualWarningEnterMs = 0;
-  bool visualWarningActive = false;
-  portENTER_CRITICAL(&nagCtxMux);
-  speedRaw = nagCtx.vehicleSpeedRaw;
-  speedValid = nagCtx.vehicleSpeedValid;
-  speedLastMs = nagCtx.lastVehicleSpeedMs;
-  visualWarningEpoch = nagCtx.visualWarningEpoch;
-  visualWarningEnterMs = nagCtx.visualWarningEnterMs;
-  visualWarningActive = nagCtx.visualWarningActive;
-  portEXIT_CRITICAL(&nagCtxMux);
-  const bool speedFresh = speedLastMs != 0 && (uint32_t)(nowMs - speedLastMs) <= NAG_SPEED_FRESH_MS;
+    if (dlc != 8) return;
+    nagRxFrames++;
+    bool enNow = false;
+    bool ignoreApNow = false;
+    portENTER_CRITICAL(&nagCfgMux);
+    enNow = nagCfg.enabled;
+    ignoreApNow = nagCfg.ignoreApState;
+    portEXIT_CRITICAL(&nagCfgMux);
 
-  ModeHBaseStepResultPure humanDecision = {};
-  bool modeHStopCarrier = false;
-  if (modeNow == MODE_H) {
-    humanDecision = nagHumanRuntimeStep(nowMs, tRaw, true, speedValid, speedFresh, speedRaw,
-                                        visualWarningEpoch, visualWarningEnterMs, visualWarningActive);
-    if (!humanDecision.tx) {
-      const bool confirmedStopped = humanDecision.blockReason == MH_BLOCK_STOPPED;
-      if (nagModeHUseStopCarrierPure(modeHStopBehavior, confirmedStopped)) {
-        // d5 A/B experiment: keep Mode H's event engine paused at a confirmed
-        // stop, but preserve transport continuity. Torque and the complete HO
-        // field remain stock; only the rolling counter/checksum are advanced.
-        humanDecision.tx = true;
-        humanDecision.raw = tRaw;
-        humanDecision.setHo = false;
-        humanDecision.hoOverrideValid = false;
-        humanDecision.hoLevel = 0u;
-        modeHStopCarrier = true;
-      } else {
-        const NagSkipReasonPure reason = humanDecision.blockReason == MH_BLOCK_SPEED_STALE
-            ? NAG_SKIP_SPEED_STALE
-            : NAG_SKIP_STOPPED;
-        nagDiagRecordSkip(reason, nowMs);
+    bool apValid = false, apActiveForNag = false;
+    nagApGateSnapshot(apValid, apActiveForNag);
+    const bool apOk = ignoreApNow || (apValid && apActiveForNag);
+
+    // Gear check: abort if known non-D gear
+    uint8_t gearRaw = TESLA_GEAR_INVALID;
+    portENTER_CRITICAL(&stateMux);
+    const bool gearValid = r79FreshGearRawLocked(nowMs, gearRaw);
+    portEXIT_CRITICAL(&stateMux);
+    const bool gearBlocked = gearValid && gearRaw != TESLA_GEAR_D;
+
+    // Brake check: abort immediately if brake pedal is pressed
+    const bool brakeAppliedNow = nagBrakeApplied && nagBrakeMs != 0u &&
+        (uint32_t)(nowMs - nagBrakeMs) <= 1500u;
+
+    // Speed check: >= 0.5 kph (50 in x100)
+    uint16_t speedRaw = 0;
+    bool speedValid = false;
+    uint32_t speedLastMs = 0;
+    uint8_t hoState = 0;
+    portENTER_CRITICAL(&nagCtxMux);
+    speedRaw = nagCtx.vehicleSpeedRaw;
+    speedValid = nagCtx.vehicleSpeedValid;
+    speedLastMs = nagCtx.lastVehicleSpeedMs;
+    hoState = nagCtx.handsOnState;
+    portEXIT_CRITICAL(&nagCtxMux);
+    const bool speedFresh = speedLastMs != 0 && (uint32_t)(nowMs - speedLastMs) <= NAG_SPEED_FRESH_MS;
+    const bool speedOk = speedValid && speedFresh && nagPartySpeedKphX100Pure(speedRaw) >= 50;
+
+    // Driver torsion bar torque in Nm
+    const uint16_t tRaw = (uint16_t)(((rxf.data[2] & 0x0Fu) << 8) | rxf.data[3]);
+    const float driverTorqueNm = ((float)tRaw - 2050.0f) * 0.01f;
+    nagRealHo = (rxf.data[4] >> 6) & 0x03u;
+    nagRealTorqueCenti = (int16_t)tRaw - 2050;
+    portENTER_CRITICAL(&nagCtxMux);
+    nagCtx.lastTorqueMs = nowMs;
+    portEXIT_CRITICAL(&nagCtxMux);
+
+    if (!enNow || !apOk || gearBlocked || brakeAppliedNow || !speedOk) {
+      yajNag.pulsing = false;
+      nagDiagRecordSkip(!enNow ? NAG_SKIP_DISABLED : (!apOk ? NAG_SKIP_AP_INACTIVE : NAG_SKIP_STOPPED), nowMs);
+      return;
+    }
+
+    // Suspend torque injection during active automatic lane changes (ALC 9/10 + 1500ms settle)
+    if (!ignoreApNow) {
+      bool alcValidNow = false;
+      uint8_t alcStateNow = 0xFF;
+      uint32_t alcLastActiveNow = 0;
+      portENTER_CRITICAL(&stateMux);
+      alcValidNow = dasAutoLaneChangeStateValid;
+      alcStateNow = dasAutoLaneChangeState;
+      alcLastActiveNow = dasAlcLastActiveMs;
+      portEXIT_CRITICAL(&stateMux);
+      if (nagLaneChangeBlocksPure(alcValidNow, alcStateNow, alcLastActiveNow, nowMs)) {
+        yajNag.pulsing = false;
+        nagDiagRecordSkip(NAG_SKIP_LANE_CHANGE, nowMs);
         return;
       }
     }
-  } else if (nagPauseAtZeroBlocksPure(pauseAtZero, speedValid, speedFresh, speedRaw)) {
-    nagDiagRecordSkip(NAG_SKIP_STOPPED, nowMs);
-    return;
-  }
 
-  const uint8_t counterStep = 1u;
-
-  const uint32_t txEpoch = canTxEpochSnapshot();
-  if (txEpoch == 0) {
-    nagDiagRecordTxBlock(NATIVE_A_TX_MUTEX_BUSY, nowMs);
-    return;
-  }
-  {
-    uint8_t b2 = 0, b3 = 0; bool setHo = false;
-    bool hoOverrideValid = false;
-    uint8_t hoLevel = 0u;
-    bool shouldInject = false;
-    if (modeNow == MODE_H) {
-      b2 = (uint8_t)((humanDecision.raw >> 8) & 0x0Fu);
-      b3 = (uint8_t)(humanDecision.raw & 0xFFu);
-      setHo = humanDecision.setHo;
-      hoOverrideValid = humanDecision.hoOverrideValid;
-      hoLevel = humanDecision.hoLevel > 2u ? 2u : humanDecision.hoLevel;
-      shouldInject = humanDecision.tx;
-    } else {
-      shouldInject = nagDecideInjection(dlc, b2, b3, setHo);
+    // Yield immediately to real human steering (> 1.25 Nm)
+    if (fabsf(driverTorqueNm) > 1.25f) {
+      yajNag.pulsing = false;
+      yajNag.lastEndMs = nowMs;
+      return;
     }
-    if (shouldInject) {
-      struct CanFrame txf = rxf;
-      txf.can_id = rxf.can_id;
-      txf.can_dlc = rxf.can_dlc;
-      memcpy(txf.data, rxf.data, 8);
-      txf.data[2] = (txf.data[2] & 0xF0) | (b2 & 0x0F);
-      txf.data[3] = b3;
-      if (modeNow == MODE_H && hoOverrideValid) {
-        // Explicitly overwrite the complete 2-bit EPAS handsOnLevel field.
-        // Mode H may request HO=2; HO=3 is never generated.
-        txf.data[4] = (uint8_t)((txf.data[4] & 0x3Fu) | ((hoLevel & 0x03u) << 6));
-      } else if (setHo) {
-        txf.data[4] = (uint8_t)(txf.data[4] | 0x40u);
-      }
-      txf.data[6] = (txf.data[6] & 0xF0) |
-                    (((txf.data[6] & 0x0F) + counterStep) & 0x0F);
-      uint16_t s = txf.data[0] + txf.data[1] + txf.data[2] + txf.data[3]
-                 + txf.data[4] + txf.data[5] + txf.data[6];
-      txf.data[7] = (uint8_t)((s + 0x73) & 0xFF);
 
-      unsigned long t0 = micros();
-      esp_err_t err = ESP_OK;
-      NativeATxResultReason txReason = NATIVE_A_TX_INVALID_MSG;
-      const bool attempted = canTxNativeASend(&txf, txEpoch, err, &txReason);
-      if (!attempted) {
-        nagDiagRecordTxBlock(txReason, nowMs);
+    // Trigger logic (exact yaj806 v1.2.2)
+    if (!yajNag.pulsing) {
+      const uint32_t idleMs = nowMs - yajNag.lastEndMs;
+      const bool urgentNag = (hoState >= 2u) && (idleMs >= 600u);
+      const bool preventive = (idleMs >= yajNag.nextWaitMs);
+      if (urgentNag || preventive) {
+        yajNag.pulsing = true;
+        yajNag.pulseStartMs = nowMs;
+        const uint32_t r = (nowMs * 2654435761UL) ^ (yajNag.pulseCount * 2246822519UL);
+        if ((r % 100u) >= 65u) yajNag.positiveDir = !yajNag.positiveDir;
+        if (urgentNag) {
+          yajNag.rampInMs = (uint16_t)(180u + ((r >> 4) % 101u));
+          yajNag.holdMs = (uint16_t)(750u + ((r >> 8) % 451u));
+          yajNag.rampOutMs = (uint16_t)(280u + ((r >> 12) % 221u));
+          yajNag.peakNm = 1.75f + (float)((r >> 16) % 41u) * 0.01f;
+          yajNag.handsOnLevel = 2u;
+        } else {
+          yajNag.rampInMs = (uint16_t)(260u + ((r >> 4) % 201u));
+          yajNag.holdMs = (uint16_t)(650u + ((r >> 8) % 501u));
+          yajNag.rampOutMs = (uint16_t)(300u + ((r >> 12) % 261u));
+          yajNag.peakNm = 1.50f + (float)((r >> 16) % 56u) * 0.01f;
+          yajNag.handsOnLevel = 1u;
+        }
+        yajNag.nextWaitMs = 2400u + ((r >> 20) % 2801u);
+        yajNag.pulseCount++;
+      } else {
         return;
       }
-      const bool txOk = err == ESP_OK;
-      nagEchoLatUs = micros() - t0;
-
-      if (txOk) {
-        nativeATxOk++; nagEchoCount++;
-        nativeATxFailConsecutive = 0;
-        nagLastInjectedHo = exactEchoMode
-            ? (uint8_t)((txf.data[4] >> 6) & 0x03u)
-            : (setHo ? 1 : 0);
-        const uint16_t raw = ((b2 & 0x0F) << 8) | b3;
-        nagLastInjectedCenti = (int16_t)raw - 2050;
-        if (exactEchoMode) {
-          portENTER_CRITICAL(&nagExactEchoMux);
-          memcpy(nagExactEchoLastTxRaw, txf.data, 8);
-          nagExactEchoLastTxMs = nowMs;
-          nagExactEchoLastTxValid = true;
-          portEXIT_CRITICAL(&nagExactEchoMux);
-        }
-        portENTER_CRITICAL(&nagDiagMux);
-        nagTxOk++;
-        nagMaxTxGapMs = nagGapMaxUpdatePure(nagLastTxOkMs, nowMs, nagMaxTxGapMs);
-        nagLastTxOkMs = nowMs;
-        nagSessionTxOk++;
-        if (modeHStopCarrier) nagStopCarrierTxOk++;
-        nagLastTxBlockReason = NATIVE_A_TX_OK;
-        nagLastTxBlockMs = 0;
-        portEXIT_CRITICAL(&nagDiagMux);
-      } else {
-        nativeATxFail++;
-        if (nativeATxFailConsecutive < 255) nativeATxFailConsecutive++;
-        portENTER_CRITICAL(&nagDiagMux);
-        nagTxFail++;
-        portEXIT_CRITICAL(&nagDiagMux);
-        nagDiagRecordTxBlock(NATIVE_A_TX_SEND_ERROR, nowMs);
-#if P4CAN_SERIAL_DIAGNOSTICS
-        const unsigned long now = millis();
-        if (now - nagLastTxFailLog >= 2000) {
-          nagLastTxFailLog = now;
-          P4CAN_SERIAL_PRINTF("[NAG TX FAIL] NATIVE_A err=%d nag=%lu nativeA=%lu\n",
-                        (int)err, (unsigned long)nagTxFail, (unsigned long)nativeATxFail);
-        }
-#endif
-      }
-    } else {
-      nagDiagRecordSkip(NAG_SKIP_DECISION, nowMs);
     }
+
+    const uint32_t elapsed = nowMs - yajNag.pulseStartMs;
+    const uint32_t totalMs = (uint32_t)yajNag.rampInMs + yajNag.holdMs + yajNag.rampOutMs;
+    if (elapsed >= totalMs) {
+      yajNag.pulsing = false;
+      yajNag.lastEndMs = nowMs;
+      return;
+    }
+
+    float env = 1.0f;
+    uint8_t hoLvl = yajNag.handsOnLevel;
+    if (elapsed < yajNag.rampInMs) {
+      env = (float)elapsed / (float)yajNag.rampInMs;
+    } else if (elapsed > (uint32_t)yajNag.rampInMs + yajNag.holdMs) {
+      const uint32_t rem = totalMs - elapsed;
+      env = (float)rem / (float)yajNag.rampOutMs;
+    } else {
+      hoLvl = 2u;
+    }
+
+    const float magNm = yajNag.peakNm * env;
+    const float targetNm = yajNag.positiveDir ? magNm : -magNm;
+
+    const uint32_t txEpoch = canTxEpochSnapshot();
+    if (txEpoch == 0u) {
+      nagDiagRecordTxBlock(NATIVE_A_TX_MUTEX_BUSY, nowMs);
+      return;
+    }
+
+    struct CanFrame txf = rxf;
+    txf.can_id = rxf.can_id;
+    txf.can_dlc = 8;
+    memcpy(txf.data, rxf.data, 8);
+    txf.data[6] = (uint8_t)((txf.data[6] & 0xF0u) | ((txf.data[6] + 1u) & 0x0Fu));
+    int32_t rawTrq = (int32_t)roundf((targetNm + 20.5f) * 100.0f);
+    if (rawTrq < 100) rawTrq = 100;
+    if (rawTrq > 4000) rawTrq = 4000;
+    txf.data[2] = (uint8_t)((txf.data[2] & 0xF0u) | ((rawTrq >> 8) & 0x0Fu));
+    txf.data[3] = (uint8_t)(rawTrq & 0xFFu);
+    txf.data[4] = (uint8_t)((txf.data[4] & 0x3Fu) | ((hoLvl & 0x03u) << 6));
+    uint16_t s = (uint16_t)txf.data[0] + txf.data[1] + txf.data[2] + txf.data[3]
+               + txf.data[4] + txf.data[5] + txf.data[6];
+    txf.data[7] = (uint8_t)((s + 0x73u) & 0xFFu);
+
+    esp_err_t err = ESP_OK;
+    NativeATxResultReason txReason = NATIVE_A_TX_INVALID_MSG;
+    if (canTxNativeASend(&txf, txEpoch, err, &txReason) && err == ESP_OK) {
+      nativeATxOk++; nagEchoCount++;
+      nativeATxFailConsecutive = 0;
+      nagLastInjectedHo = hoLvl;
+      nagLastInjectedCenti = (int16_t)rawTrq - 2050;
+      yajNag.lastTxMs = nowMs;
+      memcpy(yajNag.lastTxRaw, txf.data, 8);
+      yajNag.lastTxValid = true;
+      portENTER_CRITICAL(&nagDiagMux);
+      nagTxOk++;
+      nagMaxTxGapMs = nagGapMaxUpdatePure(nagLastTxOkMs, nowMs, nagMaxTxGapMs);
+      nagLastTxOkMs = nowMs;
+      nagSessionTxOk++;
+      nagLastTxBlockReason = NATIVE_A_TX_OK;
+      nagLastTxBlockMs = 0;
+      portEXIT_CRITICAL(&nagDiagMux);
+    } else {
+      nativeATxFail++;
+      if (nativeATxFailConsecutive < 255) nativeATxFailConsecutive++;
+      portENTER_CRITICAL(&nagDiagMux);
+      nagTxFail++;
+      portEXIT_CRITICAL(&nagDiagMux);
+      nagDiagRecordTxBlock(txReason != NATIVE_A_TX_OK ? txReason : NATIVE_A_TX_SEND_ERROR, nowMs);
+    }
+    return;
   }
 }
