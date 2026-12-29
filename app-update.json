@@ -1,20 +1,20 @@
 {
   "version": "3.3.9",
   "build": 30390,
-  "notes": "3.3.8：0x331 三段阶梯压制与冷启动立即抢发、无限距离召唤改为默认关闭可开关、移除 Wi-Fi 低功率选项；内置界面 v30380、Shell 24，固件 v3.3.8-Link。",
+  "notes": "3.3.9：左右阅读灯 2/3/4 连击自定义快捷键、Web 后台与 App 界面统一单源并压缩内嵌；内置界面 v30390、Shell 24，固件 v3.3.9-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.3.8.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/964613466",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.8/P4CAN-Link.Android.v3.3.8.apk",
-    "sha256": "7a6b7bca7c3164e8d35b34f53ebec8899b50d36d81d3772752663463915c6f22",
-    "size": 601538
+    "name": "P4CAN-Link.Android.v3.3.9.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/965306504",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.9/P4CAN-Link.Android.v3.3.9.apk",
+    "sha256": "60a8afe494c9b95df7b549c11c743d822c2dc643186e18fc20e92798189c899c",
+    "size": 605030
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.3.8-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/964613647",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.3.8",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.8/P4CAN-Link.iOS.v3.3.8-unsigned.ipa",
-    "sha256": "827b9910cc08c376458d0da557f731a7644ee650b441142cde398dc3995b5645",
-    "size": 1766305
+    "name": "P4CAN-Link.iOS.v3.3.9-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/965306789",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.3.9",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.9/P4CAN-Link.iOS.v3.3.9-unsigned.ipa",
+    "sha256": "4ec9d10147fb6a94c3f45c2e944fe88cc429341dedd9fe41553c123dc84cc251",
+    "size": 1769827
   }
 }
