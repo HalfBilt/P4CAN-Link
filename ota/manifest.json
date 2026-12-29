@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.9",
-  "fwVersion": "v3.3.9-Link",
-  "notes": "3.3.9：左右阅读灯 2/3/4 连击自定义快捷键、Web 后台与 App 界面统一单源并压缩内嵌。",
+  "version": "v3.4.0",
+  "fwVersion": "v3.4.0-Link",
+  "notes": "3.4.0：阅读灯快捷键简化为每侧 1 组连按次数 + 1 个联动功能，达到次数 0 ms 立即触发。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.9.bin",
-      "size": 1675152,
-      "sha256": "c8e60407e578a6b6f0941bfea434bb734d267eba2654c892e69104afa1976ddb",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.9.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.0.bin",
+      "size": 1674880,
+      "sha256": "7d4bd615571d86ad4bce207182c2c67d144313a52eaf6845722f28f6bf436e0b",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.0.bin"
     }
   ]
 }

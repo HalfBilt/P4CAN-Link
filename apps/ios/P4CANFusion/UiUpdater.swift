@@ -6,7 +6,7 @@ import CryptoKit
 /// 也兼容外层 {"payload": Base64(json)} 包裹形式。
 final class UiUpdater {
     static let shellVersion = 24
-    static let builtinUiVersion = 30390
+    static let builtinUiVersion = 30400
 
     struct BundleInfo {
         let version: Int

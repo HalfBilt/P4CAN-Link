@@ -8381,21 +8381,23 @@ static void httpReadingMacroConfig() {
   if (server.hasArg("maxGapMs")) {
     next.maxGapMs = rlmacro::clampGapMs(server.arg("maxGapMs").toInt());
   }
-  const char *slotArgs[rlmacro::SIDE_COUNT][rlmacro::SLOT_COUNT] = {
-      {"l2", "l3", "l4"},
-      {"r2", "r3", "r4"}
-  };
-  for (uint8_t s = 0; s < rlmacro::SIDE_COUNT; ++s) {
-    for (uint8_t i = 0; i < rlmacro::SLOT_COUNT; ++i) {
-      if (server.hasArg(slotArgs[s][i])) {
-        const long v = server.arg(slotArgs[s][i]).toInt();
-        if (v < 0 || v > (long)rlmacro::ACT_MAX) {
-          server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-action\"}");
-          return;
-        }
-        next.map[s][i] = (uint8_t)v;
-      }
+  if (server.hasArg("lTaps")) next.taps[0] = rlmacro::clampTaps(server.arg("lTaps").toInt());
+  if (server.hasArg("rTaps")) next.taps[1] = rlmacro::clampTaps(server.arg("rTaps").toInt());
+  if (server.hasArg("lAct")) {
+    const long v = server.arg("lAct").toInt();
+    if (v < 0 || v > (long)rlmacro::ACT_MAX) {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-action\"}");
+      return;
     }
+    next.action[0] = (uint8_t)v;
+  }
+  if (server.hasArg("rAct")) {
+    const long v = server.arg("rAct").toInt();
+    if (v < 0 || v > (long)rlmacro::ACT_MAX) {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid-action\"}");
+      return;
+    }
+    next.action[1] = (uint8_t)v;
   }
   if (server.hasArg("reset")) {
     bool doReset = false;

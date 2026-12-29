@@ -1359,7 +1359,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
     <div class="card">
       <div class="row">
         <div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div>
-        <div class="row-main"><div class="row-title">启用阅读灯自定义快捷键</div><div class="row-sub" id="rlMacroSub">监听 0x03E2 物理按键上升沿 · 2/4 击按完灯灭，开门亮顶灯不误触</div></div>
+        <div class="row-main"><div class="row-title">启用阅读灯自定义快捷键</div><div class="row-sub" id="rlMacroSub">监听 0x03E2 物理按键上升沿 · 达到次数 0 ms 立即响应，开门亮顶灯不误触</div></div>
         <label class="switch"><input type="checkbox" id="rlMacroEnabled"><span></span></label>
       </div>
       <div class="row" style="display:block">
@@ -1375,21 +1375,33 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
     <div class="sec-head"><div class="sec-title">左侧阅读灯（主驾侧）</div><span class="sec-note">d[1] bit 6</span></div>
     <div class="card">
-      <div class="field"><label>连按 2 次（推荐 · 按完灯灭）</label><select class="input rl-macro-sel" id="rlMacroL2" data-slot="l2"></select></div>
-      <div class="field"><label>连按 3 次（按完需再按一下关灯）</label><select class="input rl-macro-sel" id="rlMacroL3" data-slot="l3"></select></div>
-      <div class="field"><label>连按 4 次（按完灯灭）</label><select class="input rl-macro-sel" id="rlMacroL4" data-slot="l4"></select></div>
+      <div class="row" style="display:block">
+        <div class="row-title" style="margin-bottom:8px">触发次数</div>
+        <div class="seg" id="rlMacroLTapsSeg">
+          <button data-taps="2" class="on">连按 2 次（灯灭）</button>
+          <button data-taps="3">连按 3 次</button>
+          <button data-taps="4">连按 4 次（灯灭）</button>
+        </div>
+      </div>
+      <div class="field"><label>联动功能</label><select class="input rl-macro-sel" id="rlMacroLAct" data-param="lAct"></select></div>
     </div>
 
     <div class="sec-head"><div class="sec-title">右侧阅读灯（副驾侧）</div><span class="sec-note">d[1] bit 7</span></div>
     <div class="card">
-      <div class="field"><label>连按 2 次（推荐 · 按完灯灭）</label><select class="input rl-macro-sel" id="rlMacroR2" data-slot="r2"></select></div>
-      <div class="field"><label>连按 3 次（按完需再按一下关灯）</label><select class="input rl-macro-sel" id="rlMacroR3" data-slot="r3"></select></div>
-      <div class="field"><label>连按 4 次（按完灯灭）</label><select class="input rl-macro-sel" id="rlMacroR4" data-slot="r4"></select></div>
+      <div class="row" style="display:block">
+        <div class="row-title" style="margin-bottom:8px">触发次数</div>
+        <div class="seg" id="rlMacroRTapsSeg">
+          <button data-taps="2" class="on">连按 2 次（灯灭）</button>
+          <button data-taps="3">连按 3 次</button>
+          <button data-taps="4">连按 4 次（灯灭）</button>
+        </div>
+      </div>
+      <div class="field"><label>联动功能</label><select class="input rl-macro-sel" id="rlMacroRAct" data-param="rAct"></select></div>
     </div>
 
     <div class="sec-head"><div class="sec-title">实时触发与调试</div><span class="sec-note" id="rlMacroStats">0 成功 · 0 拦截</span></div>
     <div class="card">
-      <div class="status-line" id="rlMacroLastLine" style="padding-top:12px">尚未触发 · 单侧仅绑 1 项时 0 ms 立即响应，多档共存时自动等待 600 ms 区分</div>
+      <div class="status-line" id="rlMacroLastLine" style="padding-top:12px">尚未触发 · 推荐左侧连按 2 次启停电池预热，右侧连按 2 次打开手套箱</div>
       <div class="btn-row" style="padding-top:4px">
         <button type="button" class="btn ghost" id="rlMacroRefreshBtn">刷新状态</button>
         <button type="button" class="btn ghost" id="rlMacroResetBtn">清空全部绑定</button>
@@ -1801,7 +1813,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.3.9（多车型通用版）
+   P4CAN Link App UI v3.4.0（多车型通用版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -2336,8 +2348,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 30360;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.3.9') + ' · UI v' + uiVer;
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.3.9') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.0') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.0') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
   if ($('aboutVer')) $('aboutVer').textContent = verSummary;
   if ($('homeFooterVer')) $('homeFooterVer').textContent = 'P4CAN Link · ' + verSummary;
   renderCarLiveBadge();
@@ -4238,8 +4250,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.3.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 24);
-    const uiCur = '界面 v' + (st.uiVersion || 30390) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.4.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 24);
+    const uiCur = '界面 v' + (st.uiVersion || 30400) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -5286,20 +5298,27 @@ function bindStatic() {
   if ($('bqGlovebox')) $('bqGlovebox').onclick = () => runBodyQuick('glovebox_open', '打开手套箱');
   if ($('bqFrunk')) $('bqFrunk').onclick = () => runBodyQuick('frunk_open', '打开前备箱');
   if ($('bqTrunk')) $('bqTrunk').onclick = () => runBodyQuick('trunk_toggle', '后备箱开/关');
-  // 阅读灯自定义快捷键（0x03E2 左右侧 2/3/4 击联动）
+  // 阅读灯自定义快捷键（0x03E2 左右侧各选 1 组次数 + 联动功能）
   const RL_MACRO_GROUPS = [
     { label: '基础', items: [[0, '未绑定']] },
-    { label: '温控与智驾（全挡位）', items: [
-      [1, '启停电池预热'], [2, '启停免接管'], [3, '启停连续 AP'], [4, '启停 NOA 自动打灯']
+    { label: '高频刚需', items: [
+      [1, '启停电池预热（全挡位）'],
+      [2, '打开手套箱 [仅P挡]'],
+      [3, '开/关后备箱 [仅P挡]'],
+      [4, '打开前备箱 [仅P挡]'],
+      [5, '折叠后视镜 [仅P挡]'],
+      [6, '展开后视镜 [仅P挡]']
     ] },
-    { label: '灯光与警示（全挡位）', items: [
-      [5, '启停远光爆闪（0x249）'], [6, '触发后雾灯 20 闪'], [7, '启停开门自动双闪']
+    { label: '行车智驾与警示（全挡位）', items: [
+      [7, '启停免接管'],
+      [8, '启停连续 AP'],
+      [9, '启停 NOA 自动打灯'],
+      [10, '触发后雾灯 20 闪'],
+      [11, '启停远光爆闪（0x249）']
     ] },
-    { label: '车身与座椅（仅 P 挡静止）', items: [
-      [8, '打开手套箱 [仅P挡]'], [9, '开/关后备箱 [仅P挡]'], [10, '打开前备箱 [仅P挡]'],
-      [11, '折叠后视镜 [仅P挡]'], [12, '展开后视镜 [仅P挡]'],
-      [13, '启停主驾腰托按摩 [仅P挡]'], [14, '启停副驾腰托按摩 [仅P挡]'],
-      [15, '副驾座椅归位·有人位 [仅P挡]'], [16, '副驾座椅归位·无人位 [仅P挡]']
+    { label: '座椅记忆（仅 P 挡静止）', items: [
+      [12, '副驾座椅归位·有人位 [仅P挡]'],
+      [13, '副驾座椅归位·无人位 [仅P挡]']
     ] }
   ];
   const RL_MACRO_NAMES = {};
@@ -5311,14 +5330,12 @@ function bindStatic() {
     'auto-blink-on': 'NOA 自动打灯已开启', 'auto-blink-off': 'NOA 自动打灯已关闭',
     'strobe-on': '远光爆闪已开启', 'strobe-off': '远光爆闪已关闭',
     'rear-fog-20': '后雾灯 20 闪已触发',
-    'door-hazard-on': '开门双闪已开启', 'door-hazard-off': '开门双闪已关闭',
-    'sent': '指令已发送', 'massage-on': '腰托按摩已开启', 'massage-off': '腰托按摩已关闭',
+    'sent': '指令已发送',
     'seat-occ': '副驾归位（有人位）', 'seat-unocc': '副驾归位（无人位）',
     'not-parked': '已拦截：需挂入 P 挡', 'vehicle-moving': '已拦截：车辆未静止',
     'no-0x273-template': '等待原车 0x273 帧', 'no-0x3b3-template': '等待原车 0x3B3 帧',
     'cooldown': '冷却中，请稍候', 'maintenance-active': '维护模式已暂停',
-    'preheat-unsupported': '当前车型不支持预热', 'choose-method': '请先在智驾页选择连续 AP 方式',
-    'massage-unsupported': '当前固件版本不支持按摩'
+    'preheat-unsupported': '当前车型不支持预热', 'choose-method': '请先在智驾页选择连续 AP 方式'
   };
   qsa('.rl-macro-sel').forEach(sel => {
     sel.innerHTML = '';
@@ -5338,12 +5355,13 @@ function bindStatic() {
     S.rlMacro = d;
     if ($('rlMacroEnabled')) $('rlMacroEnabled').checked = !!d.enabled;
     if ($('rlMacroSub')) $('rlMacroSub').textContent = d.enabled
-      ? ('已启用 · 连击窗口 ' + (d.maxGapMs || 900) + ' ms · 物理按键上升沿触发')
-      : '已关闭 · 开启后按下方左右阅读灯绑定规则执行';
+      ? ('已启用 · 连击窗口 ' + (d.maxGapMs || 900) + ' ms · 达到次数 0 ms 立即触发')
+      : '已关闭 · 开启后按下方左右阅读灯规则执行';
     qsa('#rlMacroGapSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.ms) === Number(d.maxGapMs || 900)));
-    [['rlMacroL2', 'l2'], ['rlMacroL3', 'l3'], ['rlMacroL4', 'l4'], ['rlMacroR2', 'r2'], ['rlMacroR3', 'r3'], ['rlMacroR4', 'r4']].forEach(([id, k]) => {
-      const el = $(id); if (el && d[k] != null) el.value = String(d[k]);
-    });
+    qsa('#rlMacroLTapsSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.taps) === Number(d.lTaps || 2)));
+    qsa('#rlMacroRTapsSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.taps) === Number(d.rTaps || 2)));
+    if ($('rlMacroLAct') && d.lAct != null) $('rlMacroLAct').value = String(d.lAct);
+    if ($('rlMacroRAct') && d.rAct != null) $('rlMacroRAct').value = String(d.rAct);
     if ($('rlMacroRxBadge')) {
       const rx = Number(d.rxFrames || 0);
       $('rlMacroRxBadge').textContent = rx > 0 ? ('0x03E2 · 已收 ' + rx + ' 帧') : 'BODY · 0x03E2';
@@ -5360,7 +5378,7 @@ function bindStatic() {
         line.textContent = (d.lastTrigOk ? '✓ ' : '⚠ ') + ago + ' · ' + sideStr + ' ' + d.lastTrigTaps + ' 击 → ' + actStr + (noteStr ? ('（' + noteStr + '）') : '');
         line.className = 'status-line ' + (d.lastTrigOk ? 'good' : 'warn');
       } else {
-        line.textContent = '尚未触发 · 单侧仅绑 1 项时 0 ms 立即响应，多档共存时自动等待 600 ms 区分';
+        line.textContent = '尚未触发 · 推荐左侧连按 2 次启停电池预热，右侧连按 2 次打开手套箱';
         line.className = 'status-line';
       }
     }
@@ -5382,11 +5400,13 @@ function bindStatic() {
   };
   if ($('rlMacroEnabled')) $('rlMacroEnabled').onchange = (e) => saveReadingMacro({ enabled: e.target.checked ? 1 : 0 }, e.target.checked ? '已启用阅读灯快捷键' : '已关闭阅读灯快捷键');
   qsa('#rlMacroGapSeg button').forEach(b => { b.onclick = () => saveReadingMacro({ maxGapMs: b.dataset.ms }, '连击间隔已设为 ' + b.dataset.ms + ' ms'); });
+  qsa('#rlMacroLTapsSeg button').forEach(b => { b.onclick = () => saveReadingMacro({ lTaps: b.dataset.taps }, '左侧阅读灯已设为连按 ' + b.dataset.taps + ' 次'); });
+  qsa('#rlMacroRTapsSeg button').forEach(b => { b.onclick = () => saveReadingMacro({ rTaps: b.dataset.taps }, '右侧阅读灯已设为连按 ' + b.dataset.taps + ' 次'); });
   qsa('.rl-macro-sel').forEach(sel => {
     sel.onchange = () => {
-      const slot = sel.dataset.slot;
+      const param = sel.dataset.param;
       const val = Number(sel.value) || 0;
-      saveReadingMacro({ [slot]: val }, val === 0 ? '已解除绑定' : ('已绑定：' + (RL_MACRO_NAMES[val] || val)));
+      saveReadingMacro({ [param]: val }, val === 0 ? '已解除绑定' : ('已绑定：' + (RL_MACRO_NAMES[val] || val)));
     };
   });
   if ($('rlMacroRefreshBtn')) $('rlMacroRefreshBtn').onclick = async () => { await window.loadReadingMacro(); toast('已刷新快捷键状态'); };
@@ -5730,7 +5750,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.3.9') + ' · UI v' + (S.native.uiVersion || 30390) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.4.0') + ' · UI v' + (S.native.uiVersion || 30400) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
@@ -5895,7 +5915,7 @@ async function init() {
     if (window.renderReadingMacro) {
       window.renderReadingMacro({
         ok: true, enabled: true, maxGapMs: 900,
-        l2: 1, l3: 8, l4: 0, r2: 9, r3: 0, r4: 0,
+        lTaps: 2, lAct: 1, rTaps: 2, rAct: 2,
         rxFrames: 25, lastRxAgeMs: 12000, trigOk: 4, trigBlocked: 0,
         lastTrigAgeMs: 12000, lastTrigSide: 0, lastTrigTaps: 2, lastTrigAct: 1,
         lastTrigOk: true, lastTrigNote: 'preheat-on'
