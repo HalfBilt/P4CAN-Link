@@ -1,20 +1,20 @@
 {
   "version": "3.3.8",
   "build": 30380,
-  "notes": "3.3.7 正式版：AP 自动雨刮抑制（手动雨刮键退让 20 s）、Wi-Fi 11 dBm 低功率降温、免接管命名与扭矩平滑脉冲、冷启动快照与存储写守卫、CAN 恢复状态重置；内置界面 v30370、Shell 24，固件 v3.3.7-Link。",
+  "notes": "3.3.8：0x331 三段阶梯压制与冷启动立即抢发、无限距离召唤改为默认关闭可开关、移除 Wi-Fi 低功率选项；内置界面 v30380、Shell 24，固件 v3.3.8-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.3.7.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/963660342",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.7/P4CAN-Link.Android.v3.3.7.apk",
-    "sha256": "14cba8abda398fd274ce8d09081639156ec596e39ece113e5e921507632562bb",
-    "size": 601494
+    "name": "P4CAN-Link.Android.v3.3.8.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/964613466",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.8/P4CAN-Link.Android.v3.3.8.apk",
+    "sha256": "7a6b7bca7c3164e8d35b34f53ebec8899b50d36d81d3772752663463915c6f22",
+    "size": 601538
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.3.7-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/963660476",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.3.7",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.7/P4CAN-Link.iOS.v3.3.7-unsigned.ipa",
-    "sha256": "35e5ddfa55cf095d7a455fdbf9558440c7cc2f5f9d92b2f3f4561d382021e5e4",
-    "size": 1766267
+    "name": "P4CAN-Link.iOS.v3.3.8-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/964613647",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.3.8",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.3.8/P4CAN-Link.iOS.v3.3.8-unsigned.ipa",
+    "sha256": "827b9910cc08c376458d0da557f731a7644ee650b441142cde398dc3995b5645",
+    "size": 1766305
   }
 }
