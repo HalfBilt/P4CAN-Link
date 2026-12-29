@@ -22,8 +22,8 @@
 
 static portMUX_TYPE sruMux = portMUX_INITIALIZER_UNLOCKED;
 static uint32_t sruCarEpoch = 0, sruStockEpoch = 0;
-// 与 CARyanChan/P4can-universal-noreboot 一致：写死常开，不受 NVS/UI 开关影响
-static const bool        sruEnabled = true;
+// 实验模式：默认关闭，通过 NVS 持久化开关控制（不再写死常开）
+static volatile bool     sruEnabled = false;
 static uint8_t           sruCarRaw[8] = {};
 static uint8_t           sruStockRaw[8] = {};
 static uint8_t           sruGoalRaw[8] = {};
@@ -44,12 +44,32 @@ static volatile uint32_t sruSkipped = 0;
 static volatile uint32_t sruTxFail = 0;
 
 static void sruLoad() {
-  // 写死常开，无需读 NVS（保留空接口兼容 P4CAN-Link.ino 启动调用）
+  Preferences p;
+  if (!p.begin("sru", true)) {
+    sruEnabled = false;
+    return;
+  }
+  const bool en = p.getBool("on", false);
+  p.end();
+  portENTER_CRITICAL(&sruMux);
+  sruEnabled = en && !activeProfileIsYl();
+  portEXIT_CRITICAL(&sruMux);
 }
 
 static bool sruSetEnabled(bool on) {
-  (void)on;
-  return !activeProfileIsYl();
+  if (activeProfileIsYl()) return false;
+  UltraStorageGuard guard;
+  if (!guard) return false;
+  Preferences p;
+  if (!p.begin("sru", false)) return false;
+  const bool ok = p.putBool("on", on) == sizeof(bool);
+  p.end();
+  if (ok) {
+    portENTER_CRITICAL(&sruMux);
+    sruEnabled = on;
+    portEXIT_CRITICAL(&sruMux);
+  }
+  return ok;
 }
 
 static inline void sruDecodeCoords(const uint8_t d[8], int32_t &latMicro, int32_t &lonMicro) {

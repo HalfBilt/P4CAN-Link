@@ -18,7 +18,7 @@
 static constexpr const char *ULTRA_FASTBOOT_NS  = "p4meta";
 static constexpr const char *ULTRA_FASTBOOT_KEY = "fastboot";
 static constexpr uint32_t ULTRA_FASTBOOT_MAGIC  = 0x50344642u; // "P4FB"
-static constexpr uint16_t ULTRA_FASTBOOT_VER    = 1u;
+static constexpr uint16_t ULTRA_FASTBOOT_VER    = 2u;
 
 struct __attribute__((packed)) UltraFastBootBlob {
   uint32_t magic;
@@ -38,6 +38,8 @@ struct __attribute__((packed)) UltraFastBootBlob {
   uint8_t  tlssNrDriveLock;
   uint8_t  tlssNrBurstMode;
   uint8_t  tlssNrParkBurst;
+  uint8_t  tlssNrLongTail;
+  uint8_t  tlssNrSilentWake;
   uint8_t  tlssNrFrameValid;
   uint8_t  tlssNrFrameLen;
   uint8_t  tlssNrFrame[8];
@@ -115,6 +117,10 @@ static bool ultraFastBootMatches(const UltraFastBootBlob &b) {
 }
 
 static void ultraFastBootApplyHint(const UltraFastBootBlob &b) {
+  const esp_reset_reason_t rr = esp_reset_reason();
+  tlssNrResetReason = (uint8_t)rr;
+  tlssNrPowerOnBoot = (rr == ESP_RST_POWERON || rr == ESP_RST_BROWNOUT);
+
   portENTER_CRITICAL(&serviceSettingsMux);
   chinaRestoreEnabled = (b.chinaRestore != 0u);
   chinaRestoreMode = chinaRestoreSanitizeMode(b.chinaRestoreMode);
@@ -124,9 +130,11 @@ static void ultraFastBootApplyHint(const UltraFastBootBlob &b) {
   tlssNrEnabled = (b.tlssNrOn != 0u);
   tlssNrRestore = (b.tlssNrRestore != 0u);
   tlssNrDriveLock = (b.tlssNrDriveLock != 0u);
-  tlssNrBurstMode = (b.tlssNrBurstMode <= TLSS_NR_BURST_BOOT_3S) ? b.tlssNrBurstMode : TLSS_NR_BURST_OFF;
+  tlssNrBurstMode = (b.tlssNrBurstMode <= TLSS_NR_BURST_BOOT_3S) ? b.tlssNrBurstMode : TLSS_NR_BURST_BOOT_3S;
   tlssNrColdBurst = (tlssNrBurstMode != TLSS_NR_BURST_OFF);
   tlssNrParkBurst = (b.tlssNrParkBurst != 0u);
+  tlssNrLongTail = (b.tlssNrLongTail != 0u);
+  tlssNrSilentWake = (b.tlssNrSilentWake != 0u);
   if (b.tlssNrFrameValid && b.tlssNrFrameLen > 0u && b.tlssNrFrameLen <= 8u) {
     memcpy(tlssNrFrame, b.tlssNrFrame, b.tlssNrFrameLen);
     tlssNrFrameLen = b.tlssNrFrameLen;
@@ -134,6 +142,8 @@ static void ultraFastBootApplyHint(const UltraFastBootBlob &b) {
     tlssNrPersisted = true;
   }
   portEXIT_CRITICAL(&tlssNrStateMux);
+  tlssNrAsleep = tlssNrPowerOnBoot ||
+                 (tlssNrBurstMode == TLSS_NR_BURST_FIRST_ONCE || tlssNrBurstMode == TLSS_NR_BURST_FIRST_3S);
   uFastBootHit = true;
 }
 
@@ -173,6 +183,8 @@ static bool ultraFastBootSave() {
   b.tlssNrDriveLock  = tlssNrDriveLock ? 1u : 0u;
   b.tlssNrBurstMode  = tlssNrBurstMode;
   b.tlssNrParkBurst  = tlssNrParkBurst ? 1u : 0u;
+  b.tlssNrLongTail   = tlssNrLongTail ? 1u : 0u;
+  b.tlssNrSilentWake = tlssNrSilentWake ? 1u : 0u;
   b.tlssNrFrameValid = tlssNrFrameValid ? 1u : 0u;
   b.tlssNrFrameLen   = (tlssNrFrameValid && tlssNrFrameLen <= 8u) ? tlssNrFrameLen : 0u;
   for (uint8_t i = 0; i < b.tlssNrFrameLen; ++i) b.tlssNrFrame[i] = tlssNrFrame[i];

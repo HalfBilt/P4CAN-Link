@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.3.7-Link"
+#define FW_VERSION "v3.3.8-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -313,6 +313,10 @@ void setup() {
     const bool ready = p4CanInstall(bus, canUsbPassive(),
         bus == p4CanBusB() ? TWAI_TX_QUEUE_LEN : 32);
     allCanReady = ready && allCanReady;
+    if (ready && bus == P4_CHASSIS) {
+      // CHASSIS 驱动刚就绪立即零延迟抢发 2 帧缓存 0x331，抢在车机 MCU 锁存之前
+      tlssNrColdBootPrimeNow();
+    }
     Serial.printf("[P4-CAN] CAN%u %s TWAI%u TX%d RX%d %s: %s\n", bus + 1,
         p4CanRoleName(bus), bus, p4CanTxPins[bus], p4CanRxPins[bus],
         p4CanPassive[bus] ? "LISTEN_ONLY" : "NORMAL", esp_err_to_name(p4CanInitError[bus]));

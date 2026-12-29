@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## App v3.3.8（0x331 三段阶梯压制 + 冷启动立即抢发 + 召唤改为可开关） / 固件 v3.3.8-Link
+
+- 0x331 防重启改为三段阶梯压制：0–2.5 s 50 Hz、2.5–12 s 20 Hz、可选 12–60 s 10 Hz 长尾（`longTail`）；新增 `silWake`（0x331 静默 ≥15 s 再现即重开压制窗）；默认开机立即抢发，CHASSIS 驱动就绪后立即双帧抢发；原厂 0x331 背靠背双帧 + `+60ms ×2` 补强；总线安静判定放宽到 3 s。
+- 无限距离召唤改为默认关闭，NVS（`sru`）持久化开关；App 控制页新增折叠区与显式开关。
+- 移除 Wi-Fi 11 dBm 低功率选项，热点恢复 15 dBm（中继 17.5 dBm）。
+- App `3.3.8 / 30380 / Shell 24`（`minShell=21`），固件 `v3.3.8-Link`；四份 HTML 与热更新包同步，README / README.en / apps README 更新。
+
 ## App v3.3.7（正式版 · AP 自动雨刮抑制 + Wi-Fi 低功率降温 + 启动/恢复/存储加固） / 固件 v3.3.7-Link
 
 - **AP 自动雨刮抑制（`ap_wiper_suppress.h` / `lighting/lighting_runtime.h` / `web_api.h`）**：复用 `lighting_runtime.h` 统一 `0x3E9` 合成通路，在 AP 激活或全程模式下将 `DAS_wiperSpeed`（byte0 bits 7..4）清零抑制自动干刮；监听 `0x249` 手动雨刮键（1/2）立即退让 20 s；新增 `GET/POST /api/wiper`，App 舒适区新增开关与「仅 AP 时抑制 / 全程抑制」分段。

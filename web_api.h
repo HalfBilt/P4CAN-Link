@@ -156,7 +156,6 @@ static void httpWifiSleepUpdate() {
   uint8_t minutes = uWifiSleepMin;
   uint8_t bootDelaySec = uWifiBootDelaySec;
   bool driveAutoOff = uWifiDriveAutoOff;
-  bool lowPower = uWifiLowPower;
   if (server.hasArg("enabled")) {
     const String v = server.arg("enabled");
     on = (v == "1" || v == "true" || v == "on");
@@ -175,11 +174,7 @@ static void httpWifiSleepUpdate() {
     const String v = server.arg("driveAutoOff");
     driveAutoOff = (v == "1" || v == "true" || v == "on");
   }
-  if (server.hasArg("lowPower")) {
-    const String v = server.arg("lowPower");
-    lowPower = (v == "1" || v == "true" || v == "on");
-  }
-  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec, driveAutoOff, lowPower);
+  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec, driveAutoOff);
   server.sendHeader("Cache-Control", "no-store");
   server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
 }
@@ -7937,7 +7932,7 @@ static String p4BleUiJson() {
     "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
     "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"tqv\":%d,\"ho\":%u,"
     "\"alcv\":%d,\"alcs\":%u,\"rdv\":%d,\"rdh\":%d,\"rdn\":%d,\"rdr\":%d,"
-    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,\"wsDrv\":%d,\"wsDrvS\":%d,\"wsLp\":%d,\"awEn\":%d,\"awAll\":%d,"
+    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,\"wsDrv\":%d,\"wsDrvS\":%d,\"awEn\":%d,\"awAll\":%d,"
     "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu,"
     "\"sx\":%d,\"sxa\":%d,\"sxp\":%u,\"sxc\":%u,\"alc\":%d,"
     "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"brm\":%d,\"bmis\":%d,\"boff\":%d,\"bwarn\":%d,\"bst\":\"%u,%u,%u\",\"bdet\":\"%d,%d,%d\",\"brec\":\"%u,%u,%u\",\"btec\":\"%u,%u,%u\",\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
@@ -7958,7 +7953,7 @@ static String p4BleUiJson() {
     WiFi.softAPIP().toString().c_str(), staIpStr.c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
     (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, tqValid ? 1 : 0, (unsigned)nagHomeCtx.handsOnState,
     alcValid ? 1 : 0, (unsigned)alcState, rdValid ? 1 : 0, rdHighway ? 1 : 0, rdNav ? 1 : 0, rdRamp ? 1 : 0,
-    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0, uWifiDriveAutoOff ? 1 : 0, uWifiDriveSuspended ? 1 : 0, uWifiLowPower ? 1 : 0, apWiperOffEnabled ? 1 : 0, apWiperAlways ? 1 : 0,
+    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0, uWifiDriveAutoOff ? 1 : 0, uWifiDriveSuspended ? 1 : 0, apWiperOffEnabled ? 1 : 0, apWiperAlways ? 1 : 0,
     r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age,
     s3xyBt ? 1 : 0, s3xyAuto ? 1 : 0, (unsigned)s3xyPaired, (unsigned)s3xyConn, (int)alcOn,
     busOnline[0], busOnline[1], busOnline[2], busReadyMask, busMismatchMask, busOffMask, busWarnMask,

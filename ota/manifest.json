@@ -1,13 +1,13 @@
 {
-  "version": "v3.3.7",
-  "fwVersion": "v3.3.7-Link",
-  "notes": "3.3.7 正式版：AP 自动雨刮抑制、Wi-Fi 11 dBm 低功率降温、免接管命名与扭矩平滑脉冲、冷启动快照与存储写守卫、CAN 恢复状态重置。",
+  "version": "v3.3.8",
+  "fwVersion": "v3.3.8-Link",
+  "notes": "3.3.8：0x331 三段阶梯压制与冷启动立即抢发、召唤改为默认关闭可开关、移除 Wi-Fi 低功率选项。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.7.bin",
-      "size": 1751136,
-      "sha256": "78622e221b1f5b4b6bf14b4a05805f6de8561b5bfacca940fce24af9a75b02bb",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.7.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.3.8.bin",
+      "size": 1752368,
+      "sha256": "02a8765bff94a453c6fc026556ef927bd4ec824c3db70ec4bd30369846dd90b7",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.3.8.bin"
     }
   ]
 }

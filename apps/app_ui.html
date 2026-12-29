@@ -1082,7 +1082,6 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsBlink">--</div><div class="k">NOA 自动打灯</div></div>
       <div class="stat-cell tap" data-jump-tab="auto"><div class="v" id="hsTlssc">--</div><div class="k">0x331 防重启</div></div>
       <div class="stat-cell tap" data-open-detail="lane"><div class="v" id="hsAlc">--</div><div class="k">全路况变道</div></div>
-      <div class="stat-cell tap" data-open-detail="sru"><div class="v" id="hsSru">--</div><div class="k">无限距离召唤</div></div>
       <div class="stat-cell tap" data-open-detail="r79"><div class="v" id="hsR79">--</div><div class="k">R79 解锁</div></div>
     </div>
     <div class="kv" style="padding:8px 0 10px"><b>R79 最近发送</b><span id="hsR79Tx">--</span></div>
@@ -1339,6 +1338,17 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
           <div class="status-line" id="comfortStatusLine">读取中…</div>
         </div>
       </details>
+      <details class="dev-fold" id="ctrlExpSruFold">
+        <summary class="row">
+          <div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></div>
+          <div class="row-main"><div class="row-title">无限距离召唤（实验）</div><div class="row-sub" id="ctlSruSub">默认关闭 · 0x3DB 距离伪装（受车型固件与 App 版本限制）</div></div>
+          <span class="row-val dev-fold-arrow">展开 ⌄</span>
+        </summary>
+        <div class="dev-fold-body">
+          <div class="row"><div class="row-main"><div class="row-title">启用无限距离召唤（SRU）</div><div class="row-sub">仅在开启后才会向总线发送 0x3DB，关闭时完全不发包</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
+          <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
+        </div>
+      </details>
     </div>
   </div>
 </main>
@@ -1497,10 +1507,10 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 <!-- ══════════ 智驾 ══════════ -->
 <main class="page" id="page-auto" data-tab="auto">
   <div class="page-title">智驾</div>
-  <div class="page-sub">日常辅助、红绿灯与召唤、0x331 防重启、域控进阶 · 按功能独立分区</div>
+  <div class="page-sub">日常辅助、红绿灯识别、0x331 防重启、域控进阶 · 按功能独立分区</div>
   <div class="seg" id="autoPills" style="margin-bottom:12px">
     <button data-auto-tab="core" class="on">日常智驾</button>
-    <button data-auto-tab="summon">红绿灯与召唤</button>
+    <button data-auto-tab="summon">红绿灯识别</button>
     <button data-auto-tab="noreboot">防重启</button>
     <button data-auto-tab="adv">进阶域控</button>
   </div>
@@ -1548,11 +1558,6 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
       <div class="row"><div class="row-main"><div class="row-title">高速门控</div><div class="row-sub">高速/特定道路下限制 0x3FD 红绿灯控制注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscHwGate"><span></span></label></div>
       <div class="row"><div class="row-main"><div class="row-title">NOA 激活时屏蔽</div><div class="row-sub">NOA 导航辅助驾驶激活时自动暂停 0x3FD 注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscNoaBlock"><span></span></label></div>
     </div>
-    <div class="sec-head"><div class="sec-title">远程召唤增强</div><span class="sec-note">SRU</span></div>
-    <div class="card">
-      <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></div><div class="row-main"><div class="row-title">无限距离召唤</div><div class="row-sub" id="ctlSruSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSru"><span></span></label></div>
-      <div class="row clickable" data-open-detail="sru"><div class="row-main"><div class="row-title">无限距离召唤状态与统计</div><div class="row-sub">0x309/0x3DB 距离、心跳与发送计数</div></div><span class="row-val">详情 ›</span></div>
-    </div>
   </div>
 
   <!-- 防重启与 0x331 配置护航（独立分区，与 0x3FD 红绿灯分离） -->
@@ -1570,18 +1575,20 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
     <div class="card">
       <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">0x331 防重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
       <div class="row" style="display:block;padding:10px 16px 14px">
-        <div class="row-title" style="font-size:13px;font-weight:650;color:var(--muted);margin-bottom:8px">冷启动 / 唤醒抢发策略（四选一互斥，收到原车 0x331 自动让位跟发）</div>
+        <div class="row-title" style="font-size:13px;font-weight:650;color:var(--muted);margin-bottom:8px">冷启动 / 唤醒压制策略（0-2.5s 50Hz → 12s 20Hz → 可选 60s 10Hz 长尾）</div>
         <div class="seg" id="autoTlsscBurstMode" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button data-burstmode="0" class="on" style="padding:8px 6px;line-height:1.25">关闭（仅原车0x331跟发）</button>
-          <button data-burstmode="1" style="padding:8px 6px;line-height:1.25">收到首帧抢发1次</button>
-          <button data-burstmode="2" style="padding:8px 6px;line-height:1.25">收到首帧抢发持续3秒</button>
-          <button data-burstmode="3" style="padding:8px 6px;line-height:1.25">开机立即抢发持续3秒</button>
+          <button data-burstmode="0" style="padding:8px 6px;line-height:1.25">关闭（仅原车0x331双帧跟发）</button>
+          <button data-burstmode="1" style="padding:8px 6px;line-height:1.25">收到首帧双发1次</button>
+          <button data-burstmode="2" style="padding:8px 6px;line-height:1.25">收到首帧高频压制</button>
+          <button data-burstmode="3" class="on" style="padding:8px 6px;line-height:1.25">开机立即高频压制（推荐）</button>
         </div>
       </div>
+      <div class="row"><div class="row-main"><div class="row-title">60 秒三段阶梯长尾兜底（推荐）</div><div class="row-sub">12~60s 降频至 10Hz 持续护航慢启动车机，挂 D/R/N 挡立即停止；关闭则仅跑 12 秒</div></div><label class="switch"><input type="checkbox" id="autoTlsscLongTail"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">0x331 独立静默唤醒触发（常电推荐）</div><div class="row-sub">0x331 自身静默 ≥15 秒后再现即重开压制窗，防哨兵/休眠总线杂帧漏触发</div></div><label class="switch"><input type="checkbox" id="autoTlsscSilentWake"><span></span></label></div>
       <div class="row"><div class="row-main"><div class="row-title">行车挡禁止改写 0x331（推荐）</div><div class="row-sub">挂 D/R/N 挡自动锁止不改写，防止行车途中车机重启</div></div><label class="switch"><input type="checkbox" id="autoTlsscDriveLock"><span></span></label></div>
       <div class="row"><div class="row-main"><div class="row-title">P 挡 100ms 周期保活（可选）</div><div class="row-sub">仅 P 挡驻车且总线清醒时按 10Hz 持续保活 0x331（默认关闭）</div></div><label class="switch"><input type="checkbox" id="autoTlsscParkBurst"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
-      <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">0x331 防重启实时统计</div><div class="row-sub">抢发统计 · 实时回显 · +200ms×3 补强 · 25ms 回声过滤</div></div><span class="row-val">详情 ›</span></div>
+      <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">0x331 防重启实时统计</div><div class="row-sub">三段阶梯压制 · 实时双帧回显 · +60ms×2 补强 · 25ms 回声过滤</div></div><span class="row-val">详情 ›</span></div>
     </div>
   </div>
 
@@ -1643,7 +1650,6 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
       <div class="seg" id="devWifiDelaySeg"><button data-sec="0">立即</button><button data-sec="10">10 秒</button><button data-sec="15" class="on">15 秒</button><button data-sec="30">30 秒</button></div>
     </div>
     <div class="row"><div class="icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></div><div class="row-main"><div class="row-title">行车自动关闭 Wi-Fi（挂挡降温）</div><div class="row-sub" id="rowWifiDriveOffSub">挂 D/R 挡 3 秒后自动关闭热点降温（保留蓝牙），回 P 挡 2 秒自动恢复</div></div><label class="switch"><input type="checkbox" id="devWifiDriveOffSwitch"><span></span></label></div>
-    <div class="row"><div class="icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/></svg></div><div class="row-main"><div class="row-title">Wi-Fi 低发射功率（11 dBm 降温）</div><div class="row-sub" id="rowWifiLowPwrSub">将车内热点发射功率降至 11 dBm，显著降低 C6/C5 芯片发热</div></div><label class="switch"><input type="checkbox" id="devWifiLowPwrSwitch"><span></span></label></div>
   </div>
 
   <div class="sec-head"><div class="sec-title">工具与板卡健康</div><div class="sec-note" id="devBoardNote">抓包 · 温控 · 黑匣子</div></div>
@@ -1750,7 +1756,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.3.7（多车型通用版）
+   P4CAN Link App UI v3.3.8（多车型通用版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -2285,8 +2291,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 30360;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.3.7') + ' · UI v' + uiVer;
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.3.7') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.3.8') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.3.8') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
   if ($('aboutVer')) $('aboutVer').textContent = verSummary;
   if ($('homeFooterVer')) $('homeFooterVer').textContent = 'P4CAN Link · ' + verSummary;
   renderCarLiveBadge();
@@ -2624,7 +2630,7 @@ function renderHomeStatus() {
   if (!conn) {
     setV('hsAp', '--', 'off'); setV('hsHandsOn', '--', 'off'); setV('hsNag', '--', 'off');
     setV('hsBlink', '--', 'off'); setV('hsTlssc', '--', 'off'); setV('hsAlc', '--', 'off');
-    setV('hsSru', '--', 'off'); setV('hsR79', '--', 'off');
+    setV('hsR79', '--', 'off');
     if ($('apLiveBadge')) { $('apLiveBadge').textContent = '未连接'; $('apLiveBadge').className = 'ap-live-pill'; }
     if ($('apLiveHint')) $('apLiveHint').textContent = '连接板子后实时显示行车状态';
     setV('apLiveRoad', '--', 'off'); setV('apLiveAlc', '--', 'off'); setV('apLiveTq', '--', 'off');
@@ -2707,8 +2713,6 @@ function renderHomeStatus() {
   setV('hsBlink', (S.blinkA && S.blinkA.enabled) ? '开启' : '关闭', (S.blinkA && S.blinkA.enabled) ? 'ok' : 'off');
   setV('hsTlssc', (S.tlssc && S.tlssc.enabled) ? '开启' : '关闭', (S.tlssc && S.tlssc.enabled) ? 'ok' : 'off');
   setV('hsAlc', a.alc ? '开启' : '关闭', a.alc ? 'ok' : 'off');
-  const sruOn = (S.sru && S.sru.enabled != null) ? !!S.sru.enabled : !!a.sru;
-  setV('hsSru', sruOn ? '开启' : '关闭', sruOn ? 'ok' : 'off');
   const r79Map = { ACTIVE: '生效中', STANDBY: '待命', OFF: '关闭', READY: '就绪' };
   const r79Raw = String(a.r79s || '').toUpperCase();
   const r79ok = r79Raw === 'ACTIVE';
@@ -2819,12 +2823,10 @@ function renderWifiRow() {
   const wdSec = (w.bootDelaySec != null) ? Number(w.bootDelaySec) : 15;
   const drvOff = !!w.driveAutoOff;
   const drvSusp = !!w.driveSuspended;
-  const lowPwr = !!w.lowPower;
   if ($('devWifiSleepSwitch')) setSwitch($('devWifiSleepSwitch'), wsEn, false);
   if ($('devWifiSleepSeg')) setSeg('devWifiSleepSeg', wsMin, 'min');
   if ($('devWifiDelaySeg')) setSeg('devWifiDelaySeg', wdSec, 'sec');
   if ($('devWifiDriveOffSwitch')) setSwitch($('devWifiDriveOffSwitch'), drvOff, false);
-  if ($('devWifiLowPwrSwitch')) setSwitch($('devWifiLowPwrSwitch'), lowPwr, false);
   if ($('devWifiWakeBtn')) $('devWifiWakeBtn').style.display = w.asleep ? '' : 'none';
   if ($('rowWifiSleepSub')) {
     $('rowWifiSleepSub').textContent = w.asleep
@@ -2835,11 +2837,6 @@ function renderWifiRow() {
     $('rowWifiDriveOffSub').textContent = drvSusp
       ? '当前行车降温休眠中（蓝牙保持在线，挂回 P 挡 2 秒自动恢复热点）'
       : (drvOff ? '已开启 · 挂 D/R 挡 3 秒自动关闭热点（改配置享 10 秒宽限），回 P 挡 2 秒恢复' : '挂 D/R 挡 3 秒后自动关闭热点降温（保留蓝牙），回 P 挡 2 秒自动恢复');
-  }
-  if ($('rowWifiLowPwrSub')) {
-    $('rowWifiLowPwrSub').textContent = lowPwr
-      ? '已开启 · 当前锁定 11 dBm 低功耗发射，降低车内发热'
-      : '已关闭 · 当前标准功率（车内近距离可开启 11 dBm 降温）';
   }
 }
 function renderApWiper() {
@@ -2864,12 +2861,15 @@ function renderTlssc() {
   setSwitch($('autoTlssc'), t.enabled, false);
   if ($('autoTlsscRestore')) setSwitch($('autoTlsscRestore'), !!t.restore, t.profileOk === false);
   if ($('autoTlsscRestoreSub')) $('autoTlsscRestoreSub').textContent = t.profileOk === false ? '当前车型不支持 0x331 配置解锁' : (t.restore ? ('已开启 · 当前补丁 ' + (t.crModeName || '0x1B FSD')) : '未开启 · 开启后下方防重启与补丁策略才会对 0x331 生效');
+  if ($('autoTlsscLongTail')) setSwitch($('autoTlsscLongTail'), t.longTail !== false, false);
+  if ($('autoTlsscSilentWake')) setSwitch($('autoTlsscSilentWake'), t.silentWake !== false, false);
   if ($('autoTlsscDriveLock')) setSwitch($('autoTlsscDriveLock'), t.driveLock !== false, false);
   if ($('autoTlsscParkBurst')) setSwitch($('autoTlsscParkBurst'), !!t.parkBurst, false);
   if ($('autoTlsscCrMode')) setSeg('autoTlsscCrMode', t.crMode != null ? t.crMode : 0, 'crmode');
   const bm = t.burstMode != null ? Number(t.burstMode) : 0;
   if ($('autoTlsscBurstMode')) setSeg('autoTlsscBurstMode', bm, 'burstmode');
-  const bmLabels = ['仅原车0x331跟发', '首帧抢发1次', '首帧抢发3秒', '开机立即抢发3秒'];
+  const winTag = (t.longTail !== false) ? '60秒三段' : '12秒高频';
+  const bmLabels = ['仅原车0x331双帧跟发', '首帧双发1次', '首帧' + winTag, '开机立即' + winTag];
   const bmTip = bmLabels[bm] || bmLabels[0];
   const restoreTip = (t.prereq === false) ? ' · 未开 0x331 恢复' : '';
   const modeTip = t.crModeName ? (' · ' + t.crModeName) : '';
@@ -4159,8 +4159,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.3.7') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 24);
-    const uiCur = '界面 v' + (st.uiVersion || 30370) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.3.8') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 24);
+    const uiCur = '界面 v' + (st.uiVersion || 30380) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -5358,6 +5358,8 @@ function bindStatic() {
       finally { e.target.disabled = false; }
     };
   };
+  bindTlsscOpt('autoTlsscLongTail', 'longTail', '已开启 60 秒三段阶梯长尾兜底', '已关闭长尾兜底（仅跑 12 秒高频）');
+  bindTlsscOpt('autoTlsscSilentWake', 'silentWake', '已开启 0x331 独立静默唤醒触发', '已关闭 0x331 独立静默唤醒触发');
   bindTlsscOpt('autoTlsscDriveLock', 'driveLock', '已开启行车挡禁止改写 0x331', '已关闭行车挡禁止改写 0x331');
   bindTlsscOpt('autoTlsscParkBurst', 'parkBurst', '已开启 P 挡 100ms 保活', '已关闭 P 挡 100ms 保活');
   qsa('#autoTlsscBurstMode button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/tlssc-nr/set?burstMode=' + b.dataset.burstmode, d => { if (d && d.state) S.tlssc = d.state; renderTlssc(); }, '冷启动抢发策略已切换'); });
@@ -5392,7 +5394,6 @@ function bindStatic() {
       sleepMin: Number(r.minutes) || min,
       bootDelaySec: (r.bootDelaySec != null) ? Number(r.bootDelaySec) : ((S.wifi && S.wifi.bootDelaySec) != null ? S.wifi.bootDelaySec : 15),
       driveAutoOff: (r.driveAutoOff != null) ? !!r.driveAutoOff : !!(S.wifi && S.wifi.driveAutoOff),
-      lowPower: (r.lowPower != null) ? !!r.lowPower : !!(S.wifi && S.wifi.lowPower),
       driveSuspended: !!r.driveSuspended,
       asleep: !!r.asleep
     });
@@ -5418,15 +5419,6 @@ function bindStatic() {
     const min = Number((S.wifi && S.wifi.sleepMin) || 5);
     e.target.disabled = true;
     try { await postWifiSleep(en, min, '&driveAutoOff=' + (want ? 1 : 0)); toast(want ? '已开启：挂 D/R 挡自动关闭 Wi-Fi 降温' : '已关闭行车自动关 Wi-Fi'); }
-    catch (err) { e.target.checked = !want; toast('设置失败：' + errText(err), true); handleApiError(err); }
-    finally { e.target.disabled = false; }
-  };
-  if ($('devWifiLowPwrSwitch')) $('devWifiLowPwrSwitch').onchange = async (e) => {
-    const want = e.target.checked;
-    const en = $('devWifiSleepSwitch') ? $('devWifiSleepSwitch').checked : !!(S.wifi && S.wifi.sleepEnabled);
-    const min = Number((S.wifi && S.wifi.sleepMin) || 5);
-    e.target.disabled = true;
-    try { await postWifiSleep(en, min, '&lowPower=' + (want ? 1 : 0)); toast(want ? '已开启 Wi-Fi 11 dBm 低发射功率降温' : '已恢复 Wi-Fi 标准发射功率'); }
     catch (err) { e.target.checked = !want; toast('设置失败：' + errText(err), true); handleApiError(err); }
     finally { e.target.disabled = false; }
   };
@@ -5492,7 +5484,7 @@ function compactToState(d) {
       subnetConflict: !!d.upCf, gatewayRttMs: Number(d.upRtt) || 0,
       ssid: d.upSsid || '', channel: d.ch || 0
     },
-    wifi: { ssid: d.apSsid || '', ip: d.apIp || '', apIpTarget: d.apIp || '', actualChannel: d.ch || 0, effectiveChannel: d.ch || 0, bandModeActive: d.bm || '', fwVersion: d.fw, sleepEnabled: !!d.wsEn, sleepMin: Number(d.wsMin) || 5, asleep: !!d.wsSlp, driveAutoOff: !!d.wsDrv, driveSuspended: !!d.wsDrvS, lowPower: !!d.wsLp },
+    wifi: { ssid: d.apSsid || '', ip: d.apIp || '', apIpTarget: d.apIp || '', actualChannel: d.ch || 0, effectiveChannel: d.ch || 0, bandModeActive: d.bm || '', fwVersion: d.fw, sleepEnabled: !!d.wsEn, sleepMin: Number(d.wsMin) || 5, asleep: !!d.wsSlp, driveAutoOff: !!d.wsDrv, driveSuspended: !!d.wsDrvS },
     wiper: (d.awEn != null) ? { enabled: !!d.awEn, always: !!d.awAll, bodyTxSupported: d.cbtx !== 0 } : undefined,
     sip: d.sip || '',
     autoStatus: {
@@ -5554,7 +5546,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.3.7') + ' · UI v' + (S.native.uiVersion || 30370) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.3.8') + ' · UI v' + (S.native.uiVersion || 30380) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

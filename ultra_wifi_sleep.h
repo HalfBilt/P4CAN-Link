@@ -1,7 +1,6 @@
 #pragma once
 // ─────────────────────────────────────────────────────────────
 // P4CAN-Fusion — Wi-Fi Smart Power-Save / Auto-Sleep
-//   - Optional Low TX Power mode (11 dBm) to cut ESP32-C5/C6 heat & power draw.
 //   - Optional Drive-Gear (D/R) Auto-Off with 10 s config grace window.
 //   - Auto-wake when CAN resumes after >=15 s silence (vehicle wake-up).
 //   - Optional Idle Auto-Sleep: stops SoftAP after N idle minutes (0 clients).
@@ -16,7 +15,6 @@
 #define ULTRA_WIFI_KEY_MIN    "wifiSlpMin"
 #define ULTRA_WIFI_KEY_DELAY  "wifiDlySec"
 #define ULTRA_WIFI_KEY_DRVOFF "wifiDrvOff"
-#define ULTRA_WIFI_KEY_LOWPWR "wifiLowPwr"
 
 static constexpr uint8_t ULTRA_WIFI_BOOT_DELAY_DEFAULT_SEC = 15u;
 
@@ -24,7 +22,6 @@ static volatile bool     uWifiSleepEnabled = false;
 static volatile uint8_t  uWifiSleepMin = 5;   // 1..120 minutes
 static volatile uint8_t  uWifiBootDelaySec = ULTRA_WIFI_BOOT_DELAY_DEFAULT_SEC; // 0..60 seconds
 static volatile bool     uWifiDriveAutoOff = false; // 挂 D/R 挡 3 秒自动关 Wi-Fi 降温，回 P 挡 2 秒恢复
-static volatile bool     uWifiLowPower = false;     // 11 dBm 低发射功率降温档
 static volatile bool     uWifiDriveSuspended = false;
 static volatile uint32_t uWifiDriveSinceMs = 0;
 static volatile uint32_t uWifiParkSinceMs = 0;
@@ -49,19 +46,16 @@ static void ultraWifiSleepLoad() {
   uint8_t m = p.getUChar(ULTRA_WIFI_KEY_MIN, 5);
   uint8_t d = p.getUChar(ULTRA_WIFI_KEY_DELAY, ULTRA_WIFI_BOOT_DELAY_DEFAULT_SEC);
   uWifiDriveAutoOff = p.getBool(ULTRA_WIFI_KEY_DRVOFF, false);
-  uWifiLowPower = p.getBool(ULTRA_WIFI_KEY_LOWPWR, false);
   p.end();
   if (m < 1) m = 1; else if (m > 120) m = 120;
   if (d > 60) d = 60;
   uWifiSleepMin = m;
   uWifiBootDelaySec = d;
-  p4NetworkLowTxPower = uWifiLowPower;
-  p4NetworkApplyTxPower();
   uWifiLastActiveMs = (uint32_t)millis();
 }
 
 static bool ultraWifiSleepSave(bool on, uint8_t minutes, uint8_t bootDelaySec = uWifiBootDelaySec,
-                               bool driveAutoOff = uWifiDriveAutoOff, bool lowPower = uWifiLowPower) {
+                               bool driveAutoOff = uWifiDriveAutoOff) {
   if (minutes < 1) minutes = 1; else if (minutes > 120) minutes = 120;
   if (bootDelaySec > 60) bootDelaySec = 60;
   UltraStorageGuard guard;
@@ -71,8 +65,7 @@ static bool ultraWifiSleepSave(bool on, uint8_t minutes, uint8_t bootDelaySec = 
   const bool ok = p.putBool(ULTRA_WIFI_KEY_ON, on) == sizeof(bool) &&
                   p.putUChar(ULTRA_WIFI_KEY_MIN, minutes) == 1 &&
                   p.putUChar(ULTRA_WIFI_KEY_DELAY, bootDelaySec) == 1 &&
-                  p.putBool(ULTRA_WIFI_KEY_DRVOFF, driveAutoOff) == sizeof(bool) &&
-                  p.putBool(ULTRA_WIFI_KEY_LOWPWR, lowPower) == sizeof(bool);
+                  p.putBool(ULTRA_WIFI_KEY_DRVOFF, driveAutoOff) == sizeof(bool);
   p.end();
   if (ok) {
     const uint32_t now = (uint32_t)millis();
@@ -80,9 +73,6 @@ static bool ultraWifiSleepSave(bool on, uint8_t minutes, uint8_t bootDelaySec = 
     uWifiSleepMin = minutes;
     uWifiBootDelaySec = bootDelaySec;
     uWifiDriveAutoOff = driveAutoOff;
-    uWifiLowPower = lowPower;
-    p4NetworkLowTxPower = lowPower;
-    p4NetworkApplyTxPower();
     uWifiLastConfigMs = now ? now : 1u;
     uWifiDriveSinceMs = 0;
     if (!driveAutoOff) {
@@ -248,8 +238,6 @@ static String ultraWifiSleepStatsJson() {
   jw.u32("minutes", uWifiSleepMin);
   jw.u32("bootDelaySec", uWifiBootDelaySec);
   jw.boolean("driveAutoOff", uWifiDriveAutoOff);
-  jw.boolean("lowPower", uWifiLowPower);
-  jw.u32("txPowerDbm", uWifiLowPower ? 11u : (p4WifiSupports5g ? 20u : 15u));
   jw.boolean("driveSuspended", uWifiDriveSuspended);
   jw.boolean("bootDeferred", uWifiBootDeferred);
   jw.boolean("asleep", uWifiAsleep);

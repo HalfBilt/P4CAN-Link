@@ -1,6 +1,6 @@
 {
-  "version": "3.3.7",
-  "build": 30370,
+  "version": "3.3.8",
+  "build": 30380,
   "notes": "3.3.7 正式版：AP 自动雨刮抑制（手动雨刮键退让 20 s）、Wi-Fi 11 dBm 低功率降温、免接管命名与扭矩平滑脉冲、冷启动快照与存储写守卫、CAN 恢复状态重置；内置界面 v30370、Shell 24，固件 v3.3.7-Link。",
   "android": {
     "name": "P4CAN-Link.Android.v3.3.7.apk",

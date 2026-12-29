@@ -63,26 +63,32 @@
 #define TLSS_NR_KEY_DRVLOCK "drvLock"   // 行车挡(D/R/N)禁止改写 0x331（防行车途中车机重启）
 #define TLSS_NR_KEY_COLDBST "coldBst"   // 兼容旧字段（由 burstMode != 0 派生）
 #define TLSS_NR_KEY_PARKBST "parkBst"   // P 挡 100ms 周期保活（可选，默认关）
+#define TLSS_NR_KEY_LONGTAIL "longTail" // 60 秒三段阶梯长尾压制开关（12~60s @ 10Hz 兜底慢启动 MCU，默认开）
+#define TLSS_NR_KEY_SILWAKE  "silWake"  // 0x331 独立静默唤醒触发开关（>=15s 无 0x331 后再现即重开压制窗，防常电漏触发，默认开）
 #define TLSS_NR_KEY_WINSEC  "winSec"    // 保留兼容字段
-#define TLSS_NR_KEY_BSTMODE "bstMode"   // 冷启动/唤醒抢发策略（0=关闭仅跟发, 1=首帧1次, 2=首帧3秒, 3=开机立即3秒）
+#define TLSS_NR_KEY_BSTMODE "bstMode"   // 冷启动/唤醒抢发策略（0=关闭仅跟发, 1=首帧双发1次, 2=首帧高频, 3=开机立即高频）
 
 static constexpr uint16_t TLSS_NR_WINDOW_SEC_MIN    = 15u;
 static constexpr uint16_t TLSS_NR_WINDOW_SEC_MAX    = 120u;
 static constexpr uint16_t TLSS_NR_WINDOW_SEC_DEF    = 60u;
-static constexpr uint32_t TLSS_NR_PERIOD_MS         = 100u;    // 稳态补发周期 10 Hz
-static constexpr uint32_t TLSS_NR_WAKE_PERIOD_MS    = 100u;    // 对齐 yaj806 v1.2.2：统一 100ms (10 Hz)
-static constexpr uint32_t TLSS_NR_BURST_PERIOD_MS   = 100u;    // 对齐 yaj806 v1.2.2：3s 压制窗 100ms (10 Hz)
-static constexpr uint32_t TLSS_NR_BURST_FAST_MS     = 3000u;
+static constexpr uint32_t TLSS_NR_PERIOD_MS         = 50u;     // 空闲轮询周期 50ms，缩短唤醒响应延迟
+static constexpr uint32_t TLSS_NR_WAKE_PERIOD_MS    = 20u;     // 阶段1高频压制：20ms (50 Hz)
+static constexpr uint32_t TLSS_NR_BURST_PERIOD_MS   = 50u;     // 阶段2中高频压制：50ms (20 Hz)
+static constexpr uint32_t TLSS_NR_LONGTAIL_PERIOD_MS= 100u;    // 阶段3长尾兜底：100ms (10 Hz)
+static constexpr uint32_t TLSS_NR_BURST_STAGE1_MS   = 2500u;   // 前 2.5s @ 50Hz，2.5~12s @ 20Hz
+static constexpr uint32_t TLSS_NR_BURST_FAST_MS     = 12000u;  // 12s 高频压制窗
+static constexpr uint32_t TLSS_NR_BURST_LONGTAIL_MS = 60000u;  // 60s 三段阶梯长尾总窗（开启 longTail 时）
 static constexpr uint32_t TLSS_NR_WAKE_FAST_MS      = 15000u;
+static constexpr uint32_t TLSS_NR_331_SILENT_WAKE_MS= 15000u;  // 0x331 自身静默 >=15s 后再现视为唤醒
 static constexpr uint32_t TLSS_NR_STOCK_QUIET_MS    = 6000u;   // 车端 0x331 静默满 6s 才重开窗
 static constexpr uint32_t TLSS_NR_REARM_GAP_MS      = 6000u;   // 窗口结束后总线活跃但 0x331 静默 6s = 车机二次重启
 static constexpr uint8_t  TLSS_NR_MAX_WINDOWS       = 3u;      // 单次上电周期最多开窗次数
 static constexpr uint32_t TLSS_NR_BUS_ALIVE_MS      = 1000u;   // CHASSIS 1s 内有新帧视为车辆清醒
 static constexpr uint32_t TLSS_NR_SLEEP_MS          = 10000u;  // CHASSIS 安静 >=10s 视为车辆休眠
-static constexpr uint32_t TLSS_NR_DEAD_MS           = 1000u;   // 窗口内总线安静 >=1s 立即停发（不拉醒休眠车）
+static constexpr uint32_t TLSS_NR_DEAD_MS           = 3000u;   // 放宽至 3s：防止开门分段唤醒的 1~2s 间隙误杀抢发窗
 static constexpr uint32_t TLSS_NR_TICK_GAP_MS       = 500u;    // tick 间隔超 500ms 重置安静计时
-static constexpr uint32_t TLSS_NR_REINFORCE_GAP_MS  = 200u;    // 已停用（对齐 yaj806 v1.2.2：无 +200ms x3 补强）
-static constexpr uint8_t  TLSS_NR_REINFORCE_SHOTS   = 0u;
+static constexpr uint32_t TLSS_NR_REINFORCE_GAP_MS  = 60u;     // 非行车挡下原厂 0x331 回显后 +60ms / +120ms 补强
+static constexpr uint8_t  TLSS_NR_REINFORCE_SHOTS   = 2u;
 static constexpr uint32_t TLSS_NR_PARK_BURST_MS     = 100u;    // 可选 P 挡 100ms (10Hz) 周期保活
 static constexpr uint8_t  TLSS_NR_ECHO_SLOTS        = 12u;     // 12 槽 25ms 软件自发回声过滤器
 static constexpr uint32_t TLSS_NR_ECHO_WINDOW_MS    = 25u;
@@ -131,9 +137,11 @@ static volatile bool tlssNrEnabled = true;      // 防重启护航默认开启�
 static volatile bool tlssNrBanned = false;      // 被封车辆默认关闭
 static volatile bool tlssNrRestore = false;     // TLSSC 恢复默认关闭
 static volatile bool tlssNrDriveLock = true;    // D/R/N 行车挡禁止改写 0x331（默认开启）
-static volatile uint8_t tlssNrBurstMode = TLSS_NR_BURST_OFF; // 4选1抢发策略（默认0=关闭，仅原车0x331跟发）
-static volatile bool tlssNrColdBurst = false;   // 派生标志：tlssNrBurstMode != TLSS_NR_BURST_OFF
+static volatile uint8_t tlssNrBurstMode = TLSS_NR_BURST_BOOT_3S; // 默认 3=开机立即抢发（阶梯高频压制）
+static volatile bool tlssNrColdBurst = true;    // 派生标志：tlssNrBurstMode != TLSS_NR_BURST_OFF
 static volatile bool tlssNrParkBurst = false;   // 可选 P 挡 100ms 周期保活（默认关闭）
+static volatile bool tlssNrLongTail = true;     // 60 秒三段阶梯长尾压制开关（默认开启）
+static volatile bool tlssNrSilentWake = true;   // 0x331 独立静默 >=15s 唤醒触发开关（默认开启）
 static volatile uint16_t tlssNrWindowSec = TLSS_NR_WINDOW_SEC_DEF; // 保留兼容字段
 
 static uint8_t tlssNrFrame[8] = {};             // 缓存的 0x331（已补丁）
@@ -183,8 +191,9 @@ static volatile uint32_t tlssNrEchoOk = 0;       // 读改重发成功
 static volatile uint32_t tlssNrEchoAlready = 0;  // 车端已是目标字节跳过重发
 static volatile uint32_t tlssNrEchoFail = 0;
 static volatile uint32_t tlssNrEchoFiltered = 0; // 25ms 软件回声过滤器拦截次数
-static volatile uint32_t tlssNrReinforceOk = 0;  // +200ms x3 事件补强成功
+static volatile uint32_t tlssNrReinforceOk = 0;  // +60ms x2 事件补强成功
 static volatile uint32_t tlssNrParkBurstOk = 0;  // P 挡 100ms 周期保活成功
+static volatile uint32_t tlssNrSilentWakeCnt = 0;// 0x331 独立静默唤醒触发次数
 static volatile uint32_t tlssNrDriveBlocked = 0; // 行车挡锁止拦截次数
 static volatile uint32_t tlssNrLastReplayMs = 0;
 static volatile int16_t  tlssNrLastErr = 0;      // esp_err_t 用 int16_t，int8_t 会截断
@@ -261,17 +270,18 @@ static inline uint16_t tlssNrClampWindowSec(uint16_t sec) {
   return sec;
 }
 static inline uint32_t tlssNrWindowMs() {
-  // 抢发策略统一为 3 秒窗口（对齐 yaj806 v1.2.2：模式 1 首帧发 1 次；模式 2/3 持续 3 秒 10Hz）
-  return TLSS_NR_BURST_FAST_MS;
+  // 模式 1 首帧双发 1 次；模式 2/3：开 longTail 为 60s 三段阶梯，关 longTail 为 12s 两段阶梯
+  return tlssNrLongTail ? TLSS_NR_BURST_LONGTAIL_MS : TLSS_NR_BURST_FAST_MS;
 }
 static inline uint16_t tlssNrMaxFrames() {
   if (tlssNrBurstMode == TLSS_NR_BURST_FIRST_ONCE) return 1u;
-  // 3s @ 10Hz = 30 帧，留 5 帧余量
-  return 35u;
+  // 12s: 125+190=315(上限360)；60s: 125+190+480=795(上限860)
+  return tlssNrLongTail ? 860u : 360u;
 }
 static inline uint32_t tlssNrCurrentPeriodMs(uint32_t elapsedMs) {
-  (void)elapsedMs;
-  return TLSS_NR_BURST_PERIOD_MS;
+  if (elapsedMs < TLSS_NR_BURST_STAGE1_MS) return TLSS_NR_WAKE_PERIOD_MS;
+  if (elapsedMs < TLSS_NR_BURST_FAST_MS)   return TLSS_NR_BURST_PERIOD_MS;
+  return TLSS_NR_LONGTAIL_PERIOD_MS;
 }
 
 // 仅在 0x331 实际占锁入队的微秒级瞬间让行，绝不提前 12ms 截断自动泊车/舒适/灯光/座椅等模块
@@ -358,12 +368,14 @@ static void tlssNrLoad() {
   tlssNrBanned = p.getBool(TLSS_NR_KEY_BAN, false);
   tlssNrRestore = p.getBool(TLSS_NR_KEY_REST, false);
   tlssNrDriveLock = p.getBool(TLSS_NR_KEY_DRVLOCK, true);
-  tlssNrBurstMode = tlssNrClampBurstMode(p.getUChar(TLSS_NR_KEY_BSTMODE, TLSS_NR_BURST_OFF));
+  tlssNrBurstMode = tlssNrClampBurstMode(p.getUChar(TLSS_NR_KEY_BSTMODE, TLSS_NR_BURST_BOOT_3S));
   tlssNrColdBurst = (tlssNrBurstMode != TLSS_NR_BURST_OFF);
   if (tlssNrBurstMode == TLSS_NR_BURST_FIRST_ONCE || tlssNrBurstMode == TLSS_NR_BURST_FIRST_3S) {
     tlssNrAsleep = true; // 收到 CHASSIS 首帧即触发对应首帧抢发
   }
   tlssNrParkBurst = p.getBool(TLSS_NR_KEY_PARKBST, false);
+  tlssNrLongTail = p.getBool(TLSS_NR_KEY_LONGTAIL, true);
+  tlssNrSilentWake = p.getBool(TLSS_NR_KEY_SILWAKE, true);
   tlssNrWindowSec = tlssNrClampWindowSec(p.getUShort(TLSS_NR_KEY_WINSEC, TLSS_NR_WINDOW_SEC_DEF));
   String hex = p.getString(TLSS_NR_KEY_HEX, "");
   const bool hasLenKey = p.isKey(TLSS_NR_KEY_LEN);
@@ -520,6 +532,36 @@ static TlssNrTxResult tlssNrTransmit(const twai_message_t &msg, bool priorityWai
   return TLSS_NR_TX_FAIL;
 }
 
+// 冷启动零延迟首帧抢发：在 P4CAN-Link.ino 安装完 CHASSIS TWAI 后立刻调用（不等任务调度）
+static void tlssNrColdBootPrimeNow() {
+  if (!tlssNrEnabled || !tlssNrRestoreActive() || !tlssNrProfileSupported()) return;
+  if (tlssNrBurstMode != TLSS_NR_BURST_BOOT_3S || canUsbPassive() || canTxAdministrativeHold) return;
+  if (!p4CanHandles[P4_CHASSIS] || !p4CanOnline[P4_CHASSIS] || p4CanAnyRoleMismatch()) return;
+  uint8_t frameCopy[8] = {};
+  uint8_t flen = 0u;
+  portENTER_CRITICAL(&tlssNrStateMux);
+  if (tlssNrFrameValid && tlssNrFrameLen > 0u && tlssNrFrameLen <= 8u) {
+    flen = tlssNrFrameLen;
+    memcpy(frameCopy, tlssNrFrame, flen);
+  }
+  portEXIT_CRITICAL(&tlssNrStateMux);
+  if (flen == 0u) return;
+  twai_message_t out = {};
+  out.identifier = TLSS_NR_ID;
+  out.extd = 0;
+  out.rtr = 0;
+  out.data_length_code = flen;
+  memcpy(out.data, frameCopy, flen);
+  const uint32_t now = (uint32_t)millis();
+  for (uint8_t i = 0; i < 2u; ++i) {
+    if (twai_transmit_v2(p4CanHandles[P4_CHASSIS], &out, pdMS_TO_TICKS(1)) == ESP_OK) {
+      __atomic_add_fetch(&p4CanTxAccepted[P4_CHASSIS], 1U, __ATOMIC_RELAXED);
+      tlssNrEchoRecord(out.data, flen, now);
+      tlssNrReplayOk++;
+    }
+  }
+}
+
 // 由 CAN B RX 路径在检测到静默后恢复时即时唤醒 tlsscNrTask 检查总线活动
 static inline void tlsscNrNotifyWake(uint32_t now) {
   (void)now;
@@ -539,18 +581,12 @@ static void tlsscNrObserve331(const twai_message_t &f) {
     return;
   }
   const uint32_t stamp = now ? now : 1u;
+  const uint32_t prevStockMs = tlssNrStockMs;
+  const bool silent331Wake = tlssNrSilentWake && prevStockMs != 0u &&
+                             (uint32_t)(now - prevStockMs) >= TLSS_NR_331_SILENT_WAKE_MS;
   tlssNrStockRx++;
-  // Ultra X170 休眠保护：0x331 静默 >=6s 后，需在 2.5s 内收到第 2 帧原厂 0x331 才确认真唤醒
-  if (tlssNrStockMs) {
-    const uint32_t gap = (uint32_t)(stamp - tlssNrStockMs);
-    if (gap >= TLSS_NR_REARM_GAP_MS) {
-      tlssNrWakeConfirmPending = true;
-    } else if (tlssNrWakeConfirmPending && gap <= 2500u) {
-      tlssNrWakeConfirmPending = false;
-    }
-  } else {
-    tlssNrWakeConfirmPending = false;
-  }
+  // 收到有效原厂 0x331 即表明 DAS 已唤醒，绝不再阻塞等待第 2 帧，直接放行抢发与回显
+  tlssNrWakeConfirmPending = false;
   tlssNrStockMs = stamp;
   // 对齐 yaj806 v1.2.2：模式 2/3 的 3 秒 100ms 压制窗内不因收到原厂 0x331 提前退出，
   // 而是自动切到实时原厂模板继续 100ms 覆盖，直至满 3 秒或挂入 D/R/N 挡。
@@ -592,8 +628,18 @@ static void tlsscNrObserve331(const twai_message_t &f) {
     return;
   }
 
-  // 3) 对齐 yaj806 v1.2.2：仅在原厂 d[0] != wantByte0 时单帧跟发，无 +200ms x3 补强
+  // 2.5) 0x331 独立静默唤醒触发（防常电哨兵/休眠期间总线杂帧阻断全总线静默判定）
   const bool restoreActive = tlssNrRestoreActive();
+  if (silent331Wake && tlssNrEnabled && restoreActive && !canUsbPassive() &&
+      tlssNrBurstMode != TLSS_NR_BURST_OFF && !tlssNrWindowActive && tlssNrFrameValid) {
+    tlssNrSilentWakeCnt++;
+    tlssNrWindows = 0;
+    tlssNrArm(TLSS_NR_ARM_WAKE, now);
+    TaskHandle_t h = tlssNrTaskHandle;
+    if (h) xTaskNotifyGive(h);
+  }
+
+  // 3) 原厂 d[0] != wantByte0 时背靠背双帧跟发 + 非行车挡 +60ms/+120ms 轻量补强，确保压过车机采样窗
   if (tlssNrEnabled && restoreActive && !canUsbPassive()) {
     if (!stockUnpatched) {
       tlssNrEchoAlready++;
@@ -603,7 +649,7 @@ static void tlsscNrObserve331(const twai_message_t &f) {
       out.flags = 0;
       memcpy(out.data, patched, n);
       out.data_length_code = n;
-      const TlssNrTxResult r = tlssNrTransmit(out, true, false);
+      const TlssNrTxResult r = tlssNrTransmit(out, true, true);
       if (r == TLSS_NR_TX_OK) {
         tlssNrEchoOk++;
         tlssNrLastEchoOk = true;
@@ -612,7 +658,12 @@ static void tlsscNrObserve331(const twai_message_t &f) {
         if (r == TLSS_NR_TX_FAIL) tlssNrEchoFail++;
       }
       tlssNrLastReplayMs = now ? now : 1u;
-      tlssNrRetryLeft = 0u;
+      portENTER_CRITICAL(&tlssNrStateMux);
+      tlssNrRetryLeft = TLSS_NR_REINFORCE_SHOTS;
+      tlssNrNextRetryMs = now + TLSS_NR_REINFORCE_GAP_MS;
+      portEXIT_CRITICAL(&tlssNrStateMux);
+      TaskHandle_t h = tlssNrTaskHandle;
+      if (h) xTaskNotifyGive(h);
     }
   }
 }
@@ -758,9 +809,7 @@ static void tlsscNrTick() {
     }
   }
 
-  if (tlssNrWakeConfirmPending) return;
-
-  // 2) 冷启动/唤醒抢发窗口（50/20/10Hz）
+  // 2) 冷启动/唤醒阶梯抢发窗口（前 2.5s @ 50Hz + 2.5~12s @ 20Hz）
   if (!tlssNrWindowActive) {
     tlssNrMaybeRearm(now);
     // 3) 可选 P 挡 100ms 周期保活（严格仅 P 挡且总线清醒时生效，默认关闭）
@@ -833,7 +882,8 @@ static void tlsscNrTick() {
   memcpy(out.data, frameCopy, flen);
 
   const bool bypassFresh = (tlssNrBurstMode == TLSS_NR_BURST_BOOT_3S && tlssNrArmReason == TLSS_NR_ARM_POWERON);
-  const TlssNrTxResult r = tlssNrTransmit(out, true, false, bypassFresh);
+  const bool burstDouble = (tlssNrBurstMode == TLSS_NR_BURST_FIRST_ONCE);
+  const TlssNrTxResult r = tlssNrTransmit(out, true, burstDouble, bypassFresh);
   if (r == TLSS_NR_TX_BUSY) {
     tlssNrReplayBusy++;
     return;
@@ -859,7 +909,7 @@ static void tlsscNrTask(void *) {
     uint32_t waitMs = tlssNrWindowActive
                           ? tlssNrCurrentPeriodMs((uint32_t)(now - tlssNrArmedMs))
                           : TLSS_NR_PERIOD_MS;
-    if (tlssNrRetryLeft > 0u && waitMs > 50u) waitMs = 50u;
+    if (tlssNrRetryLeft > 0u && waitMs > 20u) waitMs = 20u;
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitMs));
   }
 }
@@ -874,7 +924,11 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
   const bool isDrvLock = strcmp(key, "driveLock") == 0;
   const bool isColdBst = strcmp(key, "coldBurst") == 0;
   const bool isParkBst = strcmp(key, "parkBurst") == 0;
-  if (!isOn && !isBan && !isRes && !isDrvLock && !isColdBst && !isParkBst) { note = "bad-key"; return false; }
+  const bool isLongTail = strcmp(key, "longTail") == 0;
+  const bool isSilWake = strcmp(key, "silentWake") == 0;
+  if (!isOn && !isBan && !isRes && !isDrvLock && !isColdBst && !isParkBst && !isLongTail && !isSilWake) {
+    note = "bad-key"; return false;
+  }
   if ((isBan || isRes) && !tlssNrProfileSupported()) {
     note = "profile-unsupported";
     return false;
@@ -884,7 +938,9 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
       : (isBan ? TLSS_NR_KEY_BAN
       : (isRes ? TLSS_NR_KEY_REST
       : (isDrvLock ? TLSS_NR_KEY_DRVLOCK
-      : (isColdBst ? TLSS_NR_KEY_COLDBST : TLSS_NR_KEY_PARKBST))));
+      : (isColdBst ? TLSS_NR_KEY_COLDBST
+      : (isParkBst ? TLSS_NR_KEY_PARKBST
+      : (isLongTail ? TLSS_NR_KEY_LONGTAIL : TLSS_NR_KEY_SILWAKE))))));
   if (!tlssNrPersistFlag(nvsKey, value)) { note = "nvs-write-failed"; return false; }
 
   if (isOn) tlssNrEnabled = value;
@@ -895,7 +951,9 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
     tlssNrBurstMode = value ? TLSS_NR_BURST_FIRST_3S : TLSS_NR_BURST_OFF;
     tlssNrColdBurst = value;
   }
-  else tlssNrParkBurst = value;
+  else if (isParkBst) tlssNrParkBurst = value;
+  else if (isLongTail) tlssNrLongTail = value;
+  else tlssNrSilentWake = value;
 
   if ((!value && (isOn || isColdBst)) || (isDrvLock && value && tlssNrIsDrivingGear((uint32_t)millis()))) {
     tlssNrEnd(isDrvLock ? TLSS_NR_END_DRIVE_LOCK : TLSS_NR_END_DISABLED);
@@ -1013,6 +1071,8 @@ static String tlsscNrStatusJson() {
   j += ",\"burstMode\":";  j += String((unsigned)tlssNrBurstMode);
   j += ",\"burstModeName\":\""; j += tlssNrBurstModeName(tlssNrBurstMode);
   j += "\",\"parkBurst\":";  j += tlssNrParkBurst ? "true" : "false";
+  j += ",\"longTail\":";   j += tlssNrLongTail ? "true" : "false";
+  j += ",\"silentWake\":"; j += tlssNrSilentWake ? "true" : "false";
   j += ",\"crMode\":";     j += String((unsigned)crMode);
   j += ",\"crModeName\":\""; j += chinaRestoreModeName(crMode);
   j += "\",\"drivingBlocked\":"; j += drivingNow ? "true" : "false";
@@ -1039,6 +1099,7 @@ static String tlsscNrStatusJson() {
   j += ",\"echoFiltered\":";    j += String((unsigned long)tlssNrEchoFiltered);
   j += ",\"reinforceOk\":";     j += String((unsigned long)tlssNrReinforceOk);
   j += ",\"parkBurstOk\":";     j += String((unsigned long)tlssNrParkBurstOk);
+  j += ",\"silentWakeCnt\":";   j += String((unsigned long)tlssNrSilentWakeCnt);
   j += ",\"driveBlockedCnt\":"; j += String((unsigned long)tlssNrDriveBlocked);
   j += ",\"retryLeft\":";       j += String((unsigned)tlssNrRetryLeft);
   j += ",\"burst\":";           j += String((unsigned)tlssNrBurst);
