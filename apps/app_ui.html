@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" id="metaThemeColor" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>P4CAN Link</title>
@@ -28,6 +28,7 @@
     var seg=document.getElementById('appThemeSeg');
     if(seg)seg.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button[data-theme-mode]'):null;if(b)window.p4AppTheme.setMode(b.dataset.themeMode);});
   });
+  ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(ev){ev.preventDefault();},{passive:false});});
 })();
 </script>
 <style>
@@ -39,7 +40,7 @@
   --field:#f2f2f7;--radius:18px;--shadow:0 1px 4px rgba(0,0,0,.04);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;touch-action:manipulation}
+html,body{margin:0;padding:0;touch-action:pan-x pan-y}
 body{
   min-height:100vh;color:var(--ink);background:var(--bg);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",sans-serif;
