@@ -106,7 +106,10 @@ static inline uint8_t p4CanExpectedBusForExclusiveId(uint32_t id) {
   if (id == 0x3FCu || id == 0x499u || id == 0x399u) {
     return activeProfileIsYl() ? P4_BODY : P4_CHASSIS;
   }
-  if (id == 0x370u || id == 0x38Eu) return P4_PARTY;
+  // 0x370 / 0x38E 不再作为 PARTY 独占指纹：2024 Model 3 Highland 长续航的
+  // CHASSIS 总线同样广播这两个 ID；保留它们即使有本路免疫也会在启动早期
+  // （本路指纹尚未累计够 5 帧）造成短暂误锁。BODY/PARTY、CHASSIS/PARTY
+  // 互换仍会由 BODY/CHASSIS 独占指纹出现在错误通道上触发锁止。
   return 0xFFu;
 }
 static inline void p4CanObserveRoleFingerprint(uint8_t bus, uint32_t id) {
