@@ -1,20 +1,20 @@
 {
   "version": "3.4.3",
   "build": 30430,
-  "notes": "3.4.2：设备页 UI 精简、GitHub Pages 自动部署、固件小幅清理；内置界面 v30420、Shell 24，固件 v3.4.2-Link。",
+  "notes": "3.4.3：Wi-Fi OTA 期间冻结后台巡检与 BLE 断开、手机端固件缓存与重连、先回包再写 Flash、修正 Highland 总线指纹误锁；内置界面 v30430、Shell 25，固件 v3.4.3-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.4.2.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/969110207",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.2/P4CAN-Link.Android.v3.4.2.apk",
-    "sha256": "e9cea68ea6bc0b4c57a506bcf74225bd1620c3077280315f293c3f8b7d8b0d7d",
-    "size": 606066
+    "name": "P4CAN-Link.Android.v3.4.3.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/970508966",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.3/P4CAN-Link.Android.v3.4.3.apk",
+    "sha256": "b09a0eb3dddb08d52360ceb716a0e312c5bd9c791b3bcaa1fddbcbaed508acbc",
+    "size": 608806
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.4.2-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/969110337",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.2",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.2/P4CAN-Link.iOS.v3.4.2-unsigned.ipa",
-    "sha256": "ddb65c023f6624a173e674383ca7d7355e2a783255725e0cec24537a54b4440e",
-    "size": 1770874
+    "name": "P4CAN-Link.iOS.v3.4.3-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/970509636",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.3",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.3/P4CAN-Link.iOS.v3.4.3-unsigned.ipa",
+    "sha256": "5b6be7cb4343de631a0f60134fe246b5516715e202a2ddefc821ad3c3913f824",
+    "size": 1783296
   }
 }
