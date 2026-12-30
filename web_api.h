@@ -2309,20 +2309,25 @@ static void httpCanErrorsJson() {
     server.send(503, "application/json", "{\"ok\":false,\"error\":\"CAN error JSON preparation failed\"}");
     return;
   }
+  struct LargeTxGuard {
+    LargeTxGuard() { p4WifiLargeTxActive = true; }
+    ~LargeTxGuard() { p4WifiLargeTxActive = false; }
+  } txGuard;
   server.sendHeader("Content-Disposition", "attachment; filename=P4-CAN_CAN_ERRORS.json");
   server.sendHeader("Cache-Control", "no-store");
   server.setContentLength(json.length());
   server.send(200, "application/json", "");
-  // 2KB 分片写出并让出调度，防止大包阻塞 webTask 或拖垮 LwIP/SDIO
+  // 2KB 分片写出并让出调度 + 喂狗，防止 200~416KB 大包被看门狗掐断或拖垮 LwIP/SDIO
   size_t off = 0;
   const size_t total = json.length();
   while (off < total) {
-    if (!server.client().connected()) break;
+    if (!server.client().connected() || otaInProgress) break;
     size_t chunk = total - off;
     if (chunk > 2048u) chunk = 2048u;
     server.sendContent(json.data + off, chunk);
     off += chunk;
-    if (off < total) vTaskDelay(1);
+    webBeat++;
+    if (off < total) vTaskDelay(pdMS_TO_TICKS(2));
   }
 }
 // End CAN error JSON export.
@@ -4309,6 +4314,7 @@ static String ffCapStatsJson() {
   j += "\""
        ",\"dedup\":"; j += ffCapDedup ? "true" : "false";
   j += ",\"skipped\":"; j += (unsigned long)ffCapDedupSkipped;
+  j += ",\"dropped\":"; j += (unsigned long)__atomic_load_n(&ffCapDropped, __ATOMIC_RELAXED);
   j += ",\"psram\":"; j += ffCapPsram ? "true" : "false";
   j += ",\"startMs\":"; j += (unsigned long)ffCapStartMs;
   j += ",\"uptimeMs\":"; j += (unsigned long)millis();
@@ -4397,24 +4403,8 @@ static void httpCapFrames() {
   if (limit == 0u) limit = 30u;
   if (limit > 60u) limit = 60u;
   static FfCapEntry snap[60];
-  uint32_t n = 0;
   uint32_t baseSeq = 0;
-  portENTER_CRITICAL(&ffCapMux);
-  if (ffCapBuf && ffCapCap > 0u) {
-    const uint32_t total = ffCapTotal;
-    const uint32_t cap = ffCapCap;
-    const uint32_t head = ffCapHead;
-    uint32_t have = total < cap ? total : cap;
-    if (have > limit) have = limit;
-    for (uint32_t i = 0; i < have; i++) {
-      const uint32_t back = have - i;
-      const uint32_t idx = (head + cap - back) % cap;
-      snap[i] = ffCapBuf[idx];
-    }
-    n = have;
-    baseSeq = (total >= n) ? (total - n) : 0u;
-  }
-  portEXIT_CRITICAL(&ffCapMux);
+  const uint32_t n = ffCapReadRecent(snap, limit, baseSeq);
   if (n == 0u) {
     server.send(200, "application/json", "{\"ok\":true,\"first\":0,\"rows\":[]}");
     return;

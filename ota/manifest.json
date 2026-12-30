@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.3",
-  "fwVersion": "v3.4.3-Link",
-  "notes": "3.4.3：OTA 期间冻结后台巡检与 BLE 断开、手机端固件缓存与重连、先回包再写 Flash、修正 Highland 总线指纹误锁。",
+  "version": "v3.4.4",
+  "fwVersion": "v3.4.4-Link",
+  "notes": "3.4.4：抓包引擎重构为无锁 SRAM 暂存 + Core 0 异步落盘 PSRAM，新增 dropped 丢帧计数，大包导出加 webBeat 喂狗。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.3.bin",
-      "size": 1679600,
-      "sha256": "de15c7a7f74ec58949bf35290a7f590102b4944630913fcf62e787002aa2fe45",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.3.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.4.bin",
+      "size": 1680992,
+      "sha256": "eaafed4a4be42bf8f0f5d36bad96e301641c7b67d88a1dc9f7153a8af8f2a617",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.4.bin"
     }
   ]
 }

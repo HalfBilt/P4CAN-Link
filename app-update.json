@@ -1,6 +1,6 @@
 {
-  "version": "3.4.3",
-  "build": 30430,
+  "version": "3.4.4",
+  "build": 30440,
   "notes": "3.4.3：Wi-Fi OTA 期间冻结后台巡检与 BLE 断开、手机端固件缓存与重连、先回包再写 Flash、修正 Highland 总线指纹误锁；内置界面 v30430、Shell 25，固件 v3.4.3-Link。",
   "android": {
     "name": "P4CAN-Link.Android.v3.4.3.apk",

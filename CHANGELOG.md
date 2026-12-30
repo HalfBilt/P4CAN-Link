@@ -1,5 +1,11 @@
 # 更新日志 / Changelog
 
+## App v3.4.4（抓包引擎无锁重构） / 固件 v3.4.4-Link
+
+- 抓包引擎重构（`feifan_capture.h`）：CAN 实时路径不关中断、不访问 PSRAM，三路各自独占内部 SRAM 无锁 SPSC 环（3×256 帧，12 KB，紧张时降为 128 帧），队列满计入 `dropped`；Core 0 低优先级任务每 5 ms 批量搬运到最高 16 MB PSRAM 主环并在互斥锁下做智能去重；导出前自动排空 SRAM 并冻结主缓冲。
+- `web_api.h`：`/api/can-errors` 与抓包帧读取改为分片写入并 `webBeat++` 喂狗，OTA 期间立即退出；抓包状态新增 `dropped` 字段，App 抓包状态栏显示丢帧数。
+- App `3.4.4 / 30440 / Shell 25`（`minShell=21`），固件 `v3.4.4-Link`；四份 HTML、热更新包与文档同步。
+
 ## App v3.4.3（Wi-Fi OTA 稳定性加固 + 固件缓存 + 指纹修正） / 固件 v3.4.3-Link
 
 - Wi-Fi OTA 前板端强制静默 BLE：停广播、主动断开已连客户端并等待 150 ms 排空 HCI/SDIO；OTA 或维护停机期间冻结非必要后台巡检；OTA 停滞看门狗 65 s → 45 s；先回 HTTP 200 再离线写 Flash。
