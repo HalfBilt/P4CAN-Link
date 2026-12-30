@@ -1,20 +1,20 @@
 {
   "version": "3.4.5",
   "build": 30450,
-  "notes": "3.4.4：抓包引擎重构为无锁 SRAM 暂存 + Core 0 异步落盘 PSRAM，新增 dropped 丢帧计数，大包导出加 webBeat 喂狗；内置界面 v30440、Shell 25，固件 v3.4.4-Link。",
+  "notes": "3.4.5：OTA 页面本地固件预检与板端诊断刷新、抓包实时解码按需轮询与溢出显示；构建增加镜像/内嵌网页/ECC/TWAI 硬校验并修复 Windows 校验兼容；内置界面 v30450、Shell 25，固件 v3.4.5-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.4.4.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/970901090",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.4/P4CAN-Link.Android.v3.4.4.apk",
-    "sha256": "ed7902dfb89280adf062b83cb90a50fc61557d2ce36365234c8aab2297a78a0c",
-    "size": 608978
+    "name": "P4CAN-Link.Android.v3.4.5.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/971820701",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.5/P4CAN-Link.Android.v3.4.5.apk",
+    "sha256": "8ee647b86bb18de7c84fdd8bd4c82dd73d8f88f8538f0a40f9ad57a409b9e724",
+    "size": 610278
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.4.4-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/970901243",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.4",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.4/P4CAN-Link.iOS.v3.4.4-unsigned.ipa",
-    "sha256": "6e46b46c8c60618c24339786e4c0252b7124cb15b8a6e2f8b74b7d3955725215",
-    "size": 1783464
+    "name": "P4CAN-Link.iOS.v3.4.5-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/971820884",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.5",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.5/P4CAN-Link.iOS.v3.4.5-unsigned.ipa",
+    "sha256": "82520de61c21584f4dccc088ea511823beac26aa8f2e68f20d4d3c615665a6f9",
+    "size": 1784767
   }
 }
