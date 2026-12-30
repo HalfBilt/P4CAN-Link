@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## App v3.4.2（设备页精简 + GitHub Pages 自动部署） / 固件 v3.4.2-Link
+
+- 新增 `docs/.nojekyll`，`.github/workflows/demo.yml` 升级为 `Build and deploy online demo`：自动重编并提交 `docs/demo/` 后，通过 `configure-pages` / `upload-pages-artifact` / `deploy-pages` 发布 `docs/` 到 GitHub Pages。
+- `tools/build_demo.py` 清理废弃的旧版 dashboard 与 MOCK_JS 代码，并自动保证 `docs/.nojekyll` 存在。
+- App 设备页精简：休眠与上电延迟折叠为一项、文案缩短、修复线束锁止开关样式（`sw` → `switch`）。
+- 固件清理：`p4_can.h` 移除未使用的 `p4CanMismatchHits`，`p4_network.h` 抽取 `p4NetworkApplyTxPowerRaw()` 去掉重复功率设置。
+- App `3.4.2 / 30420 / Shell 24`（`minShell=21`），固件 `v3.4.2-Link`；四份 HTML、热更新包、演示页与 README 截图同步。
+
 ## App v3.4.1（OTA 流程改进 + 线束接反多票表决 + 低功率回归） / 固件 v3.4.1-Link
 
 - Wi-Fi OTA：上传前静默 BLE 广播与桥接任务，4 KB 协作让出 tick，先回 HTTP 200 再离线把 PSRAM 写入 Flash，避免前端卡在 100%；擦写前停止 CAN 任务与 0x331 保活。

@@ -150,6 +150,23 @@ static bool p4WifiRadioSave(uint8_t bandMode, uint16_t apChan, bool wifi6,
   return ok;
 }
 
+static inline void p4NetworkApplyTxPowerRaw() {
+  if (p4NetworkLowTxPower) {
+    (void)esp_wifi_set_max_tx_power(44);
+  } else {
+#ifdef P4CAN_HOSTED_C5
+    (void)esp_wifi_set_max_tx_power(78);
+#else
+    (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
+#endif
+  }
+}
+
+static inline void p4NetworkApplyTxPower() {
+  if (!p4NetworkWifiStarted) return;
+  p4NetworkApplyTxPowerRaw();
+}
+
 static void p4WifiApplyRadioSettings() {
   p4WifiRadioLoad();
   wifi_band_mode_t bm = WIFI_BAND_MODE_2G_ONLY;
@@ -178,28 +195,7 @@ static void p4WifiApplyRadioSettings() {
   if (m == WIFI_MODE_STA || m == WIFI_MODE_APSTA) {
     (void)esp_wifi_set_protocols(WIFI_IF_STA, &protos);
   }
-  // 应用 Wi-Fi 发射功率（开启低发射功率降温时统一 11 dBm = 44）
-  if (p4NetworkLowTxPower) {
-    (void)esp_wifi_set_max_tx_power(44);
-  } else {
-#ifdef P4CAN_HOSTED_C5
-    (void)esp_wifi_set_max_tx_power(78);
-#else
-    (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
-#endif
-  }
-}
-static inline void p4NetworkApplyTxPower() {
-  if (!p4NetworkWifiStarted) return;
-  if (p4NetworkLowTxPower) {
-    (void)esp_wifi_set_max_tx_power(44);
-  } else {
-#ifdef P4CAN_HOSTED_C5
-    (void)esp_wifi_set_max_tx_power(78);
-#else
-    (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
-#endif
-  }
+  p4NetworkApplyTxPowerRaw();
 }
 
 static const char *p4WifiBandCfgName(uint8_t bm) {

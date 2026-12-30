@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.1",
-  "fwVersion": "v3.4.1-Link",
-  "notes": "3.4.1：Wi-Fi 11 dBm 低功率回归、线束接反多票表决与本路免疫、OTA 先回包再写 Flash、阅读灯双向切换动作、泊车回显窗优化。",
+  "version": "v3.4.2",
+  "fwVersion": "v3.4.2-Link",
+  "notes": "3.4.2：设备页 UI 精简、GitHub Pages 自动部署、固件小幅清理。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.1.bin",
-      "size": 1678576,
-      "sha256": "b6c25565482385f043dcd015cd5d3327acec7e361e37aa08f51bf6ecb109b6a9",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.1.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.2.bin",
+      "size": 1678352,
+      "sha256": "24534fe15e2e26a24283e492d353a025c7f242c798d6c8bc04c462831ec5e5df",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.2.bin"
     }
   ]
 }

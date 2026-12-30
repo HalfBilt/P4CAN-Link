@@ -57,7 +57,6 @@ static volatile uint32_t p4CanDriverTxFailed[P4_CAN_COUNT] = {}, p4CanStatusMs[P
 static volatile uint32_t p4CanRecoveries[P4_CAN_COUNT] = {}, p4CanRecoveryFailures[P4_CAN_COUNT] = {};
 // 借鉴 ESP32-P4-3Can：三路独占 ID 错接检测（多票表决+本路免疫）、上车前 80us 回环自检、位掩码白名单拦截计数
 static volatile uint8_t  p4CanDetectedRole[P4_CAN_COUNT] = {0xFFu, 0xFFu, 0xFFu};
-static volatile uint8_t  p4CanMismatchHits[P4_CAN_COUNT] = {};
 static volatile uint16_t p4CanRoleVotes[P4_CAN_COUNT][P4_CAN_COUNT] = {};
 static volatile uint16_t p4CanMismatchTriggerId[P4_CAN_COUNT] = {};
 static volatile bool     p4CanMismatchGuardEnabled = true;
@@ -76,7 +75,6 @@ static inline void p4CanDriveTxRecessive() {
 static inline void p4CanResetMismatchState() {
   for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
     p4CanDetectedRole[bus] = 0xFFu;
-    p4CanMismatchHits[bus] = 0u;
     p4CanMismatchTriggerId[bus] = 0u;
     for (uint8_t r = 0; r < P4_CAN_COUNT; ++r) p4CanRoleVotes[bus][r] = 0u;
   }
@@ -115,7 +113,6 @@ static inline void p4CanObserveRoleFingerprint(uint8_t bus, uint32_t id) {
   if (expBus == 0xFFu) return;
   if (p4CanRoleVotes[bus][expBus] < 60000u) p4CanRoleVotes[bus][expBus]++;
   if (expBus == bus) {
-    p4CanMismatchHits[bus] = 0u;
     // 只要收到足够多的本路独占指纹即自愈锁定为本路正常
     if (p4CanRoleVotes[bus][bus] >= 3u) p4CanDetectedRole[bus] = bus;
     return;
@@ -127,7 +124,6 @@ static inline void p4CanObserveRoleFingerprint(uint8_t bus, uint32_t id) {
     p4CanDetectedRole[bus] = bus;
     return;
   }
-  if (p4CanMismatchHits[bus] < 250u) p4CanMismatchHits[bus]++;
   // 真正接反判定：本路命中必须为 0、该路已收满 >=30 帧排除上电瞬态、且最高票异路命中 >=10 帧
   if (p4CanRoleVotes[bus][bus] == 0u &&
       __atomic_load_n(&p4CanRxCount[bus], __ATOMIC_RELAXED) >= 30u) {

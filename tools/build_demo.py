@@ -11,71 +11,10 @@ CI also runs it on every push that touches the UI sources.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'docs' / 'demo'
-
-MOCK_JS = r"""
-<script>
-/* ── P4CAN Link demo mock: answers /api/* from docs/demo/fixtures.json ── */
-(function () {
-  const FIX = __FIX__;
-  const MAP = {
-    '/api/profile/status': 'profile', '/api/vehicle/status': 'vehicle', '/api/vehicle/reference': 'vehicle',
-    '/api/board/status': 'board', '/api/tlssc-nr/status': 'tlssc', '/api/blinkA/stats': 'blinkA',
-    '/api/lighting/stats': 'lighting', '/api/preheat/stats': 'preheat', '/api/wifi/uplink': 'uplink',
-    '/api/door-hazard/stats': 'doorHz', '/api/seat/stats': 'seat', '/api/features/status': 'features',
-    '/api/capture/status': 'capture', '/api/capture/frames': 'capture', '/api/smartshift/stats': 'smartshift',
-    '/api/pedalmap/stats': 'pedalmap', '/api/nag/stats': 'nag', '/api/nag/config': 'nagCfg',
-    '/api/wifi/status': 'wifi', '/api/wifi/filter': 'filter', '/api/system/module-switch': 'moduleSwitch',
-    '/api/summon/stats': 'summon', '/api/continuous-ap/config': 'contAp',
-    '/api/driver-monitoring/config': 'dms', '/api/isa-suppression/config': 'isa',
-    '/api/system/stats': 'board', '/api/system/can-gpio': 'board', '/api/ota/status': 'board'
-  };
-  const FAST = {
-    nag: { torque: 0.42, handsOnState: 2, stoppedGate: false, stopCarrierActive: false, apActive: true, canAState: 1,
-           canTaskHeartbeatTimeoutCountA: 0, canTaskHeartbeatTimeoutCountB: 0, canTaskHeartbeatTimeoutCountBoth: 0 },
-    blink: { enabled: true, displayState: 'AUTOSTEER', dasState: 1, displayStateValid: true, dasStateValid: true },
-    summon: { canState: 1, canStateName: 'RUNNING' }, cantraffic: {}, r79: {}
-  };
-  for (let i = 1; i <= 3; i++) {
-    FAST.cantraffic['can' + i + 'State'] = 1;
-    FAST.cantraffic['can' + i + 'Ready'] = true;
-    FAST.cantraffic['can' + i + 'TrafficSeen'] = true;
-    FAST.cantraffic['can' + i + 'TrafficOnline'] = true;
-    FAST.cantraffic['can' + i + 'TrafficAgeMs'] = [96, 180, 340][i - 1];
-  }
-  const SLOW = { blink: { enabled: true }, summon: { tlssc: true },
-    s3xy: { bluetoothEnabled: true, pairedCount: 2, connectedCount: 2 }, r79: {}, lab3f8: { alcMode: 0 } };
-  function bodyFor(path) {
-    const p = path.split('?')[0];
-    if (p === '/api/snapshot') {
-      if (path.indexOf('home-fast') >= 0) return { fast: FAST, slow: SLOW };
-      if (path.indexOf('settings-lite') >= 0) return { system: FIX.board || {}, blink: FIX.blinkA || {}, summon: FIX.summon || {}, s3xy: SLOW.s3xy, lab3f8: SLOW.lab3f8 };
-      if (path.indexOf('heartbeat') >= 0) return { ok: true };
-      return { ok: true };
-    }
-    const k = MAP[p];
-    if (k && FIX[k]) return Object.assign({ ok: true }, FIX[k]);
-    return { ok: true };
-  }
-  const realFetch = window.fetch ? window.fetch.bind(window) : null;
-  window.fetch = function (input, init) {
-    const url = typeof input === 'string' ? input : (input && input.url) || '';
-    const abs = new URL(url, location.href);
-    if (abs.origin === location.origin && abs.pathname.indexOf('/api/') === 0) {
-      const method = ((init && init.method) || 'GET').toUpperCase();
-      let body = bodyFor(abs.pathname + abs.search);
-      if (method === 'POST') body = Object.assign({ ok: true }, body);
-      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    }
-    return realFetch ? realFetch(input, init) : Promise.reject(new Error('offline'));
-  };
-})();
-</script>
-"""
 
 HUB = """<!DOCTYPE html>
 <html lang="zh-CN">
@@ -127,17 +66,11 @@ tabWeb.onclick=()=>show('web');tabApp.onclick=()=>show('app');show('web');
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    fixtures = json.loads((OUT / 'fixtures.json').read_text(encoding='utf-8'))
+    nojekyll = ROOT / 'docs' / '.nojekyll'
+    if not nojekyll.exists():
+        nojekyll.write_text('', encoding='utf-8')
 
-    # web demo: zh-CN dashboard with mock api layer
-    zh = ROOT / 'zh-CN' / 'dashboard_source.zh-CN.html'
-    src = (zh if zh.is_file() else ROOT / 'dashboard_source.html').read_text(encoding='utf-8')
-    mock = MOCK_JS.replace('__FIX__', json.dumps(fixtures, ensure_ascii=False, separators=(',', ':')))
-    if '<head>' in src:
-        web = src.replace('<head>', '<head>' + mock, 1)
-    else:
-        web = mock + src
-    # web demo: unified App/Web UI with demo mode auto-enabled
+    # Unified App/Web UI with demo mode auto-enabled for web.html
     app = (ROOT / 'apps' / 'app_ui.html').read_text(encoding='utf-8')
     web = app.replace(
         "S.demo = params.has('demo') || (location.protocol === 'file:' && !Native.available);",
@@ -146,7 +79,6 @@ def main() -> None:
     )
     (OUT / 'web.html').write_text(web, encoding='utf-8', newline='\n')
     (OUT / 'app.html').write_text(app, encoding='utf-8', newline='\n')
-
     (OUT / 'index.html').write_text(HUB, encoding='utf-8', newline='\n')
     print(f'demo built: docs/demo/index.html ({len(HUB)}), web.html ({len(web)}), app.html ({len(app)})')
 

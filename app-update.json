@@ -1,6 +1,6 @@
 {
-  "version": "3.4.1",
-  "build": 30410,
+  "version": "3.4.2",
+  "build": 30420,
   "notes": "3.4.1：Wi-Fi OTA 先回包再写 Flash、线束接反多票表决与本路免疫、Wi-Fi 11 dBm 低功率回归、泊车/舒适回显窗优化、阅读灯双向切换动作；内置界面 v30410、Shell 24，固件 v3.4.1-Link。",
   "android": {
     "name": "P4CAN-Link.Android.v3.4.1.apk",
