@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.4.2-Link"
+#define FW_VERSION "v3.4.3-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -463,12 +463,13 @@ void loop() {
     );
   }
 #endif
-  // 上游 Wi-Fi 中继：每秒轮询 STA 状态 / 重试 / 补开 NAPT。
-  // 只动 Wi-Fi，不碰 CAN/BLE，失败也不重启任何东西（对齐 No-Reboot 基线）。
-  vehicleTelemetryTick();
-  boardDiagTick();
+  // OTA 或维护停机期间冻结非必要后台巡检，把全部 CPU 与 C6 SDIO 带宽留给 OTA
+  if (!otaInProgress && !canMaintenanceActive()) {
+    vehicleTelemetryTick();
+    boardDiagTick();
+    ultraWifiSleepTick();
+  }
   webServerWatchdogTick();
-  ultraWifiSleepTick();
   p4UpLoop();
 
   // webTask / ESP-Hosted C6 SDIO 死锁自愈看门狗：
@@ -496,11 +497,11 @@ void loop() {
   } else {
     lastSeenWebBeat = webBeat;
     webBeatStallSec = 0;
-    // OTA 死锁兜底：即使 otaInProgress=true，若连续 65 秒没有任何收包/写扇区推进，
+    // OTA 死锁兜底：即使 otaInProgress=true，若连续 45 秒没有任何收包/写扇区推进，
     // 说明 Wi-Fi/BLE OTA 链路已卡死且未触发 abort，强制安全重启恢复。
     if (otaInProgress && otaLastActivityMs != 0u &&
-        (uint32_t)(now - otaLastActivityMs) >= 65000u) {
-      P4CAN_SERIAL_PRINTLN("[WDG] OTA stalled >65s with no progress; safe rebooting");
+        (uint32_t)(now - otaLastActivityMs) >= 45000u) {
+      P4CAN_SERIAL_PRINTLN("[WDG] OTA stalled >45s with no progress; safe rebooting");
       restartP4CanSafely();
     }
   }

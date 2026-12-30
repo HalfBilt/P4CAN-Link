@@ -42,6 +42,7 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,6 +52,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -1239,6 +1241,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                 }
                 case "downloadAndOta": {
                     final String url = args.optString("url", "");
+                    final String rawName = args.optString("name", "firmware.bin");
+                    final String safeName = sanitizeFileName(rawName.endsWith(".bin") ? rawName : (rawName + ".bin"));
                     final String sha = args.optString("sha256", "");
                     final long expected = args.optLong("size", 0);
                     if (otaRunning) {
@@ -1248,25 +1252,115 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                     otaRunning = true;
                     otaFromJs = true;
                     try {
-                        byte[] data = httpDownload(url, githubToken(), "application/octet-stream", expected,
-                                (w, t) -> emitOta("download", w, t));
-                        if (data.length < 4096 || (data[0] & 0xFF) != 0xE9) {
-                            throw new IOException("不是有效的 OTA 固件 .bin（首字节应为 0xE9）");
+                        File cacheDir = new File(getFilesDir(), "fw_cache");
+                        if (!cacheDir.exists()) cacheDir.mkdirs();
+                        File cacheFile = new File(cacheDir, safeName);
+                        byte[] data = null;
+                        boolean fromCache = false;
+                        if (cacheFile.isFile() && cacheFile.length() >= 4096
+                                && (expected <= 0 || cacheFile.length() == expected)) {
+                            byte[] cached = readFileBytes(cacheFile);
+                            if (cached != null && cached.length >= 4096 && (cached[0] & 0xFF) == 0xE9
+                                    && (sha.isEmpty() || sha.equalsIgnoreCase(sha256Hex(cached)))) {
+                                data = cached;
+                                fromCache = true;
+                                emitOta("download", data.length, data.length);
+                            }
                         }
-                        if (!sha.isEmpty() && !sha.equalsIgnoreCase(sha256Hex(data))) {
-                            throw new IOException("SHA-256 校验失败，固件可能损坏或被篡改");
+                        if (data == null) {
+                            data = httpDownload(url, githubToken(), "application/octet-stream", expected,
+                                    (w, t) -> emitOta("download", w, t));
+                            if (data.length < 4096 || (data[0] & 0xFF) != 0xE9) {
+                                throw new IOException("不是有效的 OTA 固件 .bin（首字节应为 0xE9）");
+                            }
+                            if (!sha.isEmpty() && !sha.equalsIgnoreCase(sha256Hex(data))) {
+                                throw new IOException("SHA-256 校验失败，固件可能损坏或被篡改");
+                            }
+                            File tmp = new File(cacheDir, safeName + ".tmp");
+                            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                                fos.write(data);
+                            }
+                            if (cacheFile.exists()) cacheFile.delete();
+                            tmp.renameTo(cacheFile);
                         }
                         otaRunning = true;
                         JSONObject o = new JSONObject();
                         o.put("ok", true);
                         o.put("size", data.length);
+                        o.put("cached", fromCache);
+                        o.put("name", safeName);
                         resolveJs(cbId, true, o);
-                        startFirmwareUpload(data, args.optString("name", "firmware.bin"));
+                        startFirmwareUpload(data, safeName);
                     } catch (Exception e) {
                         otaRunning = false;
                         emitOtaDone(false, e.getMessage());
                         resolveJs(cbId, true, errObj(e.getMessage()));
                     }
+                    break;
+                }
+                case "listCachedFirmware": {
+                    File cacheDir = new File(getFilesDir(), "fw_cache");
+                    JSONArray arr = new JSONArray();
+                    File[] files = cacheDir.isDirectory() ? cacheDir.listFiles() : null;
+                    if (files != null) {
+                        Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                        for (File f : files) {
+                            if (!f.isFile() || !f.getName().toLowerCase(Locale.US).endsWith(".bin") || f.length() < 4096) continue;
+                            JSONObject item = new JSONObject();
+                            item.put("name", f.getName());
+                            item.put("size", f.length());
+                            item.put("mtime", f.lastModified());
+                            arr.put(item);
+                        }
+                    }
+                    JSONObject o = new JSONObject();
+                    o.put("ok", true);
+                    o.put("items", arr);
+                    resolveJs(cbId, true, o);
+                    break;
+                }
+                case "flashCachedFirmware": {
+                    final String safeName = sanitizeFileName(args.optString("name", ""));
+                    if (otaRunning) {
+                        resolveJs(cbId, true, errObj("ota-running"));
+                        break;
+                    }
+                    File cacheFile = new File(new File(getFilesDir(), "fw_cache"), safeName);
+                    if (!cacheFile.isFile() || cacheFile.length() < 4096) {
+                        resolveJs(cbId, true, errObj("缓存固件不存在，请重新下载"));
+                        break;
+                    }
+                    otaRunning = true;
+                    otaFromJs = true;
+                    try {
+                        byte[] data = readFileBytes(cacheFile);
+                        if (data == null || data.length < 4096 || (data[0] & 0xFF) != 0xE9) {
+                            throw new IOException("缓存固件已损坏（首字节非 0xE9），请删除后重下");
+                        }
+                        JSONObject o = new JSONObject();
+                        o.put("ok", true);
+                        o.put("size", data.length);
+                        o.put("cached", true);
+                        resolveJs(cbId, true, o);
+                        startFirmwareUpload(data, safeName);
+                    } catch (Exception e) {
+                        otaRunning = false;
+                        emitOtaDone(false, e.getMessage());
+                        resolveJs(cbId, true, errObj(e.getMessage()));
+                    }
+                    break;
+                }
+                case "deleteCachedFirmware": {
+                    final String rawName = args.optString("name", "");
+                    File cacheDir = new File(getFilesDir(), "fw_cache");
+                    if (rawName.isEmpty()) {
+                        File[] files = cacheDir.isDirectory() ? cacheDir.listFiles() : null;
+                        if (files != null) for (File f : files) f.delete();
+                    } else {
+                        File f = new File(cacheDir, sanitizeFileName(rawName));
+                        if (f.exists()) f.delete();
+                    }
+                    resolveJs(cbId, true, new JSONObject().put("ok", true));
                     break;
                 }
                 case "pickFirmwareAndOta": {
@@ -1685,6 +1779,16 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         }
     }
 
+    private static byte[] readFileBytes(File f) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.min(f.length(), 8 * 1024 * 1024));
+        byte[] buf = new byte[16384];
+        try (FileInputStream fis = new FileInputStream(f)) {
+            int n;
+            while ((n = fis.read(buf)) > 0) out.write(buf, 0, n);
+        }
+        return out.toByteArray();
+    }
+
     private static String sanitizeFileName(String raw) {
         String n = raw == null ? "" : raw.replace('\\', '/');
         int slash = n.lastIndexOf('/');
@@ -1950,6 +2054,14 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
         new Thread(() -> {
             final String otaHost = resolveOtaWifiHost();
             if (otaHost != null) {
+                // 蓝牙与 Wi-Fi 共存状态下，手机端先主动断开 BLE 并静置 450ms，
+                // 彻底避免手机与板端 ESP32-C6 的 2.4GHz 单射频 + SDIO 通道争抢导致上传卡死。
+                final boolean hadBle = bleReady;
+                if (hadBle) {
+                    setStatusSafe("暂停蓝牙连接，切换纯净 Wi-Fi 通道…");
+                    mainHandler.post(() -> ble.disconnect());
+                    try { Thread.sleep(450); } catch (InterruptedException ignored) { }
+                }
                 try {
                     setStatusSafe("Wi-Fi OTA 上传中（" + otaHost + "）…");
                     final String err = uploadViaHttpAndGetError(otaHost, data);
@@ -1958,27 +2070,35 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                         setStatusSafe("OTA 完成，设备重启中");
                         emitOta("wifi", data.length, data.length);
                         emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启");
-                        mainHandler.postDelayed(() -> { if (!isFinishing()) loadLocalDashboard(); }, 9000);
+                        mainHandler.postDelayed(() -> {
+                            if (!isFinishing()) {
+                                loadLocalDashboard();
+                                if (hadBle && !userDisconnected && !bleReady) autoConnectSaved();
+                            }
+                        }, 11000);
                         return;
                     }
-                    if (!bleReady || !err.contains("连接失败(0B)")) {
-                        otaRunning = false;
-                        final String diag = err.contains("传输中断") ? queryOtaStatusDiag(otaHost) : "";
-                        final String full = err + diag + (err.contains("maintenance") || err.contains("abort") || err.contains("write") ? "（板子仍在热点上，可直接重试或手动重启恢复 CAN）" : "");
-                        setStatusSafe("OTA 失败: " + full);
-                        emitOtaDone(false, full);
-                        return;
+                    otaRunning = false;
+                    final String diag = err.contains("传输中断") ? queryOtaStatusDiag(otaHost) : "";
+                    final String full = err + diag + (err.contains("maintenance") || err.contains("abort") || err.contains("write") ? "（板子仍在热点上，可直接重试或手动重启恢复 CAN）" : "");
+                    setStatusSafe("OTA 失败: " + full);
+                    emitOtaDone(false, full);
+                    if (hadBle && !userDisconnected) {
+                        mainHandler.postDelayed(() -> {
+                            if (!isFinishing() && !bleReady && !userDisconnected && !otaRunning) autoConnectSaved();
+                        }, 1500);
                     }
-                    emitOta("write", 0, data.length);
-                    setStatusSafe("Wi-Fi 不可达，尝试蓝牙 OTA…");
-                    try { Thread.sleep(1200); } catch (InterruptedException ignored) { }
-                    ble.otaStart(data, MainActivity.this);
                     return;
                 } catch (Exception e) {
                     otaRunning = false;
                     final String em = "OTA 异常：" + e.getMessage();
                     setStatusSafe(em);
                     emitOtaDone(false, em);
+                    if (hadBle && !userDisconnected) {
+                        mainHandler.postDelayed(() -> {
+                            if (!isFinishing() && !bleReady && !userDisconnected && !otaRunning) autoConnectSaved();
+                        }, 1500);
+                    }
                     return;
                 }
             }

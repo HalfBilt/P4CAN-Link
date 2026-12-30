@@ -30,8 +30,8 @@ import java.util.Locale;
  * - 随时可以「恢复内置界面」。
  */
 public class UiUpdater {
-    public static final int SHELL_VERSION = 24;
-    public static final int BUILTIN_UI_VERSION = 30420;
+    public static final int SHELL_VERSION = 25;
+    public static final int BUILTIN_UI_VERSION = 30430;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);

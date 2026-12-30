@@ -54,6 +54,7 @@ static BLECharacteristic *p4BleRspChar = nullptr;
 static BLECharacteristic *p4BleOtaChar = nullptr;
 static BLECharacteristic *p4BleInfoChar = nullptr;
 static volatile uint16_t p4BleMtu = 23;
+static volatile uint16_t p4BleConnId = 0xFFFFu;
 static volatile bool p4BleConnected = false;
 static volatile bool p4BleBridgeStarted = false;
 static volatile bool p4BlePausedForWifiOta = false;
@@ -63,15 +64,26 @@ static uint32_t p4BleAdvKickCount = 0, p4BleGhostResetCount = 0;
 static volatile uint32_t p4BleLinkGen = 0;
 static volatile uint32_t p4BleAdvRetryAtMs = 0;
 
-// Wi-Fi OTA 启动前静默 BLE 后台任务与广播，避免 C6 单射频与 SDIO 队列争抢导致卡死
+// Wi-Fi OTA 启动前强制静默 BLE：停广播 + 主动断开已连客户端 + 等待 C6 HCI/SDIO 排空，
+// 彻底杜绝蓝牙/Wi-Fi 共存状态下 2.4GHz 单射频与 SDIO 通道争抢导致上传卡死。
 static void p4BleQuiesceForWifiOta(uint32_t waitMs) {
   if (!p4BleBridgeStarted) return;
+  const bool hadLink = p4BleConnected;
   if (BLEDevice::getInitialized()) {
     BLEDevice::stopAdvertising();
+    const uint16_t cid = p4BleConnId;
+    if (hadLink && p4BleServer && cid != 0xFFFFu) {
+      p4BleServer->disconnect(cid);
+    }
   }
   const uint32_t startMs = (uint32_t)millis();
-  while (!p4BlePausedForWifiOta && (uint32_t)((uint32_t)millis() - startMs) < waitMs) {
+  while ((!p4BlePausedForWifiOta || p4BleConnected) &&
+         (uint32_t)((uint32_t)millis() - startMs) < waitMs) {
     vTaskDelay(pdMS_TO_TICKS(10));
+  }
+  if (hadLink) {
+    // 给 ESP-Hosted C6 留出 150ms 释放 BLE ACL/HCI 缓冲，再开始大流量 Wi-Fi 接收
+    vTaskDelay(pdMS_TO_TICKS(150));
   }
 }
 static SemaphoreHandle_t p4BleTxMutex = nullptr;
@@ -742,21 +754,50 @@ static void p4BleOtaHandle(const String &rest) {
       return;
     }
     if (p4BleOtaUsePsram) {
+      // 先通知 App 校验通过，再离线停 CAN 0x331 保活并写入 Flash，
+      // 避免 15~25 秒 Flash 擦写期间 XIP Cache 冻结导致 BLE 监督超时误报失败。
+      const uint32_t totalBytes = p4BleOtaWritten;
+      const uint32_t elapsedMs = (uint32_t)(millis() - p4BleOtaStartMs);
+      p4BleOtaActive = false;
+      otaSuccess = true;
+      otaError = false;
+      otaStage = "flashing";
+      otaBytes = totalBytes;
+      otaTotal = totalBytes;
+      otaErrMsg[0] = '\0';
+      p4BleNotifyFmt("ok ota done bytes=%lu ms=%lu\n",
+                     (unsigned long)totalBytes, (unsigned long)elapsedMs);
+      vTaskDelay(pdMS_TO_TICKS(350));
+      p4CanOtaKeep331Active = false;
+      for (int tries = 0; tries < 10 && !prepareCanForMaintenance(); ++tries) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+      }
       otaStage = "flash";
       const char *errStage = "flash";
       char errBuf[64] = "";
       uint8_t errCode = 0;
-      const bool flashed = p4OtaCommitPsramToFlash(p4BleOtaPsramBuf, p4BleOtaWritten,
+      const bool flashed = p4OtaCommitPsramToFlash(p4BleOtaPsramBuf, totalBytes,
                                                    errStage, errBuf, sizeof(errBuf), errCode);
       p4BleOtaFreePsram();
-      if (!flashed) {
-        p4BleNotifyFmt("err ota %s code=%d\n", errStage, (int)errCode);
+      if (flashed) {
+        otaStage = "complete";
+        otaSaveLastResultToNvs(true, totalBytes);
+        vTaskDelay(pdMS_TO_TICKS(250));
+        ESP.restart();
+      } else {
+        otaSuccess = false;
+        otaError = true;
         otaStage = errStage;
+        otaUpdateError = errCode;
         strncpy(otaErrMsg, errBuf[0] ? errBuf : "Flash commit failed", sizeof(otaErrMsg) - 1);
-        p4BleOtaAbortAndRecover(nullptr);
-        return;
+        otaErrMsg[sizeof(otaErrMsg) - 1] = '\0';
+        otaSaveLastResultToNvs(false, 0);
+        vTaskDelay(pdMS_TO_TICKS(500));
+        ESP.restart();
       }
-    } else if (!Update.end(true)) {
+      return;
+    }
+    if (!Update.end(true)) {
       p4BleNotifyFmt("err ota end code=%d\n", (int)Update.getError());
       p4BleOtaAbortAndRecover(nullptr);
       return;
@@ -999,6 +1040,7 @@ static volatile bool p4BleQueueFullPending = false;
 
 static void p4BleOnLinkDown() {
   p4BleConnected = false;
+  p4BleConnId = 0xFFFFu;
   __atomic_add_fetch(&p4BleLinkGen, 1u, __ATOMIC_RELAXED);
   // 断连后立刻归位默认 MTU=23，避免跨客户端重连时沿用旧 MTU 导致分片截断
   p4BleMtu = 23;
@@ -1047,7 +1089,8 @@ class P4BleServerCallbacks : public BLEServerCallbacks {
  public:
 #if defined(CONFIG_NIMBLE_ENABLED)
   void onConnect(BLEServer *srv, ble_gap_conn_desc *desc) override {
-    (void)srv; (void)desc;
+    (void)srv;
+    p4BleConnId = desc ? desc->conn_handle : 0xFFFFu;
     p4BleConnected = true;
   }
   void onDisconnect(BLEServer *srv, ble_gap_conn_desc *desc) override {
@@ -1060,7 +1103,8 @@ class P4BleServerCallbacks : public BLEServerCallbacks {
   }
 #elif defined(CONFIG_BLUEDROID_ENABLED)
   void onConnect(BLEServer *srv, esp_ble_gatts_cb_param_t *param) override {
-    (void)srv; (void)param;
+    (void)srv;
+    p4BleConnId = param ? param->connect.conn_id : 0xFFFFu;
     p4BleConnected = true;
   }
   void onDisconnect(BLEServer *srv, esp_ble_gatts_cb_param_t *param) override {
@@ -1112,6 +1156,7 @@ static void p4BleBridgeTeardown() {
   p4BleOtaChar = nullptr;
   p4BleInfoChar = nullptr;
   p4BleConnected = false;
+  p4BleConnId = 0xFFFFu;
   p4BleBridgeStarted = false;
   p4BleMtu = 23;
   if (p4BleTxn.active) p4BleTxnReset(false);

@@ -533,40 +533,50 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             let otaHost = self.resolveOtaWifiHost()
             DispatchQueue.main.async {
                 if let host = otaHost {
-                    self.statusLabel.text = "Wi-Fi OTA 上传中（\(host)）…"
-                    self.wifiOtaUpload(data, host: host) { [weak self] ok, msg in
-                        DispatchQueue.main.async {
-                            guard let self = self else { return }
-                            if ok {
-                                self.otaRunning = false
-                                self.progressView.progress = 1
-                                self.statusLabel.text = "OTA 完成，设备重启中…"
-                                self.emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启")
-                                self.emitNativeNotifyUI("升级成功", "Wi-Fi 刷写完成，板子正在重启。")
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 9.0) { [weak self] in
-                                    self?.loadDashboard()
-                                }
-                            } else if self.ready && msg.contains("连接失败(0B)") {
-                                self.statusLabel.text = "Wi-Fi 不可达，尝试蓝牙 OTA…"
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                                    guard let self = self else { return }
-                                    if self.ready {
-                                        self.bridge.otaStart(data)
-                                    } else {
-                                        self.otaRunning = false
-                                        self.progressView.isHidden = true
-                                        self.statusLabel.text = "OTA 失败：蓝牙已断开"
-                                        self.emitOtaDone(false, "Wi-Fi 不可达且蓝牙已断开")
+                    // 蓝牙与 Wi-Fi 共存状态下，手机端先主动断开 BLE 并静置 0.45s，
+                    // 彻底避免手机与板端 ESP32-C6 的 2.4GHz 单射频 + SDIO 通道争抢导致上传卡死。
+                    let hadBle = self.ready
+                    let startUpload = { [weak self] in
+                        guard let self = self else { return }
+                        self.statusLabel.text = "Wi-Fi OTA 上传中（\(host)）…"
+                        self.wifiOtaUpload(data, host: host) { [weak self] ok, msg in
+                            DispatchQueue.main.async {
+                                guard let self = self else { return }
+                                let reconnectBleIfNeeded = { [weak self] in
+                                    guard let self = self, hadBle, !self.ready, !self.userDisconnected, !self.otaRunning else { return }
+                                    if let s = UserDefaults.standard.string(forKey: "lastBleUuid"), let uuid = UUID(uuidString: s) {
+                                        self.bridge.connectByIdentifier(uuid, fallbackToScan: true)
                                     }
                                 }
-                            } else {
-                                self.otaRunning = false
-                                self.progressView.isHidden = true
-                                self.statusLabel.text = "OTA 失败：\(msg)"
-                                self.emitOtaDone(false, msg)
-                                self.emitNativeNotifyUI("升级失败", msg)
+                                if ok {
+                                    self.otaRunning = false
+                                    self.progressView.progress = 1
+                                    self.statusLabel.text = "OTA 完成，设备重启中…"
+                                    self.emitOtaDone(true, "Wi-Fi 升级完成，板子正在重启")
+                                    self.emitNativeNotifyUI("升级成功", "Wi-Fi 刷写完成，板子正在重启。")
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 11.0) { [weak self] in
+                                        self?.loadDashboard()
+                                        reconnectBleIfNeeded()
+                                    }
+                                } else {
+                                    self.otaRunning = false
+                                    self.progressView.isHidden = true
+                                    self.statusLabel.text = "OTA 失败：\(msg)"
+                                    self.emitOtaDone(false, msg)
+                                    self.emitNativeNotifyUI("升级失败", msg)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                        reconnectBleIfNeeded()
+                                    }
+                                }
                             }
                         }
+                    }
+                    if hadBle {
+                        self.statusLabel.text = "暂停蓝牙连接，切换纯净 Wi-Fi 通道…"
+                        self.bridge.disconnect()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: startUpload)
+                    } else {
+                        startUpload()
                     }
                 } else if self.ready {
                     self.statusLabel.text = "蓝牙 OTA 开始中…"
@@ -610,7 +620,7 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
         let cfg = URLSessionConfiguration.default
         cfg.allowsCellularAccess = false
         cfg.waitsForConnectivity = false
-        cfg.timeoutIntervalForRequest = 60
+        cfg.timeoutIntervalForRequest = 120
         cfg.timeoutIntervalForResource = 260
         let sess = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
         delegate.session = sess
@@ -1440,6 +1450,8 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
             fetchAppUpdateManifestOrRelease(cbId: cbId)
         case "downloadAndOta":
             let url = args["url"] as? String ?? ""
+            let rawName = args["name"] as? String ?? "firmware.bin"
+            let safeName = sanitizeFileName(rawName.lowercased().hasSuffix(".bin") ? rawName : "\(rawName).bin")
             let sha = args["sha256"] as? String ?? ""
             let expected = Int64(args["size"] as? Int ?? 0)
             guard !otaRunning else {
@@ -1447,6 +1459,19 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                 return
             }
             otaRunning = true
+            let cacheDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("fw_cache", isDirectory: true)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+            let cacheUrl = cacheDir.appendingPathComponent(safeName)
+            if let cached = try? Data(contentsOf: cacheUrl),
+               cached.count >= 4096, cached.first == 0xE9,
+               (expected <= 0 || Int64(cached.count) == expected),
+               (sha.isEmpty || sha.lowercased() == sha256Hex(cached)) {
+                emitOta("download", cached.count, cached.count)
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "size": cached.count, "cached": true, "name": safeName])
+                startFirmwareUpload(cached)
+                return
+            }
             emitOta("download", 0, Int(expected))
             downloadFile(url, token: githubToken(), accept: "application/octet-stream", expectedSize: expected, onProgress: { [weak self] w, t in
                 self?.emitOta("download", Int(w), Int(t))
@@ -1473,10 +1498,62 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                         self.resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": msg])
                         return
                     }
-                    self.resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "size": data.count])
+                    try? data.write(to: cacheUrl, options: .atomic)
+                    self.resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "size": data.count, "cached": false, "name": safeName])
                     self.startFirmwareUpload(data)
                 }
             })
+        case "listCachedFirmware":
+            let cacheDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("fw_cache", isDirectory: true)
+            var items: [[String: Any]] = []
+            if let urls = try? FileManager.default.contentsOfDirectory(
+                at: cacheDir,
+                includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            ) {
+                let sorted = urls.sorted { a, b in
+                    let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    return da > db
+                }
+                for u in sorted where u.pathExtension.lowercased() == "bin" {
+                    let vals = try? u.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                    let sz = vals?.fileSize ?? 0
+                    if sz < 4096 { continue }
+                    let mt = Int64(((vals?.contentModificationDate?.timeIntervalSince1970) ?? 0) * 1000.0)
+                    items.append(["name": u.lastPathComponent, "size": sz, "mtime": mt])
+                }
+            }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "items": items])
+        case "flashCachedFirmware":
+            let safeName = sanitizeFileName(args["name"] as? String ?? "")
+            guard !otaRunning else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "ota-running"])
+                return
+            }
+            let cacheUrl = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("fw_cache", isDirectory: true)
+                .appendingPathComponent(safeName)
+            guard let data = try? Data(contentsOf: cacheUrl), data.count >= 4096, data.first == 0xE9 else {
+                resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": "缓存固件不存在或已损坏，请重新下载"])
+                return
+            }
+            otaRunning = true
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true, "size": data.count, "cached": true])
+            startFirmwareUpload(data)
+        case "deleteCachedFirmware":
+            let rawName = args["name"] as? String ?? ""
+            let cacheDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("fw_cache", isDirectory: true)
+            if rawName.isEmpty {
+                if let urls = try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil) {
+                    for u in urls { try? FileManager.default.removeItem(at: u) }
+                }
+            } else {
+                try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(sanitizeFileName(rawName)))
+            }
+            resolveApp(cbId: cbId, ok: true, payload: ["ok": true])
         case "pickFirmwareAndOta":
             otaFromJs = true
             DispatchQueue.main.async { [weak self] in self?.onOtaTapped() }

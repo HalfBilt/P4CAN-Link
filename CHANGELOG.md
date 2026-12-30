@@ -1,5 +1,12 @@
 # 更新日志 / Changelog
 
+## App v3.4.3（Wi-Fi OTA 稳定性加固 + 固件缓存 + 指纹修正） / 固件 v3.4.3-Link
+
+- Wi-Fi OTA 前板端强制静默 BLE：停广播、主动断开已连客户端并等待 150 ms 排空 HCI/SDIO；OTA 或维护停机期间冻结非必要后台巡检；OTA 停滞看门狗 65 s → 45 s；先回 HTTP 200 再离线写 Flash。
+- 双端 App（Shell 25）：OTA 固件下载到本地缓存，校验 `0xE9` 与 SHA-256 后复用；上传前手机主动断开 BLE 并静置 450 ms，完成后自动重连；移除部分失败分支的旧 BLE 诊断逻辑。
+- `p4_can.h`：`0x370` / `0x38E` 不再作为 PARTY 独占指纹，避免 2024 Model 3 Highland 长续航误锁总线。
+- App `3.4.3 / 30430 / Shell 25`（`minShell=21`），固件 `v3.4.3-Link`；四份 HTML、热更新包与文档同步。
+
 ## App v3.4.2（设备页精简 + GitHub Pages 自动部署） / 固件 v3.4.2-Link
 
 - 新增 `docs/.nojekyll`，`.github/workflows/demo.yml` 升级为 `Build and deploy online demo`：自动重编并提交 `docs/demo/` 后，通过 `configure-pages` / `upload-pages-artifact` / `deploy-pages` 发布 `docs/` 到 GitHub Pages。

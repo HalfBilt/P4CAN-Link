@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.2",
-  "fwVersion": "v3.4.2-Link",
-  "notes": "3.4.2：设备页 UI 精简、GitHub Pages 自动部署、固件小幅清理。",
+  "version": "v3.4.3",
+  "fwVersion": "v3.4.3-Link",
+  "notes": "3.4.3：OTA 期间冻结后台巡检与 BLE 断开、手机端固件缓存与重连、先回包再写 Flash、修正 Highland 总线指纹误锁。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.2.bin",
-      "size": 1678352,
-      "sha256": "24534fe15e2e26a24283e492d353a025c7f242c798d6c8bc04c462831ec5e5df",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.2.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.3.bin",
+      "size": 1679600,
+      "sha256": "de15c7a7f74ec58949bf35290a7f590102b4944630913fcf62e787002aa2fe45",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.3.bin"
     }
   ]
 }
