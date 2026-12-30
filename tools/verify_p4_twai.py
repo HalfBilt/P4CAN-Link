@@ -90,6 +90,8 @@ def sections(text):
 
 
 def verify_map(text, functions, objects):
+    # Normalize Windows backslash paths in the linker map to forward slashes.
+    text = text.replace('\\', '/')
     if 'libhal.a(twai_hal_v1.c.obj)' in text:
         raise ValueError('Stock TWAI HAL archive object remains linked')
     if 'libdriver.a(twai.c.obj)' in text:
@@ -175,7 +177,10 @@ def dependency_paths(build, filename):
     text = dependency_file.read_text().replace('\\\n', ' ')
     if ':' not in text:
         raise ValueError('Malformed TWAI compiler dependency file')
-    return [Path(name).resolve() for name in shlex.split(text.split(':', 1)[1])]
+    # Windows GCC escapes spaces as "\ " while keeping backslashes as path separators,
+    # so protect escaped spaces before splitting instead of using POSIX shlex.
+    rhs = text.split(':', 1)[1].replace('\\ ', '\x00')
+    return [Path(name.replace('\x00', ' ')).resolve() for name in rhs.split()]
 
 
 def verify_dependencies(build, sdk, manifest, filename='p4_twai_hal_v1.c.d'):
@@ -204,15 +209,18 @@ def verify_compiled_source(build, root, filename, dependency_file=None):
         raise ValueError('Missing/shadow TWAI compiler source: ' + filename)
     actual = compiled.read_bytes()
     original = (root / filename).read_bytes()
-    # Arduino prepends one location directive when copying sketch C/header files.
-    # Accept only the exact original path/line and otherwise preserve every byte.
-    quoted_path = json.dumps(str((root / filename).resolve()), ensure_ascii=False)
-    prefix = ('#line 1 ' + quoted_path + '\n').encode()
-    if actual not in (original, prefix + original):
-        raise ValueError('Compiled TWAI source differs from pinned package: ' + filename)
+    # Arduino prepends one "#line 1 ..." location directive when copying sketch C files.
+    # The directive points at the temporary sketch copy, so accept any single directive
+    # naming this file and require every remaining byte to match the pinned source.
+    if actual != original:
+        if not actual.startswith(b'#line 1 ') or b'\n' not in actual:
+            raise ValueError('Compiled TWAI source differs from pinned package: ' + filename)
+        first, rest = actual.split(b'\n', 1)
+        if rest != original or not first.rstrip().endswith(filename.encode() + b'"'):
+            raise ValueError('Compiled TWAI source differs from pinned package: ' + filename)
     return {'path': str(compiled), 'sha256': hashlib.sha256(actual).hexdigest(),
             'package_sha256': hashlib.sha256(original).hexdigest(),
-            'arduino_line_directive': actual == prefix + original}
+            'arduino_line_directive': actual != original}
 
 
 def verify_priority_header(build, root):

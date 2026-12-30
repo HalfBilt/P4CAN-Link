@@ -44,6 +44,8 @@ def elf_functions(data):
     return functions
 
 def verify_map(text, functions):
+    # Normalize Windows backslash paths in the linker map to forward slashes.
+    text = text.replace('\\', '/')
     for member in ('ecc.c.obj', 'ecc_dh.c.obj', 'ecc_dsa.c.obj', 'esp_tinycrypt_port.c.obj'):
         if 'libbt.a(' + member + ')' in text:
             raise ValueError('Stock TinyCrypt archive member still linked: ' + member)
@@ -75,7 +77,8 @@ def verify_sources(root):
     for relative in ('src/ecc.c','src/ecc_dh.c','src/ecc_dsa.c',
                      'port/esp_tinycrypt_port.c','port/esp_tinycrypt_port.h'):
         local = root/'src/p4_tinycrypt'/Path(relative).name
-        digest = hashlib.sha256(local.read_bytes()).hexdigest()
+        # Normalize CRLF to LF so Windows checkouts match the upstream LF hashes.
+        digest = hashlib.sha256(local.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
         if digest != manifest['sources']['after/'+relative]['sha256']:
             raise ValueError('TinyCrypt source differs from upstream: ' + relative)
         checked[str(local.relative_to(root))] = digest

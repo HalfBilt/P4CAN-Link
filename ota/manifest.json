@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.4",
-  "fwVersion": "v3.4.4-Link",
-  "notes": "3.4.4：抓包引擎重构为无锁 SRAM 暂存 + Core 0 异步落盘 PSRAM，新增 dropped 丢帧计数，大包导出加 webBeat 喂狗。",
+  "version": "v3.4.5",
+  "fwVersion": "v3.4.5-Link",
+  "notes": "3.4.5：OTA 页面本地固件预检与板端诊断刷新、抓包实时解码按需轮询与溢出显示；构建增加镜像/内嵌网页/ECC/TWAI 硬校验并修复 Windows 校验兼容。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.4.bin",
-      "size": 1680992,
-      "sha256": "eaafed4a4be42bf8f0f5d36bad96e301641c7b67d88a1dc9f7153a8af8f2a617",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.4.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.5.bin",
+      "size": 1682208,
+      "sha256": "41a77e48723f616001747031608920b9bcc33f147d9a3eb1a1ae8ac6e2468b51",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.5.bin"
     }
   ]
 }

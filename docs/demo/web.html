@@ -1829,7 +1829,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(255,159,10,.16)!important;bo
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.4.4（多车型通用版）
+   P4CAN Link App UI v3.4.5（多车型通用版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -2364,8 +2364,8 @@ function updateConnUI() {
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
   const uiVer = nat.uiVersion || 30360;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.4') + ' · UI v' + uiVer;
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.4') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.5') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.5') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
   if ($('aboutVer')) $('aboutVer').textContent = verSummary;
   if ($('homeFooterVer')) $('homeFooterVer').textContent = 'P4CAN Link · ' + verSummary;
   renderCarLiveBadge();
@@ -2463,7 +2463,8 @@ async function loadWifi() { S.wifi = await apiJson('/api/wifi/status'); renderWi
 
 async function loadCapture() {
   S.capture = await apiJson('/api/capture/status');
-  if (S.capture.on) { try { const f = await apiJson('/api/capture/frames?limit=20'); S.capFrames = f.rows || []; } catch (e) {} } else S.capFrames = [];
+  const previewOn = !$('capPreview') || $('capPreview').checked;
+  if (S.capture.on && previewOn) { try { const f = await apiJson('/api/capture/frames?limit=20'); S.capFrames = f.rows || []; } catch (e) {} } else S.capFrames = [];
   renderCapture();
 }
 async function loadAux() {
@@ -3570,11 +3571,13 @@ function renderCapture() {
   const memKB = c.memKB || Math.round(cap * 16 / 1024);
   const memTxt = memKB >= 1024 ? ((memKB / 1024).toFixed(memKB % 1024 ? 1 : 0) + ' MB') : (memKB + ' KB');
   const dedupTxt = c.dedup ? (' · 去重跳过 ' + (c.skipped || 0)) : '';
+  const dropTxt = c.dropped ? (' · 暂存溢出 ' + c.dropped) : '';
   const wrapped = (cap > 0 && tot > cap) ? '（已循环覆盖）' : '';
-  $('capStatus').textContent = (c.on ? '抓包中' : '未开始') + ' · ' + tot + ' / ' + cap + ' 帧 (' + memTxt + (c.psram ? ' PSRAM' : ' RAM') + ')' + dedupTxt + wrapped;
+  $('capStatus').textContent = (c.on ? '抓包中' : '未开始') + ' · ' + tot + ' / ' + cap + ' 帧 (' + memTxt + (c.psram ? ' PSRAM' : ' RAM') + ')' + dedupTxt + dropTxt + wrapped;
   $('capStart').disabled = !!c.on; $('capStop').disabled = !c.on;
   const box = $('capFrames');
-  if (c.on && S.capFrames.length) {
+  const previewOn = !$('capPreview') || $('capPreview').checked;
+  if (c.on && previewOn && S.capFrames.length) {
     box.style.display = 'block';
     box.innerHTML = S.capFrames.map(e => {
       const idHex = ('00' + (e.id || 0).toString(16).toUpperCase()).slice(-3);
@@ -3591,7 +3594,7 @@ function renderCapture() {
       }
       return '<div class="cap-row"><span>' + (e.ms / 1000).toFixed(3) + 's</span><span>' + esc(e.bus) + '</span><span class="cap-id">0x' + idHex + '</span>' + (tag ? '<span class="cap-tag">' + esc(tag) + '</span>' : '') + '<span>' + bytesHtml + '</span></div>';
     }).join('');
-  } else if (c.on) { box.style.display = 'block'; box.textContent = '等待帧…'; } else box.style.display = 'none';
+  } else if (c.on && previewOn) { box.style.display = 'block'; box.textContent = '等待帧…'; } else box.style.display = 'none';
 }
 function capBus() { let s = ''; if ($('capA').checked) s += 'A'; if ($('capB').checked) s += 'B'; if ($('capC').checked) s += 'C'; return s || 'ABC'; }
 
@@ -4136,6 +4139,8 @@ async function saveApWifi() {
 }
 
 /* ── 固件升级 sheet ── */
+const OTA_APP_PART_BYTES = 0x480000; // ota_0 / ota_1 4.5 MB
+const OTA_SMALL_WARN_BYTES = 200 * 1024;
 let otaStartAt = 0, otaLastPhase = '';
 function openOtaSheet() {
   const wifiOn = wifiReachable(), bleOn = !!(S.native.available && S.native.connected);
@@ -4145,19 +4150,21 @@ function openOtaSheet() {
     + '<div class="ota-chan-pill ' + chanCls + '" id="otaChanPill">' + esc(chanText) + '</div>'
     + '<div class="btn-row"><button class="btn primary" id="otaPick">选择本地 .bin</button><button class="btn" id="otaCheck">在线检查新固件</button></div>'
     + '<div class="progress" id="otaProgress" style="display:none"><div style="height:100%;width:0;background:linear-gradient(90deg,#007aff,#38bdf8);border-radius:999px;transition:width .2s" id="otaProgressBar"></div></div>'
-    + '<div class="status-line" id="otaStatus">下载后的固件会自动缓存在本机，刷写失败可直接重试无需重新下载；请选择 OTA .bin（首字节 0xE9）。</div>'
+    + '<div class="status-line" id="otaStatus">支持本地 0xE9 镜像头与 4.5 MB 分区预检；下载后的固件会自动缓存在本机，刷写失败可直接重试。</div>'
+    + '<div id="otaLastBox" style="display:none;margin:0 16px 10px;padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.5;background:rgba(128,128,128,.09);color:var(--ink)"></div>'
     + '<div id="otaCachedWrap" style="display:none;margin:0 16px 12px"><div style="font-size:12px;font-weight:650;color:var(--muted);margin-bottom:6px">已下载固件（离线直接刷写，免重复下载）</div><div class="list-box" id="otaCachedList" style="margin:0"></div></div>'
     + '<div class="list-box" id="otaAssets" style="display:none;margin:0 16px 12px"></div>'
-    + '<div class="btn-row" style="padding-top:0"><button class="btn ghost" id="otaDiagBtn" style="grid-column:1/-1">读取板端 OTA 诊断状态</button></div>'
+    + '<div class="btn-row" style="padding-top:0"><button class="btn ghost" id="otaDiagBtn" style="grid-column:1/-1">刷新板端 OTA 诊断状态</button></div>'
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">查看 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
-    + '<div class="mini-note" id="otaMsg">刷写期间请保持手机亮屏并靠近板子；若中途失败，可直接在上方「已下载固件」中重试，或点「读取板端 OTA 诊断状态」排查原因。</div></div>';
+    + '<div class="mini-note" id="otaMsg">刷写期间请保持手机亮屏并靠近板子；若中途失败，可直接在上方「已下载固件」中重试。</div></div>';
   openSheet('ota', '固件升级', html, () => {
     const fw = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '--';
-    $('otaCur').textContent = '当前固件：' + fw + (S.profile && S.profile.profileName ? (' · ' + S.profile.profileName) : '');
+    $('otaCur').textContent = '当前固件：' + fw + ' · 分区 ota_0/ota_1 (4.5 MB)' + (S.profile && S.profile.profileName ? (' · ' + S.profile.profileName) : '');
     $('otaCheck').onclick = checkFirmwareOnline;
     $('otaPick').onclick = pickFirmwareLocal;
-    $('otaDiagBtn').onclick = readBoardOtaDiag;
+    $('otaDiagBtn').onclick = () => readBoardOtaDiag(false);
     refreshCachedFirmwareList();
+    readBoardOtaDiag(true);
   });
 }
 async function refreshCachedFirmwareList() {
@@ -4205,7 +4212,14 @@ async function refreshCachedFirmwareList() {
 }
 async function flashCachedFirmware(name, size) {
   if (S.ota.running) { toast('固件升级进行中'); return; }
-  const yes = await confirmDialog('直接刷写已缓存固件', '文件：' + name + (size ? ('（' + Math.round(size / 1024) + ' KB）') : '') + '\n\n直接使用本机缓存，无需重新下载。将自动优先走 Wi-Fi 高速通道，Wi-Fi 不可达时回退蓝牙 OTA。', '开始刷写');
+  if (size > OTA_APP_PART_BYTES) {
+    const msg = '缓存文件过大（' + (size / 1048576).toFixed(2) + ' MB），超过 4.5 MB 应用分区上限，无法 OTA 刷写。';
+    if ($('otaStatus')) $('otaStatus').textContent = msg;
+    toast(msg, true);
+    return;
+  }
+  const pct = size ? (' · 占分区 ' + Math.round(size * 100 / OTA_APP_PART_BYTES) + '%') : '';
+  const yes = await confirmDialog('直接刷写已缓存固件', '文件：' + name + (size ? ('（' + Math.round(size / 1024) + ' KB' + pct + '）') : '') + '\n\n直接使用本机缓存，无需重新下载。将自动优先走 Wi-Fi 高速通道，Wi-Fi 不可达时回退蓝牙 OTA。', '开始刷写');
   if (!yes) return;
   otaStartAt = Date.now(); otaLastPhase = wifiReachable() ? 'wifi' : 'ble';
   S.ota.running = true; window.__p4OtaRunning = true;
@@ -4221,18 +4235,39 @@ async function flashCachedFirmware(name, size) {
     toast('刷写失败：' + errText(e), true);
   }
 }
-async function readBoardOtaDiag() {
-  const btn = $('otaDiagBtn'); if (btn) btn.disabled = true;
+async function readBoardOtaDiag(silent) {
+  const btn = $('otaDiagBtn'); if (btn && !silent) btn.disabled = true;
   try {
     const d = await apiJson('/api/ota/status');
     if (!d) throw new Error('无返回');
-    const txt = '板端 OTA 状态：' + (d.inProgress ? '刷写中' : (d.ok ? '上次成功' : (d.error ? '上次失败' : '空闲'))) + ' · 阶段 ' + (d.stage || '--') + ' · 已收 ' + (d.receivedBytes || 0) + ' B' + (d.error ? (' · 错误：' + d.error + (d.updateError ? (' (code ' + d.updateError + ')') : '')) : '');
-    if ($('otaMsg')) $('otaMsg').textContent = txt;
-    toast('已读取板端 OTA 诊断');
+    const kb = Math.round((d.receivedBytes || 0) / 1024);
+    const att = Number(d.attempt || 0);
+    const box = $('otaLastBox');
+    let txt = '';
+    let bg = 'rgba(128,128,128,.09)';
+    if (d.inProgress) {
+      txt = '板端正在刷写中 · 阶段 ' + (d.stage || '--') + ' · 已收 ' + kb + ' KB';
+      bg = 'rgba(214,158,46,.14)';
+    } else if (!att && !d.error && !d.ok) {
+      txt = '本次上电尚未执行过 OTA 刷写（空闲）。';
+    } else if (d.ok) {
+      txt = '上次刷写 #' + (att || 1) + ' 成功 · 阶段 ' + (d.stage || 'complete') + ' · 已写入 ' + kb + ' KB';
+      bg = 'rgba(34,197,94,.12)';
+    } else {
+      txt = '上次刷写 #' + (att || 1) + ' 失败 · 阶段 ' + (d.stage || '--') + ' · 已收 ' + kb + ' KB' + (d.error ? (' · ' + d.error + (d.updateError ? (' (code ' + d.updateError + ')') : '')) : '');
+      bg = 'rgba(239,68,68,.13)';
+    }
+    if (box) { box.style.display = 'block'; box.style.background = bg; box.textContent = txt; }
+    if (!silent) {
+      if ($('otaMsg')) $('otaMsg').textContent = '板端诊断：' + txt;
+      toast('已刷新板端 OTA 诊断');
+    }
   } catch (e) {
-    if ($('otaMsg')) $('otaMsg').textContent = '读取板端诊断失败：' + errText(e);
-    toast('读取失败：' + errText(e), true);
-  } finally { if (btn) btn.disabled = false; }
+    if (!silent) {
+      if ($('otaMsg')) $('otaMsg').textContent = '读取板端诊断失败：' + errText(e);
+      toast('读取失败：' + errText(e), true);
+    }
+  } finally { if (btn && !silent) btn.disabled = false; }
 }
 async function checkFirmwareOnline() {
   const btn = $('otaCheck'); btn.disabled = true; $('otaMsg').textContent = '正在检查最新固件清单…';
@@ -4262,10 +4297,48 @@ async function browserCheckFirmware() {
   if (!rel) throw new Error('未找到 Release');
   return { ok: true, tag: rel.tag_name, assets: (rel.assets || []).map(a => ({ name: a.name, size: a.size, url: a.url, sha256: '' })) };
 }
+function probeOtaMagic(file) {
+  return new Promise((resolve) => {
+    if (!file || !file.slice || typeof FileReader === 'undefined') { resolve(null); return; }
+    try {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const u = new Uint8Array(fr.result || []);
+        resolve(u.length ? u[0] : null);
+      };
+      fr.onerror = () => resolve(null);
+      fr.readAsArrayBuffer(file.slice(0, 1));
+    } catch (e) { resolve(null); }
+  });
+}
+async function validateLocalOtaFile(file) {
+  if (!file || !file.size) return { ok: false, error: '文件为空，无法刷写。' };
+  if (file.size > OTA_APP_PART_BYTES) {
+    return { ok: false, error: '文件过大（' + (file.size / 1048576).toFixed(2) + ' MB），超过 4.5 MB 应用分区上限；请确认未误选 32 MB 整片 FULLFLASH.merged.bin。' };
+  }
+  if (file.size < 4096) {
+    return { ok: false, error: '文件过小（' + file.size + ' B），不是有效的固件镜像。' };
+  }
+  const magic = await probeOtaMagic(file);
+  if (magic !== null && magic !== 0xE9) {
+    const hex = ('0' + magic.toString(16).toUpperCase()).slice(-2);
+    return { ok: false, error: '不是有效的 ESP32 应用镜像：首字节为 0x' + hex + '（应为 0xE9），疑似整片包 / bootloader / 分区表，板子会拒绝写入；请改选 *.OTA.*.bin。' };
+  }
+  const warn = file.size < OTA_SMALL_WARN_BYTES ? ('\n⚠️ 注意：文件仅 ' + Math.round(file.size / 1024) + ' KB，明显小于常规固件，请确认无误。') : '';
+  return { ok: true, magicOk: magic === 0xE9, warn };
+}
 async function uploadLocalFirmwareFile(file) {
   if (!file || S.ota.running) { if (S.ota.running) toast('固件升级进行中'); return; }
+  const chk = await validateLocalOtaFile(file);
+  if (!chk.ok) {
+    if ($('otaStatus')) $('otaStatus').textContent = '预检未通过：' + chk.error;
+    toast(chk.error, true);
+    return;
+  }
   S.ota.lastLocalFile = file;
-  const yes = await confirmDialog('浏览器本地刷写固件', '文件：' + file.name + '（' + Math.round(file.size / 1024) + ' KB）\n\n将直接通过 Wi-Fi 上传至板子 /update 接口。刷写期间请勿断电，完成后板子会自动重启且配置保留。', '开始刷写');
+  const pctSlot = Math.round(file.size * 100 / OTA_APP_PART_BYTES);
+  const magicTag = chk.magicOk ? ' · 0xE9 校验通过' : '';
+  const yes = await confirmDialog('浏览器本地刷写固件', '文件：' + file.name + '（' + Math.round(file.size / 1024) + ' KB，占分区 ' + pctSlot + '%' + magicTag + '）' + (chk.warn || '') + '\n\n将直接通过 Wi-Fi 上传至板子 /update 接口。刷写期间请勿断电，完成后板子会自动重启且配置保留。', '开始刷写');
   if (!yes) return;
   otaStartAt = Date.now(); otaLastPhase = 'wifi';
   S.ota.running = true; window.__p4OtaRunning = true;
@@ -4361,8 +4434,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.4.4') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 25);
-    const uiCur = '界面 v' + (st.uiVersion || 30440) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.4.5') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 25);
+    const uiCur = '界面 v' + (st.uiVersion || 30450) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -5688,7 +5761,10 @@ function bindStatic() {
   $('autoNag').onchange = (e) => fastToggleAction(e.target, 'nag', optField('nagCfg', 'enabled'), renderNag);
   qsa('#autoNagMethodSeg button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/nag/update?method=' + b.dataset.method, d => { if (d) S.nagCfg = Object.assign({}, S.nagCfg || {}, d); renderNag(); }, Number(b.dataset.method) === 1 ? '已切换至 TSL9 Hands-On' : '已切换至方向盘扭矩'); });
   qsa('#autoNagModes button').forEach(b => { b.onclick = () => segmentedAction(b.parentElement, '/api/nag/mode?m=' + b.dataset.nagmode, d => { if (d && d.mode != null) S.nagCfg = d; renderNag(); }, 'NAG 模式已切换'); });
-  if ($('capPreview')) $('capPreview').onchange = () => { if (!$('capPreview').checked) { S.capFrames = []; renderCapture(); } };
+  if ($('capPreview')) $('capPreview').onchange = () => {
+    if (!$('capPreview').checked) { S.capFrames = []; renderCapture(); }
+    else if (S.capture && S.capture.on) { renderCapture(); apiJson('/api/capture/frames?limit=15').then(f => { S.capFrames = f.rows || []; renderCapture(); }).catch(() => {}); }
+  };
   $('autoBlink').onchange = (e) => fastToggleAction(e.target, 'blinkA', optField('blinkA', 'enabled'), renderBlinkA);
   $('autoBlinkSave').onclick = async () => { const ms = Math.round(Number($('autoBlinkDelay').value)); if (!isFinite(ms) || ms < 0 || ms > 30000) { toast('延迟需在 0~30000 ms 之间', true); return; } try { S.blinkA = await apiPost('/api/blinkA/delay?ms=' + ms); renderBlinkA(); toast('转向灯延迟已保存'); } catch (e) { toast('保存失败：' + errText(e), true); handleApiError(e); } };
   if ($('autoTlsscRestore')) {
@@ -5916,7 +5992,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.4.4') + ' · UI v' + (S.native.uiVersion || 30440) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.4.5') + ' · UI v' + (S.native.uiVersion || 30450) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {

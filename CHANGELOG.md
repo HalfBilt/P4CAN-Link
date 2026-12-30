@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## App v3.4.5（OTA 预检与构建硬校验） / 固件 v3.4.5-Link
+
+- OTA 页面：本地固件选择前检查 `0xE9` 镜像头与 4.5 MB 应用分区上限，缓存固件显示占用分区比例，板端 OTA 诊断状态自动刷新并高亮显示。
+- 抓包：仅勾选「实时解码」时才轮询帧列表，状态栏显示暂存溢出（`dropped`）。
+- `tools/build_release.py` 新增构建后硬校验：OTA 镜像 `0xE9` 与 4.5 MB 分区上限、32 MB FULLFLASH 布局（`0x2000`/`0x8000`/`0x10000`）、内嵌 gzip 网页与 `index_html.h` 字节一致、ELF 的 TinyCrypt ECC 链接归属；manifest 增加 `html_sha256`，支持 `--skip-verify`。
+- 校验脚本（`tools/verify_p4_crypto.py` / `tools/verify_p4_twai.py`）兼容 Windows：TinyCrypt 源哈希按 LF 归一化、map/依赖路径反斜杠归一化、接受 Arduino `#line` 临时副本路径前缀。
+- App `3.4.5 / 30450 / Shell 25`（`minShell=21`），固件 `v3.4.5-Link`；四份 HTML、热更新包与文档同步。
+
 ## App v3.4.4（抓包引擎无锁重构） / 固件 v3.4.4-Link
 
 - 抓包引擎重构（`feifan_capture.h`）：CAN 实时路径不关中断、不访问 PSRAM，三路各自独占内部 SRAM 无锁 SPSC 环（3×256 帧，12 KB，紧张时降为 128 帧），队列满计入 `dropped`；Core 0 低优先级任务每 5 ms 批量搬运到最高 16 MB PSRAM 主环并在互斥锁下做智能去重；导出前自动排空 SRAM 并冻结主缓冲。

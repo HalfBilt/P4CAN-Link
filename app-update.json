@@ -1,6 +1,6 @@
 {
-  "version": "3.4.4",
-  "build": 30440,
+  "version": "3.4.5",
+  "build": 30450,
   "notes": "3.4.4：抓包引擎重构为无锁 SRAM 暂存 + Core 0 异步落盘 PSRAM，新增 dropped 丢帧计数，大包导出加 webBeat 喂狗；内置界面 v30440、Shell 25，固件 v3.4.4-Link。",
   "android": {
     "name": "P4CAN-Link.Android.v3.4.4.apk",
