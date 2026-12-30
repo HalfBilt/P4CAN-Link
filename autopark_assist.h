@@ -44,7 +44,8 @@ static constexpr uint16_t AP_ID_VCFRONT_2E1        = 0x2E1u; // BODY: VCFRONT_st
 static constexpr uint32_t AP_DAS_FRESH_MS          = 1500u;
 static constexpr uint32_t AP_TPL_FRESH_MS          = 2500u;
 static constexpr uint32_t AP_SIM_FRESH_MS          = 1500u;
-static constexpr uint32_t AP_ECHO_GUARD_MS         = 12u;
+static constexpr uint32_t AP_ECHO_GUARD_MS         = 4u;  // 精确回显窗 <4 ms，绝不吞掉 100 Hz (10 ms) 原厂 0x3A1
+static constexpr uint32_t AP_CTR_ECHO_GUARD_MS     = 3u;  // 滚码回显窗 <3 ms，且含真实开门/解安全带标志时绝不丢弃
 static constexpr uint32_t AP_DUAL_MUX_FRESH_MS     = 600u;
 static constexpr uint32_t AP_WALKAWAY_TIMEOUT_MS   = 120000u;
 static constexpr uint32_t AP_PARKED_CONFIRM_MS     = 400u;
@@ -54,6 +55,7 @@ static constexpr uint32_t AP_ABORT_HOLD_MS         = 500u;
 static constexpr uint32_t AP_CMD_BEGIN_PERIOD_MS   = 50u;
 static constexpr uint32_t AP_CMD_PARK_PERIOD_MS    = 100u;
 static constexpr uint32_t AP_REINFORCE_DELAY_MS    = 15u;
+static constexpr uint32_t AP_KEEPALIVE_MS          = 40u; // 无计数器 0x3C2/0x102 40 ms 周期保活覆写
 static constexpr uint32_t AP_RESTORE_INTERVAL_MS   = 15u;
 static constexpr uint8_t  AP_RESTORE_PASSES        = 3u;
 static constexpr int16_t  AP_MAX_SPEED_KMH_X10     = 150;    // 15.0 km/h
@@ -289,7 +291,11 @@ static inline bool apIsOwnEchoLocked(const ApTxGuard &g, const uint8_t *data,
 }
 
 static inline bool apIsRecentCtrEchoLocked(const ApTxGuard &g, uint8_t ctr, uint32_t now) {
-  return g.valid && g.lastTxCtr == ctr && (uint32_t)(now - g.lastTxMs) < AP_ECHO_GUARD_MS;
+  return g.valid && g.lastTxCtr == ctr && (uint32_t)(now - g.lastTxMs) < AP_CTR_ECHO_GUARD_MS;
+}
+static inline bool apOccNeedsPatch(const uint8_t *d, bool fullWalkAway) {
+  if (fullWalkAway) return (d[0] & 0x0Fu) != 0x0Au;
+  return (d[0] & 0x03u) != 0x02u;
 }
 
 static inline void apRecordGuardLocked(ApTxGuard &g, const uint8_t *data, uint8_t dlc,
@@ -384,17 +390,17 @@ static inline bool apPatch3a1WithCtr(uint8_t *d, uint8_t dlc, bool fullWalkAway,
   return true;
 }
 
-static inline bool apPatch3c2(uint8_t *d, uint8_t dlc, bool fullWalkAway) {
+static inline bool apPatch3c2(uint8_t *d, uint8_t dlc, bool fullWalkAway, bool forceSend = false) {
   if (!d || dlc != 8u || (d[0] & 0x03u) != 0u) return false;
   const uint8_t next6 = fullWalkAway
       ? (uint8_t)((d[6] & 0xF0u) | 0x0Au)  // buckle=2, occ=2
       : (uint8_t)((d[6] & 0xFCu) | 0x02u); // buckle=2
-  if (d[6] == next6) return false;
+  if (!forceSend && d[6] == next6) return false;
   d[6] = next6;
   return true;
 }
 
-static inline bool apPatch102(uint8_t *d, uint8_t dlc, bool knowLatchSw, bool closedLatchSw) {
+static inline bool apPatch102(uint8_t *d, uint8_t dlc, bool knowLatchSw, bool closedLatchSw, bool forceSend = false) {
   if (!d || dlc != 8u) return false;
   uint8_t before[8];
   memcpy(before, d, 8u);
@@ -405,7 +411,7 @@ static inline bool apPatch102(uint8_t *d, uint8_t dlc, bool knowLatchSw, bool cl
   }
   d[3] &= (uint8_t)~0x80u;                  // frontIntSwitchPressed = 0
   d[7] &= (uint8_t)~0x40u;                  // frontHandlePulledPersist = 0
-  return memcmp(before, d, 8u) != 0;
+  return forceSend || memcmp(before, d, 8u) != 0;
 }
 
 static inline bool apPatch2e1(uint8_t *d, uint8_t dlc) {
@@ -778,8 +784,9 @@ static void autoparkObserve(uint8_t bus, uint16_t id, const uint8_t *data, uint8
     uint8_t simMode = 0u, seed = 0x0Du;
     bool seedOk = false;
     portENTER_CRITICAL(&apMux);
+    const uint8_t simHint30a = apDesiredSimModeLocked(lowSpeedOk);
     const bool ignoreEcho = apIsOwnEchoLocked(apGuard30a[bus], data, dlc, stamp) ||
-                            apIsRecentCtrEchoLocked(apGuard30a[bus], rxCtr, stamp);
+                            (!apOccNeedsPatch(data, simHint30a == 2u) && apIsRecentCtrEchoLocked(apGuard30a[bus], rxCtr, stamp));
     if (!ignoreEcho) {
       seedOk = apAcceptSeedLocked(apSeed30a[bus], obsSeed, rxCtr, stamp, apKnownSeed30a(obsSeed), seed);
       if (seedOk) {
@@ -855,8 +862,9 @@ static void autoparkObserve(uint8_t bus, uint16_t id, const uint8_t *data, uint8
     uint8_t baseData[8] = {};
 
     portENTER_CRITICAL(&apMux);
+    const uint8_t simHint3a1 = apDesiredSimModeLocked(lowSpeedOk);
     const bool ignoreEcho = apIsOwnEchoLocked(apGuard3a1[bus], data, 8u, stamp) ||
-                            (isDriver && apIsRecentCtrEchoLocked(apGuard3a1[bus], rxCtr, stamp));
+                            (isDriver && !ap3a1NeedsPatch(data, simHint3a1 == 2u) && apIsRecentCtrEchoLocked(apGuard3a1[bus], rxCtr, stamp));
     if (!ignoreEcho) {
       seedOk = apAcceptSeedLocked(apSeed3a1[bus], obsSeed, rxCtr, stamp, apKnownSeed3a1(obsSeed), seed);
       if (seedOk) {
@@ -1053,24 +1061,30 @@ static void autoparkService() {
     const bool closedSw = apClosedLatchSwVal;
     for (uint8_t b = 0; b < P4_CAN_COUNT; ++b) {
       if (apStock3c2[b].valid && apStock3c2[b].dlc == 8u &&
-          apStock3c2[b].ms != ap3c2ReinforcedMs[b]) {
+          (uint32_t)(now - apStock3c2[b].ms) <= AP_SIM_FRESH_MS) {
         const uint32_t age = (uint32_t)(now - apStock3c2[b].ms);
-        if (age >= AP_REINFORCE_DELAY_MS && age <= 45u) {
+        const bool fastRein = (apStock3c2[b].ms != ap3c2ReinforcedMs[b]) && (age >= AP_REINFORCE_DELAY_MS && age <= 45u);
+        const bool keepAlive = (simModeNow == 2u) && (apGuard3c2[b].valid
+            ? ((uint32_t)(now - apGuard3c2[b].lastTxMs) >= AP_KEEPALIVE_MS) : (age >= AP_KEEPALIVE_MS));
+        if (fastRein || keepAlive) {
           memcpy(r3c2Data[b], apStock3c2[b].data, 8u);
-          if (apPatch3c2(r3c2Data[b], 8u, simModeNow == 2u)) {
+          if (apPatch3c2(r3c2Data[b], 8u, simModeNow == 2u, keepAlive)) {
             rein3c2[b] = true;
-            ap3c2ReinforcedMs[b] = apStock3c2[b].ms;
+            if (fastRein) ap3c2ReinforcedMs[b] = apStock3c2[b].ms;
           }
         }
       }
       if (simModeNow == 2u && apStock102[b].valid && apStock102[b].dlc == 8u &&
-          apStock102[b].ms != ap102ReinforcedMs[b]) {
+          (uint32_t)(now - apStock102[b].ms) <= AP_SIM_FRESH_MS) {
         const uint32_t age = (uint32_t)(now - apStock102[b].ms);
-        if (age >= AP_REINFORCE_DELAY_MS && age <= 45u) {
+        const bool fastRein = (apStock102[b].ms != ap102ReinforcedMs[b]) && (age >= AP_REINFORCE_DELAY_MS && age <= 45u);
+        const bool keepAlive = apGuard102[b].valid
+            ? ((uint32_t)(now - apGuard102[b].lastTxMs) >= AP_KEEPALIVE_MS) : (age >= AP_KEEPALIVE_MS);
+        if (fastRein || keepAlive) {
           memcpy(r102Data[b], apStock102[b].data, 8u);
-          if (apPatch102(r102Data[b], 8u, knowSw, closedSw)) {
+          if (apPatch102(r102Data[b], 8u, knowSw, closedSw, keepAlive)) {
             rein102[b] = true;
-            ap102ReinforcedMs[b] = apStock102[b].ms;
+            if (fastRein) ap102ReinforcedMs[b] = apStock102[b].ms;
           }
         }
       }

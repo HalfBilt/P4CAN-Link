@@ -156,6 +156,7 @@ static void httpWifiSleepUpdate() {
   uint8_t minutes = uWifiSleepMin;
   uint8_t bootDelaySec = uWifiBootDelaySec;
   bool driveAutoOff = uWifiDriveAutoOff;
+  bool lowPower = uWifiLowPower;
   if (server.hasArg("enabled")) {
     const String v = server.arg("enabled");
     on = (v == "1" || v == "true" || v == "on");
@@ -174,7 +175,11 @@ static void httpWifiSleepUpdate() {
     const String v = server.arg("driveAutoOff");
     driveAutoOff = (v == "1" || v == "true" || v == "on");
   }
-  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec, driveAutoOff);
+  if (server.hasArg("lowPower")) {
+    const String v = server.arg("lowPower");
+    lowPower = (v == "1" || v == "true" || v == "on");
+  }
+  const bool ok = ultraWifiSleepSave(on, minutes, bootDelaySec, driveAutoOff, lowPower);
   server.sendHeader("Cache-Control", "no-store");
   server.send(ok ? 200 : 500, "application/json", ultraWifiSleepStatsJson());
 }
@@ -3169,6 +3174,7 @@ static uint32_t otaLastYieldBytes = 0;
 static uint8_t *otaHttpPsramBuf = nullptr;
 static size_t   otaHttpPsramCap = 0;
 static bool     otaHttpUsePsram = false;
+static bool     otaPendingPsramCommit = false;
 
 static void otaHttpFreePsram() {
     if (otaHttpPsramBuf) {
@@ -3185,6 +3191,7 @@ static void httpOtaUpload() {
     if (up.status == UPLOAD_FILE_START) {
         server.client().setTimeout(30000);
         otaHttpFreePsram();
+        otaPendingPsramCommit = false;
         ++otaAttempt;
         otaUploadEnded = false;
         otaInProgress = true;
@@ -3221,6 +3228,9 @@ static void httpOtaUpload() {
             otaInProgress = false;
             return;
         }
+        // 静默 BLE 广播与桥接任务，将 C6 单射频与 SDIO 队列完全让给 Wi-Fi OTA 流
+        p4BleQuiesceForWifiOta(800u);
+        otaTouchActivity();
         // 优先使用 32MB PSRAM 暂存完整固件：接收全程零 Flash 擦写、零 Cache 冻结，
         // 彻底避免 ESP-Hosted C6 SDIO 在上传途中超时死锁（蓝牙/Wi-Fi 同时消失）。
         otaHttpPsramBuf = p4OtaAllocPsramBuffer(0, &otaHttpPsramCap);
@@ -3258,7 +3268,8 @@ static void httpOtaUpload() {
         otaBytes += up.currentSize;
         otaTouchActivity();
         if (otaHttpUsePsram) {
-            if ((otaBytes - otaLastYieldBytes) >= 32768u) {
+            // 每 4 KB 协作让出 1 tick，确保 Core 0 IDLE 看门狗与 ESP-Hosted SDIO 流控绝不饿死
+            if ((otaBytes - otaLastYieldBytes) >= 4096u) {
                 otaLastYieldBytes = otaBytes;
                 vTaskDelay(1);
             }
@@ -3270,25 +3281,18 @@ static void httpOtaUpload() {
         otaUploadEnded = true;
         otaTouchActivity();
         if (!otaError && otaHttpUsePsram) {
-            otaStage = "flash";
-            const char *errStage = "flash";
-            char errBuf[64] = "";
-            uint8_t errCode = 0;
-            const bool committed = p4OtaCommitPsramToFlash(
-                otaHttpPsramBuf, otaBytes, errStage, errBuf, sizeof(errBuf), errCode);
-            otaHttpFreePsram();
-            if (committed) {
-                otaSuccess = true;
-                otaStage   = "complete";
-                otaTotal   = otaBytes;
-                otaSaveLastResultToNvs(true, otaTotal);
-                P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash Success: %u bytes\n", (unsigned)otaTotal);
-                // 成功分支保持 otaInProgress=true 直到 httpOtaFinish() 发完 200 并重启，
-                // 避免 BLE/中继任务抢回 SDIO 挤丢最终响应包。
-            } else {
-                otaRecordFailure(errStage, errBuf[0] ? errBuf : "PSRAM flash commit failed", errCode);
-                P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash failed (%s): %s\n", errStage, otaErrMsg);
+            if (!otaHttpPsramBuf || otaBytes < 4096u || otaHttpPsramBuf[0] != 0xE9u) {
+                otaRecordFailure("magic", "Invalid OTA image (too small or missing 0xE9 header)", 0);
+                otaHttpFreePsram();
                 otaInProgress = false;
+            } else {
+                // 先在 httpOtaFinish() 立即回 HTTP 200 给浏览器/App，再离线把 PSRAM 写入 Flash，
+                // 彻底避免 15~25 秒 Flash 擦写期间 TCP/SDIO 超时导致前端卡死在 100%。
+                otaSuccess = true;
+                otaStage   = "flashing";
+                otaTotal   = otaBytes;
+                otaPendingPsramCommit = true;
+                P4CAN_SERIAL_PRINTF("[OTA] PSRAM staged %u bytes; deferring flash commit after HTTP 200\n", (unsigned)otaTotal);
             }
         } else if (!otaError) {
             if (Update.end(true)) {
@@ -3311,6 +3315,7 @@ static void httpOtaUpload() {
         const uint32_t received = up.totalSize + (otaUploadEnded ? 0 : up.currentSize);
         if (received > otaBytes) otaBytes = received;
         const bool usedPsram = otaHttpUsePsram;
+        otaPendingPsramCommit = false;
         otaHttpFreePsram();
         const uint8_t priorError = usedPsram ? 0 : Update.getError();
         if (!usedPsram) Update.abort();
@@ -3325,13 +3330,42 @@ static void httpOtaUpload() {
 
 static void httpOtaFinish() {
     const bool ok = otaSuccess && !otaError;
+    const bool doPsramCommit = ok && otaPendingPsramCommit && otaHttpPsramBuf != nullptr;
+    otaPendingPsramCommit = false;
     server.sendHeader("Connection", "close");
     server.send(200, "application/json", otaStatusJson());
     server.client().flush();
-    if (ok) {
-        vTaskDelay(pdMS_TO_TICKS(900));
+    if (doPsramCommit) {
+        vTaskDelay(pdMS_TO_TICKS(350));
+        // 擦写 Flash 前彻底停掉 0x331 保活与全部 CAN 任务，防止关 Cache 期间并发访存死锁
+        p4CanOtaKeep331Active = false;
+        for (int tries = 0; tries < 10 && !prepareCanForMaintenance(); ++tries) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        otaStage = "flash";
+        const char *errStage = "flash";
+        char errBuf[64] = "";
+        uint8_t errCode = 0;
+        const bool committed = p4OtaCommitPsramToFlash(
+            otaHttpPsramBuf, otaBytes, errStage, errBuf, sizeof(errBuf), errCode);
+        otaHttpFreePsram();
+        if (committed) {
+            otaStage = "complete";
+            otaSaveLastResultToNvs(true, otaTotal);
+            P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash Success: %u bytes; rebooting\n", (unsigned)otaTotal);
+            vTaskDelay(pdMS_TO_TICKS(250));
+            ESP.restart();
+        } else {
+            otaRecordFailure(errStage, errBuf[0] ? errBuf : "PSRAM flash commit failed", errCode);
+            P4CAN_SERIAL_PRINTF("[OTA] PSRAM->Flash failed (%s): %s\n", errStage, otaErrMsg);
+            vTaskDelay(pdMS_TO_TICKS(500));
+            ESP.restart();
+        }
+    } else if (ok) {
+        vTaskDelay(pdMS_TO_TICKS(700));
         restartP4CanSafely();
     } else {
+        otaHttpFreePsram();
         otaInProgress = false;
     }
 }
@@ -4983,6 +5017,7 @@ static void httpCanGpioStatus() {
       !savedValid || !p4CanGpioMapsEqualPure(active, saved));
   jw.boolean("canStopped", p4CanGpioCanStopped());
   jw.boolean("anyMismatch", p4CanAnyRoleMismatch());
+  jw.boolean("mismatchGuard", p4CanMismatchGuardEnabled);
   {
     const uint32_t now = (uint32_t)millis();
     static const char *const roleNames[P4_CAN_COUNT] = {"BODY", "CHASSIS", "PARTY"};
@@ -5007,10 +5042,17 @@ static void httpCanGpioStatus() {
       buses += ",\"tec\":"; buses += String((unsigned)p4CanTec[i]);
       buses += ",\"rec\":"; buses += String((unsigned)p4CanRec[i]);
       buses += ",\"mismatch\":"; buses += p4CanHasRoleMismatch(i) ? "true" : "false";
+      buses += ",\"rawMismatch\":"; buses += p4CanHasRawRoleMismatch(i) ? "true" : "false";
+      buses += ",\"ownVotes\":"; buses += String((unsigned)p4CanRoleVotes[i][i]);
+      const uint16_t trigId = p4CanMismatchTriggerId[i];
+      if (trigId != 0u) {
+        buses += ",\"mismatchId\":"; buses += String((unsigned)trigId);
+      }
       buses += ",\"busOff\":"; buses += (p4CanState[i] == TWAI_STATE_BUS_OFF) ? "true" : "false";
       const uint8_t detRole = p4CanDetectedRole[i];
       if (detRole < P4_CAN_COUNT) {
-        buses += ",\"detectedRole\":\""; buses += roleNames[detRole]; buses += "\"";
+        const uint8_t detRoleIdx = (activeProfileIsYl() && detRole < 2u) ? (uint8_t)(1u - detRole) : detRole;
+        buses += ",\"detectedRole\":\""; buses += roleNames[detRoleIdx]; buses += "\"";
       }
       buses += ",\"selfTest\":"; buses += String((unsigned)p4CanSelfTest[i]);
       buses += "}";
@@ -5019,6 +5061,34 @@ static void httpCanGpioStatus() {
     jw.raw("buses", buses);
   }
   jw.string("error", error);
+  jw.finish();
+  server.send(200, "application/json", json);
+}
+static void httpCanMismatchGuard() {
+  bool changed = false;
+  if (server.hasArg("enabled")) {
+    const String v = server.arg("enabled");
+    const bool en = (v == "1" || v == "true" || v == "on");
+    if (!p4CanMismatchGuardSet(en)) {
+      server.send(500, "application/json", "{\"ok\":false,\"error\":\"保存防呆开关失败\"}");
+      return;
+    }
+    changed = true;
+  }
+  if (server.hasArg("reset")) {
+    const String rv = server.arg("reset");
+    if (rv == "1" || rv == "true") {
+      p4CanResetMismatchState();
+      changed = true;
+    }
+  }
+  String json;
+  json.reserve(128);
+  JsonWriterArduino jw(json);
+  jw.boolean("ok", true);
+  jw.boolean("changed", changed);
+  jw.boolean("mismatchGuard", p4CanMismatchGuardEnabled);
+  jw.boolean("anyMismatch", p4CanAnyRoleMismatch());
   jw.finish();
   server.send(200, "application/json", json);
 }
@@ -7932,7 +8002,7 @@ static String p4BleUiJson() {
     "\"upSsid\":\"%s\",\"apSsid\":\"%s\",\"apIp\":\"%s\",\"sip\":\"%s\",\"ch\":%u,\"bm\":\"%s\","
     "\"ap\":%d,\"apv\":%d,\"apd\":%u,\"tq\":%ld,\"tqv\":%d,\"ho\":%u,"
     "\"alcv\":%d,\"alcs\":%u,\"rdv\":%d,\"rdh\":%d,\"rdn\":%d,\"rdr\":%d,"
-    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,\"wsDrv\":%d,\"wsDrvS\":%d,\"awEn\":%d,\"awAll\":%d,"
+    "\"wsEn\":%d,\"wsMin\":%u,\"wsSlp\":%d,\"wsDrv\":%d,\"wsDrvS\":%d,\"wsLp\":%d,\"awEn\":%d,\"awAll\":%d,"
     "\"r79s\":\"%s\",\"r79ok\":%lu,\"r79f\":%lu,\"r79a\":%lu,"
     "\"sx\":%d,\"sxa\":%d,\"sxp\":%u,\"sxc\":%u,\"alc\":%d,"
     "\"b1\":%d,\"b2\":%d,\"b3\":%d,\"brm\":%d,\"bmis\":%d,\"boff\":%d,\"bwarn\":%d,\"bst\":\"%u,%u,%u\",\"bdet\":\"%d,%d,%d\",\"brec\":\"%u,%u,%u\",\"btec\":\"%u,%u,%u\",\"ba1\":%lu,\"ba2\":%lu,\"ba3\":%lu}",
@@ -7953,7 +8023,7 @@ static String p4BleUiJson() {
     WiFi.softAPIP().toString().c_str(), staIpStr.c_str(), (unsigned)WiFi.channel(), p4WifiLiveBandModeName(),
     (apAct && apValid) ? 1 : 0, apValid ? 1 : 0, (unsigned)apDs, (long)tqCenti, tqValid ? 1 : 0, (unsigned)nagHomeCtx.handsOnState,
     alcValid ? 1 : 0, (unsigned)alcState, rdValid ? 1 : 0, rdHighway ? 1 : 0, rdNav ? 1 : 0, rdRamp ? 1 : 0,
-    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0, uWifiDriveAutoOff ? 1 : 0, uWifiDriveSuspended ? 1 : 0, apWiperOffEnabled ? 1 : 0, apWiperAlways ? 1 : 0,
+    uWifiSleepEnabled ? 1 : 0, (unsigned)uWifiSleepMin, uWifiAsleep ? 1 : 0, uWifiDriveAutoOff ? 1 : 0, uWifiDriveSuspended ? 1 : 0, uWifiLowPower ? 1 : 0, apWiperOffEnabled ? 1 : 0, apWiperAlways ? 1 : 0,
     r79StateName, (unsigned long)r79Ok, (unsigned long)r79Fail, (unsigned long)r79Age,
     s3xyBt ? 1 : 0, s3xyAuto ? 1 : 0, (unsigned)s3xyPaired, (unsigned)s3xyConn, (int)alcOn,
     busOnline[0], busOnline[1], busOnline[2], busReadyMask, busMismatchMask, busOffMask, busWarnMask,
@@ -8466,6 +8536,7 @@ static void webTask(void *arg) {
   server.on("/api/system/can-gpio", HTTP_GET, httpCanGpioStatus);
   server.on("/api/system/can-gpio", HTTP_POST, httpCanGpioSet);
   server.on("/api/system/can-selftest", HTTP_POST, httpCanSelfTest);
+  server.on("/api/system/can-mismatch-guard", HTTP_POST, httpCanMismatchGuard);
   server.on("/api/wifi/status", HTTP_GET, httpWifiStatus);
   server.on("/api/wifi/apply", HTTP_POST, httpWifiApply);
   server.on("/api/wifi/radio", HTTP_GET, httpWifiRadio);

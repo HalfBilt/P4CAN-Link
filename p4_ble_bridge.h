@@ -56,11 +56,24 @@ static BLECharacteristic *p4BleInfoChar = nullptr;
 static volatile uint16_t p4BleMtu = 23;
 static volatile bool p4BleConnected = false;
 static volatile bool p4BleBridgeStarted = false;
+static volatile bool p4BlePausedForWifiOta = false;
 static TaskHandle_t p4BleBridgeTaskHandle = nullptr;
 static uint32_t p4BleCmdCount = 0, p4BleApiCount = 0, p4BleApiFail = 0;
 static uint32_t p4BleAdvKickCount = 0, p4BleGhostResetCount = 0;
 static volatile uint32_t p4BleLinkGen = 0;
 static volatile uint32_t p4BleAdvRetryAtMs = 0;
+
+// Wi-Fi OTA 启动前静默 BLE 后台任务与广播，避免 C6 单射频与 SDIO 队列争抢导致卡死
+static void p4BleQuiesceForWifiOta(uint32_t waitMs) {
+  if (!p4BleBridgeStarted) return;
+  if (BLEDevice::getInitialized()) {
+    BLEDevice::stopAdvertising();
+  }
+  const uint32_t startMs = (uint32_t)millis();
+  while (!p4BlePausedForWifiOta && (uint32_t)((uint32_t)millis() - startMs) < waitMs) {
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
 static SemaphoreHandle_t p4BleTxMutex = nullptr;
 static portMUX_TYPE p4BleTxMuxInit = portMUX_INITIALIZER_UNLOCKED;
 
@@ -1185,19 +1198,23 @@ static void p4BleBridgeTask(void *) {
     if (pauseBleForWifi) {
       if (!blePausedForWifiOta) {
         blePausedForWifiOta = true;
-        if (p4BleBridgeStarted && !p4BleConnected && BLEDevice::getInitialized()) {
+        if (p4BleBridgeStarted && BLEDevice::getInitialized()) {
           BLEDevice::stopAdvertising();
         }
       }
       if (otaInProgress && !p4BleOtaActive) {
+        p4BlePausedForWifiOta = true;
         vTaskDelay(pdMS_TO_TICKS(50));
         continue;
       }
     } else if (blePausedForWifiOta) {
       blePausedForWifiOta = false;
+      p4BlePausedForWifiOta = false;
       if (p4BleBridgeStarted && !p4BleConnected && BLEDevice::getInitialized()) {
         BLEDevice::startAdvertising();
       }
+    } else {
+      p4BlePausedForWifiOta = false;
     }
     // Wi-Fi 网页大包下发期间短暂停顿 BLE 后台巡检，让出 ESP-Hosted C6 SDIO 通道
     if (p4WifiLargeTxActive && !p4BleOtaActive) {

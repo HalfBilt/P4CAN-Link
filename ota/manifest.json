@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.0",
-  "fwVersion": "v3.4.0-Link",
-  "notes": "3.4.0：阅读灯快捷键简化为每侧 1 组连按次数 + 1 个联动功能，达到次数 0 ms 立即触发。",
+  "version": "v3.4.1",
+  "fwVersion": "v3.4.1-Link",
+  "notes": "3.4.1：Wi-Fi 11 dBm 低功率回归、线束接反多票表决与本路免疫、OTA 先回包再写 Flash、阅读灯双向切换动作、泊车回显窗优化。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.0.bin",
-      "size": 1674880,
-      "sha256": "7d4bd615571d86ad4bce207182c2c67d144313a52eaf6845722f28f6bf436e0b",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.1.bin",
+      "size": 1678576,
+      "sha256": "b6c25565482385f043dcd015cd5d3327acec7e361e37aa08f51bf6ecb109b6a9",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.1.bin"
     }
   ]
 }

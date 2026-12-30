@@ -20,7 +20,7 @@
 #define COMFORT_KEY             "comfort"
 #define COMFORT_CFG_VALID       0x80000000u
 
-#define COMFORT_SELF_ECHO_MS       250u
+#define COMFORT_SELF_ECHO_MS       15u
 #define COMFORT_HVAC_MAX_AGE_MS    3000u
 #define COMFORT_HVAC_TPL_CACHE_MS  1800000u   // 0x2F3 模板缓存 30 min（锁车静置期间不丢失）
 #define COMFORT_DRY_TX_INTERVAL_MS 250u       // 干燥运行期间每 250ms 主动注入 0x2F3 保活

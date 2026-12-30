@@ -53,11 +53,13 @@ enum Action : uint8_t {
   ACT_AP_NAG_TOGGLE     = 7u,   // 启停免接管（全挡位）
   ACT_CONT_AP_TOGGLE    = 8u,   // 启停连续 AP（全挡位）
   ACT_AUTO_BLINK_TOGGLE = 9u,   // 启停 NOA 自动打灯（全挡位）
-  ACT_REAR_FOG_20       = 10u,  // 触发后雾灯 20 闪（全挡位）
+  ACT_REAR_FOG_20       = 10u,  // 启停后雾灯 20 闪（全挡位，进行中再按中止）
   ACT_STROBE_TOGGLE     = 11u,  // 启停远光爆闪 0x249（全挡位）
   ACT_PASS_SEAT_OCC     = 12u,  // 副驾座椅归位·有人位（仅 P 挡）
   ACT_PASS_SEAT_UNOCC   = 13u,  // 副驾座椅归位·无人位（仅 P 挡）
-  ACT_MAX               = 13u
+  ACT_MIRROR_TOGGLE     = 14u,  // 折叠/展开后视镜切换（仅 P 挡）
+  ACT_PASS_SEAT_TOGGLE  = 15u,  // 副驾座椅 有人位/无人位切换（仅 P 挡）
+  ACT_MAX               = 15u
 };
 
 static inline bool isValidAction(uint8_t act) {
@@ -113,6 +115,8 @@ struct Runtime {
 static portMUX_TYPE rlMacroMux = portMUX_INITIALIZER_UNLOCKED;
 static rlmacro::Config  rlMacroCfg;
 static rlmacro::Runtime rlMacroRt;
+static bool rlMacroMirrorFoldNext = true;
+static bool rlMacroSeatOccNext    = true;
 
 static void readingLightMacroLoad() {
   rlmacro::Config c;
@@ -243,19 +247,33 @@ static bool readingLightMacroExecute(uint8_t act, char *noteBuf, size_t noteCap)
     case rlmacro::ACT_TRUNK_TOGGLE:
     case rlmacro::ACT_FRUNK_OPEN:
     case rlmacro::ACT_MIRROR_FOLD:
-    case rlmacro::ACT_MIRROR_UNFOLD: {
+    case rlmacro::ACT_MIRROR_UNFOLD:
+    case rlmacro::ACT_MIRROR_TOGGLE: {
       uint8_t req = bodyquick::REQ_NONE;
       if (act == rlmacro::ACT_GLOVEBOX_OPEN) req = bodyquick::REQ_GLOVEBOX_OPEN;
       else if (act == rlmacro::ACT_TRUNK_TOGGLE) req = bodyquick::REQ_TRUNK_TOGGLE;
       else if (act == rlmacro::ACT_FRUNK_OPEN) req = bodyquick::REQ_FRUNK_OPEN;
       else if (act == rlmacro::ACT_MIRROR_FOLD) req = bodyquick::REQ_FOLD;
       else if (act == rlmacro::ACT_MIRROR_UNFOLD) req = bodyquick::REQ_UNFOLD;
+      else if (act == rlmacro::ACT_MIRROR_TOGGLE) req = rlMacroMirrorFoldNext ? bodyquick::REQ_FOLD : bodyquick::REQ_UNFOLD;
       const char *reason = nullptr;
       if (!bodyQuickTrigger(req, &reason)) {
         setNote(reason ? reason : "blocked");
         return false;
       }
-      setNote("sent");
+      if (act == rlmacro::ACT_MIRROR_TOGGLE) {
+        const bool folded = rlMacroMirrorFoldNext;
+        rlMacroMirrorFoldNext = !rlMacroMirrorFoldNext;
+        setNote(folded ? "mirror-fold" : "mirror-unfold");
+      } else if (act == rlmacro::ACT_MIRROR_FOLD) {
+        rlMacroMirrorFoldNext = false;
+        setNote("mirror-fold");
+      } else if (act == rlmacro::ACT_MIRROR_UNFOLD) {
+        rlMacroMirrorFoldNext = true;
+        setNote("mirror-unfold");
+      } else {
+        setNote("sent");
+      }
       return true;
     }
     case rlmacro::ACT_AP_NAG_TOGGLE: {
@@ -327,11 +345,12 @@ static bool readingLightMacroExecute(uint8_t act, char *noteBuf, size_t noteCap)
       return true;
     }
     case rlmacro::ACT_REAR_FOG_20: {
-      if (!lightingTriggerRearFogBurst()) {
+      bool started = false;
+      if (!lightingToggleRearFogBurst(started)) {
         setNote("body-tx-unsupported");
         return false;
       }
-      setNote("rear-fog-20");
+      setNote(started ? "rear-fog-20" : "rear-fog-off");
       return true;
     }
     case rlmacro::ACT_STROBE_TOGGLE: {
@@ -348,13 +367,15 @@ static bool readingLightMacroExecute(uint8_t act, char *noteBuf, size_t noteCap)
       return true;
     }
     case rlmacro::ACT_PASS_SEAT_OCC:
-    case rlmacro::ACT_PASS_SEAT_UNOCC: {
-      const bool occ = (act == rlmacro::ACT_PASS_SEAT_OCC);
+    case rlmacro::ACT_PASS_SEAT_UNOCC:
+    case rlmacro::ACT_PASS_SEAT_TOGGLE: {
+      const bool occ = (act == rlmacro::ACT_PASS_SEAT_TOGGLE) ? rlMacroSeatOccNext : (act == rlmacro::ACT_PASS_SEAT_OCC);
       const char *res = seatRecallStart(SEAT_SIDE_R, occ);
       if (strcmp(res, "ok") != 0) {
         setNote(res);
         return false;
       }
+      rlMacroSeatOccNext = !occ;
       setNote(occ ? "seat-occ" : "seat-unocc");
       return true;
     }

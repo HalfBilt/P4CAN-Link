@@ -179,6 +179,23 @@ static bool lightingTriggerRearFogBurst(){
   portEXIT_CRITICAL(&lightingSettingsMux);
   return true;
 }
+static bool lightingToggleRearFogBurst(bool &startedOut){
+  if(!P4_LIGHTING_BODY_TX_SUPPORTED())return false;
+  portENTER_CRITICAL(&lightingSettingsMux);
+  if(lightingState.rearFogBurstEdges>0u){
+    lightingState.rearFogBurstEdges=0u;
+    lightingState.rearFogBurstLevel=false;
+    lightingState.lastRearFogEdgeMs=0u;
+    startedOut=false;
+  }else{
+    lightingState.rearFogBurstEdges=LIGHTING_REAR_FOG_FLASHES*2u;
+    lightingState.rearFogBurstLevel=false;
+    lightingState.lastRearFogEdgeMs=0u;
+    startedOut=true;
+  }
+  portEXIT_CRITICAL(&lightingSettingsMux);
+  return true;
+}
 static void lightingObserve(uint8_t bus,uint32_t id,uint8_t dlc,const uint8_t *data,uint32_t epoch,uint32_t ms){
   if(!data||dlc>8u||id>0x7ffu||epoch==0u)return;
   const bool ap=lightingApSnapshot(ms);

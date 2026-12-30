@@ -46,6 +46,7 @@ static int32_t p4WifiLastProtoErr = 0;
 static bool p4WifiRadioLoaded = false;
 static uint32_t p4NetworkApConfigEpoch = 0;
 static volatile bool p4WifiLargeTxActive = false;
+static volatile bool p4NetworkLowTxPower = false;
 
 static inline IPAddress p4WifiApIp() {
   return (p4WifiApIpModeCfg == P4_WIFI_AP_IP_PUBLIC)
@@ -171,13 +172,33 @@ static void p4WifiApplyRadioSettings() {
   const bool useHt20 = (bm == WIFI_BAND_MODE_2G_ONLY) || (p4WifiEffectiveChannel() <= 14);
 #else
   const bool useHt20 = true;
-  // C6 单射频（2.4GHz Wi-Fi 与 BLE 共用天线/PA）：纯车内热点限 15 dBm (60)，开启上游中继放宽至 17.5 dBm (70)。
-  (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
 #endif
   (void)esp_wifi_set_bandwidth(WIFI_IF_AP, useHt20 ? WIFI_BW_HT20 : WIFI_BW_HT40);
   const wifi_mode_t m = WiFi.getMode();
   if (m == WIFI_MODE_STA || m == WIFI_MODE_APSTA) {
     (void)esp_wifi_set_protocols(WIFI_IF_STA, &protos);
+  }
+  // 应用 Wi-Fi 发射功率（开启低发射功率降温时统一 11 dBm = 44）
+  if (p4NetworkLowTxPower) {
+    (void)esp_wifi_set_max_tx_power(44);
+  } else {
+#ifdef P4CAN_HOSTED_C5
+    (void)esp_wifi_set_max_tx_power(78);
+#else
+    (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
+#endif
+  }
+}
+static inline void p4NetworkApplyTxPower() {
+  if (!p4NetworkWifiStarted) return;
+  if (p4NetworkLowTxPower) {
+    (void)esp_wifi_set_max_tx_power(44);
+  } else {
+#ifdef P4CAN_HOSTED_C5
+    (void)esp_wifi_set_max_tx_power(78);
+#else
+    (void)esp_wifi_set_max_tx_power(p4UplinkWanted() ? 70 : 60);
+#endif
   }
 }
 

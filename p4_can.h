@@ -55,9 +55,12 @@ static volatile uint32_t p4CanTxQueued[P4_CAN_COUNT] = {}, p4CanRxQueued[P4_CAN_
 static volatile uint32_t p4CanBusErrors[P4_CAN_COUNT] = {}, p4CanArbLost[P4_CAN_COUNT] = {};
 static volatile uint32_t p4CanDriverTxFailed[P4_CAN_COUNT] = {}, p4CanStatusMs[P4_CAN_COUNT] = {};
 static volatile uint32_t p4CanRecoveries[P4_CAN_COUNT] = {}, p4CanRecoveryFailures[P4_CAN_COUNT] = {};
-// 借鉴 ESP32-P4-3Can：三路独占 ID 错接检测、上车前 80us 回环自检、位掩码白名单拦截计数
+// 借鉴 ESP32-P4-3Can：三路独占 ID 错接检测（多票表决+本路免疫）、上车前 80us 回环自检、位掩码白名单拦截计数
 static volatile uint8_t  p4CanDetectedRole[P4_CAN_COUNT] = {0xFFu, 0xFFu, 0xFFu};
 static volatile uint8_t  p4CanMismatchHits[P4_CAN_COUNT] = {};
+static volatile uint16_t p4CanRoleVotes[P4_CAN_COUNT][P4_CAN_COUNT] = {};
+static volatile uint16_t p4CanMismatchTriggerId[P4_CAN_COUNT] = {};
+static volatile bool     p4CanMismatchGuardEnabled = true;
 static volatile uint8_t  p4CanSelfTest[P4_CAN_COUNT] = {}; // 0=未测, 1=通过, 2=短路到地, 3=开路/收发器异常
 static volatile uint32_t p4CanMaskBlocked = 0;
 static volatile bool     p4CanOtaKeep331Active = false;
@@ -74,13 +77,35 @@ static inline void p4CanResetMismatchState() {
   for (uint8_t bus = 0; bus < P4_CAN_COUNT; ++bus) {
     p4CanDetectedRole[bus] = 0xFFu;
     p4CanMismatchHits[bus] = 0u;
+    p4CanMismatchTriggerId[bus] = 0u;
+    for (uint8_t r = 0; r < P4_CAN_COUNT; ++r) p4CanRoleVotes[bus][r] = 0u;
   }
+}
+static inline void p4CanMismatchGuardLoad() {
+  Preferences p;
+  if (p.begin("p4gpio", true)) {
+    p4CanMismatchGuardEnabled = p.getBool("mguard", true);
+    p.end();
+  }
+}
+static inline bool p4CanMismatchGuardSet(bool enabled) {
+  p4CanMismatchGuardEnabled = enabled;
+  Preferences p;
+  if (!p.begin("p4gpio", false)) return false;
+  p.putBool("mguard", enabled);
+  p.end();
+  return true;
 }
 static inline uint8_t p4CanExpectedBusForExclusiveId(uint32_t id) {
   // 返回物理总线索引（自动适配 YL CAN1/CAN2 交叉拓扑）
-  // 经 2022 Model Y 三路实车抓包复核：0x331(B/C 同号不同DLC)、0x3FD(A/B)、0x145(B/C)、0x257(A/B/C) 均跨总线出现，不可作为独占指纹
-  if (id == 0x243u || id == 0x343u || id == 0x332u) return activeProfileIsYl() ? P4_CHASSIS : P4_BODY;
-  if (id == 0x3FCu || id == 0x499u) return activeProfileIsYl() ? P4_BODY : P4_CHASSIS;
+  // 跨 HW3/HW4/焕新3/焕新Y 实车复核：
+  // 0x331(B/C)、0x3FD(A/B)、0x145(B/C)、0x257(A/B/C) 以及 2024 HW4.0 的 0x332 存在跨总线网关桥接，已剔除。
+  if (id == 0x243u || id == 0x343u || id == 0x3E2u || id == 0x3E3u || id == 0x3C2u) {
+    return activeProfileIsYl() ? P4_CHASSIS : P4_BODY;
+  }
+  if (id == 0x3FCu || id == 0x499u || id == 0x399u) {
+    return activeProfileIsYl() ? P4_BODY : P4_CHASSIS;
+  }
   if (id == 0x370u || id == 0x38Eu) return P4_PARTY;
   return 0xFFu;
 }
@@ -88,21 +113,47 @@ static inline void p4CanObserveRoleFingerprint(uint8_t bus, uint32_t id) {
   if (bus >= P4_CAN_COUNT) return;
   const uint8_t expBus = p4CanExpectedBusForExclusiveId(id);
   if (expBus == 0xFFu) return;
+  if (p4CanRoleVotes[bus][expBus] < 60000u) p4CanRoleVotes[bus][expBus]++;
   if (expBus == bus) {
     p4CanMismatchHits[bus] = 0u;
+    // 只要收到足够多的本路独占指纹即自愈锁定为本路正常
+    if (p4CanRoleVotes[bus][bus] >= 3u) p4CanDetectedRole[bus] = bus;
+    return;
+  }
+  // 记录最近一次触发异路指纹的 CAN ID（用于诊断页排查）
+  p4CanMismatchTriggerId[bus] = (uint16_t)(id & 0xFFFFu);
+  // 本路免疫：本路已确认收到 >=5 帧合法本路独占指纹时，绝不因个别跨总线桥接帧误判接反
+  if (p4CanRoleVotes[bus][bus] >= 5u) {
     p4CanDetectedRole[bus] = bus;
-  } else {
-    if (p4CanMismatchHits[bus] < 10u) p4CanMismatchHits[bus]++;
-    if (p4CanMismatchHits[bus] >= 3u) p4CanDetectedRole[bus] = expBus;
+    return;
+  }
+  if (p4CanMismatchHits[bus] < 250u) p4CanMismatchHits[bus]++;
+  // 真正接反判定：本路命中必须为 0、该路已收满 >=30 帧排除上电瞬态、且最高票异路命中 >=10 帧
+  if (p4CanRoleVotes[bus][bus] == 0u &&
+      __atomic_load_n(&p4CanRxCount[bus], __ATOMIC_RELAXED) >= 30u) {
+    uint8_t bestOther = 0xFFu;
+    uint16_t bestVotes = 0u;
+    for (uint8_t r = 0; r < P4_CAN_COUNT; ++r) {
+      if (r == bus) continue;
+      const uint16_t v = p4CanRoleVotes[bus][r];
+      if (v > bestVotes) { bestVotes = v; bestOther = r; }
+    }
+    if (bestOther < P4_CAN_COUNT && bestVotes >= 10u) {
+      p4CanDetectedRole[bus] = bestOther;
+    }
   }
 }
-static inline bool p4CanHasRoleMismatch(uint8_t bus) {
+static inline bool p4CanHasRawRoleMismatch(uint8_t bus) {
   if (bus >= P4_CAN_COUNT) return false;
   const uint8_t det = p4CanDetectedRole[bus];
   return det < P4_CAN_COUNT && det != bus;
 }
+static inline bool p4CanHasRoleMismatch(uint8_t bus) {
+  return p4CanMismatchGuardEnabled && p4CanHasRawRoleMismatch(bus);
+}
 static inline bool p4CanAnyRoleMismatch() {
-  return p4CanHasRoleMismatch(0) || p4CanHasRoleMismatch(1) || p4CanHasRoleMismatch(2);
+  if (!p4CanMismatchGuardEnabled) return false;
+  return p4CanHasRawRoleMismatch(0) || p4CanHasRawRoleMismatch(1) || p4CanHasRawRoleMismatch(2);
 }
 // 统一高频车身控制帧位掩码白名单校验（防止误写未授权控制位）
 static inline bool p4CanMaskAllowedBodyCtrl(uint32_t id, const uint8_t *stock, uint8_t *out, uint8_t dlc) {

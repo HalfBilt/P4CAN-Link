@@ -4,7 +4,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 固件 `v3.4.0-Link` / App `3.4.0`（Shell `24` / 内置界面 `30400`），详见 [CHANGELOG.md](CHANGELOG.md) |
+| 当前版本 | 固件 `v3.4.1-Link` / App `3.4.1`（Shell `24` / 内置界面 `30410`），详见 [CHANGELOG.md](CHANGELOG.md) |
 | 支持车型 | Model 3 Legacy、Model 3 Highland、Model Y Legacy（HW3 / HW4）、Model Y Juniper、Model Y L |
 | 硬件平台 | Waveshare ESP32-P4-WIFI6（ESP32-P4 双核 RISC-V + ESP32-C6 无线协处理器，ESP-Hosted SDIO，32 MB Flash / 32 MB PSRAM，v3.2） |
 | 通信链路 | Wi-Fi AP/STA 中继优先，断线自动切 BLE GATT 隧道；三路 CAN 抓包支持 16 MB PSRAM 环形缓冲与 `.p4cb` 二进制直出 |
@@ -353,7 +353,7 @@ stateDiagram-v2
 ### 1. 固件烧录
 - **首次 USB 线刷 / 救砖**（含引导与分区表的 `FULLFLASH.merged.bin`）：
   ```bash
-  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.4.0.merged.bin
+  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.4.1.merged.bin
   ```
 - **OTA 在线升级**（保留全部 NVS 配置，**仅上传 `.OTA.bin`**）：
   - **App**：`设备 → 固件升级（OTA）`（Wi-Fi 优先，离线自动切 BLE OTA）。
