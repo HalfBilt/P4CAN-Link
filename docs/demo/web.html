@@ -2524,7 +2524,7 @@ function updateConnUI() {
   }
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (wifiOn ? ('Wi-Fi 优先 · ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用就绪' : '')) : ('蓝牙通道' + (nat.device ? ' · ' + nat.device : ''))) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
-  const uiVer = nat.uiVersion || 30360;
+  const uiVer = nat.uiVersion || 30460;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
   const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.6') + ' · UI v' + uiVer;
   if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.6') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');

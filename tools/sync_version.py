@@ -64,6 +64,7 @@ def main():
     sub(ui, r'P4CAN Link App UI v[\d.]+（多车型通用版）',
         f'P4CAN Link App UI v{VER}（多车型通用版）', 1)
     sub(ui, r"(appVersion \|\| ')[0-9.]+(')", lambda m: m.group(1) + VER + m.group(2), 4)
+    sub(ui, r'nat\.uiVersion \|\| \d+', f'nat.uiVersion || {BUILD}', 1)
     sub(ui, r'S\.native\.uiVersion \|\| \d+', f'S.native.uiVersion || {BUILD}', 1)
     sub(ui, r'st\.uiVersion \|\| \d+', f'st.uiVersion || {BUILD}', 1)
     sub(ui, r'st\.shellVersion \|\| \d+', f'st.shellVersion || {SHELL}', 1)
