@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.4.5-Link"
+#define FW_VERSION "v3.4.6-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
