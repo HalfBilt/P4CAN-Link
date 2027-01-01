@@ -1,20 +1,20 @@
 {
   "version": "3.4.7",
   "build": 30470,
-  "notes": "3.4.6：界面样式精修（首页卡片与布局、深色主题变量、连接栏离线态、分类胶囊）；内置界面 v30460、Shell 25，固件 v3.4.6-Link。",
+  "notes": "3.4.7：R79 注入独立总开关（默认关闭）、免接管低扭矩配置与转向灯/AP 稳定期让行、TLSSC 关闭同步清除旧版恢复开关；内置界面 v30470、Shell 25，固件 v3.4.7-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.4.6.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/979018643",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.6/P4CAN-Link.Android.v3.4.6.apk",
-    "sha256": "66e5b17ec89286c38f17aa8cc95395767d8a245b378655e8d6ac55833d17645c",
-    "size": 612206
+    "name": "P4CAN-Link.Android.v3.4.7.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/984667179",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.7/P4CAN-Link.Android.v3.4.7.apk",
+    "sha256": "eeb1264e525af21c94ef59baf6734eaea3bb03b66e98ced86134eae32c7a8242",
+    "size": 612354
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.4.6-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/979018945",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.6",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.6/P4CAN-Link.iOS.v3.4.6-unsigned.ipa",
-    "sha256": "35e403e5c879acc75c15055402d29bbcdf454452568addb41307572b366f55d5",
-    "size": 1786957
+    "name": "P4CAN-Link.iOS.v3.4.7-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/984667337",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.7",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.7/P4CAN-Link.iOS.v3.4.7-unsigned.ipa",
+    "sha256": "2eca4946c04e03bb714edbcda5690e8b6e9e0ceb84688829da2d0b20fb82dade",
+    "size": 1787097
   }
 }
