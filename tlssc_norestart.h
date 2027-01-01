@@ -614,7 +614,7 @@ static void tlsscNrObserve331(const twai_message_t &f) {
     tlssNrFrameLen = n;
     tlssNrFrameValid = true;
     tlssNrPersisted = false;
-    if (tlssNrEnabled) {
+    if (tlssNrEnabled && tlssNrRestoreActive()) {
       tlssNrPersistPending = true;
     }
   }
@@ -955,9 +955,18 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
   else if (isLongTail) tlssNrLongTail = value;
   else tlssNrSilentWake = value;
 
-  if ((!value && (isOn || isColdBst)) || (isDrvLock && value && tlssNrIsDrivingGear((uint32_t)millis()))) {
+  // 关闭「TLSSC 恢复」或「被封车辆」时同步清除旧版 chinaRestoreEnabled，避免残留导致关不掉 0x331 注入
+  if (!value && (isRes || isBan)) {
+    portENTER_CRITICAL(&serviceSettingsMux);
+    const bool legacyRestore = chinaRestoreEnabled;
+    portEXIT_CRITICAL(&serviceSettingsMux);
+    if (legacyRestore) (void)serviceSettingsSetRestore(false);
+  }
+
+  if ((!value && (isOn || isColdBst || isRes || isBan)) || (isDrvLock && value && tlssNrIsDrivingGear((uint32_t)millis()))) {
+    if (!value && (isOn || isRes || isBan)) tlssNrRetryLeft = 0u;
     tlssNrEnd(isDrvLock ? TLSS_NR_END_DRIVE_LOCK : TLSS_NR_END_DISABLED);
-  } else if (value && tlssNrFrameValid && !tlssNrPersisted) {
+  } else if (value && tlssNrFrameValid && !tlssNrPersisted && tlssNrRestoreActive()) {
     tlssNrPersistPending = true;
   }
   TaskHandle_t h = tlssNrTaskHandle;

@@ -42,10 +42,14 @@ enum NagSkipReasonPure : uint8_t {
   NAG_SKIP_DECISION = 8,
   NAG_SKIP_STOPPED = 9,
   NAG_SKIP_SPEED_STALE = 10,
-  NAG_SKIP_LANE_CHANGE = 11
+  NAG_SKIP_LANE_CHANGE = 11,
+  NAG_SKIP_TURN_SIGNAL = 12,
+  NAG_SKIP_AP_SETTLE = 13
 };
 
 static constexpr uint32_t NAG_LANE_CHANGE_SETTLE_MS_PURE = 1500u;
+static constexpr uint32_t NAG_TURN_SIGNAL_SETTLE_MS_PURE = 1500u;
+static constexpr uint32_t NAG_AP_SETTLE_MS_PURE = 2500u;
 
 static inline bool nagAlcInProgressPure(bool alcValid, uint8_t alcState) {
   return alcValid && (alcState == 9u || alcState == 10u);
@@ -59,6 +63,20 @@ static inline bool nagLaneChangeBlocksPure(bool alcValid, uint8_t alcState,
     return true;
   }
   return false;
+}
+
+static inline bool nagTurnSignalBlocksPure(bool active, uint32_t lastActiveMs, uint32_t nowMs) {
+  if (active) return true;
+  if (lastActiveMs != 0u &&
+      (uint32_t)(nowMs - lastActiveMs) < NAG_TURN_SIGNAL_SETTLE_MS_PURE) {
+    return true;
+  }
+  return false;
+}
+
+static inline bool nagApSettleBlocksPure(uint32_t apEngagedMs, uint32_t nowMs) {
+  if (apEngagedMs == 0u) return false;
+  return (uint32_t)(nowMs - apEngagedMs) < NAG_AP_SETTLE_MS_PURE;
 }
 
 static inline NagSkipReasonPure nagEligibilityReasonPure(

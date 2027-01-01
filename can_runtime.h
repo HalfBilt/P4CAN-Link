@@ -51,6 +51,9 @@ static void invalidateCanTxStateInternal(uint8_t invalidatedBusMask) {
     dasAutoLaneChangeState = 0xFF;
     dasAutoLaneChangeStateValid = false;
     dasAlcLastActiveMs = 0;
+    dasApEngagedMs = 0;
+    dasTurnSignalActive = false;
+    dasTurnSignalLastMs = 0;
     lastDASStatusMillis = 0;
   }
   if (inv.invalidateGear) {
@@ -740,8 +743,20 @@ static void canTaskTwai(void* arg) {
       // v3.6d2 R79 fast path: this is deliberately before millis(), RX-gap
       // accounting, capture, and normal decoding. Preserve the existing d1
       // fail-open/manual-latch authorization policy inside the fast function.
-      if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff)
+      if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff) {
         continuousApObserveStock(1, (uint16_t)f.identifier, f.data, f.data_length_code, countryRxEpoch, stockRxMs);
+        if (f.identifier == 0x3F5u && f.data_length_code >= 1u) {
+          const uint8_t tsLeft = f.data[0] & 3u;
+          const uint8_t tsRight = (f.data[0] >> 2) & 3u;
+          if (tsLeft < 3u && tsRight < 3u) {
+            const bool tsActive = (tsLeft != 0u || tsRight != 0u);
+            portENTER_CRITICAL(&stateMux);
+            dasTurnSignalActive = tsActive;
+            if (tsActive) dasTurnSignalLastMs = stockRxMs ? stockRxMs : 1u;
+            portEXIT_CRITICAL(&stateMux);
+          }
+        }
+      }
       gearHintDisplayObserveRaw(p4CanBusB(),f.identifier,f.data_length_code,f.extd,f.rtr,f.data);
       bool mux1StockClaimed = false;
       if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff && f.identifier == 0x3FD && f.data_length_code >= 8) {

@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.6",
-  "fwVersion": "v3.4.6-Link",
-  "notes": "3.4.6：界面样式精修（首页卡片与布局、深色主题变量、连接栏离线态）。",
+  "version": "v3.4.7",
+  "fwVersion": "v3.4.7-Link",
+  "notes": "3.4.7：R79 注入改为独立总开关（默认关闭）、免接管低扭矩配置并新增转向灯/AP 稳定期让行、TLSSC 关闭时同步清除旧版恢复开关、README 全功能开关详解。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.6.bin",
-      "size": 1684160,
-      "sha256": "37e25a69614b167b1accceb23fd66acdd829b61fd02360b8d3a2232b3a6dbb69",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.6.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.7.bin",
+      "size": 1686000,
+      "sha256": "67e12f1b5b07ce139344d17ceadd991de62ec9e605077f1a5cd9edcdcdee746c",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.7.bin"
     }
   ]
 }

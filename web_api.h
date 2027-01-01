@@ -360,14 +360,14 @@ static String nagStatsToJson() {
   dasLast = lastDASStatusMillis;
   portEXIT_CRITICAL(&stateMux);
 
-  uint32_t txOk, txFail, skDisabled, skBoot, skWarmup, skSelf, skHo, skInvalid, skInactive, skDecision, skStopped, skSpeedStale, skLaneChange, stopCarrierTxOk;
+  uint32_t txOk, txFail, skDisabled, skBoot, skWarmup, skSelf, skHo, skInvalid, skInactive, skDecision, skStopped, skSpeedStale, skLaneChange, skTurnSignal, skApSettle, stopCarrierTxOk;
   uint32_t bMutex, bNativeA, bEpoch, bFresh, bInvalid, sendErr, lastTx, maxGap, sessStart, sessTx;
   uint8_t lastSkip, lastBlock;
   uint32_t lastSkipMs, lastBlockMs;
   portENTER_CRITICAL(&nagDiagMux);
   txOk=nagTxOk; txFail=nagTxFail;
   skDisabled=nagSkipDisabled; skBoot=nagSkipBootDelay; skWarmup=nagSkipWarmup; skSelf=nagSkipSelfFrame;
-  skHo=nagSkipHandsOn; skInvalid=nagSkipApInvalid; skInactive=nagSkipApInactive; skDecision=nagSkipDecision; skStopped=nagSkipStopped; skSpeedStale=nagSkipSpeedStale; skLaneChange=nagSkipLaneChange; stopCarrierTxOk=nagStopCarrierTxOk;
+  skHo=nagSkipHandsOn; skInvalid=nagSkipApInvalid; skInactive=nagSkipApInactive; skDecision=nagSkipDecision; skStopped=nagSkipStopped; skSpeedStale=nagSkipSpeedStale; skLaneChange=nagSkipLaneChange; skTurnSignal=nagSkipTurnSignal; skApSettle=nagSkipApSettle; stopCarrierTxOk=nagStopCarrierTxOk;
   bMutex=nagBlockMutex; bNativeA=nagBlockNativeANotReady; bEpoch=nagBlockEpoch; bFresh=nagBlockFreshMask;
   bInvalid=nagBlockInvalidMsg; sendErr=nagSendError;
   lastTx=nagLastTxOkMs; maxGap=nagMaxTxGapMs; sessStart=nagSessionStartMs; sessTx=nagSessionTxOk;
@@ -535,6 +535,8 @@ static String nagStatsToJson() {
   jw.u32("skipStopped", skStopped);
   jw.u32("skipSpeedStale", skSpeedStale);
   jw.u32("skipLaneChange", skLaneChange);
+  jw.u32("skipTurnSignal", skTurnSignal);
+  jw.u32("skipApSettle", skApSettle);
   jw.u32("blockMutex", bMutex);
   jw.u32("blockNativeANotReady", bNativeA);
   jw.u32("blockEpoch", bEpoch);
@@ -1158,7 +1160,7 @@ static String r79StatsToJson() {
   const uint32_t now = (uint32_t)millis();
   const R79RuntimeStatus runtime = r79RuntimeStatusSnapshot(now);
   uint8_t bit18Policy, mode1WaitMode, stockBit43, effectiveBit43;
-  bool stockValid, lastTxValid, dmsNagEnabled, mode1Reinject;
+  bool enabled, stockValid, lastTxValid, dmsNagEnabled, mode1Reinject;
   bool hw3Enabled;
   uint8_t stockBit47;
   uint16_t mode1Delay;
@@ -1167,6 +1169,7 @@ static String r79StatsToJson() {
   uint32_t periodicOk, periodicFail, quietArm, quietFire, quietGuard;
   uint32_t dmsOnlyOk, dmsOnlyFail, dmsBlockedByR79;
   portENTER_CRITICAL(&r79LabMux);
+  enabled = r79Enabled;
   bit18Policy = r79Bit18Policy;
   mode1WaitMode = r79Mode1WaitModeSanitizePure(r79Mode1TxWaitMode);
   mode1Reinject = r79Mode1ReinjectEnabled;
@@ -1198,8 +1201,9 @@ static String r79StatsToJson() {
   dmsNagEnabled = driverMonitoringControlSnapshot();
 
   String s;
-  s.reserve(760);
+  s.reserve(780);
   JsonWriterArduino jw(s);
+  jw.boolean("enabled", enabled);
   jw.boolean("fixedPolicy", true);
   jw.u32("mode", 1u);
   jw.string("modeName", "Mode 1");
@@ -5751,7 +5755,7 @@ static void httpNagReset() {
   nagRxFrames = nagEchoCount = nativeATxOk = nativeATxFail = 0;
   portENTER_CRITICAL(&nagDiagMux);
   nagTxOk=nagTxFail=0; nagSkipDisabled=nagSkipBootDelay=nagSkipWarmup=nagSkipSelfFrame=0;
-  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagSkipLaneChange=nagStopCarrierTxOk=0;
+  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagSkipLaneChange=nagSkipTurnSignal=nagSkipApSettle=nagStopCarrierTxOk=0;
   nagBlockMutex=nagBlockNativeANotReady=nagBlockEpoch=nagBlockFreshMask=nagBlockInvalidMsg=nagSendError=0;
   nagLastTxOkMs=nagMaxTxGapMs=nagSessionTxOk=0; nagSessionStartMs=0;
   nagLastSkipReason=NAG_SKIP_NONE; nagLastSkipMs=0; nagLastTxBlockReason=NATIVE_A_TX_OK; nagLastTxBlockMs=0;
@@ -6558,6 +6562,27 @@ static void httpR79Update() {
   if (server.hasArg("mode") || server.hasArg("mode2Reinject") ||
       server.hasArg("mode2DelayMs")) {
     server.send(400, "application/json", "{\"ok\":false,\"error\":\"r79-mode-fixed-to-1\"}");
+    return;
+  }
+
+  if (server.hasArg("enabled")) {
+    if (server.hasArg("hw3Enabled") || server.hasArg("mode") || server.hasArg("bit18Mode") ||
+        server.hasArg("mode1TxWaitMode") || server.hasArg("mode1Reinject") ||
+        server.hasArg("mode1DelayMs") || server.hasArg("mode2Reinject") ||
+        server.hasArg("mode2DelayMs")) {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"mixed-r79-enabled-settings\"}");
+      return;
+    }
+    const String raw = server.arg("enabled");
+    if (raw != "0" && raw != "1") {
+      server.send(400, "application/json", "{\"ok\":false,\"error\":\"enabled-must-be-0-or-1\"}");
+      return;
+    }
+    if (!r79EnabledApply(raw == "1")) {
+      server.send(503, "application/json", "{\"ok\":false,\"error\":\"r79-enabled-save-failed\"}");
+      return;
+    }
+    server.send(200, "application/json", r79StatsToJson());
     return;
   }
 
@@ -7692,7 +7717,7 @@ static bool resetRuntimeStats() {
   nagEchoLatUs = 0;
   portENTER_CRITICAL(&nagDiagMux);
   nagTxOk=nagTxFail=0; nagSkipDisabled=nagSkipBootDelay=nagSkipWarmup=nagSkipSelfFrame=0;
-  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagSkipLaneChange=nagStopCarrierTxOk=0;
+  nagSkipHandsOn=nagSkipApInvalid=nagSkipApInactive=nagSkipDecision=nagSkipStopped=nagSkipSpeedStale=nagSkipLaneChange=nagSkipTurnSignal=nagSkipApSettle=nagStopCarrierTxOk=0;
   nagBlockMutex=nagBlockNativeANotReady=nagBlockEpoch=nagBlockFreshMask=nagBlockInvalidMsg=nagSendError=0;
   nagLastTxOkMs=nagMaxTxGapMs=nagSessionTxOk=0; nagSessionStartMs=0;
   nagLastSkipReason=NAG_SKIP_NONE; nagLastSkipMs=0; nagLastTxBlockReason=NATIVE_A_TX_OK; nagLastTxBlockMs=0;

@@ -33,7 +33,8 @@ enum R79RuntimeTxState : uint8_t {
   R79_TX_STATE_ADMIN_HOLD = 4,
   R79_TX_STATE_AP_BLOCKED = 5,
   R79_TX_STATE_AP_WAIT = 6,
-  R79_TX_STATE_AP_UNKNOWN = 7
+  R79_TX_STATE_AP_UNKNOWN = 7,
+  R79_TX_STATE_DISABLED = 8
 };
 
 struct R79RuntimeStatus {
@@ -64,8 +65,9 @@ static bool r79NativeRetryAllowed = false; // stateMux owns publication.
 static constexpr uint32_t R79_AP_DAS_FRESH_MS = 3000u;
 
 static portMUX_TYPE r79LabMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool r79Enabled = false;
 static volatile uint8_t r79Bit18Policy = R79_BIT18_DEFAULT_PURE;
-static volatile bool r79Hw3Enabled = false;
+static volatile bool r79Hw3Enabled = true;
 static volatile bool visionControlRequestDisabledState = false;
 static volatile uint8_t visionControlBus = VISION_CONTROL_CHASSIS_PURE;
 static VisionControlStockPure visionControlStock[2] = {};
@@ -291,6 +293,7 @@ static const char* r79RuntimeStateName(uint8_t state) {
     case R79_TX_STATE_AP_BLOCKED: return "AP BLOCKED";
     case R79_TX_STATE_AP_WAIT: return "AP WAIT";
     case R79_TX_STATE_AP_UNKNOWN: return "AP UNKNOWN";
+    case R79_TX_STATE_DISABLED: return "DISABLED";
     default: return "UNKNOWN";
   }
 }
@@ -1578,7 +1581,7 @@ static void updateR79ManualSuppressionLocked(
       gearValid, gearRaw,
       dasValid, apActive, manualState,
       gateSummoning, remoteStartupEvidence);
-  const bool authorizationOpen = r79TxDecisionPure(
+  const bool authorizationOpen = r79Enabled && r79TxDecisionPure(
       apActive, gateSummoning, r79ManualSuppression,
       r79ApGateConfig.allowManualDriving).txEnabled && !r79PostApOffHold;
   // Revoke admitted R79 priority work when manual driving or AP exit closes authorization.
@@ -1619,8 +1622,10 @@ static R79RuntimeStatus r79RuntimeStatusSnapshot(uint32_t now) {
   out.gearRaw = TESLA_GEAR_INVALID;
 
   bool stockValid = false;
+  bool enabled = false;
   portENTER_CRITICAL(&r79LabMux);
   stockValid = r79LabStockValid;
+  enabled = r79Enabled;
   portEXIT_CRITICAL(&r79LabMux);
 
   bool apActive = false;
@@ -1641,10 +1646,11 @@ static R79RuntimeStatus r79RuntimeStatusSnapshot(uint32_t now) {
   portEXIT_CRITICAL(&stateMux);
 
   out.decision = r79TxDecisionPure(apActive, out.summonSessionActive, manual, allowManualDriving);
-  out.decision.txEnabled = out.decision.txEnabled && !out.postApOffHold;
+  out.decision.txEnabled = enabled && out.decision.txEnabled && !out.postApOffHold;
 
   if (canTxAdministrativeHold) out.state = R79_TX_STATE_ADMIN_HOLD;
   else if (!twaiReady) out.state = R79_TX_STATE_CAN_OFFLINE;
+  else if (!enabled) out.state = R79_TX_STATE_DISABLED;
   else if (!stockValid) out.state = R79_TX_STATE_WAIT_TEMPLATE;
   else if (!out.decision.txEnabled) out.state = R79_TX_STATE_SUSPENDED;
   else if (!out.apGate.allowed) {
@@ -3010,6 +3016,8 @@ static void handle921(const uint8_t *data, uint8_t dlc) {
     wasScrollAp = dasStateApActivePure(dasAutopilotStateValid, dasAutopilotState4);
     r79ApGateObserveLocked(now);
     if (wasAp && !ap) r79PostApOffHold = true;
+    if (!wasAp && ap) dasApEngagedMs = now ? now : 1u;
+    else if (!ap) dasApEngagedMs = 0u;
     gateAPActive = ap;
     gateNOAActive = noa;
     dasAutopilotState4 = dasState4;
@@ -4158,6 +4166,10 @@ static void r79RetrySchedule(
 // latch blocks TX, while AP or confirmed Summon wins exactly as before.
 static bool r79FastReactiveGateOpen(uint8_t *diagnosticReason) {
   uint8_t reason = p4_r79_timing::NONE;
+  if (!r79Enabled) {
+    if (diagnosticReason) *diagnosticReason = p4_r79_timing::POLICY_GATE;
+    return false;
+  }
   if (canTxAdministrativeHold) {
     if (diagnosticReason) *diagnosticReason = p4_r79_timing::ADMIN_HOLD;
     return false;
@@ -5561,7 +5573,8 @@ static void r79CfgLoad() {
       !nvsCheckedReadBlob("r79", "cfg3282", bytes, sizeof(bytes), found) ||
       (found && bytes[0] != 1u)) { r79CfgReadOk = false; return; }
   const uint32_t apPacked = prefs.getUInt("apctl", 2u << 8);
-  const bool storedHw3 = prefs.getBool("hw3", false);
+  const bool storedEnabled = prefs.getBool("en", false);
+  const bool storedHw3 = prefs.getBool("hw3", activeProfileR79Hw3Supported());
   const uint8_t stored = found ? bytes[1] : prefs.getUChar("bit18", R79_BIT18_DEFAULT_PURE);
   // Retired mode and Mode2 fields are ignored; legacy blobs keep their layout.
   const uint8_t storedMode1Wait = found ? bytes[3] : prefs.getUChar(
@@ -5581,6 +5594,7 @@ static void r79CfgLoad() {
   r79ApGateSession = {};
   portEXIT_CRITICAL(&stateMux);
   portENTER_CRITICAL(&r79LabMux);
+  r79Enabled = storedEnabled;
   r79Bit18Policy = r79Bit18PolicySanitizePure(stored);
   r79Hw3Enabled = storedHw3;
   r79Mode1TxWaitMode = r79Mode1WaitModeSanitizePure(storedMode1Wait);
@@ -5666,6 +5680,38 @@ static bool r79Hw3Apply(bool enabled) {
   r79RetryApOnly = false;
   r79RetryApGeneration = 0u;
   portEXIT_CRITICAL(&r79LabMux);
+  xSemaphoreGive(canTxBarrierMutex);
+  return true;
+}
+
+static bool r79EnabledApply(bool enabled) {
+  if (!canTxBarrierMutex) return false;
+  portENTER_CRITICAL(&r79LabMux);
+  const bool unchanged = r79Enabled == enabled;
+  portEXIT_CRITICAL(&r79LabMux);
+  if (unchanged) return true;
+  Preferences p;
+  if (!p.begin("r79", false)) return false;
+  const bool saved = P4_CAN_DIAG_NVS_WRITE(1, p.putBool("en", enabled)) == sizeof(uint8_t);
+  p.end();
+  if (!saved) return false;
+  if (xSemaphoreTake(canTxBarrierMutex, portMAX_DELAY) != pdTRUE) return false;
+  portENTER_CRITICAL(&r79LabMux);
+  r79Enabled = enabled;
+  __atomic_add_fetch(&r79ApGateGeneration, 1u, __ATOMIC_ACQ_REL);
+  __atomic_add_fetch(&r79Mode1PostMux2Generation, 1u, __ATOMIC_ACQ_REL);
+  r79FixedQuietState = {};
+  r79RetryPending = false;
+  r79RetryIndex = 0u;
+  r79RetryOriginKind = R79LAB_TX_NONE;
+  r79RetryDueMs = 0u;
+  r79RetryGeneration = 0u;
+  r79RetryApOnly = false;
+  r79RetryApGeneration = 0u;
+  portEXIT_CRITICAL(&r79LabMux);
+  portENTER_CRITICAL(&stateMux);
+  updateR79ManualSuppressionLocked((uint32_t)millis(), true);
+  portEXIT_CRITICAL(&stateMux);
   xSemaphoreGive(canTxBarrierMutex);
   return true;
 }

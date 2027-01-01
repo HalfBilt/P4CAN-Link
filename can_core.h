@@ -975,6 +975,8 @@ static volatile uint32_t nagSkipDecision = 0;
 static volatile uint32_t nagSkipStopped = 0;
 static volatile uint32_t nagSkipSpeedStale = 0;
 static volatile uint32_t nagSkipLaneChange = 0;
+static volatile uint32_t nagSkipTurnSignal = 0;
+static volatile uint32_t nagSkipApSettle = 0;
 static volatile uint32_t nagStopCarrierTxOk = 0;
 static volatile uint32_t nagBlockMutex = 0;
 static volatile uint32_t nagBlockNativeANotReady = 0;
@@ -1041,6 +1043,8 @@ static inline const char* nagSkipReasonName(uint8_t reason) {
     case NAG_SKIP_STOPPED: return "STOPPED_0_KPH";
     case NAG_SKIP_SPEED_STALE: return "SPEED_STALE";
     case NAG_SKIP_LANE_CHANGE: return "LANE_CHANGE";
+    case NAG_SKIP_TURN_SIGNAL: return "TURN_SIGNAL";
+    case NAG_SKIP_AP_SETTLE: return "AP_SETTLE";
     default: return "NONE";
   }
 }
@@ -1072,6 +1076,8 @@ static void nagDiagRecordSkip(NagSkipReasonPure reason, uint32_t now) {
     case NAG_SKIP_STOPPED: nagSkipStopped++; break;
     case NAG_SKIP_SPEED_STALE: nagSkipSpeedStale++; break;
     case NAG_SKIP_LANE_CHANGE: nagSkipLaneChange++; break;
+    case NAG_SKIP_TURN_SIGNAL: nagSkipTurnSignal++; break;
+    case NAG_SKIP_AP_SETTLE: nagSkipApSettle++; break;
     default: break;
   }
   // Routine self-echo and startup/disabled skips would otherwise mask the last
@@ -1079,7 +1085,8 @@ static void nagDiagRecordSkip(NagSkipReasonPure reason, uint32_t now) {
   if (reason == NAG_SKIP_HANDS_ON || reason == NAG_SKIP_AP_INVALID ||
       reason == NAG_SKIP_AP_INACTIVE || reason == NAG_SKIP_DECISION ||
       reason == NAG_SKIP_STOPPED || reason == NAG_SKIP_SPEED_STALE ||
-      reason == NAG_SKIP_LANE_CHANGE) {
+      reason == NAG_SKIP_LANE_CHANGE || reason == NAG_SKIP_TURN_SIGNAL ||
+      reason == NAG_SKIP_AP_SETTLE) {
     nagLastSkipReason = (uint8_t)reason;
     nagLastSkipMs = now;
   }
@@ -1888,7 +1895,7 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
       bool lastTxValid;
     };
     static NagTrapezoidState yajNag = {
-        false, true, 1u, 320u, 850u, 400u, 1.70f, 0u, 0u, 2800u, 0u, 0u, {0}, false
+        false, true, 1u, 320u, 850u, 400u, 0.85f, 0u, 0u, 4500u, 0u, 0u, {0}, false
     };
 
     const uint32_t nowMs = (uint32_t)millis();
@@ -1951,31 +1958,48 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
       return;
     }
 
-    // Suspend torque injection during active automatic lane changes (ALC 9/10 + 1500ms settle)
+    // Suspend torque injection during ALC (9/10 + 1500ms settle), turn signal (0x3F5 + 1500ms settle),
+    // and post-AP-engage EPAS/DAS settle window (2500ms)
     if (!ignoreApNow) {
       bool alcValidNow = false;
       uint8_t alcStateNow = 0xFF;
       uint32_t alcLastActiveNow = 0;
+      bool turnActiveNow = false;
+      uint32_t turnLastMsNow = 0;
+      uint32_t apEngagedMsNow = 0;
       portENTER_CRITICAL(&stateMux);
       alcValidNow = dasAutoLaneChangeStateValid;
       alcStateNow = dasAutoLaneChangeState;
       alcLastActiveNow = dasAlcLastActiveMs;
+      turnActiveNow = dasTurnSignalActive;
+      turnLastMsNow = dasTurnSignalLastMs;
+      apEngagedMsNow = dasApEngagedMs;
       portEXIT_CRITICAL(&stateMux);
       if (nagLaneChangeBlocksPure(alcValidNow, alcStateNow, alcLastActiveNow, nowMs)) {
         yajNag.pulsing = false;
         nagDiagRecordSkip(NAG_SKIP_LANE_CHANGE, nowMs);
         return;
       }
+      if (nagTurnSignalBlocksPure(turnActiveNow, turnLastMsNow, nowMs)) {
+        yajNag.pulsing = false;
+        nagDiagRecordSkip(NAG_SKIP_TURN_SIGNAL, nowMs);
+        return;
+      }
+      if (nagApSettleBlocksPure(apEngagedMsNow, nowMs)) {
+        yajNag.pulsing = false;
+        nagDiagRecordSkip(NAG_SKIP_AP_SETTLE, nowMs);
+        return;
+      }
     }
 
-    // Yield immediately to real human steering (> 1.25 Nm)
-    if (fabsf(driverTorqueNm) > 1.25f) {
+    // Yield immediately to real human steering (> 1.00 Nm)
+    if (fabsf(driverTorqueNm) > 1.00f) {
       yajNag.pulsing = false;
       yajNag.lastEndMs = nowMs;
       return;
     }
 
-    // Trigger logic (exact yaj806 v1.2.2)
+    // Trigger logic (safe low-torque profile: preventive 0.65~0.95 Nm, urgent 0.95~1.25 Nm)
     if (!yajNag.pulsing) {
       const uint32_t idleMs = nowMs - yajNag.lastEndMs;
       const bool urgentNag = (hoState >= 2u) && (idleMs >= 600u);
@@ -1989,16 +2013,16 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
           yajNag.rampInMs = (uint16_t)(180u + ((r >> 4) % 101u));
           yajNag.holdMs = (uint16_t)(750u + ((r >> 8) % 451u));
           yajNag.rampOutMs = (uint16_t)(280u + ((r >> 12) % 221u));
-          yajNag.peakNm = 1.75f + (float)((r >> 16) % 41u) * 0.01f;
+          yajNag.peakNm = 0.95f + (float)((r >> 16) % 31u) * 0.01f;
           yajNag.handsOnLevel = 2u;
         } else {
           yajNag.rampInMs = (uint16_t)(260u + ((r >> 4) % 201u));
           yajNag.holdMs = (uint16_t)(650u + ((r >> 8) % 501u));
           yajNag.rampOutMs = (uint16_t)(300u + ((r >> 12) % 261u));
-          yajNag.peakNm = 1.50f + (float)((r >> 16) % 56u) * 0.01f;
+          yajNag.peakNm = 0.65f + (float)((r >> 16) % 31u) * 0.01f;
           yajNag.handsOnLevel = 1u;
         }
-        yajNag.nextWaitMs = 2400u + ((r >> 20) % 2801u);
+        yajNag.nextWaitMs = 4500u + ((r >> 20) % 3501u);
         yajNag.pulseCount++;
       } else {
         return;

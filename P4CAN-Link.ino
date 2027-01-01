@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.4.6-Link"
+#define FW_VERSION "v3.4.7-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -393,8 +393,8 @@ void setup() {
                 labMenuEnabled ? "ON" : "OFF",
                 (unsigned)lab3f8AlcMode, (unsigned)lab3f8UlcBlindMode,
                 (unsigned)lab3f8UlcOffHighwayMode, (unsigned)ulcNoConfirmTimingMode);
-  P4CAN_SERIAL_PRINTF("R79 mode=1 bit19=0 bit47=%s bit18Mode=%u mode1WaitMode=%u mode1DelayMs=%u policy=DEFAULT_ON_MANUAL_DR_SUSPEND\n",
-                r79Hw3Active() ? "STOCK" : "1", (unsigned)r79Bit18Policy,
+  P4CAN_SERIAL_PRINTF("R79 en=%u mode=1 bit19=0 bit47=%s bit18Mode=%u mode1WaitMode=%u mode1DelayMs=%u policy=OPT_IN_MANUAL_DR_SUSPEND\n",
+                (unsigned)r79Enabled, r79Hw3Active() ? "STOCK" : "1", (unsigned)r79Bit18Policy,
                 (unsigned)r79Mode1TxWaitMode, (unsigned)r79Mode1DelayMs);
 
   if(xTaskCreatePinnedToCore(gearShiftTask,"autoShift",12288,nullptr,2,nullptr,0)!=pdPASS)restartP4CanSafely();
