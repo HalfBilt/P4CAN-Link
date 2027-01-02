@@ -1,20 +1,20 @@
 {
   "version": "3.5.0",
   "build": 30500,
-  "notes": "3.4.9：FastBoot v3 补存被封状态与窗口时长、BUS_OFF 恢复清队列、看门狗休眠豁免、C6 STA 锁 11b/g/n、免接管 ABORTING 熔断；内置界面 v30490、Shell 25，固件 v3.4.9-Link。",
+  "notes": "3.5.0：0x331 恢复与防重启自动联动、原厂 EAP 开关、0x3FD MUX1 统一引擎、BLE 直连、OTA 不再关 Wi-Fi、抓包空数据校验；内置界面 v30500、Shell 26，固件 v3.5.0-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.4.9.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/988574747",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.9/P4CAN-Link.Android.v3.4.9.apk",
-    "sha256": "f57648ca9b02887668a52750e0a10d64914f22bfc9f58129e5432a5727434804",
-    "size": 612634
+    "name": "P4CAN-Link.Android.v3.5.0.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/988953584",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.5.0/P4CAN-Link.Android.v3.5.0.apk",
+    "sha256": "88e491217576313122fbb9af7b395caee92fe59bc3a10a3f010dd8fc1e81f3cc",
+    "size": 612198
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.4.9-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/988574893",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.4.9",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.4.9/P4CAN-Link.iOS.v3.4.9-unsigned.ipa",
-    "sha256": "7926a1abbf8cfa059f79776800ba6b532528eef69f4ad984d927089ddf48b69b",
-    "size": 1787391
+    "name": "P4CAN-Link.iOS.v3.5.0-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/988953701",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.5.0",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.5.0/P4CAN-Link.iOS.v3.5.0-unsigned.ipa",
+    "sha256": "015be538d92e66dbdc2e5d446f627aa95e61e87351e059f391674b4e8400b549",
+    "size": 1787569
   }
 }
