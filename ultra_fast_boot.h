@@ -18,7 +18,7 @@
 static constexpr const char *ULTRA_FASTBOOT_NS  = "p4meta";
 static constexpr const char *ULTRA_FASTBOOT_KEY = "fastboot";
 static constexpr uint32_t ULTRA_FASTBOOT_MAGIC  = 0x50344642u; // "P4FB"
-static constexpr uint16_t ULTRA_FASTBOOT_VER    = 2u;
+static constexpr uint16_t ULTRA_FASTBOOT_VER    = 3u;
 
 struct __attribute__((packed)) UltraFastBootBlob {
   uint32_t magic;
@@ -34,12 +34,14 @@ struct __attribute__((packed)) UltraFastBootBlob {
   uint8_t  chinaRestore;
   uint8_t  chinaRestoreMode;
   uint8_t  tlssNrOn;
+  uint8_t  tlssNrBanned;
   uint8_t  tlssNrRestore;
   uint8_t  tlssNrDriveLock;
   uint8_t  tlssNrBurstMode;
   uint8_t  tlssNrParkBurst;
   uint8_t  tlssNrLongTail;
   uint8_t  tlssNrSilentWake;
+  uint16_t tlssNrWindowSec;
   uint8_t  tlssNrFrameValid;
   uint8_t  tlssNrFrameLen;
   uint8_t  tlssNrFrame[8];
@@ -128,6 +130,7 @@ static void ultraFastBootApplyHint(const UltraFastBootBlob &b) {
 
   portENTER_CRITICAL(&tlssNrStateMux);
   tlssNrEnabled = (b.tlssNrOn != 0u);
+  tlssNrBanned = (b.tlssNrBanned != 0u);
   tlssNrRestore = (b.tlssNrRestore != 0u);
   tlssNrDriveLock = (b.tlssNrDriveLock != 0u);
   tlssNrBurstMode = (b.tlssNrBurstMode <= TLSS_NR_BURST_BOOT_3S) ? b.tlssNrBurstMode : TLSS_NR_BURST_BOOT_3S;
@@ -135,6 +138,7 @@ static void ultraFastBootApplyHint(const UltraFastBootBlob &b) {
   tlssNrParkBurst = (b.tlssNrParkBurst != 0u);
   tlssNrLongTail = (b.tlssNrLongTail != 0u);
   tlssNrSilentWake = (b.tlssNrSilentWake != 0u);
+  tlssNrWindowSec = tlssNrClampWindowSec(b.tlssNrWindowSec);
   if (b.tlssNrFrameValid && b.tlssNrFrameLen > 0u && b.tlssNrFrameLen <= 8u) {
     memcpy(tlssNrFrame, b.tlssNrFrame, b.tlssNrFrameLen);
     tlssNrFrameLen = b.tlssNrFrameLen;
@@ -179,12 +183,14 @@ static bool ultraFastBootSave() {
 
   portENTER_CRITICAL(&tlssNrStateMux);
   b.tlssNrOn         = tlssNrEnabled ? 1u : 0u;
+  b.tlssNrBanned     = tlssNrBanned ? 1u : 0u;
   b.tlssNrRestore    = tlssNrRestore ? 1u : 0u;
   b.tlssNrDriveLock  = tlssNrDriveLock ? 1u : 0u;
   b.tlssNrBurstMode  = tlssNrBurstMode;
   b.tlssNrParkBurst  = tlssNrParkBurst ? 1u : 0u;
   b.tlssNrLongTail   = tlssNrLongTail ? 1u : 0u;
   b.tlssNrSilentWake = tlssNrSilentWake ? 1u : 0u;
+  b.tlssNrWindowSec  = tlssNrWindowSec;
   b.tlssNrFrameValid = tlssNrFrameValid ? 1u : 0u;
   b.tlssNrFrameLen   = (tlssNrFrameValid && tlssNrFrameLen <= 8u) ? tlssNrFrameLen : 0u;
   for (uint8_t i = 0; i < b.tlssNrFrameLen; ++i) b.tlssNrFrame[i] = tlssNrFrame[i];

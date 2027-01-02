@@ -1,5 +1,13 @@
 # 更新日志 / Changelog
 
+## App v3.4.9（FastBoot v3 与二次审计补丁） / 固件 v3.4.9-Link
+
+- FastBoot 快照升级到 `v3`，补存并恢复 `tlssNrBanned` 与 `tlssNrWindowSec`，`tlssNrSetWindowSec()` 补齐快照失效。
+- BUS_OFF 恢复前在 `canTxBarrierMutex` 保护下清空残留发送队列。
+- `webBeat` 90 s 看门狗在 Wi-Fi 休眠期间豁免；STA 连接前应用 C6 `11b/g/n` 射频限制，OTA/大包期间强制 `WIFI_PS_NONE`。
+- 免接管增加 `DAS_autopilotState == 8 (ABORTING)` 熔断保护。
+- App `3.4.9 / 30490 / Shell 25`（`minShell=21`），固件 `v3.4.9-Link`；四份 HTML、热更新包与文档同步。
+
 ## App v3.4.8（全量功能审计、非 EAP 独立运行与 OTA/抓包稳定性加固） / 固件 v3.4.8-Link
 
 - **根因修复：关闭 `0x331` / EAP 时非 EAP 功能全面恢复**：
@@ -15,6 +23,12 @@
   - `vehicle_logic.h`、`web_api.h`、`p4_ble_bridge.h`：OTA 前主动停止 `ffCapOn` 抓包、HTTP 200 刷完后再关 Wi-Fi 写入 Flash，`Update.begin(totalSize, U_FLASH)` 每 4 KB 喂狗 `webBeat++`；长导出白名单补齐 `.bin`/`.p4cb`，`p4WritePacedBytes()` 调优为 `1400 B / 4 ms` 节流与 `10 ms` 退避，并为 `httpCapCsv()` 增加分片流控。
 - **界面选项按依赖与互斥关系重排（`apps/app_ui.html`）**：
   - 智驾页清晰分离「日常智驾（免 EAP 主力）」「EAP/防重启（`0x331` 总开关，关则零注入不重启）」「红绿灯（`0x3FD`）」「进阶域控（明确标注互斥与实验属性）」，同步修正免接管扭矩与车控实验模式 EAP 依赖说明。
+- **二次全盘审计补丁（FastBoot / Bus-Off / C6 STA / AP 熔断）**：
+  - `ultra_fast_boot.h` + `tlssc_norestart.h`：FastBoot 快照版本升级至 `v3`，补存并恢复 `tlssNrBanned` 与 `tlssNrWindowSec`，并为 `tlssNrSetWindowSec()` 补齐 `ultraFastBootInvalidate()`，修复冷启动命中 FastBoot 时丢失“被封车辆”状态与窗口时长的缺陷。
+  - `can_runtime.h`：`twai_initiate_recovery_v2()` 前增加 `canTxBarrierMutex` 保护并先调用 `twai_clear_transmit_queue_v2()` 清空残留发送队列。
+  - `P4CAN-Link.ino` + `apps/app_ui.html` + `README.md`：`webBeat` 90 秒看门狗增加 `!uWifiAsleep` 豁免，并修正 Wi-Fi 空闲休眠默认状态说明与 C6 风险提示。
+  - `p4_uplink.h`：STA 发起连接前同步调用 `p4WifiApplyRadioSettings()` 锁定 C6 `11b/g/n`（禁 802.11ax），OTA/大包下发期间强制切回 `WIFI_PS_NONE`。
+  - `can_core.h`：`yajNag` 增加 `DAS_autopilotState == 8 (ABORTING)` 熔断保护（Abort Guard）。
 - App `3.4.8 / 30480 / Shell 25`（`minShell=21`），固件 `v3.4.8-Link`。
 
 ## App v3.4.7（R79 总开关与免接管低扭矩配置） / 固件 v3.4.7-Link

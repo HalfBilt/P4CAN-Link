@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.4.8-Link"
+#define FW_VERSION "v3.4.9-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -489,7 +489,7 @@ void loop() {
   const bool wdgParkedSafe = (!wdgGearFresh || vt.gearCode == 1u) &&
                              (!wdgSpeedFresh || vt.speedKmhX10 <= 5);
   portEXIT_CRITICAL(&vtMux);
-  if (p4NetworkApStarted && !otaInProgress && wdgParkedSafe && !autoparkIsActive()) {
+  if (p4NetworkApStarted && !uWifiAsleep && !otaInProgress && wdgParkedSafe && !autoparkIsActive()) {
     const uint32_t curBeat = webBeat;
     if (curBeat == lastSeenWebBeat) {
       if (++webBeatStallSec >= 90u) {

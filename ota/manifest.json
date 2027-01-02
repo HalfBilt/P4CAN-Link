@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.8",
-  "fwVersion": "v3.4.8-Link",
-  "notes": "3.4.8：修复关闭 0x331/EAP 后非 EAP 功能被锁止、0x331 P 挡保活加座舱无人休眠门控、OTA 与抓包导出防卡死加固、智驾页按依赖与互斥关系重排。",
+  "version": "v3.4.9",
+  "fwVersion": "v3.4.9-Link",
+  "notes": "3.4.9：FastBoot v3 补存被封状态与窗口时长、BUS_OFF 恢复前清发送队列、看门狗休眠豁免、C6 STA 锁 11b/g/n、免接管 ABORTING 熔断保护。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.8.bin",
-      "size": 1686896,
-      "sha256": "3d4c731353cc3c8cb56764acd721620e7ac039eeb59e2efa2364ba2c01261210",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.8.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.9.bin",
+      "size": 1687248,
+      "sha256": "892f07b8c85748065ae6d8794e4546d04319bb7815cefa06f26194b0e89643b3",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.9.bin"
     }
   ]
 }

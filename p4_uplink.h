@@ -299,6 +299,8 @@ static void p4UpBeginAttempt(uint32_t now) {
       return;
     }
   }
+  // 同步应用射频协议限制（C6 下对 WIFI_IF_STA 关闭 802.11ax，避免 esp-hosted SDIO RX 溢出）
+  p4WifiApplyRadioSettings();
   // 先干净断开旧 STA 状态（不关 Wi-Fi、不擦 NVS），给 C6 Hosted SDIO 留足 150ms 状态回收窗口。
   WiFi.disconnect(false, false);
   delay(150);
@@ -322,7 +324,17 @@ static void p4UpBeginAttempt(uint32_t now) {
 static void p4UpLoop() {
   // OTA / 维护停车 / 网页大包下发期间冻结 STA 轮询与跨芯片 SDIO RPC，
   // 避免 Core 1 与 Core 0 WebServer/BLE 同时争抢 ESP-Hosted C6 SDIO 通道。
-  if (otaInProgress || canMaintenanceActive() || p4WifiLargeTxActive) return;
+  static bool p4UpPsForcedNone = false;
+  if (otaInProgress || canMaintenanceActive() || p4WifiLargeTxActive) {
+#ifndef P4CAN_HOSTED_C5
+    if (!p4UpPsForcedNone && p4UplinkWanted() && (otaInProgress || p4WifiLargeTxActive)) {
+      (void)esp_wifi_set_ps(WIFI_PS_NONE);
+      p4UpPsForcedNone = true;
+    }
+#endif
+    return;
+  }
+  p4UpPsForcedNone = false;
   // 等待延迟热点真正启动且未休眠后再发起 STA 中继，避免冷启动抢跑被 StartAp 切回 ch1 打断。
   if (!p4NetworkApStarted || uWifiBootDeferred || uWifiAsleep) return;
   const uint32_t now = (uint32_t)millis();

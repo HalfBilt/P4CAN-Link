@@ -4,7 +4,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 固件 `v3.4.8-Link` / App `3.4.8`（Shell `25` / 内置界面 `30480`），详见 [CHANGELOG.md](CHANGELOG.md) |
+| 当前版本 | 固件 `v3.4.9-Link` / App `3.4.9`（Shell `25` / 内置界面 `30490`），详见 [CHANGELOG.md](CHANGELOG.md) |
 | 支持车型 | Model 3 Legacy、Model 3 Highland、Model Y Legacy（HW3 / HW4）、Model Y Juniper、Model Y L |
 | 硬件平台 | Waveshare ESP32-P4-WIFI6（ESP32-P4 双核 RISC-V + ESP32-C6 无线协处理器，ESP-Hosted SDIO，32 MB Flash / 32 MB PSRAM，v3.2） |
 | 通信链路 | Wi-Fi AP/STA 中继优先，断线自动切 BLE GATT 隧道；三路 CAN 抓包支持 16 MB PSRAM 环形缓冲与 `.p4cb` 二进制直出 |
@@ -385,7 +385,7 @@ stateDiagram-v2
 | **车控总开关** | 开 | 关闭后进入**维修模式（仅 P 挡允许切换）**，一键拦截全部车控 CAN 发包，蓝牙连接与只读车况遥测不受影响。 |
 | **车型与线束架构** | Model Y Legacy | 切换 5 套内置车型 Profile，自动匹配总线拓扑、专属 ID 与功能白名单。 |
 | **Wi-Fi 上游中继** / **热点与射频** | 关 / `P4-CAN` | 配置手机/路由器 STA 上游联网与 NAPT 共享，或修改板载热点 SSID、密码与后台网段。 |
-| **Wi-Fi 空闲自动休眠** + **休眠/上电延迟** | 开 / 5 min / 15 s | 无客户端连接超时后自动关闭热点降温（保留蓝牙，可一键唤醒）；上电延迟启动 Wi-Fi（`0/10/15/30 s`）用于加速冷启动 CAN 就绪。 |
+| **Wi-Fi 空闲自动休眠** + **休眠/上电延迟** | 关 / 5 min / 15 s | 无客户端连接超时后自动关闭热点降温（保留蓝牙，可一键唤醒；ESP32-P4+C6 建议保持关闭以防协处理器休眠断连/重启）；上电延迟启动 Wi-Fi（`0/10/15/30 s`）用于加速冷启动 CAN 就绪。 |
 | **Wi-Fi 低发射功率降温（11 dBm）** | 关 | 将热点发射功率降至 `11 dBm`，显著降低车内近距离使用时的芯片发热与功耗。 |
 | **行车自动关闭 Wi-Fi（挂挡降温）** | 关 | 挂入 D/R 挡 3 秒后自动关闭热点降温，挂回 P 挡 2 秒后自动恢复热点（改配置后有 10 秒宽限期）。 |
 | **服务模式**（详情页） | 按钮触发 | 仅 P 挡可用，单次发送 `0x339` 进入原厂服务模式；内含兼容入口「TLSSC 恢复」。 |
@@ -450,7 +450,7 @@ stateDiagram-v2
 ### 1. 固件烧录
 - **首次 USB 线刷 / 救砖**（含引导与分区表的 `FULLFLASH.merged.bin`）：
   ```bash
-  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.4.8.merged.bin
+  esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.4.9.merged.bin
   ```
 - **OTA 在线升级**（保留全部 NVS 配置，**仅上传 `.OTA.bin`**）：
   - **App**：`设备 → 固件升级（OTA）`（Wi-Fi 优先，离线自动切 BLE OTA）。

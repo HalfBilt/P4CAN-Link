@@ -1934,12 +1934,17 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
     bool speedValid = false;
     uint32_t speedLastMs = 0;
     uint8_t hoState = 0;
+    uint8_t apStateNow = 0;
+    uint32_t apStateMsNow = 0;
     portENTER_CRITICAL(&nagCtxMux);
     speedRaw = nagCtx.vehicleSpeedRaw;
     speedValid = nagCtx.vehicleSpeedValid;
     speedLastMs = nagCtx.lastVehicleSpeedMs;
     hoState = nagCtx.handsOnState;
+    apStateNow = nagCtx.apState;
+    apStateMsNow = nagCtx.lastApStateMs;
     portEXIT_CRITICAL(&nagCtxMux);
+    const bool apAbortingNow = (apStateMsNow != 0u && (uint32_t)(nowMs - apStateMsNow) <= 2000u && apStateNow == 8u);
     const bool speedFresh = speedLastMs != 0 && (uint32_t)(nowMs - speedLastMs) <= NAG_SPEED_FRESH_MS;
     const bool speedOk = speedValid && speedFresh && nagPartySpeedKphX100Pure(speedRaw) >= 50;
 
@@ -1952,9 +1957,9 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
     nagCtx.lastTorqueMs = nowMs;
     portEXIT_CRITICAL(&nagCtxMux);
 
-    if (!enNow || !apOk || gearBlocked || brakeAppliedNow || !speedOk) {
+    if (!enNow || !apOk || apAbortingNow || gearBlocked || brakeAppliedNow || !speedOk) {
       yajNag.pulsing = false;
-      nagDiagRecordSkip(!enNow ? NAG_SKIP_DISABLED : (!apOk ? NAG_SKIP_AP_INACTIVE : NAG_SKIP_STOPPED), nowMs);
+      nagDiagRecordSkip(!enNow ? NAG_SKIP_DISABLED : ((!apOk || apAbortingNow) ? NAG_SKIP_AP_INACTIVE : NAG_SKIP_STOPPED), nowMs);
       return;
     }
 

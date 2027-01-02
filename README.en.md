@@ -3,7 +3,7 @@
 Tesla CAN firmware, embedded web console and Android / iOS apps for the **2022 Model Y (Model Y Legacy, HW3, physical stalks)**.
 Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three CAN buses (`BODY`, `CHASSIS`, `PARTY`).
 
-- **Stable release**: firmware `v3.4.8-Link`, apps `3.4.8` (Shell 25), built-in UI `v30480`, hot-update `minShell=21`
+- **Stable release**: firmware `v3.4.9-Link`, apps `3.4.9` (Shell 25), built-in UI `v30490`, hot-update `minShell=21`
 - Repository: `https://github.com/HalfBilt/P4CAN-Link`
 - License: GPL-3.0-or-later (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md))
 - Full Chinese documentation: [README.md](README.md)
@@ -13,6 +13,14 @@ Hardware: ESP32-P4 + ESP32-C6 (ESP-Hosted over SDIO), 32 MB flash, PSRAM, three 
 - **Demo page**: https://halfbilt.github.io/P4CAN-Link/demo/ (web console + App UI, mock data, no board required)
 - Every UI change is rebuilt into `docs/demo/` by `tools/build_demo.py`; GitHub Actions commits it automatically.
 - Local rebuild: `python tools/build_demo.py`, then open `docs/demo/index.html`.
+
+## v3.4.9 highlights
+
+- **FastBoot snapshot v3** (`ultra_fast_boot.h`, `tlssc_norestart.h`): the snapshot now also stores and restores `tlssNrBanned` and `tlssNrWindowSec`; `tlssNrSetWindowSec()` invalidates the snapshot so cold boot can no longer lose the banned state or window length.
+- **Bus-off recovery hardening** (`can_runtime.h`): `twai_initiate_recovery_v2()` is now protected by `canTxBarrierMutex` and clears leftover TX queue entries first.
+- **Watchdog and Wi-Fi fixes** (`P4CAN-Link.ino`, `p4_uplink.h`): the 90 s web watchdog is skipped while Wi-Fi is asleep; STA attempts apply the C6 `11b/g/n` radio restriction (no 802.11ax), and OTA/large transfers force `WIFI_PS_NONE`.
+- **NAG abort guard** (`can_core.h`): torque injection stops when `DAS_autopilotState == 8 (ABORTING)`.
+- README / UI notes now reflect that Wi-Fi idle auto-sleep defaults to off on ESP32-P4+C6.
 
 ## v3.4.8 highlights
 
@@ -204,20 +212,20 @@ The firmware retains the P4-CAN Universal 5-profile framework (`vehicle_profile.
 Arduino-ESP32 **3.3.12** (do not upgrade to 3.3.13), FQBN:
 `esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio`
 
-- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.4.8.bin`
-- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.4.8.merged.bin`
+- OTA (keeps NVS): `P4CAN-Link.C6.zh-CN.OTA.v3.4.9.bin`
+- USB full flash: `esptool.py --chip esp32p4 -p COMx -b 460800 write_flash 0x0 P4CAN-Link.C6.zh-CN.FULLFLASH.v3.4.9.merged.bin`
 - Rebuild: `python tools/build_release.py --hosted C6 --languages zh-CN en`
 
 ## App builds
 
 - CI workflow `.github/workflows/build-apps.yml` builds a signed release APK and an unsigned arm64 IPA on every push touching `apps/**`; signing keystore is restored from Actions secret `P4CAN_KEYSTORE_B64`.
-- Android `3.4.8` (versionCode 30480), iOS `3.4.8` (build 30480), Shell `25`, built-in UI `30480`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
+- Android `3.4.9` (versionCode 30490), iOS `3.4.9` (build 30490), Shell `25`, built-in UI `30490`. UI JSON updates try multiple sources automatically (GitHub Raw → fastly.jsdelivr CDN → Release asset) so mainland networks can still reach them.
 - Preview the UI in a browser: open `apps/app_ui.html?demo=1`.
 
 ## JSON UI update workflow
 
 1. Edit `apps/app_ui.html`, then copy to `apps/android/app/src/main/assets/index.html`, `apps/ios/P4CANFusion/Resources/index.html` and `docs/demo/app.html`.
-2. Run `python tools/make_ui_update.py --version 30480 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
+2. Run `python tools/make_ui_update.py --version 30490 --min-shell 21 --log "..."` to generate `p4-ui-update.json`.
 3. In the app: check online or import the JSON locally; version, `minShell` and SHA-256 are verified before applying.
 
 ## Credits

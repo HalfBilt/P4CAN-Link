@@ -1011,6 +1011,7 @@ static bool tlssNrSetWindowSec(uint16_t sec, const char *&note) {
     if (n == 0) { note = "nvs-write-failed"; return false; }
   }
   tlssNrWindowSec = clamped;
+  ultraFastBootInvalidate();
   TaskHandle_t h = tlssNrTaskHandle;
   if (h) xTaskNotifyGive(h);
   return true;

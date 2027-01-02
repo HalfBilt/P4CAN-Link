@@ -1011,7 +1011,11 @@ static void canTaskTwai(void* arg) {
           canBusOffPersistenceMarkDirty(CAN_BUS_OFF_BUS_B_PURE);
           P4CAN_SERIAL_PRINTLN("[CAN B] TWAI bus-off -> recovery started");
           invalidateCanTxStateForCanBRecovery();
+          const bool recLock = canTxBarrierMutex &&
+              xSemaphoreTake(canTxBarrierMutex, pdMS_TO_TICKS(20)) == pdTRUE;
+          (void)twai_clear_transmit_queue_v2(p4CanHandleB());
           const esp_err_t recoveryErr = twai_initiate_recovery_v2(p4CanHandleB());
+          if (recLock) xSemaphoreGive(canTxBarrierMutex);
           P4_CAN_DIAG_RECOVERY(p4CanBusB(), true, recoveryErr == ESP_OK);
           if (recoveryErr == ESP_OK) {
             p4CanRecoveries[p4CanBusB()]++;
