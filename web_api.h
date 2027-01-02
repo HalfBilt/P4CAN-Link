@@ -3350,16 +3350,14 @@ static void httpOtaFinish() {
     server.client().flush();
     if (doPsramCommit) {
         vTaskDelay(pdMS_TO_TICKS(450));
-        // 擦写 Flash 前彻底停掉 0x331 保活、全部 CAN 驱动与 Wi-Fi 射频，
-        // 防止关 SPI0 Flash Cache 期间触发 ESP-Hosted C6 SDIO 超时死锁或 TWAI 中断冲突
+        // 擦写 Flash 前仅停掉 0x331 保活与 CAN 驱动。
+        // 严禁调用 WiFi.disconnect(true) / WiFi.mode(WIFI_OFF)：ESP32-P4 + C6 Hosted SDIO 会直接死锁卡死！
         p4CanOtaKeep331Active = false;
         for (int tries = 0; tries < 10 && !prepareCanForMaintenance(); ++tries) {
             vTaskDelay(pdMS_TO_TICKS(50));
         }
-        WiFi.softAPdisconnect(true);
-        WiFi.disconnect(true);
-        WiFi.mode(WIFI_OFF);
-        vTaskDelay(pdMS_TO_TICKS(100));
+        otaTouchActivity();
+        vTaskDelay(pdMS_TO_TICKS(60));
         otaStage = "flash";
         const char *errStage = "flash";
         char errBuf[64] = "";
@@ -4510,7 +4508,6 @@ static void httpCapCsv() {
   }
   FfCapExportLease lease;
   lease.locked = true;
-  p4WifiLargeTxActive = true;
 
   const uint32_t have = (cap > 0u) ? (total < cap ? total : cap) : 0u;
   uint32_t offset = 0u, limit = 0u;
@@ -4522,6 +4519,8 @@ static void httpCapCsv() {
     const long v = server.arg("limit").toInt();
     if (v > 0) limit = (uint32_t)v;
   }
+  // BLE 窄通道小分片拉取（limit <= 500）绝不置位 p4WifiLargeTxActive，防止挂起 p4BleBridgeTask 造成自死锁。
+  if (limit == 0u || limit > 500u) p4WifiLargeTxActive = true;
   if (offset >= have) offset = have;
   uint32_t end = have;
   if (limit > 0u && (uint64_t)offset + limit < (uint64_t)end) end = offset + limit;
@@ -8677,10 +8676,6 @@ static void webTask(void *arg) {
     server.on("/api/capture/export.bin", HTTP_GET, httpCapBin);
     server.on("/api/das/stats", HTTP_GET, httpDasTelemetryStats);
     server.on("/api/r79/stats", HTTP_GET, httpR79Stats);
-    server.on("/api/r79/timing/status", HTTP_GET, httpP4R79TimingStatus);
-    server.on("/api/r79/timing/start", HTTP_POST, httpP4R79TimingStart);
-    server.on("/api/r79/timing/stop", HTTP_POST, httpP4R79TimingStop);
-    server.on("/api/r79/timing/csv", HTTP_GET, httpP4R79TimingCsv);
     server.on("/api/r79/update", HTTP_POST, httpR79Update);
     server.on("/api/r79/ap-control/stats", HTTP_GET, httpR79ApControlStats);
     server.on("/api/r79/ap-control/update", HTTP_POST, httpR79ApControlUpdate);
@@ -8689,27 +8684,8 @@ static void webTask(void *arg) {
     server.on("/api/nag/h-profile/reset", HTTP_POST, httpNagHumanProfileReset);
     server.on("/api/ulc/stats", HTTP_GET, httpUlcStats);
     server.on("/api/ulc/update", HTTP_POST, httpUlcUpdate);
-    server.on("/api/lab/auto-lane-change/stats", HTTP_GET, httpAutoLaneChangeLabStats);
-    server.on("/api/lab/auto-lane-change/update", HTTP_POST, httpAutoLaneChangeLabUpdate);
     server.on("/api/vision-control/stats", HTTP_GET, httpVisionControlStats);
     server.on("/api/vision-control/update", HTTP_POST, httpVisionControlUpdate);
-    server.on("/api/lab/vision-control/stats", HTTP_GET, httpVisionControlStats);
-    server.on("/api/lab/vision-control/update", HTTP_POST, httpVisionControlUpdate);
-    server.on("/api/country/stats", HTTP_GET, httpCountryOverrideStats);
-    server.on("/api/country/update", HTTP_POST, httpCountryOverrideUpdate);
-    server.on("/api/lab/country/stats", HTTP_GET, httpCountryOverrideStats);
-    server.on("/api/lab/country/update", HTTP_POST, httpCountryOverrideUpdate);
-    server.on("/api/researchcapture/stats", HTTP_GET, httpResearchCaptureStats);
-    server.on("/api/researchcapture/start", HTTP_POST, httpResearchCaptureStart);
-    server.on("/api/researchcapture/labels", HTTP_POST, httpResearchCaptureLabels);
-    server.on("/api/researchcapture/config", HTTP_POST, httpResearchCaptureConfig);
-    server.on("/api/researchcapture/mode", HTTP_POST, httpResearchCaptureMode);
-    server.on("/api/researchcapture/reset", HTTP_POST, httpResearchCaptureReset);
-    server.on("/api/researchcapture/log.csv", HTTP_GET, httpResearchCaptureCsv);
-    server.on("/api/drivermonitor/stats", HTTP_GET, httpDriverMonitorStats);
-    server.on("/api/drivermonitor/start", HTTP_POST, httpDriverMonitorStart);
-    server.on("/api/drivermonitor/reset", HTTP_POST, httpDriverMonitorReset);
-    server.on("/api/drivermonitor/log.csv", HTTP_GET, httpDriverMonitorCsv);
     server.on("/api/pedalmap/stats", HTTP_GET, httpPedalMapStats);
     server.on("/api/pedalmap/set", HTTP_POST, httpPedalMapSet);
     server.on("/api/system/stats", HTTP_GET, httpSystemStats);
@@ -8729,23 +8705,6 @@ static void webTask(void *arg) {
     server.on("/api/system/reset-stats", HTTP_POST, httpResetRuntimeStats);
     server.on("/api/system/reinit-can", HTTP_POST, httpCanHardReinit);
     server.on("/api/system/reset-settings", HTTP_POST, httpResetFirmwareSettings);
-    server.on("/api/s3xy/stats", HTTP_GET, httpS3xyStats);
-    server.on("/api/s3xy/bluetooth-enable", HTTP_POST, httpS3xyBluetoothEnable);
-    server.on("/api/s3xy/bluetooth-disable", HTTP_POST, httpS3xyBluetoothDisable);
-    server.on("/api/s3xy/reset-all", HTTP_POST, httpS3xyResetAllBluetooth);
-    server.on("/api/s3xy/scan", HTTP_POST, httpS3xyScan);
-    server.on("/api/s3xy/pair", HTTP_POST, httpS3xyPair);
-    server.on("/api/s3xy/device/connect", HTTP_POST, httpS3xyDeviceConnect);
-    server.on("/api/s3xy/device/disconnect", HTTP_POST, httpS3xyDeviceDisconnect);
-    server.on("/api/s3xy/device/forget", HTTP_POST, httpS3xyDeviceForget);
-    server.on("/api/s3xy/device/handshake", HTTP_POST, httpS3xyDeviceHandshake);
-    server.on("/api/s3xy/device/rename", HTTP_POST, httpS3xyDeviceRename);
-    server.on("/api/s3xy/device/action", HTTP_POST, httpS3xyDeviceAction);
-    server.on("/api/s3xy/device/auto", HTTP_POST, httpS3xyDeviceAuto);
-    server.on("/api/s3xy/auto-enable", HTTP_POST, httpS3xyAutoEnable);
-    server.on("/api/s3xy/auto-disable", HTTP_POST, httpS3xyAutoDisable);
-    server.on("/api/s3xy/clear", HTTP_POST, httpS3xyClear);
-    server.on("/api/s3xy/log.csv", HTTP_GET, httpS3xyLogCsv);
   }
   if (!webWdgMutex) webWdgMutex = xSemaphoreCreateMutex();
   server.addMiddleware(webServerWatchdogMiddleware);

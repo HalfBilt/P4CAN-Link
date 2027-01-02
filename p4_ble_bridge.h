@@ -482,6 +482,74 @@ static void p4BleDrainApiJobQueue() {
   while (xQueueReceive(p4BleApiJobQueue, &job, 0) == pdTRUE) p4BleFreeApiJob(job);
 }
 
+static String p4BleUrlDecode(const String &in) {
+  String out;
+  out.reserve(in.length());
+  for (size_t i = 0; i < in.length(); ++i) {
+    const char c = in[i];
+    if (c == '+') {
+      out += ' ';
+    } else if (c == '%' && i + 2 < in.length()) {
+      auto hexVal = [](char ch) -> int {
+        if (ch >= '0' && ch <= '9') return ch - '0';
+        if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+        if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+        return -1;
+      };
+      const int hi = hexVal(in[i + 1]);
+      const int lo = hexVal(in[i + 2]);
+      if (hi >= 0 && lo >= 0) {
+        out += (char)((hi << 4) | lo);
+        i += 2;
+      } else {
+        out += c;
+      }
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
+// 高频 `/api/cmd?line=set ...` 直接进程内执行，完全绕过 127.0.0.1:80 回环 TCP，彻底消除开关超时。
+static bool p4BleTryDirectApi(const String &reqPath, int &codeOut, String &bodyOut) {
+  if (!reqPath.startsWith("/api/cmd")) return false;
+  const int qpos = reqPath.indexOf("?line=");
+  if (qpos < 0) return false;
+  int amp = reqPath.indexOf('&', qpos + 6);
+  String line = p4BleUrlDecode(reqPath.substring(qpos + 6, amp < 0 ? reqPath.length() : amp));
+  line.trim();
+  if (!line.startsWith("set ")) {
+    codeOut = 400;
+    bodyOut = "{\"ok\":false,\"error\":\"bad-cmd\"}";
+    return true;
+  }
+  String rest = line.substring(4);
+  rest.trim();
+  int pos = 0, applied = 0;
+  String errOut;
+  while (pos < (int)rest.length()) {
+    const int end = rest.indexOf(' ', pos);
+    const String tok = rest.substring(pos, end < 0 ? rest.length() : end);
+    pos = end < 0 ? (int)rest.length() : end + 1;
+    const int eq = tok.indexOf('=');
+    if (eq <= 0) { errOut = "bad-arg"; break; }
+    const String key = tok.substring(0, eq);
+    const String val = tok.substring(eq + 1);
+    if (val != "0" && val != "1") { errOut = "bad-value"; break; }
+    if (!p4ApplyQuickSet(key, val == "1", errOut)) break;
+    applied++;
+  }
+  if (errOut.length() || applied == 0) {
+    codeOut = 400;
+    bodyOut = String("{\"ok\":false,\"error\":\"") + (errOut.length() ? errOut : String("empty-cmd")) + "\"}";
+  } else {
+    codeOut = 200;
+    bodyOut = "{\"ok\":true,\"reply\":\"ok\"}";
+  }
+  return true;
+}
+
 static void p4BleApiWorkerTask(void *) {
   for (;;) {
     P4BleApiJob *job = nullptr;
@@ -496,10 +564,36 @@ static void p4BleApiWorkerTask(void *) {
     }
     __atomic_store_n(&p4BleApiRunning, 1u, __ATOMIC_RELEASE);
     p4BleApiCount++;
-    P4BleHttpResult res;
     const String reqPath(job->path ? job->path : "/");
+    int directCode = 0;
+    String directBody;
+    if (p4BleTryDirectApi(reqPath, directCode, directBody)) {
+      if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
+        P4BleTxGuard lock;
+        char hdr[64];
+        snprintf(hdr, sizeof(hdr), "j %lu %d %lu\n", (unsigned long)job->id, directCode, (unsigned long)directBody.length());
+        p4BleNotifyRaw((const uint8_t *)hdr, strlen(hdr), job->linkGen);
+        if (directBody.length()) {
+          p4BleNotifyRaw((const uint8_t *)directBody.c_str(), directBody.length(), job->linkGen);
+        }
+        if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
+          p4BleNotifyFmt("j %lu end\n", (unsigned long)job->id);
+        }
+      }
+      __atomic_store_n(&p4BleApiRunning, 0u, __ATOMIC_RELEASE);
+      p4BleFreeApiJob(job);
+      continue;
+    }
+    P4BleHttpResult res;
     const bool isSlowExport = (reqPath.indexOf("/api/system/") == 0) || (reqPath.indexOf(".csv") >= 0);
-    const bool ok = p4BleHttpRequest(job->method, reqPath, job->body, job->bodyLen, res, isSlowExport ? 12000u : 6000u);
+    const uint32_t reqTimeout = isSlowExport ? 12000u : 8000u;
+    bool ok = p4BleHttpRequest(job->method, reqPath, job->body, job->bodyLen, res, reqTimeout);
+    if (!ok && !res.tooLarge && p4BleConnected) {
+      // 单线程 WebServer 偶发瞬时占满时重试一次，避免开关误报超时。
+      vTaskDelay(pdMS_TO_TICKS(60));
+      p4BleHttpFree(res);
+      ok = p4BleHttpRequest(job->method, reqPath, job->body, job->bodyLen, res, reqTimeout);
+    }
     if (!ok) {
       p4BleApiFail++;
       if (p4BleConnected && __atomic_load_n(&p4BleLinkGen, __ATOMIC_ACQUIRE) == job->linkGen) {
@@ -773,10 +867,9 @@ static void p4BleOtaHandle(const String &rest) {
       for (int tries = 0; tries < 10 && !prepareCanForMaintenance(); ++tries) {
         vTaskDelay(pdMS_TO_TICKS(50));
       }
-      WiFi.softAPdisconnect(true);
-      WiFi.disconnect(true);
-      WiFi.mode(WIFI_OFF);
-      vTaskDelay(pdMS_TO_TICKS(100));
+      // 严禁调用 WiFi.disconnect(true) / WiFi.mode(WIFI_OFF)：ESP32-P4 + C6 Hosted SDIO 会直接死锁卡死！
+      otaTouchActivity();
+      vTaskDelay(pdMS_TO_TICKS(60));
       otaStage = "flash";
       const char *errStage = "flash";
       char errBuf[64] = "";

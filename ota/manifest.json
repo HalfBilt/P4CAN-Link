@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.9",
-  "fwVersion": "v3.4.9-Link",
-  "notes": "3.4.9：FastBoot v3 补存被封状态与窗口时长、BUS_OFF 恢复前清发送队列、看门狗休眠豁免、C6 STA 锁 11b/g/n、免接管 ABORTING 熔断保护。",
+  "version": "v3.5.0",
+  "fwVersion": "v3.5.0-Link",
+  "notes": "3.5.0：0x331 恢复与防重启自动联动、原厂 EAP 开关、0x3FD MUX1 统一回显引擎、BLE 命令直连、OTA 不再关 Wi-Fi 防 C6 死锁、抓包空数据校验。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.9.bin",
-      "size": 1687248,
-      "sha256": "892f07b8c85748065ae6d8794e4546d04319bb7815cefa06f26194b0e89643b3",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.9.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.5.0.bin",
+      "size": 1658576,
+      "sha256": "66557683ef211ba621d6cd6a9a4c6659101a2c0ef61f9083d959b2feecea69a8",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.5.0.bin"
     }
   ]
 }

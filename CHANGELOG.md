@@ -1,5 +1,15 @@
 # 更新日志 / Changelog
 
+## App v3.5.0（0x331 联动、MUX1 引擎与 OTA/BLE 修复） / 固件 v3.5.0-Link
+
+- `0x331` 恢复与防重启自动联动：开启恢复自动打开防重启，关闭恢复自动关闭防重启；防重启子项需恢复处于开启状态；新增「本车已购原厂 EAP / FSD」开关。
+- `0x3FD` MUX1 统一叠加引擎：R79 关闭时 DMS 监测抑制与视觉限速解除仍可通过共享快速回显/静默重注引擎工作。
+- BLE `/api/cmd?line=set ...` 进程内直连执行并带一次重试；STA 尝试期间不再静默 BLE 广播；移除后台 25 s 循环重试 STA。
+- OTA 擦写前不再调用 `WiFi.disconnect(true)` / `WIFI_OFF`（避免 ESP-Hosted C6 SDIO 死锁）；BLE 小分片拉取不再置位 `p4WifiLargeTxActive`。
+- 双端 App 抓包导出校验空数据（`no-capture-data`），iOS 空导出删除临时文件。
+- 智驾页 `0x331` 区域重排为「恢复总开关 + 自动联动防重启卡片（高级项折叠）+ 原厂 EAP 开关」。
+- App `3.5.0 / 30500 / Shell 26`（`minShell=21`），固件 `v3.5.0-Link`；四份 HTML、热更新包与文档同步。
+
 ## App v3.4.9（FastBoot v3 与二次审计补丁） / 固件 v3.4.9-Link
 
 - FastBoot 快照升级到 `v3`，补存并恢复 `tlssNrBanned` 与 `tlssNrWindowSec`，`tlssNrSetWindowSec()` 补齐快照失效。

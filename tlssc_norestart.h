@@ -936,6 +936,11 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
     note = "profile-unsupported";
     return false;
   }
+  // 上游门控：未开启 0x331 增强配置恢复时，禁止单独开启防重启或防重启子项
+  if (value && (isOn || isDrvLock || isColdBst || isParkBst || isLongTail || isSilWake) && !tlssNrRestoreActive()) {
+    note = "restore-required";
+    return false;
+  }
 
   const char *nvsKey = isOn ? TLSS_NR_KEY_ON
       : (isBan ? TLSS_NR_KEY_BAN
@@ -948,7 +953,13 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
 
   if (isOn) tlssNrEnabled = value;
   else if (isBan) tlssNrBanned = value;
-  else if (isRes) tlssNrRestore = value;
+  else if (isRes) {
+    tlssNrRestore = value;
+    // 上下游自动联动：开启 0x331 恢复时自动打开防重启保护，关闭时自动关闭防重启保护
+    if (tlssNrEnabled != value) {
+      if (tlssNrPersistFlag(TLSS_NR_KEY_ON, value)) tlssNrEnabled = value;
+    }
+  }
   else if (isDrvLock) tlssNrDriveLock = value;
   else if (isColdBst) {
     tlssNrBurstMode = value ? TLSS_NR_BURST_FIRST_3S : TLSS_NR_BURST_OFF;
@@ -964,6 +975,9 @@ static bool tlssNrSet(const char *key, bool value, const char *&note) {
     const bool legacyRestore = chinaRestoreEnabled;
     portEXIT_CRITICAL(&serviceSettingsMux);
     if (legacyRestore) (void)serviceSettingsSetRestore(false);
+    if (tlssNrEnabled) {
+      if (tlssNrPersistFlag(TLSS_NR_KEY_ON, false)) tlssNrEnabled = false;
+    }
   }
 
   if ((!value && (isOn || isColdBst || isRes || isBan)) || (isDrvLock && value && tlssNrIsDrivingGear((uint32_t)millis()))) {

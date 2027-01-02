@@ -279,10 +279,9 @@ static int32_t p4UpCached2gChannel(const String &ssid) {
   return 0;
 }
 
-// STA 握手前 12 秒内通知 BLE 暂停空闲广播（不断开已连上的 App），减少 C6 单射频争抢。
+// 不再在 STA 尝试期间静默 BLE 广播，避免手机 App 蓝牙发现与重连中断。
 static inline bool p4UpQuietBleActive() {
-  if (!p4UpConnecting || p4UpConnected || p4UpConnectStartMs == 0u) return false;
-  return (uint32_t)((uint32_t)millis() - p4UpConnectStartMs) < P4_UP_BLE_QUIET_MS;
+  return false;
 }
 
 static void p4UpBeginAttempt(uint32_t now) {
@@ -304,12 +303,6 @@ static void p4UpBeginAttempt(uint32_t now) {
   // 先干净断开旧 STA 状态（不关 Wi-Fi、不擦 NVS），给 C6 Hosted SDIO 留足 150ms 状态回收窗口。
   WiFi.disconnect(false, false);
   delay(150);
-#ifndef P4CAN_HOSTED_C5
-  // C6 单射频 Wi-Fi/BLE 共存：开启中继时放宽至 17.5 dBm，并改用共存友好的 MIN_MODEM，
-  // 避免强行 WIFI_PS_NONE 与 NimBLE 抢射频导致四次握手丢包超时。
-  (void)esp_wifi_set_max_tx_power(70);
-  (void)esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
-#endif
   const bool hasPass = (p4UpPass.length() > 0);
   WiFi.setMinSecurity(hasPass ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN);
   const int32_t cachedCh = p4UpCached2gChannel(p4UpSsid);
@@ -416,9 +409,8 @@ static void p4UpLoop() {
     p4UpConnecting = false;
   }
 
-  if (elapsed >= P4_UP_RETRY_MS) {
-    p4UpBeginAttempt(now);
-  }
+  // 禁止后台每 25s 循环重试 STA：C6 单射频扫信道会把 SoftAP 与 BLE 连接同时踢掉。
+  // 仅在用户主动点连（p4UpPending=true）时发起单次连接尝试。
 }
 
 static String p4UpJsonEscape(const String &in) {

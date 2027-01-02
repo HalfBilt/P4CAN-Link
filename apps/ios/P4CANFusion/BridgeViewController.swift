@@ -1685,8 +1685,12 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                                     try self.exportHandle?.write(contentsOf: out)
                                     bytes += out.count
                                 }
-                                ok = true
-                                transport = "wifi-bin"
+                                if avail > 0 && bytes > csvHdr.count {
+                                    ok = true
+                                    transport = "wifi-bin"
+                                } else {
+                                    lastErr = rowCount == 0 ? "no-capture-data" : "wifi-bin-empty"
+                                }
                             } else {
                                 let (code, data, _) = self.wifiHttp("GET", "/api/capture/export.csv?pause=1", body: nil, ct: "", host: capHost)
                                 if code == 200 && data.count <= 64 * 1024 * 1024 {
@@ -1694,9 +1698,11 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                                     if !body.isEmpty {
                                         try self.exportHandle?.write(contentsOf: body)
                                         bytes += body.count
+                                        ok = true
+                                        transport = "wifi"
+                                    } else {
+                                        lastErr = "no-capture-data"
                                     }
-                                    ok = true
-                                    transport = "wifi"
                                 } else { lastErr = "HTTP \(code)" }
                             }
                         } else {
@@ -1737,18 +1743,20 @@ final class BridgeViewController: UIViewController, WKScriptMessageHandler, WKUI
                                 off += LIM
                                 transport = "ble"
                             }
-                            ok = fails < 3 && bytes > 0
+                            ok = fails < 3 && bytes > csvHdr.count
+                            if !ok && lastErr.isEmpty { lastErr = rows == 0 ? "no-capture-data" : "ble-export-empty" }
                         } else if let r = self.bridge.http("GET", path, body: nil, timeout: 20.0), r.code == 200 {
                             try self.exportHandle?.write(contentsOf: r.body)
                             bytes = r.body.count
-                            ok = true
+                            ok = bytes > 0
                             transport = "ble"
                         } else { lastErr = "ble-export-failed" }
                     }
                     self.closeExportFile()
-                    if !ok || bytes == 0 {
+                    if !ok || bytes == 0 || (isCapCsv && bytes <= csvHdr.count) {
+                        try? FileManager.default.removeItem(at: url)
                         self.exportFileUrl = nil
-                        resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": lastErr.isEmpty ? "export-unavailable" : lastErr])
+                        resolveApp(cbId: cbId, ok: true, payload: ["ok": false, "error": lastErr.isEmpty ? "no-capture-data" : lastErr])
                         return
                     }
                     let saved = url.lastPathComponent

@@ -1554,8 +1554,10 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                                     final char[] HEX = "0123456789ABCDEF".toCharArray();
                                                     byte[] rec = new byte[16];
                                                     StringBuilder sb = new StringBuilder(32768);
+                                                    long parsedRows = 0;
                                                     for (long i = 0; i < rowCount; i++) {
                                                         try { dis.readFully(rec); } catch (java.io.EOFException eof) { break; }
+                                                        parsedRows++;
                                                         long ms = ((rec[0] & 0xFFL)) | ((rec[1] & 0xFFL) << 8) | ((rec[2] & 0xFFL) << 16) | ((rec[3] & 0xFFL) << 24);
                                                         int cid = (rec[4] & 0xFF) | ((rec[5] & 0xFF) << 8);
                                                         int bus = rec[6] & 0xFF;
@@ -1592,9 +1594,13 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                                         }
                                                         bytes += out.length;
                                                     }
-                                                    binOk = true;
-                                                    ok = true;
-                                                    transport = "wifi-bin";
+                                                    if (parsedRows > 0 && bytes > csvHdr.length) {
+                                                        binOk = true;
+                                                        ok = true;
+                                                        transport = "wifi-bin";
+                                                    } else {
+                                                        lastErr = new Exception(rowCount == 0 ? "no-capture-data" : "wifi-bin-empty");
+                                                    }
                                                 }
                                                 dis.close();
                                             }
@@ -1630,8 +1636,12 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                                         }
                                                     }
                                                     is.close();
-                                                    ok = true;
-                                                    transport = "wifi";
+                                                    if (bytes > csvHdr.length) {
+                                                        ok = true;
+                                                        transport = "wifi";
+                                                    } else {
+                                                        lastErr = new Exception("no-capture-data");
+                                                    }
                                                 } else lastErr = new Exception("HTTP " + code);
                                                 c.disconnect();
                                             }
@@ -1700,7 +1710,8 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                         }
                                         transport = "ble";
                                     }
-                                    ok = fails < 3 && bytes > 0;
+                                    ok = fails < 3 && bytes > csvHdr.length;
+                                    if (!ok && lastErr == null) lastErr = new Exception(rows == 0 ? "no-capture-data" : "ble-export-empty");
                                 } else {
                                     BleBridge.HttpResult r = ble.http("GET", path, null, 20000);
                                     if (r != null && r.code == 200) {
@@ -1709,13 +1720,13 @@ public class MainActivity extends android.app.Activity implements BleBridge.List
                                             exportStream.write(r.body);
                                         }
                                         bytes = r.body.length;
-                                        ok = true;
+                                        ok = bytes > 0;
                                         transport = "ble";
                                     } else lastErr = new Exception(r != null && r.code == 413 ? "payload-too-large-for-ble" : "ble-export-failed");
                                 }
                             }
                             closeExportStream();
-                            if (!ok) throw (lastErr != null ? lastErr : new Exception("export-unavailable"));
+                            if (!ok || (isCapCsv && bytes <= csvHdr.length)) throw (lastErr != null ? lastErr : new Exception("no-capture-data"));
                             JSONObject o = new JSONObject();
                             o.put("ok", true); o.put("path", saved); o.put("bytes", bytes); o.put("transport", transport);
                             resolveJs(cbId, true, o);

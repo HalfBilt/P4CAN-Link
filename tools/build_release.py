@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FQBN = ('esp32:esp32:esp32p4:ChipVariant=postv3,FlashSize=32M,'
         'PartitionScheme=app5M_fat24M_32MB,PSRAM=enabled,'
         'USBMode=hwcdc,CDCOnBoot=cdc,FlashMode=qio')
-REVISION = 'v3.4.9'
+REVISION = 'v3.5.0'
 APP_PART_BYTES = 0x480000       # 4,718,592 B (ota_0 / ota_1)
 MIN_OTA_BYTES = 200 * 1024      # 200 KB sanity floor
 FULL_FLASH_BYTES = 0x2000000    # 33,554,432 B (32 MB merged flash)

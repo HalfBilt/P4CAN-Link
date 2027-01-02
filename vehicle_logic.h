@@ -1616,17 +1616,32 @@ static void refreshSummonDerivedStateLocked(
   updateR79ManualSuppressionLocked(now, txBarrierAlreadyHeld);
 }
 
+static bool visionControlBusSupported(uint8_t bus);
+
+// 只要欧规 R79、DMS 监测抑制或视觉限速解除任一开启，就启用统一的 0x3FD MUX1 快速回显与静默窗口重注引擎，
+// 避免 R79 默认关闭后 DMS 与视觉限速退化为单次空闲发帧而失效。
+static inline bool mux1OverlayWanted() {
+  bool visionWanted = false;
+  bool r79On = false;
+  portENTER_CRITICAL(&r79LabMux);
+  r79On = r79Enabled;
+  visionWanted = visionControlRequestDisabledState &&
+      (visionControlBus == VISION_CONTROL_CHASSIS_PURE);
+  portEXIT_CRITICAL(&r79LabMux);
+  return r79On || r79DmsControlActive() ||
+      (visionWanted && visionControlBusSupported(VISION_CONTROL_CHASSIS_PURE));
+}
+
 static R79RuntimeStatus r79RuntimeStatusSnapshot(uint32_t now) {
   R79RuntimeStatus out = {};
   out.state = R79_TX_STATE_ACTIVE;
   out.gearRaw = TESLA_GEAR_INVALID;
 
   bool stockValid = false;
-  bool enabled = false;
   portENTER_CRITICAL(&r79LabMux);
   stockValid = r79LabStockValid;
-  enabled = r79Enabled;
   portEXIT_CRITICAL(&r79LabMux);
+  const bool enabled = mux1OverlayWanted();
 
   bool apActive = false;
   bool allowManualDriving = false;
@@ -3933,9 +3948,12 @@ static esp_err_t r79ApGateTransmitOnce(
       r79FastReactiveGateOpen(&diagnosticReason) && p4_r79_timing::check(r79ApGateGenerationSnapshot() == expectedGeneration, p4_r79_timing::GENERATION_CHANGED, diagnosticReason))
     {
       twai_message_t finalOut = *msg;
-      r79DmsApplyFinal(finalOut.data);
-
+      const bool dmsChanged = r79DmsApplyFinal(finalOut.data);
       const bool visionChanged = visionControlApplyFinal(finalOut.data, VISION_CONTROL_CHASSIS_PURE);
+      if (!r79Enabled && !dmsChanged && !visionChanged) {
+        xSemaphoreGive(canTxBarrierMutex);
+        return ESP_OK;
+      }
       if (r79FastReactiveGateOpen(&diagnosticReason) && p4_r79_timing::check(r79ApGateGenerationSnapshot() == expectedGeneration, p4_r79_timing::GENERATION_CHANGED, diagnosticReason))
         {
           timingDriverCalled = true;
@@ -4026,9 +4044,12 @@ static esp_err_t r79LabDirectTwaiTransmitOnce(
       r79FastReactiveGateOpen(&diagnosticReason) && p4_r79_timing::check(r79ApGateGenerationSnapshot() == apGeneration, p4_r79_timing::GENERATION_CHANGED, diagnosticReason))
     {
       twai_message_t finalOut = *msg;
-      r79DmsApplyFinal(finalOut.data);
-
+      const bool dmsChanged = r79DmsApplyFinal(finalOut.data);
       const bool visionChanged = visionControlApplyFinal(finalOut.data, VISION_CONTROL_CHASSIS_PURE);
+      if (!r79Enabled && !dmsChanged && !visionChanged) {
+        xSemaphoreGive(canTxBarrierMutex);
+        return ESP_OK;
+      }
       if (p4_r79_timing::check(!requireRetryEligibility || r79RetryEligible((uint32_t)millis()),
               p4_r79_timing::POLICY_GATE, diagnosticReason) &&
           r79FastReactiveGateOpen(&diagnosticReason) && p4_r79_timing::check(r79ApGateGenerationSnapshot() == apGeneration, p4_r79_timing::GENERATION_CHANGED, diagnosticReason) &&
@@ -4166,7 +4187,7 @@ static void r79RetrySchedule(
 // latch blocks TX, while AP or confirmed Summon wins exactly as before.
 static bool r79FastReactiveGateOpen(uint8_t *diagnosticReason) {
   uint8_t reason = p4_r79_timing::NONE;
-  if (!r79Enabled) {
+  if (!mux1OverlayWanted()) {
     if (diagnosticReason) *diagnosticReason = p4_r79_timing::POLICY_GATE;
     return false;
   }
@@ -4246,10 +4267,12 @@ static bool r79LabTransmitOnce(const uint8_t *stock, uint32_t now,
   memcpy(out.data, stock, 8);
   if (readMuxID(out.data) != 1) return false;
   uint8_t bit18Policy;
+  bool r79On;
   portENTER_CRITICAL(&r79LabMux);
   bit18Policy = r79Bit18Policy;
+  r79On = r79Enabled;
   portEXIT_CRITICAL(&r79LabMux);
-  r79FixedApplyBitsPure(out.data, bit18Policy, r79Hw3Active());
+  if (r79On) r79FixedApplyBitsPure(out.data, bit18Policy, r79Hw3Active());
 
   const esp_err_t err = generation
       ? r79LabDirectTwaiTransmitGuarded(
@@ -4458,9 +4481,11 @@ static bool r79FixedFastEcho(const twai_message_t &src) {
   }
 
   uint8_t bit18Policy, waitMode;
+  bool r79On;
   portENTER_CRITICAL(&r79LabMux);
   bit18Policy = r79Bit18Policy;
   waitMode = r79Mode1TxWaitMode;
+  r79On = r79Enabled;
   portEXIT_CRITICAL(&r79LabMux);
   // Still admit the older authorized fallback, but never spend its selected
   // wait budget preventing an already queued newer MUX1 from being composed.
@@ -4472,7 +4497,7 @@ static bool r79FixedFastEcho(const twai_message_t &src) {
   out.data_length_code = 8;
   out.flags = 0;
   memcpy(out.data, src.data, 8);
-  r79FixedApplyBitsPure(out.data, bit18Policy, r79Hw3Active());
+  if (r79On) r79FixedApplyBitsPure(out.data, bit18Policy, r79Hw3Active());
 
   const esp_err_t err = r79ApGateTransmitGuarded(&out, waitMs, apGeneration);
 

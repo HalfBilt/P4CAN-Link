@@ -1777,41 +1777,47 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
     </div>
   </div>
 
-  <!-- EAP 解锁与 0x331 防重启（独立分区：关闭 0x331 恢复 = 零注入不重启，不影响非 EAP 功能） -->
+  <!-- EAP 解锁与 0x331 防重启（上游总开关：未开则下游防重启与非原厂 EAP 功能自动锁定） -->
   <div class="auto-panel" data-auto-panel="noreboot" hidden>
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">0x331 EAP/FSD 配置解锁（总开关）</div><span class="sec-note">默认关闭 · 零注入不重启</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">0x331 EAP/FSD 配置解锁（上游总开关）</div><span class="sec-note">默认关闭 · 零注入不重启</span></div>
     <div class="card">
-      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="row-main"><div class="row-title">0x331 增强配置恢复</div><div class="row-sub" id="autoTlsscRestoreSub">关闭则零 0x331 注入且绝不重启；BAP 车需开启此项才可使用原厂召唤/泊车/NOA，不影响其他独立功能</div></div><label class="switch"><input type="checkbox" id="autoTlsscRestore"><span></span></label></div>
-      <div class="row" style="display:block;padding:10px 16px 14px">
+      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="row-main"><div class="row-title">0x331 增强配置恢复</div><div class="row-sub" id="autoTlsscRestoreSub">关闭则零 0x331 注入且绝不重启；开启后自动联动防重启并解锁下方 EAP 依赖功能</div></div><label class="switch"><input type="checkbox" id="autoTlsscRestore"><span></span></label></div>
+      <div class="row" id="autoTlsscCrRow" style="display:block;padding:10px 16px 14px">
         <div class="row-title" style="font-size:13px;font-weight:650;color:var(--muted);margin-bottom:8px">0x331 补丁模式（切换自动同步 NVS 冷启动缓存）</div>
         <div class="seg" id="autoTlsscCrMode"><button data-crmode="0" class="on">0x1B FSD</button><button data-crmode="1">0x12 EAP</button><button data-crmode="2">low3=3</button><button data-crmode="3">low3=2</button></div>
       </div>
+      <div class="row"><div class="row-main"><div class="row-title">本车已购原厂 EAP / FSD</div><div class="row-sub">仅原厂已开通 EAP/FSD 的车辆勾选：无需开 0x331 恢复也可操作 NOA 打灯、红绿灯与泊车功能</div></div><label class="switch"><input type="checkbox" id="autoFactoryEap"><span></span></label></div>
     </div>
 
-    <div class="sec-head"><div class="sec-title">0x331 防重启</div><span class="sec-note">仅开启 0x331 恢复时生效</span></div>
-    <div class="card">
-      <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">0x331 防重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
-      <div class="row" style="display:block;padding:10px 16px 14px">
-        <div class="row-title" style="font-size:13px;font-weight:650;color:var(--muted);margin-bottom:8px">冷启动 / 唤醒压制策略（0-2.5s 50Hz → 12s 20Hz → 可选 60s 10Hz 长尾）</div>
-        <div class="seg" id="autoTlsscBurstMode" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <button data-burstmode="0" style="padding:8px 6px;line-height:1.25">关闭（仅原车0x331双帧跟发）</button>
-          <button data-burstmode="1" style="padding:8px 6px;line-height:1.25">收到首帧双发1次</button>
-          <button data-burstmode="2" style="padding:8px 6px;line-height:1.25">收到首帧高频压制</button>
-          <button data-burstmode="3" class="on" style="padding:8px 6px;line-height:1.25">开机立即高频压制（推荐）</button>
+    <div class="sec-head"><div class="sec-title">0x331 防重启保护</div><span class="sec-note" id="autoTlsscGateBadge">需先开启 0x331 恢复</span></div>
+    <div class="card" id="autoTlsscNrCard">
+      <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">防重启保护（自动策略）</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
+      <details class="adv-fold" id="autoTlsscAdvFold">
+        <summary>防重启高级策略（已自动配好，一般无需修改）</summary>
+        <div class="adv-fold-body">
+          <div class="row" style="display:block;padding:10px 16px 14px">
+            <div class="row-title" style="font-size:13px;font-weight:650;color:var(--muted);margin-bottom:8px">冷启动 / 唤醒压制策略</div>
+            <div class="seg" id="autoTlsscBurstMode" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <button data-burstmode="0" style="padding:8px 6px;line-height:1.25">关闭（仅原车双帧跟发）</button>
+              <button data-burstmode="1" style="padding:8px 6px;line-height:1.25">收到首帧双发1次</button>
+              <button data-burstmode="2" style="padding:8px 6px;line-height:1.25">收到首帧高频压制</button>
+              <button data-burstmode="3" class="on" style="padding:8px 6px;line-height:1.25">开机立即高频压制（推荐）</button>
+            </div>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">60 秒三段阶梯长尾兜底</div><div class="row-sub">12~60s 降频至 10Hz 护航慢启动车机，挂挡即停</div></div><label class="switch"><input type="checkbox" id="autoTlsscLongTail"><span></span></label></div>
+          <div class="row"><div class="row-main"><div class="row-title">0x331 独立静默唤醒触发</div><div class="row-sub">静默 ≥15 秒后再现即重开压制窗（常电推荐）</div></div><label class="switch"><input type="checkbox" id="autoTlsscSilentWake"><span></span></label></div>
+          <div class="row"><div class="row-main"><div class="row-title">行车挡禁止改写 0x331</div><div class="row-sub">挂 D/R/N 挡锁止不改写，防止行车途中重启</div></div><label class="switch"><input type="checkbox" id="autoTlsscDriveLock"><span></span></label></div>
+          <div class="row"><div class="row-main"><div class="row-title">P 挡 100ms 周期保活（300.12 驻车防重启）</div><div class="row-sub">仅 P 挡且车内有人时保活，无人关门自动停发</div></div><label class="switch"><input type="checkbox" id="autoTlsscParkBurst"><span></span></label></div>
+          <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
         </div>
-      </div>
-      <div class="row"><div class="row-main"><div class="row-title">60 秒三段阶梯长尾兜底（推荐）</div><div class="row-sub">12~60s 降频至 10Hz 持续护航慢启动车机，挂 D/R/N 挡立即停止；关闭则仅跑 12 秒</div></div><label class="switch"><input type="checkbox" id="autoTlsscLongTail"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">0x331 独立静默唤醒触发（常电推荐）</div><div class="row-sub">0x331 自身静默 ≥15 秒后再现即重开压制窗，防哨兵/休眠总线杂帧漏触发</div></div><label class="switch"><input type="checkbox" id="autoTlsscSilentWake"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">行车挡禁止改写 0x331（推荐）</div><div class="row-sub">挂 D/R/N 挡自动锁止不改写，防止行车途中车机重启</div></div><label class="switch"><input type="checkbox" id="autoTlsscDriveLock"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">P 挡 100ms 周期保活（300.12 驻车防重启）</div><div class="row-sub">仅 P 挡且车内有人/开门时按 10Hz 保活，全门关闭且 0x3A1 确认无人自动停发以保 OBD 休眠（默认关闭）</div></div><label class="switch"><input type="checkbox" id="autoTlsscParkBurst"><span></span></label></div>
-      <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
-      <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">0x331 防重启实时统计</div><div class="row-sub">三段阶梯压制 · 实时双帧回显 · +60ms×2 补强 · 25ms 回声过滤</div></div><span class="row-val">详情 ›</span></div>
+      </details>
+      <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">0x331 防重启实时统计</div><div class="row-sub">三段阶梯压制 · 实时双帧回显 · +60ms×2 补强</div></div><span class="row-val">详情 ›</span></div>
     </div>
   </div>
 
   <!-- 红绿灯识别（0x3FD MUX0） -->
   <div class="auto-panel" data-auto-panel="summon" hidden>
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">红绿灯识别（0x3FD）</div><span class="sec-note">TLSSC · 常配合 0x331</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">红绿灯识别（0x3FD）</div><span class="sec-note" id="ctlSummonGateNote">需 0x331 恢复或原厂 EAP</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/></svg></div><div class="row-main"><div class="row-title">红绿灯识别启停解锁</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
       <div class="row"><div class="row-main"><div class="row-title">高速门控</div><div class="row-sub">高速/特定道路下限制 0x3FD 红绿灯控制注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscHwGate"><span></span></label></div>
@@ -1821,13 +1827,12 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
 
   <!-- 进阶注入与监测 -->
   <div class="auto-panel" data-auto-panel="adv" hidden>
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">域控与高级参数</div><span class="sec-note">默认关闭 · 按需开启</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">域控与独立辅助（免 EAP）</div><span class="sec-note">已解耦 R79 · 独立高频生效</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="row-main"><div class="row-title">DMS 监测抑制（免 EAP）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
       <div class="row clickable" data-open-detail="dms"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · DAS 行为与盲区遥测</div></div><span class="row-val">详情 ›</span></div>
-      <div class="row clickable" data-open-detail="lane"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L8 4m12 16L16 4M12 6v3m0 4v3m0 4v1"/></svg></div><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC (0x293 实验) · 无确认变道 ULC (0x3F8，与 NOA 打灯互斥)</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="vision"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></div><div class="row-main"><div class="row-title">视觉限速解除（实验）</div><div class="row-sub">默认关闭 · 解除 AP 视觉限速约束 · 0x3FD bit49</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="r79"><div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">辅助增强（R79 欧规解锁）</div><div class="row-sub">非欧规/日常 BAP 建议保持关闭 · HW3 适配 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="vision"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></div><div class="row-main"><div class="row-title">视觉限速解除（免 EAP）</div><div class="row-sub">解除 AP 视觉限速约束 · 0x3FD MUX1 bit49 独立高频注入</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="lane"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L8 4m12 16L16 4M12 6v3m0 4v3m0 4v1"/></svg></div><div class="row-main"><div class="row-title">无确认变道与车道辅助（ULC 0x3F8）</div><div class="row-sub">打灯即变道 Confirm-Free · 全路况变道（与 NOA 自动打灯互斥）</div></div><span class="row-val">设置 ›</span></div>
     </div>
   </div>
 </main>
@@ -1991,7 +1996,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.4.9（多车型通用版）
+   P4CAN Link App UI v3.5.0（多车型通用版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -2102,7 +2107,7 @@ function errText(e) {
     'ble-tunnel-timeout': '蓝牙隧道超时，请靠近板子重试', 'wifi-timeout': 'Wi-Fi 请求超时', 'wifi-unreachable': 'Wi-Fi 不可达',
     'cmd-failed': '开关指令未成功，请检查功能前置条件或重试', 'cmd-timeout': '开关指令响应超时（板子忙），请稍候重试',
     'set-failed': '开关设置未生效', 'ble-write-failed': '蓝牙指令发送失败，请重连蓝牙', 'ble-api-error': '蓝牙接口繁忙，请重试',
-    'ble-http-timeout': '板端服务响应超时，请重试', 'api-busy': '板子正在处理其他请求，请稍候', 'ota-running': '正在固件升级中，请等待完成',
+    'ble-http-timeout': '板端服务响应超时，请重试', 'api-busy': '板子正在处理其他请求，请稍候', 'ota-running': '正在固件升级中，请等待完成', 'restore-required': '请先开启「0x331 增强配置恢复」', 'no-capture-data': '抓包缓冲区为空，未导出任何帧',
     'quiesce-pending': '车身信号模块正在准备中，请稍等几秒再试', 'eap-unavailable': '当前车型或配置不支持自动变道',
     'preheat-unsupported': '当前车型不支持电池预热', 'setup-mode': '车辆配置未完成，请先在设备页完成车型配置',
     'choose-method': '请先选择持续 AP 触发方式', 'unsupported-method': '当前车型不支持所选触发方式', 'unsupported': '当前车型不支持该功能',
@@ -2524,10 +2529,10 @@ function updateConnUI() {
   }
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (wifiOn ? ('Wi-Fi 优先 · ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用就绪' : '')) : ('蓝牙通道' + (nat.device ? ' · ' + nat.device : ''))) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
-  const uiVer = nat.uiVersion || 30490;
+  const uiVer = nat.uiVersion || 30500;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.9') + ' · UI v' + uiVer;
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.9') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.5.0') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.5.0') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
   if ($('aboutVer')) $('aboutVer').textContent = verSummary;
   if ($('homeFooterVer')) $('homeFooterVer').textContent = 'P4CAN Link · ' + verSummary;
   renderCarLiveBadge();
@@ -3102,26 +3107,67 @@ function renderApWiper() {
 /* ══════════════════════════════════════════════════════════════════════════
    控制 / 自动化渲染
    ══════════════════════════════════════════════════════════════════════════ */
+function isFactoryEapOwned() { return localStorage.getItem('p4_factory_eap') === '1'; }
+function applyDependencyGates() {
+  const modOn = !(S.moduleSwitch && S.moduleSwitch.enabled === false);
+  const restoreOn = !!(S.tlssc && S.tlssc.restore);
+  const eapReady = modOn && (restoreOn || isFactoryEapOwned());
+  const gateEl = (id, locked, hintId, lockedText) => {
+    const el = $(id);
+    if (el) {
+      if (locked) el.disabled = true;
+      const row = el.closest('.row');
+      if (row) row.style.opacity = locked ? '.48' : '';
+    }
+    if (locked && hintId && $(hintId) && lockedText) $(hintId).textContent = lockedText;
+  };
+  // 1. 0x331 防重启全家桶强依赖 0x331 增强配置恢复
+  const nrLocked = !modOn || !restoreOn;
+  if ($('autoTlsscGateBadge')) $('autoTlsscGateBadge').textContent = !modOn ? '车控总开关已关闭' : (restoreOn ? '已联动解锁' : '需先开启上方 0x331 恢复');
+  if ($('autoTlsscNrCard')) $('autoTlsscNrCard').style.opacity = nrLocked ? '.55' : '';
+  ['autoTlssc', 'autoTlsscLongTail', 'autoTlsscSilentWake', 'autoTlsscDriveLock', 'autoTlsscParkBurst'].forEach(id => {
+    const el = $(id); if (el) el.disabled = nrLocked;
+  });
+  qsa('#autoTlsscCrMode button, #autoTlsscBurstMode button').forEach(b => { b.disabled = nrLocked; });
+  if ($('autoTlsscCrRow')) $('autoTlsscCrRow').style.opacity = nrLocked ? '.48' : '';
+  // 2. EAP 依赖功能：红绿灯 / NOA 打灯 / 泊车免安全带 / 离车泊入 / 无限距离召唤
+  const eapHint = !modOn ? '车控总开关已关闭' : '需先开启「0x331 增强配置恢复」或勾选「本车已购原厂 EAP」';
+  if ($('ctlSummonGateNote')) $('ctlSummonGateNote').textContent = eapReady ? '上游已就绪' : eapHint;
+  gateEl('ctlSummonTlssc', !eapReady, 'ctlSummonSub', eapHint);
+  const tlsscSubLocked = !eapReady || !(S.summon && S.summon.tlssc);
+  gateEl('ctlTlsscHwGate', tlsscSubLocked);
+  gateEl('ctlTlsscNoaBlock', tlsscSubLocked);
+  gateEl('autoBlink', !eapReady, 'autoBlinkState', eapHint);
+  gateEl('apBeltFreeEnabled', !eapReady, 'apBeltFreeSub', eapHint);
+  gateEl('apWalkAwayArmed', !eapReady, 'apWalkSummary', eapHint);
+  gateEl('ctlSru', !eapReady, 'ctlSruSub', eapHint);
+  // 3. 子选项联动：父开关关闭时锁定子分段器
+  if ($('autoNagMethodSeg')) qsa('#autoNagMethodSeg button').forEach(b => { b.disabled = !modOn || !(S.nagCfg && S.nagCfg.enabled); });
+  if ($('ctlContApMethod')) qsa('#ctlContApMethod button').forEach(b => { b.disabled = !modOn || !(S.contAp && S.contAp.enabled); });
+  if ($('ctlApRegenSeg')) qsa('#ctlApRegenSeg button').forEach(b => { b.disabled = !modOn || !(S.features && S.features.apDriveProfile); });
+  if ($('comfortApWiperModeSeg')) qsa('#comfortApWiperModeSeg button').forEach(b => { b.disabled = !modOn || !(S.comfort && S.comfort.apWiperEnabled); });
+  if ($('autoFactoryEap')) setSwitch($('autoFactoryEap'), isFactoryEapOwned(), false);
+}
 function renderTlssc() {
   const t = S.tlssc; if (!t) return;
-  setSwitch($('autoTlssc'), t.enabled, false);
+  setSwitch($('autoTlssc'), t.enabled, !t.restore);
   if ($('autoTlsscRestore')) setSwitch($('autoTlsscRestore'), !!t.restore, t.profileOk === false);
-  if ($('autoTlsscRestoreSub')) $('autoTlsscRestoreSub').textContent = t.profileOk === false ? '当前车型不支持 0x331 配置解锁' : (t.restore ? ('已开启 · 当前补丁 ' + (t.crModeName || '0x1B FSD')) : '未开启 · 开启后下方防重启与补丁策略才会对 0x331 生效');
-  if ($('autoTlsscLongTail')) setSwitch($('autoTlsscLongTail'), t.longTail !== false, false);
-  if ($('autoTlsscSilentWake')) setSwitch($('autoTlsscSilentWake'), t.silentWake !== false, false);
-  if ($('autoTlsscDriveLock')) setSwitch($('autoTlsscDriveLock'), t.driveLock !== false, false);
-  if ($('autoTlsscParkBurst')) setSwitch($('autoTlsscParkBurst'), !!t.parkBurst, false);
+  if ($('autoTlsscRestoreSub')) $('autoTlsscRestoreSub').textContent = t.profileOk === false ? '当前车型不支持 0x331 配置解锁' : (t.restore ? ('已开启 · 当前补丁 ' + (t.crModeName || '0x1B FSD') + ' · 防重启已联动') : '未开启 · 零 0x331 注入不重启，下方防重启与非原厂 EAP 功能已锁定');
+  if ($('autoTlsscLongTail')) setSwitch($('autoTlsscLongTail'), t.longTail !== false, !t.restore);
+  if ($('autoTlsscSilentWake')) setSwitch($('autoTlsscSilentWake'), t.silentWake !== false, !t.restore);
+  if ($('autoTlsscDriveLock')) setSwitch($('autoTlsscDriveLock'), t.driveLock !== false, !t.restore);
+  if ($('autoTlsscParkBurst')) setSwitch($('autoTlsscParkBurst'), !!t.parkBurst, !t.restore);
   if ($('autoTlsscCrMode')) setSeg('autoTlsscCrMode', t.crMode != null ? t.crMode : 0, 'crmode');
   const bm = t.burstMode != null ? Number(t.burstMode) : 0;
   if ($('autoTlsscBurstMode')) setSeg('autoTlsscBurstMode', bm, 'burstmode');
   const winTag = (t.longTail !== false) ? '60秒三段' : '12秒高频';
   const bmLabels = ['仅原车0x331双帧跟发', '首帧双发1次', '首帧' + winTag, '开机立即' + winTag];
   const bmTip = bmLabels[bm] || bmLabels[0];
-  const restoreTip = (t.prereq === false) ? ' · 未开 0x331 恢复' : '';
   const modeTip = t.crModeName ? (' · ' + t.crModeName) : '';
   const drvTip = t.drivingBlocked ? ' · 行车挡已锁止' : '';
   const parkTip = t.parkBurst ? ' · P挡10Hz保活' : '';
-  $('autoTlsscState').textContent = (t.enabled ? ('已开启 · ' + bmTip) : '已关闭') + modeTip + restoreTip + drvTip + ' · 跟发 ' + (t.echoOk || 0) + parkTip;
+  $('autoTlsscState').textContent = !t.restore ? '已锁定 · 请先开启上方「0x331 增强配置恢复」' : ((t.enabled ? ('已开启 · ' + bmTip) : '已关闭') + modeTip + drvTip + ' · 跟发 ' + (t.echoOk || 0) + parkTip);
+  applyDependencyGates();
   syncQuickGrid();
 }
 function renderBlinkA() {
@@ -3129,6 +3175,7 @@ function renderBlinkA() {
   setSwitch($('autoBlink'), b.enabled, false);
   $('autoBlinkState').textContent = (b.enabled ? '已开启' : '已关闭') + ' · 延迟 ' + (Number(b.delayMs || 0) / 1000).toFixed(1) + ' s · 发送 ' + (b.txOk || 0) + '/' + (b.txFail || 0);
   if (document.activeElement !== $('autoBlinkDelay')) $('autoBlinkDelay').value = String(b.delayMs != null ? b.delayMs : 1200);
+  applyDependencyGates();
   syncQuickGrid();
 }
 function renderLighting() {
@@ -3338,6 +3385,7 @@ function renderFeatures() {
   $('ctlApDriveSub').textContent = !apOk ? '当前车型不支持' : ((f.apDriveProfile ? '已开启' : '已关闭') + ' · AP 期间回收：' + regenZh);
   setSeg('ctlApRegenSeg', regen, 'val');
   qsa('#ctlApRegenSeg button').forEach(b => { b.disabled = !apOk; });
+  applyDependencyGates();
   syncQuickGrid();
 }
 function renderAux() {
@@ -3360,6 +3408,7 @@ function renderAux() {
     const stTxt = r.supported === false ? '当前车型不支持' : (!r.enabled ? '已关闭 · 消除车端距离校验' : (r.state === 'active' ? ('生效中 · 手机距离 ' + (r.stockM || 0) + ' m' + (r.goalFresh ? (' · 目标 ' + (r.goalM || 0) + ' m') : '')) : '已开启 · 等待召唤信号'));
     if ($('ctlSruSub')) $('ctlSruSub').textContent = stTxt;
   }
+  applyDependencyGates();
   syncQuickGrid();
 }
 const COMFORT_SEATS = [[1, '主驾'], [2, '副驾'], [4, '后排左'], [8, '后排中'], [16, '后排右']];
@@ -3570,6 +3619,7 @@ function renderModuleSwitch() {
   const m = S.moduleSwitch; if (!m) return;
   setSwitch($('devModuleSwitch'), m.enabled, false);
   $('devModuleSub').textContent = m.enabled ? '已开启 · 正常发送车控指令（关闭需挂入 P 挡）' : '已停用 · 已暂停所有车控 CAN 发送；蓝牙 / 网页 / 只读遥测不受影响';
+  applyDependencyGates();
   syncQuickGrid();
 }
 
@@ -4596,8 +4646,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.4.9') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 25);
-    const uiCur = '界面 v' + (st.uiVersion || 30490) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.5.0') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 26);
+    const uiCur = '界面 v' + (st.uiVersion || 30500) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -4969,72 +5019,16 @@ function openPreheatDetail() {
 }
 
 function openR79Detail() {
-  const html = '<div class="card" id="dtR79Card"><div class="status-line">读取 R79 状态…</div></div>';
-  openSheet('detail', 'R79 欧规解锁设置', html, async () => {
-    let r = {}, a = {};
-    try { const res = await Promise.all([apiJson('/api/r79/stats'), apiJson('/api/r79/ap-control/stats')]); r = res[0] || {}; a = res[1] || {}; } catch (e) { handleApiError(e); }
+  const html = '<div class="card" id="dtR79Card"><div class="status-line">读取 0x3FD MUX1 状态…</div></div>';
+  openSheet('detail', '0x3FD 注入状态', html, async () => {
+    let r = {};
+    try { r = await apiJson('/api/r79/stats') || {}; } catch (e) { handleApiError(e); }
     const h = '<div class="card">'
-      + dRow('启用 R79 注入（0x3FD）', '默认关闭；仅欧规/需解锁 R79 时开启，普通 AP 建议关闭防报错', dSw('dtR79En', !!r.enabled))
-      + dRow('V12 / V13 HW3 适配', '关闭: bit47 强制 1 · 开启: 原厂（HW3 车型适用）', dSw('dtR79Hw3', r.hw3Enabled, r.hw3Supported === false))
-      + dSegRow('R79 bit18', '原厂 / 强制 0', 'dtR79B18', [[0, 'STOCK'], [1, 'FORCE 0']], r.bit18Mode || 0)
-      + dSegRow('Mode1 MUX1 发送', '快速回显 0 ms / 等待 2 ms', 'dtR79Wait', [[0, '0 ms'], [1, '2 ms 等待']], r.mode1TxWaitMode || 0)
-      + dRow('Mode1 重注', '重复注入 R79 帧', dSw('dtR79Reinj', r.mode1ReinjectEnabled))
-      + dNum('dtR79Delay', 'Mode1 固定延迟（ms）', r.mode1DelayMs, 0, 2000, 1)
-      + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtR79Save" style="grid-column:1/-1">保存 Mode1 延迟</button></div>'
-      + '</div><div class="sec-head"><div class="sec-title">R79 AP 控制</div></div><div class="card">'
-      + dRow('启用 R79 AP 控制', 'AP 期间按策略控制 R79 注入', dSw('dtR79Ap', a.enabled))
-      + dSegRow('AP 策略', 'AP 期间阻止 / AP 退出后延迟', 'dtR79ApMode', [[0, 'AP 期间阻止'], [1, 'AP 后延迟']], a.mode || 0)
-      + dNum('dtR79ApDelay', '退出 AP 后延迟（秒，2..10）', a.delaySeconds, 2, 10, 1)
-      + dRow('手动驾驶时允许 R79', '未开 AP 时也允许 R79 注入', dSw('dtR79Manual', a.allowManualDriving))
-      + '<div class="btn-row" style="padding-top:0"><button class="btn primary" id="dtR79ApSave" style="grid-column:1/-1">保存 AP 控制策略</button></div>'
-      + dInfo('dtR79Gate', 'AP 门控', (a.gateAllowed ? '放行' : '阻止') + (a.gateReason ? ' · ' + a.gateReason : '') + (a.apActive ? ' · AP 激活' : ''))
-      + '</div><div class="sec-head"><div class="sec-title">R79 时序采集</div></div><div class="card">'
-      + dInfo('dtR79TmSt', '采集状态', '读取中…')
-      + '<div class="btn-row" style="padding:0 16px 12px"><button class="btn" id="dtR79TmStart">开始采集</button><button class="btn" id="dtR79TmStop">停止</button><button class="btn ghost" id="dtR79TmCsv">导出 CSV</button></div>'
-      + '<div class="mini-note" style="padding-top:0">采集 R79 任务入队/出队、CAN 错误与发送门控时间线；停止后可导出 CSV。</div>'
+      + dRow('欧规 R79 注入（仅欧规车型）', '国内车型请保持关闭；DMS 监测抑制与视觉限速解除已独立运行，无需开启此项', dSw('dtR79En', !!r.enabled))
+      + dInfo('dtR79Stat', '0x3FD MUX1 发送成功 / 失败', (r.txOk || 0) + ' / ' + (r.txFail || 0))
       + '</div>';
     $('dtR79Card').outerHTML = h;
-    const loadTiming = async () => {
-      try {
-        const t = await apiJson('/api/r79/timing/status');
-        const el = $('dtR79TmSt'); if (!el) return;
-        el.textContent = (t.active ? '采集中' : '空闲') + ' · 会话 ' + (t.session || 0) + ' · 事件 ' + (t.count || 0) + '/' + (t.capacity || 0) + (t.dropped ? (' · 丢弃 ' + t.dropped) : '') + ' · 时长 ' + secText(Math.round((t.elapsedMs || 0) / 1000));
-      } catch (e) { const el = $('dtR79TmSt'); if (el) el.textContent = '读取失败：' + errText(e); }
-    };
-    loadTiming();
-    $('dtR79TmStart').onclick = async () => { await dPost('/api/r79/timing/start', '已开始 R79 时序采集'); loadTiming(); };
-    $('dtR79TmStop').onclick = async () => { await dPost('/api/r79/timing/stop', '已停止 R79 时序采集'); loadTiming(); };
-    $('dtR79TmCsv').onclick = () => downloadFromBoard('/api/r79/timing/csv', 'P4_R79_Timing-' + stamp() + '.csv', 'R79 时序 CSV');
-    dToggle('dtR79En', v => '/api/r79/update?enabled=' + v, 'R79 注入已开启', 'R79 注入已关闭');
-    dToggle('dtR79Hw3', v => '/api/r79/update?hw3Enabled=' + v, 'HW3 设置已保存', 'HW3 设置已保存');
-    dToggle('dtR79Reinj', v => '/api/r79/update?mode1Reinject=' + v, '重注已开启', '重注已关闭');
-    let curAp = { enabled: !!a.enabled, mode: Number(a.mode) || 0, delaySeconds: Number(a.delaySeconds) || 2, allowManualDriving: !!a.allowManualDriving };
-    const postAp = (patch, msg) => {
-      const next = Object.assign({}, curAp, patch);
-      const sec = Math.round(Number(next.delaySeconds));
-      if (!isFinite(sec) || sec < 2 || sec > 10) { toast('AP 退出延迟需在 2~10 秒', true); return Promise.resolve(null); }
-      const url = '/api/r79/ap-control/update?enabled=' + (next.enabled ? 1 : 0) + '&mode=' + (Number(next.mode) || 0) + '&delaySeconds=' + sec + '&allowManualDriving=' + (next.allowManualDriving ? 1 : 0);
-      return dPost(url, msg, d => {
-        if (d && d.enabled != null) curAp = { enabled: !!d.enabled, mode: Number(d.mode) || 0, delaySeconds: Number(d.delaySeconds) || sec, allowManualDriving: !!d.allowManualDriving };
-        const g = $('dtR79Gate'); if (g && d) g.textContent = (d.gateAllowed ? '放行' : '阻止') + (d.gateReason ? ' · ' + d.gateReason : '') + (d.apActive ? ' · AP 激活' : '');
-      });
-    };
-    const bindApToggle = (id, key, onMsg, offMsg) => { const el = $(id); if (!el) return; el.onchange = (e) => { const want = e.target.checked; el.disabled = true; postAp({ [key]: want }, want ? onMsg : offMsg).then(d => { if (!d) el.checked = !want; el.disabled = false; }); }; };
-    bindApToggle('dtR79Ap', 'enabled', 'AP 控制已开启', 'AP 控制已关闭');
-    bindApToggle('dtR79Manual', 'allowManualDriving', '已允许手动驾驶时 R79', '已禁止手动驾驶时 R79');
-    dSegPost('dtR79B18', v => '/api/r79/update?bit18Mode=' + v, 'bit18 已更新');
-    dSegPost('dtR79Wait', v => '/api/r79/update?mode1TxWaitMode=' + v, 'Mode1 发送等待已更新');
-    dSegBind('dtR79ApMode', v => postAp({ mode: Number(v) || 0 }, 'AP 策略已更新'));
-    $('dtR79Save').onclick = () => {
-      const ms = Math.round(Number($('dtR79Delay').value));
-      if (!isFinite(ms) || ms < 0 || ms > 2000) { toast('延迟需在 0~2000 ms', true); return; }
-      dPost('/api/r79/update?mode1DelayMs=' + ms, 'Mode1 延迟已保存');
-    };
-    $('dtR79ApSave').onclick = () => {
-      const sec = Math.round(Number($('dtR79ApDelay').value));
-      if (!isFinite(sec) || sec < 2 || sec > 10) { toast('AP 退出延迟需在 2~10 秒', true); return; }
-      postAp({ delaySeconds: sec }, 'AP 控制策略已保存');
-    };
+    dToggle('dtR79En', v => '/api/r79/update?enabled=' + v, '欧规 R79 已开启', '欧规 R79 已关闭');
   });
 }
 
@@ -5048,7 +5042,7 @@ function openVisionDetail() {
     const busOk = v.busSupported !== false && v.supported !== false;
     const showBus = v.busSelectorVisible !== false;
     const h = '<div class="card">'
-      + dRow('解除 AP 视觉限速', '默认关闭；开启后在 AP 激活时请求 0x3FD MUX1 bit49=0（状态：' + (v.state || '--') + '）', dSw('dtVisDis', selected, v.supported === false))
+      + dRow('解除 AP 视觉限速', '默认关闭；开启后在 AP 激活时通过 0x3FD MUX1 高频引擎将 bit49 置 0（状态：' + (v.state || '--') + '）', dSw('dtVisDis', selected, v.supported === false))
       + (showBus ? dSegRow('注入总线', 'Chassis / Body', 'dtVisBus', [[0, 'Chassis'], [1, 'Body']], v.bus != null ? v.bus : 0) : dInfo('dtVisBusInfo', '注入总线', (v.bus === 1 ? 'Body' : 'Chassis') + '（当前车型固定）'))
       + dInfo('dtVisStat', '车型支持 / 总线可用', (v.supported === false ? '不支持' : '支持') + ' / ' + (busOk ? '可用' : '不可用'))
       + dInfo('dtVisState', '请求状态 / AP 状态', (v.state || '--') + (v.apActive ? ' · AP 激活' : ' · AP 未激活') + (v.stockValid ? (' · 原厂 bit49=' + v.stockBit) : ' · 等待 0x3FD 原厂帧'))
@@ -5065,28 +5059,22 @@ function openVisionDetail() {
 
 function openLaneDetail() {
   const html = '<div class="card" id="dtLaneCard"><div class="status-line">读取变道设置…</div></div>';
-  openSheet('detail', '变道详细设置', html, async () => {
+  openSheet('detail', '无确认变道 / ULC（0x3F8）', html, async () => {
     let u = {};
     try { u = await apiJson('/api/ulc/stats'); } catch (e) { handleApiError(e); }
-    const blindMap = { 255: 'stock', 0: '0', 1: '1', 2: '2' };
     const blindVal = u.ulcBlindMode === 255 || u.ulcBlindMode == null ? 'stock' : String(u.ulcBlindMode);
     const ulcOffVal = u.ulcOffHighwayMode === 255 || u.ulcOffHighwayMode == null ? 'stock' : String(u.ulcOffHighwayMode);
+    const eapReady = !!(S.tlssc && S.tlssc.restore) || localStorage.getItem('p4_factory_eap') === '1';
     const h = '<div class="card">'
-      + dRow('自动变道 ALC（0x293）', '标准 AP 下打转向灯自动变道（实验性）', dSw('dtLcAlc', u.autoLaneChangeEnabled))
-      + dSegRow('ALC 目标总线', 'CAN A / CAN B / 双总线', 'dtLcBus', [[1, 'CAN A'], [2, 'CAN B'], [3, 'A + B']], u.autoLaneChangeTargetBus || 1)
-      + dInfo('dtLcTx', 'ALC 发送 A / B', (u.autoLaneChangeTxAOk || 0) + '/' + (u.autoLaneChangeTxAFail || 0) + ' · ' + (u.autoLaneChangeTxBOk || 0) + '/' + (u.autoLaneChangeTxBFail || 0))
-      + '</div><div class="sec-head"><div class="sec-title">无确认变道 / ULC（0x3F8）</div></div><div class="card">'
-      + dRow('无确认变道 Confirm-Free', '清除 0x3F8 bit1，打灯即变道（与自动转向灯互斥）', dSw('dtLcConfirm', u.stalkConfirmEnabled))
+      + dRow('无确认变道 Confirm-Free', eapReady ? '清除 0x3F8 bit1，打灯即变道（与 NOA 自动打灯互斥）' : '需先开启「0x331 增强配置恢复」或勾选「本车已购原厂 EAP」', dSw('dtLcConfirm', u.stalkConfirmEnabled, !eapReady))
       + dSegRow('生效时机', 'OFF · AP 激活后 / ON · AP 启动前', 'dtLcTiming', [[0, 'AP 激活后'], [1, 'AP 启动前']], u.stalkConfirmTimingMode || 0)
       + dSegRow('全路况变道（ALC）', 'AP 激活时放开非高速道路的自动变道限制', 'dtLcAlcOff', [[0, '关闭'], [1, '开启']], Number(u.alcMode) === 2 ? 1 : 0)
       + dSegRow('ULC 全路况标志', 'AP 期间覆盖 ULC 非高速道路标志', 'dtLcUlcOff', [['stock', '原厂'], ['0', '关闭'], ['1', '开启']], ulcOffVal)
-      + dSegRow('ULC 盲区档位', 'AP 期间覆盖 0x3F8 盲区配置原始值 0/1/2（原厂枚举，具体含义随车型而定）', 'dtLcBlind', [['stock', '原厂'], ['0', '档位 0'], ['1', '档位 1'], ['2', '档位 2']], blindVal)
+      + dSegRow('ULC 盲区档位', 'AP 期间覆盖 0x3F8 盲区配置原始值 0/1/2', 'dtLcBlind', [['stock', '原厂'], ['0', '档位 0'], ['1', '档位 1'], ['2', '档位 2']], blindVal)
       + dInfo('dtLcStat', '门控 / 发送成功 / 失败', (u.stalkConfirmGateOpen ? '放行' : '等待') + ' / ' + (u.txOk || 0) + ' / ' + (u.txFail || 0))
       + '</div>';
     $('dtLaneCard').outerHTML = h;
-    $('dtLcAlc').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/lab/auto-lane-change/update?enabled=' + (want ? 1 : 0), '自动变道已' + (want ? '开启' : '关闭')).then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
     $('dtLcConfirm').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/ulc/update?confirm=' + (want ? 1 : 0), '无确认变道已' + (want ? '开启' : '关闭')).then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
-    dSegPost('dtLcBus', v => '/api/lab/auto-lane-change/update?bus=' + v, 'ALC 目标总线已更新');
     dSegPost('dtLcTiming', v => '/api/ulc/update?timing=' + v, '生效时机已更新');
     dSegPost('dtLcAlcOff', v => '/api/ulc/update?alcOff=' + v, '全路况变道（ALC）已更新');
     dSegPost('dtLcUlcOff', v => '/api/ulc/update?ulcOff=' + v, 'ULC 全路况标志已更新');
@@ -5102,13 +5090,10 @@ function openServiceDetail() {
     try { s = await apiJson('/api/service-mode/stats'); } catch (e) { handleApiError(e); }
     const h = '<div class="card">'
       + '<div class="btn-row" style="padding-top:14px"><button class="btn primary block" id="dtSvcEnter">进入服务模式（发送一次）</button></div>'
-      + dRow('TLSSC 恢复', '服务模式中恢复 TLSSC（可能导致封禁风险）', dSw('dtSvcRestore', s.chinaRestore))
-      + dInfo('dtSvcStat', '恢复发送成功 / 失败', (s.restoreTxOk || 0) + ' / ' + (s.restoreTxFail || 0))
       + dInfo('dtSvcCan', 'CAN 可发送', s.canEnter ? '是' : '否（维护中/未就绪）')
-      + '</div><div class="mini-note">进入服务模式只发送一次，不会自动重放；TLSSC 恢复开关会掉电保存。</div>';
+      + '</div><div class="mini-note">进入服务模式只发送一次，不会自动重放；0x331 增强配置恢复已统一收敛至「智驾 → EAP/防重启」作为唯一总开关。</div>';
     $('dtSvcCard').outerHTML = h;
     $('dtSvcEnter').onclick = async () => { const yes = await confirmDialog('进入服务模式', '将向车辆发送一次服务模式指令，请确认车辆处于安全状态。确定？', '发送'); if (yes) dPost('/api/service-mode/enter', '已发送服务模式指令'); };
-    $('dtSvcRestore').onchange = (e) => { const want = e.target.checked; e.target.disabled = true; dPost('/api/service-mode/restore?enabled=' + (want ? 1 : 0), 'TLSSC 恢复已' + (want ? '开启' : '关闭')).then(d => { if (!d) e.target.checked = !want; e.target.disabled = false; }); };
   });
 }
 
@@ -5936,11 +5921,19 @@ function bindStatic() {
       const want = e.target.checked;
       e.target.disabled = true;
       try {
-        await apiPost('/api/service-mode/restore?enabled=' + (want ? 1 : 0));
+        await apiPost('/api/tlssc-nr/set?key=restore&enabled=' + (want ? 1 : 0));
         await loadTlssc();
-        toast(want ? '已开启 0x331 增强配置恢复' : '已关闭 0x331 增强配置恢复');
+        toast(want ? '已开启 0x331 增强配置恢复（防重启已自动联动开启）' : '已关闭 0x331 增强配置恢复（防重启已自动关闭）');
       } catch (err) { e.target.checked = !want; toast('设置失败：' + errText(err), true); handleApiError(err); }
       finally { e.target.disabled = false; }
+    };
+  }
+  if ($('autoFactoryEap')) {
+    setSwitch($('autoFactoryEap'), isFactoryEapOwned(), false);
+    $('autoFactoryEap').onchange = (e) => {
+      localStorage.setItem('p4_factory_eap', e.target.checked ? '1' : '0');
+      applyDependencyGates();
+      toast(e.target.checked ? '已声明原厂 EAP/FSD：已解锁对应功能开关' : '已取消原厂 EAP 声明：未开 0x331 恢复时相关开关将锁定');
     };
   }
   $('autoTlssc').onchange = (e) => fastToggleAction(e.target, 'tlssc', optField('tlssc', 'enabled'), renderTlssc);
@@ -6156,7 +6149,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.4.9') + ' · UI v' + (S.native.uiVersion || 30490) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.5.0') + ' · UI v' + (S.native.uiVersion || 30500) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
