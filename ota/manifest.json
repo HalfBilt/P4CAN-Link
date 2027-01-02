@@ -1,13 +1,13 @@
 {
-  "version": "v3.5.0",
-  "fwVersion": "v3.5.0-Link",
-  "notes": "3.5.0：0x331 恢复与防重启自动联动、原厂 EAP 开关、0x3FD MUX1 统一回显引擎、BLE 命令直连、OTA 不再关 Wi-Fi 防 C6 死锁、抓包空数据校验。",
+  "version": "v3.5.1",
+  "fwVersion": "v3.5.1-Link",
+  "notes": "3.5.1：0x293 标准 AP 打灯变道不再依赖实验总闸、补注册实验路由；智驾页按依赖层级重分与联动门控细化。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.5.0.bin",
-      "size": 1658576,
-      "sha256": "66557683ef211ba621d6cd6a9a4c6659101a2c0ef61f9083d959b2feecea69a8",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.5.0.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.5.1.bin",
+      "size": 1661088,
+      "sha256": "7308e61c779156092cec34b51b0dbb43a13daf5335f57cc81d048118ef906a26",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.5.1.bin"
     }
   ]
 }

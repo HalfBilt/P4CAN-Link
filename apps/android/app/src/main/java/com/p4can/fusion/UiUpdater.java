@@ -31,7 +31,7 @@ import java.util.Locale;
  */
 public class UiUpdater {
     public static final int SHELL_VERSION = 26;
-    public static final int BUILTIN_UI_VERSION = 30500;
+    public static final int BUILTIN_UI_VERSION = 30510;
 
     public interface FetchCallback {
         void onResult(UiBundle bundle, Exception error);

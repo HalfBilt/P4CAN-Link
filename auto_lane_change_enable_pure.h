@@ -31,9 +31,9 @@ static inline uint8_t uiAutoLaneChangeReadRawPure(const uint8_t *data, uint8_t d
   return (uint8_t)(data[3] & 0x03u);
 }
 
-static inline bool uiAutoLaneChangeGateOpenPure(bool labEnabled, bool featureEnabled,
+static inline bool uiAutoLaneChangeGateOpenPure(bool /*labEnabled*/, bool featureEnabled,
                                                  bool dasStateValid, uint8_t dasState4) {
-  if (!labEnabled || !featureEnabled || !dasStateValid) return false;
+  if (!featureEnabled || !dasStateValid) return false;
   return teslaApStateActivePure(dasState4);
 }
 
