@@ -290,6 +290,14 @@ static inline bool doorHazardAllSeatsEmptyLocked(const doorhazard::Runtime &rt, 
   return true;
 }
 
+// 供 tlssc_norestart.h 读取：四门全闭且 0x3A1/0x3C2/0x3C3 确认座舱无人时返回 true，避免 P 挡保活阻止车辆休眠
+static bool doorHazardCabinIdleForSleep(uint32_t now) {
+  doorhazard::ScopedMux lock(&doorHzMux);
+  const auto &rt = doorHzRt;
+  const bool doorsKnownClosed = (rt.doorMs != 0u) && (rt.openBits == 0u);
+  return doorsKnownClosed && doorHazardAllSeatsEmptyLocked(rt, now);
+}
+
 // 发一帧 0x3C2 MUX0：press=true 置 bit3，press=false 清 bit3；bit2 一律清零。
 static bool doorHazardSendPulse(uint32_t now, bool press) {
 #ifdef P4_TLSSC_NR_PRIORITY_YIELD

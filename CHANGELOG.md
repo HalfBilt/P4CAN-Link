@@ -1,5 +1,22 @@
 # 更新日志 / Changelog
 
+## App v3.4.8（全量功能审计、非 EAP 独立运行与 OTA/抓包稳定性加固） / 固件 v3.4.8-Link
+
+- **根因修复：关闭 `0x331` / EAP 时非 EAP 功能全面恢复**：
+  - `P4CAN-Link.ino` 将 `canUsbLoadMode()` 与 `setCanTxAdministrativeHold(false)` 移至 `nvs_flash_init()` 与 NVS 首次迁移之后，修复冷启动/新板 NVS 未就绪导致全局 CAN TX 被静默锁止的缺陷。
+  - `p4_can.h` 从独占指纹表移除 `0x399u`，并为 `P4_PARTY` 的 `0x370u`/`0x38Eu` 增加自检免疫，彻底消除误判错接导致的发包锁止。
+  - `can_runtime.h` 修正 `0x3F5` 转向灯位解析为 `P4_BODY d[6] bits 2..3 / 4..5` 及双闪 `d[0] bit4`。
+- **免接管扭矩与保护窗口对齐社区安全基线**：
+  - `can_core.h` 将 `yajNag` 扭矩调整为预防 `1.00~1.25 Nm` / 紧急 `1.25~1.50 Nm`（严守 `±1.8 Nm` 上限），人工接管让行阈值 `1.50 Nm`，保留 AP 激活 `2500 ms` 与 ALC/转向灯 `1500 ms` 退让窗口。
+- **`0x331` P 挡保活增加 `0x3A1` 座舱无人休眠门控**：
+  - `door_hazard.h` + `tlssc_norestart.h`：开启可选 P 挡 100ms 保活时，仅在车内有人或开门时持续保活（防 300.12 驻车重启），四门全闭且 `0x3A1`/`0x3C2`/`0x3C3` 确认座舱无人后自动停发，保障 OBD 正常休眠。
+- **OTA 与抓包导出防卡死/防重启加固**：
+  - `can_runtime.h` 修复 `prepareCanForMaintenance()` 提前返回导致 `P4_CHASSIS` 未停机即擦写 Flash 的问题。
+  - `vehicle_logic.h`、`web_api.h`、`p4_ble_bridge.h`：OTA 前主动停止 `ffCapOn` 抓包、HTTP 200 刷完后再关 Wi-Fi 写入 Flash，`Update.begin(totalSize, U_FLASH)` 每 4 KB 喂狗 `webBeat++`；长导出白名单补齐 `.bin`/`.p4cb`，`p4WritePacedBytes()` 调优为 `1400 B / 4 ms` 节流与 `10 ms` 退避，并为 `httpCapCsv()` 增加分片流控。
+- **界面选项按依赖与互斥关系重排（`apps/app_ui.html`）**：
+  - 智驾页清晰分离「日常智驾（免 EAP 主力）」「EAP/防重启（`0x331` 总开关，关则零注入不重启）」「红绿灯（`0x3FD`）」「进阶域控（明确标注互斥与实验属性）」，同步修正免接管扭矩与车控实验模式 EAP 依赖说明。
+- App `3.4.8 / 30480 / Shell 25`（`minShell=21`），固件 `v3.4.8-Link`。
+
 ## App v3.4.7（R79 总开关与免接管低扭矩配置） / 固件 v3.4.7-Link
 
 - R79 注入新增独立总开关 `r79Enabled`（默认关闭），`/api/r79/stats` 返回 `enabled`，`/api/r79/update?enabled=0|1` 单独控制；`r79Hw3Enabled` 默认改为开启（保留原厂 `bit47`）。

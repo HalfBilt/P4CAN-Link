@@ -680,6 +680,7 @@ static void p4BleOtaBegin(const String &args) {
     p4BleNotifyLine("err ota maintenance\n");
     return;
   }
+  __atomic_store_n(&ffCapOn, false, __ATOMIC_RELEASE);
   p4BleOtaFreePsram();
   otaInProgress = true;
   otaTouchActivity();
@@ -767,11 +768,15 @@ static void p4BleOtaHandle(const String &rest) {
       otaErrMsg[0] = '\0';
       p4BleNotifyFmt("ok ota done bytes=%lu ms=%lu\n",
                      (unsigned long)totalBytes, (unsigned long)elapsedMs);
-      vTaskDelay(pdMS_TO_TICKS(350));
+      vTaskDelay(pdMS_TO_TICKS(450));
       p4CanOtaKeep331Active = false;
       for (int tries = 0; tries < 10 && !prepareCanForMaintenance(); ++tries) {
         vTaskDelay(pdMS_TO_TICKS(50));
       }
+      WiFi.softAPdisconnect(true);
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      vTaskDelay(pdMS_TO_TICKS(100));
       otaStage = "flash";
       const char *errStage = "flash";
       char errBuf[64] = "";

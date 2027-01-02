@@ -5846,7 +5846,9 @@ static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
   const size_t workCap = sramBuf ? kChunk : sizeof(stackFallback);
 
   otaTouchActivity();
-  if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+  webBeat++;
+  // 精确传入 totalSize 而非 UPDATE_SIZE_UNKNOWN，避免同步擦除未使用的多余 Flash 扇区
+  if (!Update.begin(totalSize, U_FLASH)) {
     errStageOut = "begin";
     errCodeOut = Update.getError();
     if (errMsgOut && errMsgCap) {
@@ -5877,12 +5879,14 @@ static bool p4OtaCommitPsramToFlash(const uint8_t *psramBuf, size_t totalSize,
     off += n;
     ++sectorsWritten;
     otaTouchActivity();
-    // 每写完 4KB 让出 2ms，每 16KB 额外给 ESP-Hosted C6 SDIO 留出 6ms 心跳喘息窗口
-    vTaskDelay(pdMS_TO_TICKS((sectorsWritten & 3u) == 0u ? 6 : 2));
+    webBeat++;
+    // 每写完 4KB 让出 2ms，每 16KB 额外让出 8ms 喂狗与释放内核调度
+    vTaskDelay(pdMS_TO_TICKS((sectorsWritten & 3u) == 0u ? 8 : 2));
   }
 
   if (sramBuf) heap_caps_free(sramBuf);
   otaTouchActivity();
+  webBeat++;
   if (!Update.end(true)) {
     errStageOut = "end";
     errCodeOut = Update.getError();

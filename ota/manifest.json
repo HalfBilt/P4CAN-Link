@@ -1,13 +1,13 @@
 {
-  "version": "v3.4.7",
-  "fwVersion": "v3.4.7-Link",
-  "notes": "3.4.7：R79 注入改为独立总开关（默认关闭）、免接管低扭矩配置并新增转向灯/AP 稳定期让行、TLSSC 关闭时同步清除旧版恢复开关、README 全功能开关详解。",
+  "version": "v3.4.8",
+  "fwVersion": "v3.4.8-Link",
+  "notes": "3.4.8：修复关闭 0x331/EAP 后非 EAP 功能被锁止、0x331 P 挡保活加座舱无人休眠门控、OTA 与抓包导出防卡死加固、智驾页按依赖与互斥关系重排。",
   "assets": [
     {
-      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.7.bin",
-      "size": 1686000,
-      "sha256": "67e12f1b5b07ce139344d17ceadd991de62ec9e605077f1a5cd9edcdcdee746c",
-      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.7.bin"
+      "name": "P4CAN-Link.C6.zh-CN.OTA.v3.4.8.bin",
+      "size": 1686896,
+      "sha256": "3d4c731353cc3c8cb56764acd721620e7ac039eeb59e2efa2364ba2c01261210",
+      "url": "https://raw.githubusercontent.com/HalfBilt/P4CAN-Link/main/ota/P4CAN-Link.C6.zh-CN.OTA.v3.4.8.bin"
     }
   ]
 }

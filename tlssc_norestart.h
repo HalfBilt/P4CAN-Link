@@ -205,6 +205,9 @@ static volatile uint32_t tlssNrBootCanReadyMs = 0; // CAN-First 冷启动就绪�
 static TaskHandle_t tlssNrTaskHandle = nullptr;
 static portMUX_TYPE tlssNrStateMux = portMUX_INITIALIZER_UNLOCKED;
 
+// 定义于 door_hazard.h：全门关闭且座舱确认无人时返回 true，供 P 挡 0x331 保活主动让路以保障 OBD 休眠
+static bool doorHazardCabinIdleForSleep(uint32_t now);
+
 // 行车挡判定（借鉴 ESP32-P4-3Can isNonDrivingGear）：仅已知为 R/N/D 挡时锁止；冷上电挡位未知或 P 挡时放行。
 static inline bool tlssNrIsDrivingGear(uint32_t now) {
   uint8_t gearRaw = TESLA_GEAR_INVALID;
@@ -812,11 +815,11 @@ static void tlsscNrTick() {
   // 2) 冷启动/唤醒阶梯抢发窗口（前 2.5s @ 50Hz + 2.5~12s @ 20Hz）
   if (!tlssNrWindowActive) {
     tlssNrMaybeRearm(now);
-    // 3) 可选 P 挡 100ms 周期保活（严格仅 P 挡且总线清醒时生效，默认关闭）
+    // 3) 可选 P 挡 100ms 周期保活（仅 P 挡、总线清醒且车内有人/开门时生效；全门关闭且无人自动停发以保 OBD 休眠）
     if (!tlssNrWindowActive && tlssNrEnabled && tlssNrParkBurst && tlssNrRestoreActive() &&
         tlssNrProfileSupported() && !canUsbPassive() && !canTxAdministrativeHold && twaiReady &&
-        serviceSettingsIsParked(now) && tlssNrLastBusMs != 0u &&
-        (uint32_t)(now - tlssNrLastBusMs) <= TLSS_NR_BUS_ALIVE_MS) {
+        serviceSettingsIsParked(now) && !doorHazardCabinIdleForSleep(now) &&
+        tlssNrLastBusMs != 0u && (uint32_t)(now - tlssNrLastBusMs) <= TLSS_NR_BUS_ALIVE_MS) {
       if (tlssNrLastParkBurstMs == 0u || (uint32_t)(now - tlssNrLastParkBurstMs) >= TLSS_NR_PARK_BURST_MS) {
         bool valid = false;
         uint8_t flen = 0;

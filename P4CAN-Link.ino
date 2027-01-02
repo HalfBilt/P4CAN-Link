@@ -89,7 +89,7 @@
 #ifndef P4_MY22_LEAN
 #define P4_MY22_LEAN 0
 #endif
-#define FW_VERSION "v3.4.7-Link"
+#define FW_VERSION "v3.4.8-Link"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -154,8 +154,6 @@ void setup() {
   // CAN-First 冷启动优化：移除 400ms 固定延迟并将 C6 SDIO Wi-Fi 准备后移至 CAN 就绪之后，
   // 让 0x331 防重启补发在冷上电 <120ms 内抢占总线，压过车机 MCU 首次配置锁存。
   Serial.println("[P4CAN] BOOT " FW_VERSION " (CAN-First)");
-  canUsbLoadMode();
-  setCanTxAdministrativeHold(false);
 
   rtcBootCount++;
 #if P4CAN_SERIAL_DIAGNOSTICS
@@ -245,6 +243,15 @@ void setup() {
       }
     }
   }
+
+  // 必须在 nvs_flash_init() 及首次迁移完成后再读取 usblog NVS，否则 prefs.begin() 返回
+  // ESP_ERR_NVS_NOT_INITIALIZED，导致 canUsbPassiveMode 永久锁死为 true（全总线 LISTEN_ONLY + 全功能停摆）。
+  if (!vehicleProfileNvsError) {
+    canUsbLoadMode();
+  } else {
+    __atomic_store_n(&canUsbPassiveMode, true, __ATOMIC_RELEASE);
+  }
+  setCanTxAdministrativeHold(false);
 
   (void)p4CanGpioLoadAtBoot();
   p4CanMismatchGuardLoad();

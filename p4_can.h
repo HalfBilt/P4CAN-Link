@@ -97,21 +97,25 @@ static inline bool p4CanMismatchGuardSet(bool enabled) {
 static inline uint8_t p4CanExpectedBusForExclusiveId(uint32_t id) {
   // 返回物理总线索引（自动适配 YL CAN1/CAN2 交叉拓扑）
   // 跨 HW3/HW4/焕新3/焕新Y 实车复核：
-  // 0x331(B/C)、0x3FD(A/B)、0x145(B/C)、0x257(A/B/C) 以及 2024 HW4.0 的 0x332 存在跨总线网关桥接，已剔除。
+  // 0x331(B/C)、0x3FD(A/B)、0x145(B/C)、0x257(A/B/C)、0x399(B/C) 以及 2024 HW4.0 的 0x332
+  // 存在跨总线网关桥接，绝不能作为独占指纹，否则会把正常 PARTY 总线误判为接反并锁死全部发送。
   if (id == 0x243u || id == 0x343u || id == 0x3E2u || id == 0x3E3u || id == 0x3C2u) {
     return activeProfileIsYl() ? P4_CHASSIS : P4_BODY;
   }
-  if (id == 0x3FCu || id == 0x499u || id == 0x399u) {
+  if (id == 0x3FCu || id == 0x499u) {
     return activeProfileIsYl() ? P4_BODY : P4_CHASSIS;
   }
-  // 0x370 / 0x38E 不再作为 PARTY 独占指纹：2024 Model 3 Highland 长续航的
-  // CHASSIS 总线同样广播这两个 ID；保留它们即使有本路免疫也会在启动早期
-  // （本路指纹尚未累计够 5 帧）造成短暂误锁。BODY/PARTY、CHASSIS/PARTY
-  // 互换仍会由 BODY/CHASSIS 独占指纹出现在错误通道上触发锁止。
   return 0xFFu;
 }
 static inline void p4CanObserveRoleFingerprint(uint8_t bus, uint32_t id) {
   if (bus >= P4_CAN_COUNT) return;
+  // 0x370 / 0x38E 在 2024 Highland CHASSIS 上也可能出现，不能作为异路扣分项，
+  // 但可作为 PARTY 通道的本路自证票（确保 PARTY 正常上线后获得本路免疫，不被误锁）。
+  if (bus == P4_PARTY && (id == 0x370u || id == 0x38Eu)) {
+    if (p4CanRoleVotes[bus][bus] < 60000u) p4CanRoleVotes[bus][bus]++;
+    if (p4CanRoleVotes[bus][bus] >= 3u) p4CanDetectedRole[bus] = bus;
+    return;
+  }
   const uint8_t expBus = p4CanExpectedBusForExclusiveId(id);
   if (expBus == 0xFFu) return;
   if (p4CanRoleVotes[bus][expBus] < 60000u) p4CanRoleVotes[bus][expBus]++;

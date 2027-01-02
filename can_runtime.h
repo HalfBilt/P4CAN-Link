@@ -533,6 +533,18 @@ static void canTaskNativeA(void* arg) {
       if ((rxf.can_id & 0xc0000000UL) == 0) {
         preheatRuntimeIngestPhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
         vehicleTelemetryObservePhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
+        if (rxf.bus == P4_BODY && (rxf.can_id & 0x7ffu) == 0x3F5u && rxf.can_dlc >= 7u) {
+          const uint8_t tsLeft = (uint8_t)((rxf.data[6] >> 2) & 0x03u);
+          const uint8_t tsRight = (uint8_t)((rxf.data[6] >> 4) & 0x03u);
+          const bool hazard = (rxf.data[0] & 0x10u) != 0u;
+          if (tsLeft < 3u && tsRight < 3u) {
+            const bool tsActive = (tsLeft == 1u || tsRight == 1u || hazard);
+            portENTER_CRITICAL(&stateMux);
+            dasTurnSignalActive = tsActive;
+            if (tsActive) dasTurnSignalLastMs = prefetchedRxMs[bi] ? prefetchedRxMs[bi] : 1u;
+            portEXIT_CRITICAL(&stateMux);
+          }
+        }
         bodyQuickObserve(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data, prefetchedRxMs[bi]);
         readingLightObserve(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data, prefetchedRxMs[bi]);
         doorHazardObserve(rxf.bus, (uint16_t)(rxf.can_id & 0x7ffu), rxf.data, rxf.can_dlc, prefetchedRxMs[bi]);
@@ -745,11 +757,12 @@ static void canTaskTwai(void* arg) {
       // fail-open/manual-latch authorization policy inside the fast function.
       if (!canUsbPassive() && !f.extd && !f.rtr && f.data_length_code <= 8 && f.identifier <= 0x7ff) {
         continuousApObserveStock(1, (uint16_t)f.identifier, f.data, f.data_length_code, countryRxEpoch, stockRxMs);
-        if (f.identifier == 0x3F5u && f.data_length_code >= 1u) {
-          const uint8_t tsLeft = f.data[0] & 3u;
-          const uint8_t tsRight = (f.data[0] >> 2) & 3u;
+        if (p4CanBusB() == P4_BODY && f.identifier == 0x3F5u && f.data_length_code >= 7u) {
+          const uint8_t tsLeft = (uint8_t)((f.data[6] >> 2) & 0x03u);
+          const uint8_t tsRight = (uint8_t)((f.data[6] >> 4) & 0x03u);
+          const bool hazard = (f.data[0] & 0x10u) != 0u;
           if (tsLeft < 3u && tsRight < 3u) {
-            const bool tsActive = (tsLeft != 0u || tsRight != 0u);
+            const bool tsActive = (tsLeft == 1u || tsRight == 1u || hazard);
             portENTER_CRITICAL(&stateMux);
             dasTurnSignalActive = tsActive;
             if (tsActive) dasTurnSignalLastMs = stockRxMs ? stockRxMs : 1u;
@@ -1160,7 +1173,9 @@ static bool prepareCanForMaintenance() {
     __atomic_store_n(&canMaintenancePreparing, false, __ATOMIC_RELEASE);
     return ok;
   };
-  if (__atomic_load_n(&canMaintenanceStopped, __ATOMIC_ACQUIRE)) return finish(true);
+  if (__atomic_load_n(&canMaintenanceStopped, __ATOMIC_ACQUIRE) &&
+      !p4CanOtaKeep331Active && !p4CanHandles[0] && !p4CanHandles[1] && !p4CanHandles[2])
+    return finish(true);
   canMaintenanceObservedCanRuntime = canMaintenanceObservedCanRuntime ||
       nativeAReady || twaiReady || canSupervisorHandle ||
       canTaskNativeAHandle || canTaskTwaiHandle;

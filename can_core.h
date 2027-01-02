@@ -1992,14 +1992,14 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
       }
     }
 
-    // Yield immediately to real human steering (> 1.00 Nm)
-    if (fabsf(driverTorqueNm) > 1.00f) {
+    // Yield immediately to real human steering (> 1.50 Nm)
+    if (fabsf(driverTorqueNm) > 1.50f) {
       yajNag.pulsing = false;
       yajNag.lastEndMs = nowMs;
       return;
     }
 
-    // Trigger logic (safe low-torque profile: preventive 0.65~0.95 Nm, urgent 0.95~1.25 Nm)
+    // Trigger logic (safe & reliable HW3 profile: preventive 1.00~1.25 Nm, urgent 1.25~1.50 Nm)
     if (!yajNag.pulsing) {
       const uint32_t idleMs = nowMs - yajNag.lastEndMs;
       const bool urgentNag = (hoState >= 2u) && (idleMs >= 600u);
@@ -2013,13 +2013,13 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
           yajNag.rampInMs = (uint16_t)(180u + ((r >> 4) % 101u));
           yajNag.holdMs = (uint16_t)(750u + ((r >> 8) % 451u));
           yajNag.rampOutMs = (uint16_t)(280u + ((r >> 12) % 221u));
-          yajNag.peakNm = 0.95f + (float)((r >> 16) % 31u) * 0.01f;
+          yajNag.peakNm = 1.25f + (float)((r >> 16) % 26u) * 0.01f;
           yajNag.handsOnLevel = 2u;
         } else {
           yajNag.rampInMs = (uint16_t)(260u + ((r >> 4) % 201u));
           yajNag.holdMs = (uint16_t)(650u + ((r >> 8) % 501u));
           yajNag.rampOutMs = (uint16_t)(300u + ((r >> 12) % 261u));
-          yajNag.peakNm = 0.65f + (float)((r >> 16) % 31u) * 0.01f;
+          yajNag.peakNm = 1.00f + (float)((r >> 16) % 26u) * 0.01f;
           yajNag.handsOnLevel = 1u;
         }
         yajNag.nextWaitMs = 4500u + ((r >> 20) % 3501u);

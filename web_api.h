@@ -43,7 +43,7 @@ static bool webServerWatchdogMiddleware(WebServer &srv, Middleware::Callback nex
   ultraWifiTouch();
   const String uri = srv.uri();
   const bool exempt = (uri == "/update") || (uri == "/") || (uri == "/apple-touch-icon.png") || uri.startsWith("/fonts/") || otaInProgress;
-  const bool isLongExport = uri.endsWith(".csv") || uri.endsWith(".json");
+  const bool isLongExport = uri.endsWith(".csv") || uri.endsWith(".json") || uri.endsWith(".bin") || uri.endsWith(".p4cb");
   bool armed = false;
   SemaphoreHandle_t mtx = __atomic_load_n(&webWdgMutex, __ATOMIC_ACQUIRE);
   if (!exempt && mtx != nullptr) {
@@ -3237,9 +3237,12 @@ static void httpOtaUpload() {
             otaInProgress = false;
             return;
         }
+        // OTA 开始前自动停止抓包，避免后台 PSRAM 落盘与 OTA 争抢总线和内存
+        __atomic_store_n(&ffCapOn, false, __ATOMIC_RELEASE);
         // 静默 BLE 广播与桥接任务，将 C6 单射频与 SDIO 队列完全让给 Wi-Fi OTA 流
         p4BleQuiesceForWifiOta(800u);
         otaTouchActivity();
+        webBeat++;
         // 优先使用 32MB PSRAM 暂存完整固件：接收全程零 Flash 擦写、零 Cache 冻结，
         // 彻底避免 ESP-Hosted C6 SDIO 在上传途中超时死锁（蓝牙/Wi-Fi 同时消失）。
         otaHttpPsramBuf = p4OtaAllocPsramBuffer(0, &otaHttpPsramCap);
@@ -3276,15 +3279,16 @@ static void httpOtaUpload() {
         }
         otaBytes += up.currentSize;
         otaTouchActivity();
+        webBeat++;
         if (otaHttpUsePsram) {
-            // 每 4 KB 协作让出 1 tick，确保 Core 0 IDLE 看门狗与 ESP-Hosted SDIO 流控绝不饿死
+            // 每 4 KB 协作让出 2ms，确保 Core 0 IDLE 看门狗与 ESP-Hosted C6 SDIO 流控不饿死
             if ((otaBytes - otaLastYieldBytes) >= 4096u) {
                 otaLastYieldBytes = otaBytes;
-                vTaskDelay(1);
+                vTaskDelay(pdMS_TO_TICKS(2));
             }
         } else if ((otaBytes - otaLastYieldBytes) >= 4096u) {
             otaLastYieldBytes = otaBytes;
-            vTaskDelay(pdMS_TO_TICKS(2));
+            vTaskDelay(pdMS_TO_TICKS(3));
         }
     } else if (up.status == UPLOAD_FILE_END) {
         otaUploadEnded = true;
@@ -3345,12 +3349,17 @@ static void httpOtaFinish() {
     server.send(200, "application/json", otaStatusJson());
     server.client().flush();
     if (doPsramCommit) {
-        vTaskDelay(pdMS_TO_TICKS(350));
-        // 擦写 Flash 前彻底停掉 0x331 保活与全部 CAN 任务，防止关 Cache 期间并发访存死锁
+        vTaskDelay(pdMS_TO_TICKS(450));
+        // 擦写 Flash 前彻底停掉 0x331 保活、全部 CAN 驱动与 Wi-Fi 射频，
+        // 防止关 SPI0 Flash Cache 期间触发 ESP-Hosted C6 SDIO 超时死锁或 TWAI 中断冲突
         p4CanOtaKeep331Active = false;
         for (int tries = 0; tries < 10 && !prepareCanForMaintenance(); ++tries) {
             vTaskDelay(pdMS_TO_TICKS(50));
         }
+        WiFi.softAPdisconnect(true);
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+        vTaskDelay(pdMS_TO_TICKS(100));
         otaStage = "flash";
         const char *errStage = "flash";
         char errBuf[64] = "";
@@ -4457,27 +4466,39 @@ struct FfCapExportLease {
 // · 导出期间循环零自旋锁，不与 3 路 CAN RX 抢锁；
 // · 8 KB 固定输出缓冲直写，每 1,024 帧让出 1 ms（比旧版 32 帧/3 ms 快近百倍）；
 // · 保留 ?offset=N&limit=M 供 BLE 窄通道分片拉取。
+// 单 MSS (1400 B) + 4 ms 节拍 + 背压退避：防止 ESP-Hosted C6 SDIO TX 环形队列溢出卡死重启
 static bool p4WritePacedBytes(WiFiClient &cli, const uint8_t *data, size_t len) {
   size_t off = 0;
   uint32_t stallStartMs = 0u;
   while (off < len && cli.connected() && !otaInProgress) {
     size_t toWrite = len - off;
-    if (toWrite > 4096u) toWrite = 4096u;
+    if (toWrite > 1400u) toWrite = 1400u;
     const size_t w = cli.write(data + off, toWrite);
     if (w > 0u) {
       off += w;
       stallStartMs = 0u;
       webBeat++;
-      vTaskDelay(pdMS_TO_TICKS(2));
+      vTaskDelay(pdMS_TO_TICKS(4));
     } else {
       const uint32_t now = millis();
       if (stallStartMs == 0u) stallStartMs = now;
-      if ((now - stallStartMs) > 5000u) return false;
+      if ((now - stallStartMs) > 6000u) return false;
       webBeat++;
-      vTaskDelay(pdMS_TO_TICKS(5));
+      vTaskDelay(pdMS_TO_TICKS(10));
     }
   }
   return off == len;
+}
+
+static bool p4WritePacedHttpChunk(WiFiClient &cli, const char *data, size_t len) {
+  if (len == 0u) return true;
+  char hdr[16];
+  const int hn = snprintf(hdr, sizeof(hdr), "%X\r\n", (unsigned)len);
+  if (hn <= 0) return false;
+  if (!p4WritePacedBytes(cli, (const uint8_t *)hdr, (size_t)hn)) return false;
+  if (!p4WritePacedBytes(cli, (const uint8_t *)data, len)) return false;
+  static const uint8_t kCrlf[2] = {'\r', '\n'};
+  return p4WritePacedBytes(cli, kCrlf, 2u);
 }
 
 static void httpCapCsv() {
@@ -4514,20 +4535,23 @@ static void httpCapCsv() {
   server.sendHeader("X-P4-CAN-CSV-HasMore", (end < have) ? "1" : "0");
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/csv", "");
+  auto cli = server.client();
   if (offset == 0u) {
-    server.sendContent("seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n");
+    static const char kCsvHdr[] = "seq,ms,bus,id_hex,id_dec,dlc,d0,d1,d2,d3,d4,d5,d6,d7\r\n";
+    if (!p4WritePacedHttpChunk(cli, kCsvHdr, sizeof(kCsvHdr) - 1u)) return;
   }
   if (rows == 0u || !ffCapBuf) {
-    server.sendContent("", 0);
+    static const uint8_t kEndChunk[5] = {'0', '\r', '\n', '\r', '\n'};
+    (void)p4WritePacedBytes(cli, kEndChunk, sizeof(kEndChunk));
     return;
   }
 
   static const char kHex[] = "0123456789ABCDEF";
-  static char outBuf[4096];
+  static char outBuf[2800];
   size_t outPos = 0;
   const uint32_t firstSeq = (total > have) ? (total - have) : 0u;
   const uint32_t startIdx = (total > cap) ? head : 0u;
-  auto cli = server.client();
+  bool writeOk = true;
 
   for (uint32_t i = 0; i < rows; ++i) {
     const uint32_t idx = (startIdx + offset + i) % cap;
@@ -4551,19 +4575,17 @@ static void httpCapCsv() {
     outBuf[outPos++] = '\r';
     outBuf[outPos++] = '\n';
     if (outPos >= sizeof(outBuf) - 96u) {
-      if (!cli.connected() || otaInProgress) break;
-      server.sendContent(outBuf, outPos);
+      if (!p4WritePacedHttpChunk(cli, outBuf, outPos)) { writeOk = false; break; }
       outPos = 0;
-      webBeat++;
-      vTaskDelay(pdMS_TO_TICKS(2));
     }
   }
-  if (outPos > 0u && cli.connected() && !otaInProgress) {
-    server.sendContent(outBuf, outPos);
-    webBeat++;
-    vTaskDelay(pdMS_TO_TICKS(2));
+  if (writeOk && outPos > 0u) {
+    writeOk = p4WritePacedHttpChunk(cli, outBuf, outPos);
   }
-  server.sendContent("", 0);
+  if (writeOk && cli.connected() && !otaInProgress) {
+    static const uint8_t kEndChunk[5] = {'0', '\r', '\n', '\r', '\n'};
+    (void)p4WritePacedBytes(cli, kEndChunk, sizeof(kEndChunk));
+  }
 }
 
 // 零膨胀二进制导出（16 B/帧，传输体积比 CSV 缩小 70%，ESP32-P4 零格式化开销直出）：

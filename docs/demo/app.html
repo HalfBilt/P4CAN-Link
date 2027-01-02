@@ -1468,12 +1468,31 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
       <div class="row"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15a10 10 0 0 1 20 0"/><path d="M12 15l5-7"/></svg></div><div class="row-main"><div class="row-title">AP 自动雨刮抑制</div><div class="row-sub" id="comfortApWiperSub">开启后在 AP 激活时抑制自动干刮（手动按雨刮键自动退让 20 秒）</div></div><label class="switch"><input type="checkbox" id="comfortApWiperEnabled"><span></span></label></div>
       <div class="row" style="display:block;padding:8px 16px 14px"><div class="seg" id="comfortApWiperModeSeg"><button type="button" data-wiper-all="0" class="on">仅 AP 时抑制</button><button type="button" data-wiper-all="1">全程抑制</button></div></div>
     </div>
-    <div class="sec-head"><div class="sec-title">实验模式（Beta）</div><div class="sec-note">高阶实验 · 默认关闭</div></div>
+    <div class="sec-head"><div class="sec-title">实验模式（Beta）</div><div class="sec-note">默认关闭 · 标注 EAP 依赖</div></div>
     <div class="card">
+      <details class="dev-fold" id="ctrlExpDryFold">
+        <summary class="row">
+          <div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M20 12h2M17.7 6.3l1.4-1.4"/><path d="M12 22a5 5 0 0 1-5-5V9a5 5 0 0 1 10 0v8a5 5 0 0 1-5 5z"/></svg></div>
+          <div class="row-main"><div class="row-title">空调自动干燥（免 EAP · 0x2F3）</div><div class="row-sub" id="comfortAcDrySub">读取中…</div></div>
+          <span class="row-val dev-fold-arrow">展开 ⌄</span>
+        </summary>
+        <div class="dev-fold-body">
+          <div class="row"><div class="row-main"><div class="row-title">启用驻车自动干燥</div><div class="row-sub">纯 BODY 舒适功能（不依赖 EAP）；制冷≥2 分钟离车锁门 30 秒触发 1 次（部分热泵车型可能与原车空调冲突）</div></div><label class="switch"><input type="checkbox" id="comfortAcDryEnabled"><span></span></label></div>
+          <div class="comfort-grid2">
+            <div class="field"><label>干燥时长（1 ~ 15 分钟）</label><select class="input" id="comfortAcDryMinutes"></select></div>
+            <div class="field"><label>吹风风量（1 ~ 7 档）</label><select class="input" id="comfortAcDryBlower"></select></div>
+          </div>
+          <div class="btn-row" style="padding-top:0">
+            <button class="btn primary" id="comfortDryNowBtn">立即干燥（P 挡）</button>
+            <button class="btn" id="comfortDryStopBtn">停止干燥</button>
+          </div>
+          <div class="status-line" id="comfortStatusLine">读取中…</div>
+        </div>
+      </details>
       <details class="dev-fold" id="ctrlExpWalkAwayFold">
         <summary class="row">
           <div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/><circle cx="17" cy="17" r="2"/></svg></div>
-          <div class="row-main"><div class="row-title">离车泊入（实验模式）</div><div class="row-sub" id="apWalkSummary">仅本会话生效 · 重启必关 · 需 0x399 就绪</div></div>
+          <div class="row-main"><div class="row-title">离车泊入（需 EAP 自动泊车）</div><div class="row-sub" id="apWalkSummary">仅本会话生效 · 重启必关 · 需原厂或 0x331 解锁自动泊车</div></div>
           <span class="row-val dev-fold-arrow">展开 ⌄</span>
         </summary>
         <div class="dev-fold-body">
@@ -1490,29 +1509,10 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
           <div class="status-line" id="apWalkStatusLine">泊车完成后将自动执行 3 轮原厂帧恢复，确保离车自动落锁与升窗正常</div>
         </div>
       </details>
-      <details class="dev-fold" id="ctrlExpDryFold">
-        <summary class="row">
-          <div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M20 12h2M17.7 6.3l1.4-1.4"/><path d="M12 22a5 5 0 0 1-5-5V9a5 5 0 0 1 10 0v8a5 5 0 0 1-5 5z"/></svg></div>
-          <div class="row-main"><div class="row-title">空调自动干燥（实验）</div><div class="row-sub" id="comfortAcDrySub">读取中…</div></div>
-          <span class="row-val dev-fold-arrow">展开 ⌄</span>
-        </summary>
-        <div class="dev-fold-body">
-          <div class="row"><div class="row-main"><div class="row-title">启用驻车自动干燥</div><div class="row-sub">每趟行车制冷≥2分钟后，离车锁门 30 秒仅触发 1 次（部分热泵车型可能与车机空调冲突）</div></div><label class="switch"><input type="checkbox" id="comfortAcDryEnabled"><span></span></label></div>
-          <div class="comfort-grid2">
-            <div class="field"><label>干燥时长（1 ~ 15 分钟）</label><select class="input" id="comfortAcDryMinutes"></select></div>
-            <div class="field"><label>吹风风量（1 ~ 7 档）</label><select class="input" id="comfortAcDryBlower"></select></div>
-          </div>
-          <div class="btn-row" style="padding-top:0">
-            <button class="btn primary" id="comfortDryNowBtn">立即干燥（P 挡）</button>
-            <button class="btn" id="comfortDryStopBtn">停止干燥</button>
-          </div>
-          <div class="status-line" id="comfortStatusLine">读取中…</div>
-        </div>
-      </details>
       <details class="dev-fold" id="ctrlExpSruFold">
         <summary class="row">
           <div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></div>
-          <div class="row-main"><div class="row-title">无限距离召唤（实验）</div><div class="row-sub" id="ctlSruSub">默认关闭 · 0x3DB 距离伪装（受车型固件与 App 版本限制）</div></div>
+          <div class="row-main"><div class="row-title">无限距离召唤（需 EAP 召唤）</div><div class="row-sub" id="ctlSruSub">默认关闭 · 0x3DB 距离伪装（需原厂或 0x331 解锁召唤，受车型与 App 版本限制）</div></div>
           <span class="row-val dev-fold-arrow">展开 ⌄</span>
         </summary>
         <div class="dev-fold-body">
@@ -1734,32 +1734,32 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
 <!-- ══════════ 智驾 ══════════ -->
 <main class="page" id="page-auto" data-tab="auto">
   <div class="page-title">智驾</div>
-  <div class="page-sub">日常辅助、红绿灯识别、0x331 防重启、域控进阶 · 按功能独立分区</div>
+  <div class="page-sub">基础免 EAP 辅助、EAP 解锁与防重启、红绿灯识别、进阶域控 · 清晰分离依赖关系</div>
   <div class="seg" id="autoPills" style="margin-bottom:12px">
     <button data-auto-tab="core" class="on">日常智驾</button>
-    <button data-auto-tab="summon">红绿灯识别</button>
-    <button data-auto-tab="noreboot">防重启</button>
+    <button data-auto-tab="noreboot">EAP/防重启</button>
+    <button data-auto-tab="summon">红绿灯</button>
     <button data-auto-tab="adv">进阶域控</button>
   </div>
 
-  <!-- 日常智驾 -->
+  <!-- 日常智驾（主力为免 EAP 独立功能） -->
   <div class="auto-panel" data-auto-panel="core">
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">免接管与方向盘</div><span class="sec-note">AP 核心</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">免接管与方向盘</div><span class="sec-note">免 EAP · 0x370</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 14.5V21M3.6 9.5L9.7 11.2M20.4 9.5L14.3 11.2"/></svg></div><div class="row-main"><div class="row-title">免接管</div><div class="row-sub" id="autoNagState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoNag"><span></span></label></div>
-      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">免接管方式（推荐方向盘扭矩）</div><div class="seg" id="autoNagMethodSeg"><button data-method="0">方向盘扭矩</button><button data-method="1">TSL9 Hands-On</button></div><div class="row-sub" id="autoTsl9Sub" style="margin-top:6px">方向盘扭矩采用 0x370 平滑梯形脉冲，手力 &gt;1.25 Nm 自动让行</div></div>
+      <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">免接管方式（推荐方向盘扭矩）</div><div class="seg" id="autoNagMethodSeg"><button data-method="0">方向盘扭矩</button><button data-method="1">TSL9 Hands-On</button></div><div class="row-sub" id="autoTsl9Sub" style="margin-top:6px">0x370 平滑梯形脉冲（1.00~1.25 / 1.25~1.50 Nm），手力 &gt;1.50 Nm 立即让行，自带 AP 激活 2.5s 与变道 1.5s 退让</div></div>
       <div class="status-line" id="autoNagDetail"></div>
       <div class="row clickable" data-open-detail="nag"><div class="row-main"><div class="row-title">免接管与 TSL9 高级参数</div><div class="row-sub">TSL9 序列 / 降级窗口 / 0x39B 路由 · 右滚轮 · 忽略 AP</div></div><span class="row-val">设置 ›</span></div>
     </div>
 
-    <div class="sec-head"><div class="sec-title">变道续接与打灯</div><span class="sec-note">NOA / AP</span></div>
+    <div class="sec-head"><div class="sec-title">变道续接与打灯</div><span class="sec-note">连续 AP 免 EAP · NOA 需 EAP</span></div>
     <div class="card">
-      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div><div class="row-main"><div class="row-title">连续 AP</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div><div class="row-main"><div class="row-title">连续 AP（免 EAP · BAP 推荐）</div><div class="row-sub" id="ctlContApSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlContAp"><span></span></label></div>
       <div class="row" style="display:block"><div class="row-title" style="margin-bottom:8px">续接触发方式（实体拨杆推荐拨杆双击）</div><div class="seg" id="ctlContApMethod"><button data-val="1">拨杆双击</button><button data-val="2">滚轮单击</button><button data-val="3">滚轮双击</button></div></div>
     </div>
 
     <div class="card" style="margin-top:10px">
-      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg></div><div class="row-main"><div class="row-title">NOA 自动打灯</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l-6-6 6-6"/><path d="M15 6l6 6-6 6"/></svg></div><div class="row-main"><div class="row-title">NOA 自动打灯（需 EAP · 与无确认变道互斥）</div><div class="row-sub" id="autoBlinkState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoBlink"><span></span></label></div>
       <details class="adv-fold">
         <summary>触发延迟与详细参数</summary>
         <div class="adv-fold-body">
@@ -1769,7 +1769,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
       </details>
     </div>
 
-    <div class="sec-head"><div class="sec-title">换挡辅助</div><span class="sec-note">SmartShift</span></div>
+    <div class="sec-head"><div class="sec-title">换挡辅助</div><span class="sec-note">免 EAP · 0x229 / 0x678</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6 8v4h12V8M12 12v4"/></svg></div><div class="row-main"><div class="row-title">SmartShift 自动换挡</div><div class="row-sub" id="autoSmartShiftState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoSmartShift"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoSmartShiftPreset">应用平顺预设</button></div>
@@ -1777,28 +1777,18 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
     </div>
   </div>
 
-  <!-- 红绿灯与召唤（纯 0x3FD 红绿灯识别 + 0x309/0x3DB 召唤） -->
-  <div class="auto-panel" data-auto-panel="summon" hidden>
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">红绿灯识别（0x3FD）</div><span class="sec-note">TLSSC</span></div>
-    <div class="card">
-      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/></svg></div><div class="row-main"><div class="row-title">红绿灯识别启停解锁</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">高速门控</div><div class="row-sub">高速/特定道路下限制 0x3FD 红绿灯控制注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscHwGate"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">NOA 激活时屏蔽</div><div class="row-sub">NOA 导航辅助驾驶激活时自动暂停 0x3FD 注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscNoaBlock"><span></span></label></div>
-    </div>
-  </div>
-
-  <!-- 防重启与 0x331 配置护航（独立分区，与 0x3FD 红绿灯分离） -->
+  <!-- EAP 解锁与 0x331 防重启（独立分区：关闭 0x331 恢复 = 零注入不重启，不影响非 EAP 功能） -->
   <div class="auto-panel" data-auto-panel="noreboot" hidden>
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">0x331 配置解锁（前提）</div><span class="sec-note">CHASSIS 总线</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">0x331 EAP/FSD 配置解锁（总开关）</div><span class="sec-note">默认关闭 · 零注入不重启</span></div>
     <div class="card">
-      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="row-main"><div class="row-title">0x331 增强配置恢复</div><div class="row-sub" id="autoTlsscRestoreSub">需开启此项，下方 0x331 防重启与补丁模式才会生效</div></div><label class="switch"><input type="checkbox" id="autoTlsscRestore"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="row-main"><div class="row-title">0x331 增强配置恢复</div><div class="row-sub" id="autoTlsscRestoreSub">关闭则零 0x331 注入且绝不重启；BAP 车需开启此项才可使用原厂召唤/泊车/NOA，不影响其他独立功能</div></div><label class="switch"><input type="checkbox" id="autoTlsscRestore"><span></span></label></div>
       <div class="row" style="display:block;padding:10px 16px 14px">
         <div class="row-title" style="font-size:13px;font-weight:650;color:var(--muted);margin-bottom:8px">0x331 补丁模式（切换自动同步 NVS 冷启动缓存）</div>
         <div class="seg" id="autoTlsscCrMode"><button data-crmode="0" class="on">0x1B FSD</button><button data-crmode="1">0x12 EAP</button><button data-crmode="2">low3=3</button><button data-crmode="3">low3=2</button></div>
       </div>
     </div>
 
-    <div class="sec-head"><div class="sec-title">0x331 防重启</div><span class="sec-note">互斥策略</span></div>
+    <div class="sec-head"><div class="sec-title">0x331 防重启</div><span class="sec-note">仅开启 0x331 恢复时生效</span></div>
     <div class="card">
       <div class="row"><div class="row-ico icon-tile teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">0x331 防重启</div><div class="row-sub" id="autoTlsscState">读取中…</div></div><label class="switch"><input type="checkbox" id="autoTlssc"><span></span></label></div>
       <div class="row" style="display:block;padding:10px 16px 14px">
@@ -1813,21 +1803,31 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
       <div class="row"><div class="row-main"><div class="row-title">60 秒三段阶梯长尾兜底（推荐）</div><div class="row-sub">12~60s 降频至 10Hz 持续护航慢启动车机，挂 D/R/N 挡立即停止；关闭则仅跑 12 秒</div></div><label class="switch"><input type="checkbox" id="autoTlsscLongTail"><span></span></label></div>
       <div class="row"><div class="row-main"><div class="row-title">0x331 独立静默唤醒触发（常电推荐）</div><div class="row-sub">0x331 自身静默 ≥15 秒后再现即重开压制窗，防哨兵/休眠总线杂帧漏触发</div></div><label class="switch"><input type="checkbox" id="autoTlsscSilentWake"><span></span></label></div>
       <div class="row"><div class="row-main"><div class="row-title">行车挡禁止改写 0x331（推荐）</div><div class="row-sub">挂 D/R/N 挡自动锁止不改写，防止行车途中车机重启</div></div><label class="switch"><input type="checkbox" id="autoTlsscDriveLock"><span></span></label></div>
-      <div class="row"><div class="row-main"><div class="row-title">P 挡 100ms 周期保活（可选）</div><div class="row-sub">仅 P 挡驻车且总线清醒时按 10Hz 持续保活 0x331（默认关闭）</div></div><label class="switch"><input type="checkbox" id="autoTlsscParkBurst"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">P 挡 100ms 周期保活（300.12 驻车防重启）</div><div class="row-sub">仅 P 挡且车内有人/开门时按 10Hz 保活，全门关闭且 0x3A1 确认无人自动停发以保 OBD 休眠（默认关闭）</div></div><label class="switch"><input type="checkbox" id="autoTlsscParkBurst"><span></span></label></div>
       <div class="btn-row" style="padding-top:4px"><button class="btn ghost" id="autoTlsscClear">清除 0x331 缓存</button></div>
       <div class="row clickable" data-open-detail="tlssc"><div class="row-main"><div class="row-title">0x331 防重启实时统计</div><div class="row-sub">三段阶梯压制 · 实时双帧回显 · +60ms×2 补强 · 25ms 回声过滤</div></div><span class="row-val">详情 ›</span></div>
     </div>
   </div>
 
+  <!-- 红绿灯识别（0x3FD MUX0） -->
+  <div class="auto-panel" data-auto-panel="summon" hidden>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">红绿灯识别（0x3FD）</div><span class="sec-note">TLSSC · 常配合 0x331</span></div>
+    <div class="card">
+      <div class="row"><div class="row-ico icon-tile green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/></svg></div><div class="row-main"><div class="row-title">红绿灯识别启停解锁</div><div class="row-sub" id="ctlSummonSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlSummonTlssc"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">高速门控</div><div class="row-sub">高速/特定道路下限制 0x3FD 红绿灯控制注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscHwGate"><span></span></label></div>
+      <div class="row"><div class="row-main"><div class="row-title">NOA 激活时屏蔽</div><div class="row-sub">NOA 导航辅助驾驶激活时自动暂停 0x3FD 注入</div></div><label class="switch"><input type="checkbox" id="ctlTlsscNoaBlock"><span></span></label></div>
+    </div>
+  </div>
+
   <!-- 进阶注入与监测 -->
   <div class="auto-panel" data-auto-panel="adv" hidden>
-    <div class="sec-head" style="padding-top:2px"><div class="sec-title">域控与高级参数</div><span class="sec-note">按需调整</span></div>
+    <div class="sec-head" style="padding-top:2px"><div class="sec-title">域控与高级参数</div><span class="sec-note">默认关闭 · 按需开启</span></div>
     <div class="card">
-      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="row-main"><div class="row-title">DMS 监测抑制</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
+      <div class="row"><div class="row-ico icon-tile purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="row-main"><div class="row-title">DMS 监测抑制（免 EAP）</div><div class="row-sub" id="ctlDmsSub">读取中…</div></div><label class="switch"><input type="checkbox" id="ctlDms"><span></span></label></div>
       <div class="row clickable" data-open-detail="dms"><div class="row-ico icon-tile slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 14l4-4 4 3 5-6"/></svg></div><div class="row-main"><div class="row-title">DMS 状态与 DAS 遥测</div><div class="row-sub">支持/生效状态 · DAS 行为与盲区遥测</div></div><span class="row-val">详情 ›</span></div>
-      <div class="row clickable" data-open-detail="lane"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L8 4m12 16L16 4M12 6v3m0 4v3m0 4v1"/></svg></div><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC · 无确认变道 · ULC 全路况/盲区</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="vision"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></div><div class="row-main"><div class="row-title">视觉限速解除</div><div class="row-sub">解除 AP 视觉限速约束 · 0x3FD bit49</div></div><span class="row-val">设置 ›</span></div>
-      <div class="row clickable" data-open-detail="r79"><div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">辅助增强（R79 欧规解锁）</div><div class="row-sub">HW3 适配 · bit18 · Mode1 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="lane"><div class="row-ico icon-tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L8 4m12 16L16 4M12 6v3m0 4v3m0 4v1"/></svg></div><div class="row-main"><div class="row-title">自动变道与车道辅助</div><div class="row-sub">ALC (0x293 实验) · 无确认变道 ULC (0x3F8，与 NOA 打灯互斥)</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="vision"><div class="row-ico icon-tile amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></div><div class="row-main"><div class="row-title">视觉限速解除（实验）</div><div class="row-sub">默认关闭 · 解除 AP 视觉限速约束 · 0x3FD bit49</div></div><span class="row-val">设置 ›</span></div>
+      <div class="row clickable" data-open-detail="r79"><div class="row-ico icon-tile red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="row-main"><div class="row-title">辅助增强（R79 欧规解锁）</div><div class="row-sub">非欧规/日常 BAP 建议保持关闭 · HW3 适配 · AP 控制策略</div></div><span class="row-val">设置 ›</span></div>
     </div>
   </div>
 </main>
@@ -1991,7 +1991,7 @@ html[data-theme="dark"] #wsConflict{background:rgba(245,158,11,.15)!important;bo
 
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
-   P4CAN Link App UI v3.4.7（多车型通用版）
+   P4CAN Link App UI v3.4.8（多车型通用版）
    - 精简控制链路：单条 /api/state 定时轮询 + 短命令 /api/cmd，串行队列避免拥塞
    - 原生壳通过 ble-shim.js 将 /api/* 经蓝牙隧道转发，通过 Native.invoke 调原生能力
    - 浏览器直接访问板子热点/局域网时走普通 fetch；file:// 或 ?demo=1 进入预览模式
@@ -2524,10 +2524,10 @@ function updateConnUI() {
   }
   $('devConnState').textContent = S.demo ? '预览模式 · 模拟数据' : (connected ? (nat.available ? (wifiOn ? ('Wi-Fi 优先 · ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用就绪' : '')) : ('蓝牙通道' + (nat.device ? ' · ' + nat.device : ''))) : '网页直连模式') : (nat.state || '未连接'));
   if ($('rowConnSub')) $('rowConnSub').textContent = S.demo ? '预览模式（模拟数据）' : (wifiOn ? ('Wi-Fi 直连 ' + wifiHostNow() + (nat.connected ? ' · 蓝牙备用在线' : ' · 蓝牙未连')) : (nat.connected ? ('蓝牙在线' + (nat.device ? ' · ' + nat.device : '') + ' · Wi-Fi 待发现') : (wifiScanning() ? '正在扫描局域网…' : '未连接 · 点击扫描蓝牙或配置 Wi-Fi')));
-  const uiVer = nat.uiVersion || 30470;
+  const uiVer = nat.uiVersion || 30480;
   const fwVer = (S.profile && S.profile.fwVersion) || (S.wifi && S.wifi.fwVersion) || '';
-  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.7') + ' · UI v' + uiVer;
-  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.7') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
+  const verSummary = (fwVer ? (fwVer + ' · ') : '') + 'App v' + (nat.appVersion || '3.4.8') + ' · UI v' + uiVer;
+  if ($('rowUpdateSub')) $('rowUpdateSub').textContent = 'App v' + (nat.appVersion || '3.4.8') + ' · 界面 v' + uiVer + (nat.uiCustom ? '（热更新）' : '（内置）');
   if ($('aboutVer')) $('aboutVer').textContent = verSummary;
   if ($('homeFooterVer')) $('homeFooterVer').textContent = 'P4CAN Link · ' + verSummary;
   renderCarLiveBadge();
@@ -4596,8 +4596,8 @@ function openUpdateSheet() {
     + '<div class="row clickable" data-ext-path="releases"><div class="row-main"><div class="row-title">前往 GitHub 发布页</div><div class="row-sub">github.com/HalfBilt/P4CAN-Link</div></div><span class="row-val blue">打开 ›</span></div>'
     + '<div class="mini-note" id="appNote">Android 可直接下载安装 APK；iOS 请在 Safari 打开下载页后签名安装。</div></div>';
   openSheet('update', '检查更新', html, () => {
-    const appCur = 'v' + (st.appVersion || '3.4.7') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 25);
-    const uiCur = '界面 v' + (st.uiVersion || 30470) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
+    const appCur = 'v' + (st.appVersion || '3.4.8') + ' · ' + (st.platform === 'ios' ? 'iOS' : (st.platform === 'android' ? 'Android' : '浏览器')) + ' · 原生壳 v' + (st.shellVersion || 25);
+    const uiCur = '界面 v' + (st.uiVersion || 30480) + (st.uiCustom ? '（热更新）' : '（内置稳定版）') + (st.uiLogTitle ? (' · ' + st.uiLogTitle) : '');
     $('updCur').textContent = appCur + ' · ' + uiCur;
     $('updUiState').textContent = uiCur;
     $('updAppState').textContent = appCur;
@@ -6156,7 +6156,7 @@ function applyState(d, full) {
   const fw = d.fwVersion || (S.profile && S.profile.fwVersion) || '--';
   if ($('devFw')) $('devFw').textContent = '固件 ' + fw;
   if ($('rowOtaSub')) $('rowOtaSub').textContent = '当前 ' + fw + ' · 支持蓝牙/Wi-Fi OTA 与在线检查';
-  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.4.7') + ' · UI v' + (S.native.uiVersion || 30470) + ' 稳定版';
+  if ($('aboutVer') && fw && fw !== '--') $('aboutVer').textContent = fw + ' · App v' + (S.native.appVersion || '3.4.8') + ' · UI v' + (S.native.uiVersion || 30480) + ' 稳定版';
   renderHome();
   if (full || S.tab !== 'device') renderBoard();
   else if (S.board && S.board.chipTempSeen) {
