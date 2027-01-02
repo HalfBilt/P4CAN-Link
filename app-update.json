@@ -1,20 +1,20 @@
 {
   "version": "3.5.1",
   "build": 30510,
-  "notes": "3.5.0：0x331 恢复与防重启自动联动、原厂 EAP 开关、0x3FD MUX1 统一引擎、BLE 直连、OTA 不再关 Wi-Fi、抓包空数据校验；内置界面 v30500、Shell 26，固件 v3.5.0-Link。",
+  "notes": "3.5.1：0x293 标准 AP 打灯变道免实验总闸、补注册实验路由、智驾页按依赖层级重分与联动门控细化；内置界面 v30510、Shell 26，固件 v3.5.1-Link。",
   "android": {
-    "name": "P4CAN-Link.Android.v3.5.0.apk",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/988953584",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.5.0/P4CAN-Link.Android.v3.5.0.apk",
-    "sha256": "88e491217576313122fbb9af7b395caee92fe59bc3a10a3f010dd8fc1e81f3cc",
-    "size": 612198
+    "name": "P4CAN-Link.Android.v3.5.1.apk",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/989112495",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.5.1/P4CAN-Link.Android.v3.5.1.apk",
+    "sha256": "9be4b55b227d573f5782ff8c84590395fb30d6b8960b6de14d323ee287da0d57",
+    "size": 613966
   },
   "ios": {
-    "name": "P4CAN-Link.iOS.v3.5.0-unsigned.ipa",
-    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/988953701",
-    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.5.0",
-    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.5.0/P4CAN-Link.iOS.v3.5.0-unsigned.ipa",
-    "sha256": "015be538d92e66dbdc2e5d446f627aa95e61e87351e059f391674b4e8400b549",
-    "size": 1787569
+    "name": "P4CAN-Link.iOS.v3.5.1-unsigned.ipa",
+    "url": "https://api.github.com/repos/HalfBilt/P4CAN-Link/releases/assets/989113194",
+    "page": "https://github.com/HalfBilt/P4CAN-Link/releases/tag/v3.5.1",
+    "browserUrl": "https://github.com/HalfBilt/P4CAN-Link/releases/download/v3.5.1/P4CAN-Link.iOS.v3.5.1-unsigned.ipa",
+    "sha256": "5f625af0b065634e94c4fcf5ac291009f745b48f94a0402338bb0f554c80e4c4",
+    "size": 1789343
   }
 }
